@@ -56,6 +56,7 @@ var _key_trace := ""
 var _key_trace_frame := -10
 var _held_berries := -1
 var _os_target: Dictionary = {}
+var _net_stats: Dictionary = {}
 var _click_interrupt := ""
 ## The probe's pointer is synthetic (Viewport.push_input). The desktop's real cursor is not part of the test:
 ## when it rests over a game window the OS keeps telling that window about it (enter, exit, motion), and one
@@ -197,6 +198,45 @@ func _on_probe_server_disconnected() -> void:
 	_trace(_net_events, "server_disconnected", {"hold_open": _hold_open})
 
 ## A held item reply starts here. `mechanism` names how it is held.
+func _collect_net_stats() -> Dictionary:
+	var stats := {"clock": _stamp(), "peers": {}, "actors": {}}
+	var transport := NetworkManager._peer
+	if transport != null and NetworkManager.is_session_connected():
+		var remotes: Array = multiplayer.get_peers() if NetworkManager.is_server() else [1]
+		for remote: int in remotes:
+			var link := transport.get_peer(remote)
+			if link == null:
+				continue
+			stats.peers[str(remote)] = {
+				"throttle": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE),
+				"throttle_limit": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_LIMIT),
+				"throttle_acceleration": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_ACCELERATION),
+				"throttle_deceleration": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_DECELERATION),
+				"throttle_interval": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_INTERVAL),
+				"round_trip_msec": link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME),
+				"round_trip_variance": link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE),
+				"last_round_trip_msec": link.get_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME),
+				"packet_loss": link.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS)}
+	# Presentation actors: transform snapshots this process applied. Authoritative actors (Host): snapshots
+	# it produced for each player and move commands it accepted from them.
+	var manager := _manager()
+	if manager != null:
+		for peer: int in manager._actors:
+			var shown := manager.get_actor(peer)
+			if shown != null:
+				stats.actors[str(peer)] = {"snapshots_applied": shown.network.snapshots_applied,
+					"snapshots_stale": shown.network.snapshots_stale, "local_move_sequence": shown.network._local_sequence}
+	if NetworkManager.is_server():
+		for peer: int in NetworkManager.players:
+			var authority := NetworkManager.authoritative_actor(peer)
+			if authority != null:
+				var entry: Dictionary = stats.actors.get(str(peer), {})
+				entry.merge({"snapshots_produced": authority.network._snapshot_sequence,
+					"move_commands_received": authority.network.move_commands_received,
+					"last_received_sequence": authority.network._last_received_sequence})
+				stats.actors[str(peer)] = entry
+	return stats
+
 func _release_hold(why: String) -> void:
 	if _hold_open:
 		_hold["release"] = _item_service().release_inbound_for_validation()
@@ -616,6 +656,9 @@ func _execute(command: Dictionary) -> void:
 			DisplayServer.window_move_to_foreground()
 			get_window().grab_focus()
 			await get_tree().create_timer(0.3).timeout
+		"net_stats":
+			# What the transport itself reports, and how much unreliable traffic went out and came in.
+			_net_stats = _collect_net_stats()
 		"click_interrupt":
 			# Reproduction aid: the next synthetic click is interrupted between press and release.
 			_click_interrupt = String(command.get("by", "window_focus_out"))
@@ -1711,6 +1754,7 @@ func _write(status: String, error: String = "") -> void:
 		"network": {"events": _net_events, "hold": _hold, "hold_open": _hold_open,
 			"multiplayer_poll": get_tree().multiplayer_poll, "connection": _connection_note()},
 		"input_trace": _input_events, "clock": _stamp(), "click_note": _click_note, "os_target": _os_target,
+		"net_stats": _net_stats,
 		"timing": _timing.merged({"finished_unix": Time.get_unix_time_from_system(),
 			"finished_frame": Engine.get_process_frames(), "previous_publication": _last_publication}),
 		"window": {"mouse_passthrough": get_window().mouse_passthrough, "real_mouse": _real_mouse,

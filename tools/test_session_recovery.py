@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # advanced once per rendered frame and the counter once per physics tick: they can be a frame apart.
 BUFF_CLOCK_TOLERANCE_SECONDS = 0.5
 INJECTIONS = ("buff-delay", "stall-observer", "hold-result", "hold-item", "max-fps", "focus-out", "steal-focus",
-              "click-interrupt", "real-cursor", "real-mouse", "loop-x", "rest-only")
+              "click-interrupt", "real-cursor", "real-mouse", "loop-x", "rest-only", "delivery-seconds", "delivery-stall")
 
 
 class RealCursor:
@@ -75,6 +75,10 @@ class RealCursor:
         return self.moves
 FOCUS_KINDS = ("application_focus_out", "window_focus_out")
 MOVE_SECONDS = 0.6            # how long the probe's "move" holds its key (session_recovery_probe.gd)
+# On loopback nothing is lost on the wire: what does not arrive was dropped by the transport's own throttle.
+# A window that stalls loses the packets of the stall itself (the newest snapshot replaces older ones, and a
+# stalled process sends nothing), so the bar is not 100%.
+UNRELIABLE_DELIVERY_MINIMUM = 0.6
 
 
 def input_verdict(trace: list[dict], action: str) -> dict:
@@ -410,6 +414,74 @@ class LifecycleChecks(RosterController):
         self.call("A", "slot_ui")
         self._finish_processes()
 
+    def _delivery(self, before: dict, after: dict, sender: str, receiver: str) -> dict:
+        """How much of the unreliable traffic one role produced in a window the other applied.
+
+        Transform snapshots: produced by the Host for a player, applied by the client that shows that player.
+        Move commands: numbered by the client, accepted by the Host. Both are unreliable by design; what is
+        measured is how much the transport let through."""
+        a_peer = str(before["A"]["clock_peer"])
+        b_peer = str(before["B"]["clock_peer"])
+        produced = after["A"]["actors"][a_peer]["snapshots_produced"] - before["A"]["actors"][a_peer]["snapshots_produced"]
+        applied = after["B"]["actors"][a_peer]["snapshots_applied"] - before["B"]["actors"][a_peer]["snapshots_applied"]
+        sent = after["B"]["actors"][b_peer]["local_move_sequence"] - before["B"]["actors"][b_peer]["local_move_sequence"]
+        accepted = after["A"]["actors"][b_peer]["move_commands_received"] - before["A"]["actors"][b_peer]["move_commands_received"]
+        return {"snapshots_produced": produced, "snapshots_applied": applied,
+                "snapshot_delivery": round(applied / produced, 3) if produced else None,
+                "moves_sent": sent, "moves_accepted": accepted,
+                "move_delivery": round(accepted / sent, 3) if sent else None,
+                "host_throttle_for_client": after["A"]["peers"][b_peer]["throttle"],
+                "client_throttle_for_host": after["B"]["peers"]["1"]["throttle"],
+                "host_round_trip_msec": after["A"]["peers"][b_peer]["round_trip_msec"],
+                "host_round_trip_variance": after["A"]["peers"][b_peer]["round_trip_variance"],
+                "client_round_trip_msec": after["B"]["peers"]["1"]["round_trip_msec"],
+                "sender_stalled": sender, "receiver": receiver}
+
+    def _net_sample(self) -> dict:
+        sample = {}
+        for role in ("A", "B"):
+            data = self.call(role, "net_stats")
+            sample[role] = {**data["net_stats"], "clock_peer": data["peer_id"]}
+        return sample
+
+    def _run_unreliable_delivery(self, seconds: float, stall_msec: int) -> None:
+        """A Host and a client; how much unreliable traffic arrives while one of them runs unevenly.
+
+        A process that stalls for a moment acknowledges late, and the other side measures a round trip that
+        jumps. ENet's packet throttle answers a rising round trip by dropping unreliable packets. This
+        measures what gets through: steady, then with the Host stalling, then with the client stalling."""
+        self.launch("A")
+        self.call("A", "host")
+        self.worlds["A"] = "settlement"
+        self.launch("B")
+        self.call("B", "join", address=self.loopback.primary)
+        self.worlds["B"] = "settlement"
+        self.check("unreliable delivery")
+        report = []
+        for phase, staller in (("steady", None), ("host stalls", "A"), ("client stalls", "B"), ("steady again", None)):
+            before = self._net_sample()
+            until = time.monotonic() + seconds
+            while time.monotonic() < until:
+                if staller:
+                    self.call(staller, "stall", msec=stall_msec)
+                    time.sleep(stall_msec / 1000.0 + 0.25)
+                else:
+                    time.sleep(0.25)
+            after = self._net_sample()
+            entry = {"phase": phase, **self._delivery(before, after, staller or "-", "B" if staller != "B" else "A")}
+            report.append(entry)
+            print("UNRELIABLE DELIVERY", json.dumps(entry), flush=True)
+        (self.directory / "unreliable_delivery.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+        worst = min(value for entry in report for value in (entry["snapshot_delivery"], entry["move_delivery"]) if value is not None)
+        self.call("A", "disconnect")
+        self.worlds.clear()
+        self.call("B", "check_menu")
+        self._finish_processes()
+        if worst < UNRELIABLE_DELIVERY_MINIMUM:
+            raise RuntimeError(f"unreliable traffic was dropped: the worst window delivered {worst:.0%} "
+                               f"(minimum {UNRELIABLE_DELIVERY_MINIMUM:.0%}); see unreliable_delivery.json")
+        print(f"UNRELIABLE DELIVERY PASS (worst window {worst:.0%})", flush=True)
+
     def _run_action_loop(self, count: int) -> None:
         """A Host and one client; the client attacks and dodges ``count`` times, each checked on the Host as
         the full sequence checks it (executed once, then idle, grounded and at rest)."""
@@ -442,9 +514,12 @@ class LifecycleChecks(RosterController):
         self.call("B", "check_menu")
         self._finish_processes()
 
-    def run(self, world_drop_only: bool = False, opening_only: bool = False, action_loop: int = 0) -> None:
+    def run(self, world_drop_only: bool = False, opening_only: bool = False, action_loop: int = 0,
+            unreliable_delivery: bool = False) -> None:
         try:
-            if action_loop:
+            if unreliable_delivery:
+                self._run_unreliable_delivery(float(self.inject.get("delivery-seconds", 8)), int(self.inject.get("delivery-stall", 250)))
+            elif action_loop:
                 self._run_action_loop(action_loop)
             elif opening_only:
                 self._run_opening()
@@ -474,7 +549,7 @@ class LifecycleChecks(RosterController):
             for role, item in self.roles.items():
                 if item["process"].poll() is None and states[role].get("status") != "fail":
                     try:
-                        final[role] = super().call(role, "noop")
+                        final[role] = super().call(role, "net_stats")   # the usual report plus the transport's own numbers
                     except (OSError, RuntimeError, subprocess.SubprocessError) as late:
                         final[role] = {"unavailable": str(late)[:300]}
             failure["reports_after_failure"] = final
@@ -845,6 +920,9 @@ def main() -> int:
     parser.add_argument("--artifacts", type=Path)
     parser.add_argument("--rendered", action="store_true")
     parser.add_argument("--world-drop-only", action="store_true", help="Exercise a Client GUI drop and the Host replica.")
+    parser.add_argument("--unreliable-delivery", action="store_true",
+                        help="Only a Host and a client: how much unreliable traffic (transform snapshots, move "
+                             "commands) arrives while the Host, then the client, runs unevenly.")
     parser.add_argument("--action-loop", type=int, default=0, metavar="N",
                         help="Only a Host and a client that attacks and dodges N times, each checked on the Host.")
     parser.add_argument("--opening-only", action="store_true",
@@ -879,7 +957,8 @@ def main() -> int:
         print("Session lifecycle validation failed:", error, file=sys.stderr)
         return 1
     try:
-        checks.run(world_drop_only=args.world_drop_only, opening_only=args.opening_only, action_loop=args.action_loop)
+        checks.run(world_drop_only=args.world_drop_only, opening_only=args.opening_only, action_loop=args.action_loop,
+                   unreliable_delivery=args.unreliable_delivery)
         return 0
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         print("Session lifecycle validation failed:", error, file=sys.stderr)

@@ -80,6 +80,35 @@ jobs:
           path: build/validation
           if-no-files-found: warn
           retention-days: 14
+  unreliable-delivery:
+    # How much unreliable traffic (transform snapshots, move commands) the transport lets through on this
+    # kind of runner, steady and while one side runs unevenly, with ENet's own throttle and round trip numbers.
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3]
+    env:
+      RTC_VALIDATION_AUDIO_DRIVER: Dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-Release-Candidate
+          path: build/windows/candidate
+      - name: Unreliable delivery, rendered release EXE
+        shell: pwsh
+        run: python tools/run_validation_step.py --name unreliable-delivery-${{ matrix.run }} --evidence build/validation --exe build/windows/candidate/ReturnToCage_Demo.exe --timeout 420 -- python tools/test_session_recovery.py --godot "$env:GODOT" --exe build/windows/candidate/ReturnToCage_Demo.exe --rendered --unreliable-delivery --artifacts build/validation/unreliable-delivery
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Stability-Unreliable-Delivery-${{ matrix.run }}
+          path: build/validation
+          if-no-files-found: warn
+          retention-days: 14
   os-input:
     # Real Windows keyboard and mouse input (SendInput) against the rendered game: tells a defect of the
     # probe's synthetic input from one a player would meet. Exit 3 means the runner's desktop would not give
