@@ -89,9 +89,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/windows-godot
-      - name: Import the project
+      - name: Import the project for the editor binary
         shell: pwsh
-        run: '& $env:GODOT --headless --path . --editor --quit'
+        run: python tools/run_validation_step.py --name import --evidence build/validation --timeout 300 -- "$env:GODOT" --headless --path . --editor --quit
       - name: Real OS keyboard and mouse input
         shell: pwsh
         env:

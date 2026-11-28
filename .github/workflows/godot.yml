@@ -139,6 +139,9 @@ jobs:
         with:
           name: Windows-Release-Candidate
           path: build/windows/candidate
+      - name: Import the project for the editor binary
+        shell: pwsh
+        run: python tools/run_validation_step.py --name import --evidence build/validation --timeout 300 -- "$env:GODOT" --headless --path . --editor --quit
       - name: Content parity and Editor/EXE ENet, headless
         shell: pwsh
         run: python tools/run_validation_step.py --name content-enet-headless --evidence build/validation --exe build/windows/candidate/ReturnToCage_Demo.exe --timeout 360 -- python tools/build_windows_demo.py --godot "$env:GODOT" --stage validate --mode headless --checks content,enet
@@ -207,6 +210,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/windows-godot
+      - name: Import the project for the editor binary
+        shell: pwsh
+        run: python tools/run_validation_step.py --name import --evidence build/validation --timeout 300 -- "$env:GODOT" --headless --path . --editor --quit
       - name: Inventory slot and equipment GUI input
         shell: pwsh
         env:
