@@ -108,11 +108,36 @@ The automated results cover independent local Windows processes over ENet.
 Two physical PCs on a LAN, other graphics devices, and firewall configurations
 still require testing in that environment; no such result is reported as PASS.
 
-GitHub Actions keeps all existing Linux regressions and adds a Windows job that
-builds a release and actually runs EXE content and all three Host/Join pairings.
-Only a successful build uploads `ReturnToCage-Windows-Demo-x86_64`; diagnostic
-logs are uploaded separately, including on failure. CI keeps headless verification
+GitHub Actions keeps all existing Linux regressions and runs the Windows release
+validation as one build and four independent validations of that exact binary:
+
+| Job | What it does | Limit |
+|---|---|---|
+| `windows-build` | publication boundary tests, `build_windows_demo.py --stage build` (import, export a *candidate* EXE + `candidate_manifest.json`) | 15 min |
+| `windows-exe-content-enet` | content parity and all three Host/Join pairings, headless and rendered | 20 min |
+| `windows-exe-lifecycle-headless` | release EXE session lifecycle, headless | 20 min |
+| `windows-exe-lifecycle-rendered` | release EXE session lifecycle, rendered | 40 min |
+| `windows-editor-e2e` | inventory GUI, disconnect recovery, roster 2/3 (editor binary) | 25 min |
+| `windows-demo` | fails unless every job above succeeded; `--stage publish` then uploads the demo | 15 min |
+
+Each validation job downloads the candidate built from the same commit; nothing is
+rebuilt. `--stage publish` refuses unless content, ENet and lifecycle passed, headless
+and rendered, against the bytes and the commit being published (`validation.json` of
+each job). `windows-demo` runs with `if: always()` and fails with its dependencies:
+a skipped job would read as a pass.
+
+Every validation command runs under `tools/run_validation_step.py` with a limit
+shorter than its job's. A check that runs out of time fails as a step (exit 124)
+instead of taking the job with it, so `build/validation` - engine logs, controller
+log, `steps.json`, `failure.json`, traces, and `<step>.evidence.json` with the exit
+code, commit, Godot version and EXE SHA-256 - is uploaded either way. No job uses
+`continue-on-error`. Only a fully validated build uploads
+`ReturnToCage-Windows-Demo-x86_64`. CI keeps headless verification
 and additionally requests the default Windows renderer without `--headless`.
+
+`windows-stability.yml` (manual, or a push to a `stability/**` branch) builds once
+and runs the rendered release-EXE lifecycle on N independent runners (default 10),
+then counts the runs by class. See [testing.md](testing.md).
 The actual display server/rendering method are recorded in the manifest and logs.
 This does not certify a physical graphics device or two-PC LAN operation.
 
