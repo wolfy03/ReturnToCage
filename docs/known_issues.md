@@ -81,11 +81,11 @@ python tools/repeat_stability.py --godot <new godot> --repeat 30 --case physics 
 | 커밋 (run) | 실패한 자리 | 실제로 실패한 조건 | 분류 | 상태 |
 |---|---|---|---|---|
 | `98fd8b3` master ([46099981595](https://github.com/wolfy03/ReturnToCage/actions/runs/46099981595/job/140841090742)), `07bf5f0` ([46108080023](https://github.com/wolfy03/ReturnToCage/actions/runs/46108080023)) | Role A `input_authority` (`axis=0`, `after=1329`), 종료 코드 1, `B's blocked UI stopped authority, survival, or buff ticks` | probe가 아니라 **제어기**의 비교(`0 < 버프 남은 시간 < 이전 값`). 버프가 20.6초 남았을 때 첫 표본을 뜨고 약 26초 뒤 둘째 표본을 떴다 — 버프는 정상 만료됐고 허기·갈증·snapshot은 모두 진행했다 | 테스트 판정 오류 (느린 runner에서 드러남) | **수정** (`ce0ea5f`; 비교 시계를 벽시계에서 게임 시간으로 고친 것은 그 다음 커밋 — `536d950`의 CI가 벽시계 판정의 오류를 드러냈다) |
-| `43ea113` | Role D `check_menu` | 게임은 정상적으로 메뉴에 있었다. probe가 결과 파일을 3초 동안 게시하지 못했다(`PLAYER ROSTER RESULT publication failed`). 이전 기록의 "`assert_motion`"은 틀렸다 | 테스트 fixture (파일 게시). 무엇이 파일을 잡고 있었는지는 미확인 | 재시도를 프레임이 아니라 시계에 맞춤, 시도 횟수 기록 |
-| `d30baab` | Role B `assert_motion` (B가 Host A를 관찰) | 관찰 기록이 `idle/facing=1 → idle/facing=-1`뿐이고 위치는 한 번에 바뀌었다 | CI 타이밍 **의심**: 관찰 프로세스가 프레임을 돌리지 못한 경우와 같은 모양(제어된 재현으로 확인). 그 실행에서 실제로 그랬다는 기록은 없다 | 미확정. 다음 발생 때 프레임 간격이 기록된다 |
-| `0513b42` | Role B `slot_ui` | 그 실행의 기록으로는 알 수 없다(12개 조건이 한 메시지였다) | 미확정 | 조건마다 이름을 붙임. 로컬 rendered에서 2/27 재발: 요청을 보내기 **전**, probe의 합성 클릭이 가방 탭 버튼에 전달되지 않았다 — 테스트 fixture (합성 입력), 기전 미확인 |
+| `43ea113` | Role D `check_menu` | 게임은 정상적으로 메뉴에 있었다. probe가 결과 파일을 3초 동안 게시하지 못했다(`PLAYER ROSTER RESULT publication failed`). 이전 기록의 "`assert_motion`"은 틀렸다 | 테스트 fixture (파일 게시). 무엇이 파일을 잡고 있었는지는 미확인 | 재시도를 프레임이 아니라 시계에 맞춤, 시도 횟수 기록. 재발하면 파일 시스템 쪽 상태(Godot 오류 코드, 임시 파일, 열기 가능 여부, `winerror`)가 남는다. 이후 재발 없음 |
+| `d30baab` | Role B `assert_motion` (B가 Host A를 관찰) | 관찰 기록이 `idle/facing=1 → idle/facing=-1`뿐이고 위치는 한 번에 바뀌었다 | CI 타이밍 **의심**: 관찰 프로세스가 프레임을 돌리지 못한 경우와 같은 모양(제어된 재현으로 확인). 그 실행에서 실제로 그랬다는 기록은 없다 | 미확정(그 실행). 이후로는 관찰자의 최대 프레임 공백이 이동 시간(0.6초)보다 길면 `FIXTURE_FAIL`, 프레임이 있었는데 못 봤으면 `FUNCTIONAL_FAIL`로 분류된다. 판정과 0.6초 이동은 그대로다 |
+| `0513b42` | Role B `slot_ui` | 그 실행의 기록으로는 알 수 없다(12개 조건이 한 메시지였다) | 미확정 | 그 CI 실행은 여전히 식별 불가. 로컬 재발의 기전은 **확정**: 데스크톱의 실제 커서가 게임 창 위에 있을 때 OS가 보내는 마우스 이벤트가 합성 press와 release 사이에 끼어 클릭을 취소한다(trace로 포착, 느린 프레임에서 2/2). **수정**: probe 실행의 창은 실제 마우스를 통과시킨다 — [runtime_stabilization.md](runtime_stabilization.md) §7.5 |
 | `1b19bb1` | Disconnect menu input and session recovery E2E | `DISCONNECT RECOVERY PROBE PASS D` 뒤 `process exit=3221225477`. 이 단계는 릴리스 EXE가 아니라 에디터 바이너리로 돈다 | 알려진 엔진 종료 crash 유형 (Functional PASS / Process KNOWN_ENGINE_CRASH) | 대상 아님 |
-| `709356e` master ([46142693035](https://github.com/wolfy03/ReturnToCage/actions/runs/46142693035/job/140973108648), [artifact](https://github.com/wolfy03/ReturnToCage/actions/runs/46142693035/artifacts/15263186911)) | 릴리스 EXE rendered lifecycle, Role D `kill`, `missing lethal damage target`, **기능 실패 종료 코드 1** | Host D가 B를 죽이려 할 때 B가 세션에 없었다. D의 로그에서 바로 앞 줄이 `[NET] Disconnected peer 65560917`(B)이다. 직전 단계 `item_ui(hold_response)`는 B의 `SceneTree.multiplayer_poll`을 꺼 둔 채 끝난다 | 처음 기록할 때는 **미확정**(ENet timeout **추정**). 이후 재현으로 확정 — [runtime_stabilization.md](runtime_stabilization.md) §7 | §7 참조 |
+| `709356e` master ([46142693035](https://github.com/wolfy03/ReturnToCage/actions/runs/46142693035/job/140973108648), [artifact](https://github.com/wolfy03/ReturnToCage/actions/runs/46142693035/artifacts/15263186911)) | 릴리스 EXE rendered lifecycle, Role D `kill`, `missing lethal damage target`, **기능 실패 종료 코드 1** | Host D가 B를 죽이려 할 때 B가 세션에 없었다. D의 로그에서 바로 앞 줄이 `[NET] Disconnected peer 65560917`(B)이다. 직전 단계 `item_ui(hold_response)`는 B의 `SceneTree.multiplayer_poll`을 꺼 둔 채 끝난다 | 테스트 fixture + 느린 runner. 처음 기록할 때는 ENet timeout이 **추정**이었다. 이후 재현으로 기전을 **확정**했다: 전체 polling을 멈추면 Host가 약 5초 뒤(ENet 기본 reliable timeout) 그 peer를 끊는다(보류 8초에서 같은 문구로 실패, Host의 `peer_left`는 5.12초 뒤, 명시적 종료 경로 아님). 그 CI 실행 자체에는 보류 시간 기록이 없다 — [runtime_stabilization.md](runtime_stabilization.md) §7.1 | **수정**: 전체 polling 중단을 쓰지 않고 도착한 응답의 적용만 보류한다(§7.2). 12초 보류에서도 연결 유지 |
 
 **`709356e`의 Job 상태는 `cancelled`지만 실패는 테스트 실패다.** 두 가지가 겹쳤다: 검증 단계가 12:27:09에 종료 코드 1로
 끝났고(기능 실패), 그 직후 Job이 20분 제한에 닿아 GitHub이 Job 전체를 `cancelled`로 표시했다. 취소가 실패의 원인이
@@ -98,12 +98,17 @@ python tools/repeat_stability.py --godot <new godot> --repeat 30 --case physics 
 
 | 증상 | 기록 | 분류 |
 |---|---|---|
-| Role A `input_authority` (`axis=1`, D를 관찰): D가 오른쪽 키를 누른 뒤 10초 동안 Host의 D actor가 5px 이상 움직이지 않았다 | Host 표본: `axes=(0,0)`, `x=180.36`(시작 180.0), `sequence=660`(명령은 계속 도착), `controls_locked=false`, `world_revision=1` | **미확정 — 실제 기능 실패일 수 있다.** D의 클라이언트가 0축을 보낸 것(키 입력이 풀렸거나 로컬 차단)인지 Host가 버린 것인지 가를 기록이 없었다. 이후 결과에 각 프로세스의 `local_input`(차단 여부, 키 상태, 창 focus)을 넣었다 |
+| Role A `input_authority` (`axis=1`, D를 관찰): D가 오른쪽 키를 누른 뒤 10초 동안 Host의 D actor가 5px 이상 움직이지 않았다 | Host 표본: `axes=(0,0)`, `x=180.36`(시작 180.0), `sequence=660`(명령은 계속 도착), `controls_locked=false`, `world_revision=1` | **그 실행은 미확정, 기전은 재현.** 앱이 포커스를 잃으면 엔진이 눌린 키와 action을 전부 놓는다. 그 알림을 주입하면 같은 모양(잠깐 움직인 뒤 `axes=(0,0)`, 명령은 계속 도착)이 나오고, 실제 키보드에서도 같다(`tools/test_os_input.py`). 그 실행에는 trace가 없어 실제로 포커스를 잃었는지는 확인할 수 없다. Host가 정상 축을 버린 기록은 어떤 실행에도 없다. 이후로는 입력 경로 전체가 기록되고(`input_trace`) 실패가 스스로 분류된다 — [runtime_stabilization.md](runtime_stabilization.md) §7.3 |
 | `editor-exe-client exit=3221225477` (에디터·EXE 혼합 ENet 단계) | 성공 marker 이전 | Unknown native crash |
 
 **순서.** MONSTER-STEP 4-A(Attack Pattern Editor / Timeline GUI)는 게임 런타임을 바꾸지 않으므로 이 문제와 독립이다.
-MONSTER-STEP 4-B(실제 Combat Runtime, 프로토콜 변경)는 위의 "D의 입력이 Host에서 움직임이 되지 않음"이 실제 결함인지
-가려질 때까지 시작하지 않는다.
+MONSTER-STEP 4-B(실제 Combat Runtime, 프로토콜 변경)의 판단 근거는 [runtime_stabilization.md](runtime_stabilization.md) §7.9에 있다.
+
+## 정착지 왼쪽 끝에서 끝없이 떨어진다
+
+`settlement.gd`의 코드 생성 바닥은 x −50…1450이고 벽도 낙사 처리도 없다. 왼쪽으로 계속 걸으면 actor가 바닥을 벗어나
+끝없이 떨어진다(lifecycle 실험 중 `y=58022`까지 관측, 2026-11-28). 기존 임시 지형의 성질이며 runtime 안정화 작업의
+범위(기존 게임플레이 설계 유지)가 아니라서 고치지 않았다. lifecycle의 0.6초 이동은 바닥을 벗어나지 않는다.
 
 ## Unknown native crash
 

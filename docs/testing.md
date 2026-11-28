@@ -116,6 +116,34 @@ B의 결과 파일을 열어 둔다. "막힌 UI 동안 시뮬레이션이 계속
 메시지는 `slot_ui`의 단계 이름과 합성 클릭의 viewport 상태, `assert_motion`의 관찰자 프레임 수·최대 간격을 포함하고,
 모든 결과에 그 프로세스의 `local_input`이 들어간다. 근거는 [runtime_stabilization.md](runtime_stabilization.md) §6.
 
+**늦은 아이템 응답은 전체 polling을 멈춰서 만들지 않는다.** `item_ui(hold_response / delay_response)`는
+`PlayerItemReplicationService`의 검증 전용 inbound hold를 연다: Host의 응답은 도착한 자리에서 도착 순서대로 대기하고
+ENet polling·연결 유지·다른 메시지는 평소대로 간다. `SceneTree.multiplayer_poll = false`는 ENet 자체를 멈춰 약 5초 뒤
+Host가 그 peer를 끊는다 — fixture에서 쓰지 않는다. hold는 debug build나 `--export-validation=` 실행에서만 열리고,
+세션이 끝나면 닫히며 보류된 메시지는 버려진다(`tests/unit/test_item_inbound_hold.gd`).
+
+**probe의 포인터는 실제 커서와 분리돼 있다.** probe 실행의 게임 창은 실제 마우스를 뒤의 창으로 통과시킨다
+(`Window.mouse_passthrough`). 데스크톱의 실제 커서가 게임 창 위에 있으면 OS가 보내는 enter/exit/motion이 합성 press와
+release 사이에 끼어 클릭을 취소한다. 합성 이벤트는 그대로 `Viewport.push_input`으로 들어가므로 GUI 경로는 같다.
+실제 마우스가 필요한 검사는 `--real-mouse`로 끈다.
+
+**실패는 근거로 분류한다.** 실패하면 제어기가 `LIFECYCLE FAILURE CLASS: <분류> - <근거>` 한 줄과 `failure.json`의
+`verdict`를 남긴다. `FIXTURE_FAIL`은 trace가 보여줄 때만이다: 앱 포커스 상실 뒤 probe의 key-up 없이 풀린 키
+(`input_verdict`), 창 이벤트에 끊긴 클릭, 이동 시간(0.6초)보다 긴 관찰자 프레임 공백, 게시되지 못한 결과 파일.
+근거가 없으면 `FUNCTIONAL_FAIL`이다. 결과마다 `network`(보류·연결 이벤트), `input_trace`(키·포커스·축 값과 move
+sequence), `window`, `click_note`가 들어가고, `failure.json`에는 실패 뒤에 다시 받은 `reports_after_failure`와 역할별
+종료 코드, 결과 파일의 OS 상태(`publication`)가 들어간다.
+
+추가된 재현 주입: `hold-item=<초>`(보류한 응답을 그만큼 더 붙잡는다), `max-fps=<n>`(느린 렌더링), `focus-out=1`
+(D가 키를 누른 직후 앱 포커스 상실), `steal-focus=1`, `click-interrupt=1`(B의 탭 클릭이 press와 release 사이에 끊김),
+`real-cursor=1`(실제 커서를 A의 창 위에서 움직임), `real-mouse=1`(창이 실제 마우스를 받는 이전 상태).
+
+`tools/test_os_input.py --godot <godot> [--exe <EXE>]`는 실제 Windows 키보드·마우스 입력(`SendInput`)을 rendered 게임에
+보낸다: 실제 키가 actor를 움직이는지, 키가 눌린 채 foreground를 잃으면 엔진이 키를 놓는지, foreground가 돌아와도
+저절로 움직이지 않는지, 실제 클릭이 탭을 바꾸는지. 게임 창이 foreground가 아니면 아무것도 보내지 않고 exit 3
+(`NOT_EVALUATED`)이다 — 사람이 쓰고 있는 데스크톱에서는 그렇게 끝날 수 있고, 그것은 통과가 아니다.
+근거는 [runtime_stabilization.md](runtime_stabilization.md) §7.
+
 lifecycle probe(`core/validation/session_recovery_probe.gd`)의 watchdog은 둘이다. 실행 중인 명령은
 60초(`COMMAND_TIMEOUT_MSEC`) 안에 끝나야 하고, 다음 명령을 기다리기만 하는 역할은 300초
 (`IDLE_TIMEOUT_MSEC`)까지 허용한다. controller가 다른 역할을 구동하는 동안 한 역할이 쉬는 시간은 느린
@@ -650,9 +678,14 @@ python tools/repeat_stability.py --godot <godot> --case release --repeat 10 --ou
 | `local2` / `local3` | `test_multiplayer_local.py` (이동·점프·사다리·전투·전리품·재접속) | `MULTIPLAYER PROBE PASS` |
 | `lifecycle` | `test_session_recovery.py` (headless, 같은 프로세스의 host/client/menu 전환) | `SESSION LIFECYCLE PROBE PASS` |
 | `release` | `build_windows_demo.py --rendered` (release EXE 빌드, content, editor↔EXE ENet, headless·rendered lifecycle) | `SESSION LIFECYCLE RECOVERY PASS` |
+| `exe-lifecycle` / `exe-lifecycle-headless` | 이미 빌드한 EXE(`--exe`)로 rendered / headless lifecycle만. 실행마다 독립된 artifact 폴더, 역할마다 독립된 user data 폴더와 프로세스 | `SESSION LIFECYCLE RECOVERY PASS` |
 
-각 실행의 stdout/stderr와 `results.json`(`functional_result`, `process_result`, `exit_code`, `commit`, 소요 시간,
-남은 자식 프로세스)이 `--output` 아래 남고, 마지막에 case별 `STABILITY SUMMARY` 한 줄이 나온다. 이 도구는 자기가
+각 실행의 stdout/stderr와 `results.json`(`functional_result`, `process_result`, `result`, `exit_code`, `commit`, 소요 시간,
+남은 자식 프로세스)이 `--output` 아래 남고, 마지막에 case별 `STABILITY SUMMARY` 한 줄이 나온다. `result`는 실행 하나의
+한 단어 결론이다: `PASS` / `FUNCTIONAL_FAIL` / `FIXTURE_FAIL`(제어기의 근거 줄이 있을 때만) / `TIMEOUT` /
+`KNOWN_ENGINE_CRASH`(성공 marker 뒤의 종료 crash — PASS로 세지 않는다) / `UNKNOWN_NATIVE_CRASH` / `NOT_EVALUATED`.
+`--summarize <dir> --expect <n>`은 여러 runner의 `results.json`을 모아 같은 요약을 내고, 결과를 남기지 못한 run을
+`NOT_EVALUATED`로 센다(`.github/workflows/windows-stability.yml`). 이 도구는 자기가
 띄운 프로세스 트리만 정리한다(`ProcessScope`) — 이름이 같은 다른 Godot 프로세스는 건드리지 않는다. 각 runner는
 역할별로 독립된 `user://` root와 포트를 쓴다.
 
