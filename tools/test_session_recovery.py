@@ -398,14 +398,25 @@ class LifecycleChecks(RosterController):
         self.worlds[role] = "adventure:sewer_region" if action == "enter" else "settlement"
         self.check(role + " " + action)
 
-    def run(self, world_drop_only: bool = False) -> None:
+    def _run_opening(self) -> None:
+        """Only the first GUI steps of the sequence: a fresh process, its menu, the first bag and slot clicks."""
+        self.launch("A")
+        self.call("A", "new_game")
+        self.call("A", "item_windows")
+        self.call("A", "slot_ui")
+        self._finish_processes()
+
+    def run(self, world_drop_only: bool = False, opening_only: bool = False) -> None:
         try:
-            if world_drop_only:
+            if opening_only:
+                self._run_opening()
+            elif world_drop_only:
                 self._run_world_drop()
             else:
                 self._run_sequence()
         except (OSError, RuntimeError, subprocess.SubprocessError) as error:
             failed_step = dict(self.active_step)
+            self.flush_steps()
             states = {}
             for role, item in self.roles.items():
                 if not item["log_file"].closed:
@@ -778,6 +789,8 @@ def main() -> int:
     parser.add_argument("--artifacts", type=Path)
     parser.add_argument("--rendered", action="store_true")
     parser.add_argument("--world-drop-only", action="store_true", help="Exercise a Client GUI drop and the Host replica.")
+    parser.add_argument("--opening-only", action="store_true",
+                        help="Only the first GUI steps (New Game, item windows, slot drag) of one fresh process.")
     parser.add_argument("--rendering-method", choices=("gl_compatibility", "forward_plus"))
     parser.add_argument("--inject", action="append", default=[], metavar="NAME=VALUE",
                         help="Reproduction aid, repeatable: buff-delay=<seconds> (wait before the second blocked-UI "
@@ -808,7 +821,7 @@ def main() -> int:
         print("Session lifecycle validation failed:", error, file=sys.stderr)
         return 1
     try:
-        checks.run(world_drop_only=args.world_drop_only)
+        checks.run(world_drop_only=args.world_drop_only, opening_only=args.opening_only)
         return 0
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         print("Session lifecycle validation failed:", error, file=sys.stderr)

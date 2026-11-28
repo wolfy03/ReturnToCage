@@ -94,18 +94,31 @@ class Probe:
             time.sleep(0.03)
         raise RuntimeError(f"{role} timeout waiting for {sequence}/{status}")
 
+    def record_step(self, step: dict) -> None:
+        """Every step goes to steps.jsonl at once (one line, appended); steps.json, the whole list, is rewritten
+        every 20 steps and by flush_steps(). Rewriting the whole list after each of ~350 steps wrote it ~350 times."""
+        with (self.directory / "steps.jsonl").open("a", encoding="utf-8") as lines:
+            lines.write(json.dumps(step) + "\n")
+        if len(self.steps) % 20 == 0:
+            self.flush_steps()
+
+    def flush_steps(self) -> None:
+        (self.directory / "steps.json").write_text(json.dumps(self.steps, indent=2), encoding="utf-8")
+
     def call(self, role: str, action: str, **values) -> dict:
         item = self.roles[role]
         item["sequence"] += 1
-        command = {"sequence": item["sequence"], "action": action, **values}
+        # sent_unix lets a probe that reports it say how long the command took to reach it.
+        command = {"sequence": item["sequence"], "action": action, "sent_unix": time.time(), **values}
         publish_command(item["folder"], command)
         data = self.wait(role, item["sequence"])
+        data["controller_received_unix"] = time.time()
         if data["profile_id"] != item["player_id"] or (data["protocol"], data["save"], data["profile"]) != (20, 5, 1):
             raise RuntimeError("persistent identity or version contract changed")
         if self.args.rendered and data["display_server"] == "headless":
             raise RuntimeError("rendered GUI verification ran headless")
         self.steps.append({"role": role, "action": action, "result": data})
-        (self.directory / "steps.json").write_text(json.dumps(self.steps, indent=2), encoding="utf-8")
+        self.record_step(self.steps[-1])
         print(role, action, "PASS", flush=True)
         return data
 
@@ -204,6 +217,7 @@ class Probe:
         print(f"PLAYER PRESENTATION ROSTER PASS ({self.args.players} ENet processes)", flush=True)
 
     def close(self) -> None:
+        self.flush_steps()                           # the whole list, however the run ended
         for role, item in self.roles.items():
             if item["process"].poll() is None:
                 item["process"].kill()

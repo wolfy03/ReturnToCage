@@ -35,7 +35,11 @@ var _watch_applied_at_start := 0
 var _input_edges: Dictionary[int, Array] = {}
 # Diagnostics only (docs/runtime_stabilization.md section 7): what the connection did around a held item
 # reply, and what this process's own keyboard, window and move axis did. Neither changes what is asserted.
-const TRACE_LIMIT := 120
+const TRACE_LIMIT := 48
+# Where a step's time went: when the controller published the command, when this process read it, when the
+# action finished, and how the previous result's publication went.
+var _timing: Dictionary = {}
+var _last_publication: Dictionary = {}
 const ENET_TIMEOUT_NOTE := "engine default (limit 32, minimum 5000 ms, maximum 30000 ms); NetworkManager sets none"
 var _net_events: Array[Dictionary] = []
 var _hold: Dictionary = {}
@@ -289,6 +293,8 @@ func _process(_delta: float) -> void:
 	if int(command.get("sequence", 0)) <= _sequence:
 		return
 	_sequence = int(command.sequence)
+	_timing = {"sent_unix": float(command.get("sent_unix", 0.0)), "seen_unix": Time.get_unix_time_from_system(),
+		"seen_frame": Engine.get_process_frames()}
 	_watchdog.command_started(Time.get_ticks_msec())
 	_busy = true
 	if _gui_mode:
@@ -1568,6 +1574,12 @@ func _click(button: Button) -> bool:
 		_click_note += " (the pointer never reached the control; no click was sent)"
 		return false
 	button.pressed.connect(listener, CONNECT_ONE_SHOT)
+	# Which half of the click the control itself saw: the press, the release, both or neither.
+	var saw := [false, false]
+	var on_down := func() -> void: saw[0] = true
+	var on_up := func() -> void: saw[1] = true
+	button.button_down.connect(on_down)
+	button.button_up.connect(on_up)
 	var down := InputEventMouseButton.new()
 	down.position = position
 	down.global_position = position
@@ -1575,9 +1587,16 @@ func _click(button: Button) -> bool:
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
 	down.pressed = true
 	button.get_viewport().push_input(down, true)
-	await get_tree().process_frame
+	var hovered_pressed := viewport.gui_get_hovered_control()
+	var pressed_note := "down_seen=%s hovered=%s" % [saw[0], hovered_pressed.get_path() if hovered_pressed != null else NodePath()]
+	# Press and release go in together. With a frame between them, anything the window is told in that frame
+	# (it stops being the active window, for one) drops the viewport's mouse focus and the release never
+	# reaches the control: seen 1 in 60 fresh release-EXE processes, 4 s after start. The control still gets
+	# a real press and a real release through the viewport.
 	if not _click_interrupt.is_empty():
-		# Reproduction aid (click_interrupt): what the window is told when it stops being the active one.
+		# Reproduction aid (click_interrupt): the click spans a frame, and the window is told in it that it
+		# stopped being the active one.
+		await get_tree().process_frame
 		var interrupt := _click_interrupt
 		_click_interrupt = ""
 		get_window().propagate_notification(NOTIFICATION_WM_MOUSE_EXIT if interrupt == "mouse_exit" else NOTIFICATION_WM_WINDOW_FOCUS_OUT)
@@ -1589,6 +1608,10 @@ func _click(button: Button) -> bool:
 	await get_tree().process_frame
 	if button.pressed.is_connected(listener):
 		button.pressed.disconnect(listener)
+	button.button_down.disconnect(on_down)
+	button.button_up.disconnect(on_up)
+	_click_note += " press: %s up_seen=%s control_disabled=%s control_visible=%s rect_now=%s" % [
+		pressed_note, saw[1], button.disabled, button.is_visible_in_tree(), button.get_global_rect()]
 	var hovered_after := viewport.gui_get_hovered_control()
 	# What the window was told while the click was in flight. The trace is a ring: find where it was.
 	var during: Array[String] = []
@@ -1655,13 +1678,16 @@ func _write(status: String, error: String = "") -> void:
 		"network": {"events": _net_events, "hold": _hold, "hold_open": _hold_open,
 			"multiplayer_poll": get_tree().multiplayer_poll, "connection": _connection_note()},
 		"input_trace": _input_events, "clock": _stamp(), "click_note": _click_note, "os_target": _os_target,
+		"timing": _timing.merged({"finished_unix": Time.get_unix_time_from_system(),
+			"finished_frame": Engine.get_process_frames(), "previous_publication": _last_publication}),
 		"window": {"mouse_passthrough": get_window().mouse_passthrough, "real_mouse": _real_mouse,
 			"position": str(get_window().position), "size": str(get_window().size)},
 		"state": _state_dump(), "export_context": _context}
 	var file := FileAccess.open(result_path + ".tmp", FileAccess.WRITE)
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
-	var deadline := Time.get_ticks_msec() + 3000
+	var publication_started := Time.get_ticks_msec()
+	var deadline := publication_started + 3000
 	var attempts := 0
 	while DirAccess.rename_absolute(result_path + ".tmp", result_path) != OK:
 		# Retry publication only. Gameplay commands have already run exactly once.
@@ -1700,6 +1726,8 @@ func _write(status: String, error: String = "") -> void:
 			await get_tree().process_frame
 		else:
 			OS.delay_msec(10)
+	_last_publication = {"sequence": _sequence, "failed_attempts": attempts, "msec": Time.get_ticks_msec() - publication_started,
+		"bytes": FileAccess.get_file_as_bytes(result_path).size()}
 
 func _fail(message: String) -> void:
 	_failed = true
