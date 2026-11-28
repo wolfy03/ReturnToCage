@@ -85,6 +85,12 @@ python tools/repeat_stability.py --godot <new godot> --repeat 30 --case physics 
 | `d30baab` | Role B `assert_motion` (B가 Host A를 관찰) | 관찰 기록이 `idle/facing=1 → idle/facing=-1`뿐이고 위치는 한 번에 바뀌었다 | CI 타이밍 **의심**: 관찰 프로세스가 프레임을 돌리지 못한 경우와 같은 모양(제어된 재현으로 확인). 그 실행에서 실제로 그랬다는 기록은 없다 | 미확정. 다음 발생 때 프레임 간격이 기록된다 |
 | `0513b42` | Role B `slot_ui` | 그 실행의 기록으로는 알 수 없다(12개 조건이 한 메시지였다) | 미확정 | 조건마다 이름을 붙임. 로컬 rendered에서 2/27 재발: 요청을 보내기 **전**, probe의 합성 클릭이 가방 탭 버튼에 전달되지 않았다 — 테스트 fixture (합성 입력), 기전 미확인 |
 | `1b19bb1` | Disconnect menu input and session recovery E2E | `DISCONNECT RECOVERY PROBE PASS D` 뒤 `process exit=3221225477`. 이 단계는 릴리스 EXE가 아니라 에디터 바이너리로 돈다 | 알려진 엔진 종료 crash 유형 (Functional PASS / Process KNOWN_ENGINE_CRASH) | 대상 아님 |
+| `709356e` master ([46142693035](https://github.com/wolfy03/ReturnToCage/actions/runs/46142693035/job/140973108648), [artifact](https://github.com/wolfy03/ReturnToCage/actions/runs/46142693035/artifacts/15263186911)) | 릴리스 EXE rendered lifecycle, Role D `kill`, `missing lethal damage target`, **기능 실패 종료 코드 1** | Host D가 B를 죽이려 할 때 B가 세션에 없었다. D의 로그에서 바로 앞 줄이 `[NET] Disconnected peer 65560917`(B)이다. 직전 단계 `item_ui(hold_response)`는 B의 `SceneTree.multiplayer_poll`을 꺼 둔 채 끝난다 | 처음 기록할 때는 **미확정**(ENet timeout **추정**). 이후 재현으로 확정 — [runtime_stabilization.md](runtime_stabilization.md) §7 | §7 참조 |
+
+**`709356e`의 Job 상태는 `cancelled`지만 실패는 테스트 실패다.** 두 가지가 겹쳤다: 검증 단계가 12:27:09에 종료 코드 1로
+끝났고(기능 실패), 그 직후 Job이 20분 제한에 닿아 GitHub이 Job 전체를 `cancelled`로 표시했다. 취소가 실패의 원인이
+아니며, 그 뒤 세 검증 단계(Inventory GUI, Disconnect recovery, Roster E2E)는 **실행되지 않았다**(NOT_EVALUATED).
+로그 업로드는 제한 4초 전에 끝났다 — 조금만 늦었으면 증거도 남지 않았다.
 
 `last_reports`의 상태 덤프는 각 역할이 **마지막으로 답한 때**의 상태다. 실패 순간의 상태가 아니다.
 
