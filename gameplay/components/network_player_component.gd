@@ -36,6 +36,12 @@ var _has_snapshot: bool = false
 ## it ignored because their sequence was not newer than the last applied one.
 var snapshots_applied: int = 0
 var snapshots_stale: int = 0
+## Diagnostics only: of the applied snapshots, how many carried a horizontal speed; and on the Host, how
+## many move commands this actor accepted and how many of them had the jump flag raised. Move commands and
+## transform snapshots are unreliable: these say what actually arrived.
+var snapshots_moving: int = 0
+var move_commands_received: int = 0
+var jump_flags_received: int = 0
 var _target_position: Vector2
 var _target_velocity: Vector2
 var _target_facing: float = 1.0
@@ -259,6 +265,9 @@ func _on_move_command_received(
 	if not command.is_valid_after(_last_received_sequence):
 		return
 	_last_received_sequence = sequence
+	move_commands_received += 1
+	if jump_pressed:
+		jump_flags_received += 1
 	input.apply_move_command(incoming_move_command(command))
 
 func _on_transform_snapshot_received(
@@ -278,6 +287,8 @@ func _on_transform_snapshot_received(
 		return
 	_snapshot_sequence = sequence
 	snapshots_applied += 1
+	if absf(replicated_velocity.x) > 5.0:
+		snapshots_moving += 1
 	var runtime := GameSession.get_player_runtime(actor.peer_id)
 	if runtime != null:
 		runtime.transform_sequence = sequence
