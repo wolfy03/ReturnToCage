@@ -1,4 +1,5 @@
 """Release publication/provenance boundaries; actual EXE checks remain separate."""
+import argparse
 import contextlib
 import hashlib
 import io
@@ -114,6 +115,92 @@ class ReleaseBoundaryTests(unittest.TestCase):
         self.assertFalse(manifest["source_dirty"])
         self.assertFalse(manifest["manual_two_pc_test"])
         self.assertEqual((manifest["protocol"], manifest["save"], manifest["profile"]), (20, 5, 1))
+
+    # --- the same rule when CI splits the work into stages -------------------------------------------------
+
+    def staged(self, **values):
+        defaults = dict(godot="fixture-godot", output=self.output, rendering_method=None, allow_dirty=False,
+                        candidate=self.root / "build/windows/candidate/ReturnToCage_Demo.exe", mode="headless",
+                        checks="content,enet,lifecycle", artifacts=None, validations=[])
+        return argparse.Namespace(**{**defaults, **values})
+
+    def build_candidate(self):
+        def fake_export(command, log):
+            log.write_text("fixture subprocess\n")
+            if "--export-release" in command:
+                Path(command[-1]).write_bytes(pe_fixture())
+        with patch.object(build, "run", side_effect=fake_export), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(build.stage_build(self.staged(), "4.7.2.stable.fixture"), 0)
+        candidate = self.staged().candidate
+        return candidate, json.loads((candidate.parent / build.CANDIDATE_MANIFEST).read_text())
+
+    def validation(self, manifest, mode, checks, **changes):
+        summary = {"mode": mode, "checks": list(checks)}
+        if "content" in checks:
+            summary["content"] = {"display_server": "Windows", "rendering_method": "forward_plus", "content_definitions": 37}
+        if "lifecycle" in checks:
+            summary["lifecycle"] = {"status": "pass"}
+        record = {"schema_version": 1, "exe_sha256": manifest["sha256"], "git_commit": manifest["git_commit"],
+                  "mode": mode, "checks": list(checks), "status": "pass", "summary": summary, **changes}
+        folder = self.root / "build/validation" / f"{mode}-{'-'.join(checks)}"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "validation.json").write_text(json.dumps(record))
+        return folder
+
+    def publish(self, folders):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return build.stage_publish(self.staged(validations=folders), "4.7.2.stable.fixture")
+
+    def test_building_a_candidate_publishes_nothing(self):
+        candidate, manifest = self.build_candidate()
+        self.assertEqual(manifest["sha256"], hashlib.sha256(candidate.read_bytes()).hexdigest())
+        self.assertFalse(manifest["published"])
+        self.assertEqual(self.output.read_bytes(), b"previous verified release")
+        self.assertEqual(self.manifest.read_text(), "previous manifest")
+
+    def test_staged_publication_needs_every_validation_of_this_binary(self):
+        candidate, manifest = self.build_candidate()
+        folders = [self.validation(manifest, mode, checks) for mode in build.MODES
+                   for checks in (("content", "enet"), ("lifecycle",))]
+        with self.assertRaisesRegex(RuntimeError, "missing: rendered:lifecycle"):
+            self.publish(folders[:-1])
+        self.assertEqual(self.output.read_bytes(), b"previous verified release")
+        self.assertEqual(self.publish(folders), 0)
+        published = json.loads(self.manifest.read_text())
+        self.assertEqual(published["sha256"], hashlib.sha256(self.output.read_bytes()).hexdigest())
+        self.assertEqual(published["sha256"], manifest["sha256"])
+        self.assertEqual(published["git_commit"], manifest["git_commit"])
+        self.assertEqual([entry["rendered"] for entry in published["validations"]], [False, True])
+        self.assertEqual((published["protocol"], published["save"], published["profile"]), (20, 5, 1))
+
+    def test_staged_publication_refuses_a_failed_or_foreign_validation(self):
+        candidate, manifest = self.build_candidate()
+        good = [self.validation(manifest, mode, build.CHECKS) for mode in build.MODES]
+        for changes, message in (({"status": "fail"}, "did not pass"), ({"exe_sha256": "0" * 64}, "another binary or commit"),
+                                 ({"git_commit": "0" * 40}, "another binary or commit")):
+            self.validation(manifest, "rendered", build.CHECKS, **changes)
+            with self.assertRaisesRegex(RuntimeError, message):
+                self.publish(good)
+            self.assertEqual(self.output.read_bytes(), b"previous verified release")
+        self.validation(manifest, "rendered", build.CHECKS)
+        self.assertEqual(self.publish(good), 0)
+
+    def test_a_candidate_that_changed_after_its_build_is_refused(self):
+        candidate, manifest = self.build_candidate()
+        folders = [self.validation(manifest, mode, build.CHECKS) for mode in build.MODES]
+        candidate.write_bytes(pe_fixture() + b"\0")
+        with self.assertRaises(RuntimeError):
+            self.publish(folders)
+        self.assertEqual(self.output.read_bytes(), b"previous verified release")
+
+    def test_a_candidate_of_another_commit_is_refused(self):
+        candidate, manifest = self.build_candidate()
+        folders = [self.validation(manifest, mode, build.CHECKS) for mode in build.MODES]
+        (self.root / "tracked.txt").write_text("the next commit\n")
+        subprocess.run(["git", "commit", "-am", "next"], cwd=self.root, check=True, capture_output=True)
+        with self.assertRaisesRegex(RuntimeError, "this checkout is"):
+            self.publish(folders)
+        self.assertEqual(self.output.read_bytes(), b"previous verified release")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,123 @@
+name: Windows release stability
+# Repeats the actual Windows release EXE lifecycle on independent runners, apart from the push CI.
+# Every run is kept: the first failure is not deleted and nothing is retried until it passes.
+#
+#   - manually:  Actions > Windows release stability > Run workflow  (repeat: 1-20, default 10)
+#   - by branch: push the commit to a branch named stability/<anything>
+#
+# One job builds the EXE once; each matrix job runs one lifecycle against that exact binary on its own
+# runner (its own processes, its own user data directories); the last job counts the results by class
+# (PASS / FUNCTIONAL_FAIL / FIXTURE_FAIL / TIMEOUT / KNOWN_ENGINE_CRASH / UNKNOWN_NATIVE_CRASH /
+# NOT_EVALUATED) and fails unless every run passed.
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: Independent rendered release-EXE lifecycle runs (1-20)
+        default: '10'
+        required: true
+  push:
+    branches: ['stability/**']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    outputs:
+      runs: ${{ steps.plan.outputs.runs }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-godot
+      - id: plan
+        shell: pwsh
+        run: |
+          $count = [int]'${{ github.event.inputs.repeat || 10 }}'
+          if ($count -lt 1 -or $count -gt 20) { Write-Error 'repeat must be between 1 and 20'; exit 1 }
+          "runs=[$((1..$count) -join ',')]" >> $env:GITHUB_OUTPUT
+      - name: Build the release candidate EXE
+        shell: pwsh
+        run: python tools/run_validation_step.py --name build --evidence build/validation --timeout 480 -- python tools/build_windows_demo.py --godot "$env:GODOT" --stage build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-Release-Candidate
+          path: |
+            build/windows/candidate/ReturnToCage_Demo.exe
+            build/windows/candidate/candidate_manifest.json
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Stability-Build-Logs
+          path: build/validation
+          if-no-files-found: warn
+          retention-days: 14
+  lifecycle:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.build.outputs.runs) }}
+    env:
+      RTC_VALIDATION_AUDIO_DRIVER: Dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-Release-Candidate
+          path: build/windows/candidate
+      - name: Release EXE lifecycle, rendered, run ${{ matrix.run }}
+        shell: pwsh
+        run: python tools/run_validation_step.py --name stability-run-${{ matrix.run }} --evidence build/validation --exe build/windows/candidate/ReturnToCage_Demo.exe --timeout 2100 -- python tools/repeat_stability.py --godot "$env:GODOT" --case exe-lifecycle --exe build/windows/candidate/ReturnToCage_Demo.exe --repeat 1 --first-run ${{ matrix.run }} --output build/validation/stability
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Stability-Run-${{ matrix.run }}
+          path: build/validation
+          if-no-files-found: warn
+          retention-days: 14
+  os-input:
+    # Real Windows keyboard and mouse input (SendInput) against the rendered game: tells a defect of the
+    # probe's synthetic input from one a player would meet. Exit 3 means the runner's desktop would not give
+    # the game the foreground and nothing was sent: that is NOT_EVALUATED, and it fails this job.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-godot
+      - name: Import the project
+        shell: pwsh
+        run: '& $env:GODOT --headless --path . --editor --quit'
+      - name: Real OS keyboard and mouse input
+        shell: pwsh
+        env:
+          RTC_VALIDATION_AUDIO_DRIVER: Dummy
+        run: python tools/run_validation_step.py --name os-input --evidence build/validation --timeout 300 -- python tools/test_os_input.py --godot "$env:GODOT" --artifacts build/validation/os-input
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Stability-OS-Input-Logs
+          path: build/validation
+          if-no-files-found: warn
+          retention-days: 14
+  summary:
+    needs: [build, lifecycle]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Stability-Run-*
+          path: stability
+      - name: Count every run by class
+        run: python tools/repeat_stability.py --summarize stability --expect "$(echo '${{ needs.build.outputs.runs }}' | tr -cd ',' | wc -c | awk '{print $1 + 1}')" | tee "$GITHUB_STEP_SUMMARY"
+        shell: bash -o pipefail {0}

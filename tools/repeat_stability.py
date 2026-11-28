@@ -3,7 +3,13 @@
 Each run records two independent answers (docs/known_issues.md):
   functional_result  PASS / FAIL / TIMEOUT - did the checks themselves pass
   process_result     PASS / FAIL / TIMEOUT / KNOWN_ENGINE_CRASH / UNKNOWN_NATIVE_CRASH
-A run passes only when both are PASS. Nothing here turns a crash into a pass.
+and one combined ``result``:
+  PASS / FUNCTIONAL_FAIL / FIXTURE_FAIL / TIMEOUT / KNOWN_ENGINE_CRASH / UNKNOWN_NATIVE_CRASH / NOT_EVALUATED
+A run passes only when both answers are PASS. Nothing here turns a crash into a pass, and a known engine
+crash after a successful check is counted as KNOWN_ENGINE_CRASH, not as PASS.
+
+``--summarize DIR`` reads every results.json under DIR (one per runner of a CI matrix, for example), prints
+the same summary and exits non-zero unless every run passed.
 """
 import argparse
 import json
@@ -47,6 +53,39 @@ def classify(record, text):
     return functional, process
 
 
+RESULTS = ("PASS", "FUNCTIONAL_FAIL", "FIXTURE_FAIL", "TIMEOUT", "KNOWN_ENGINE_CRASH", "UNKNOWN_NATIVE_CRASH", "NOT_EVALUATED")
+FAILURE_CLASS = re.compile(r"LIFECYCLE FAILURE CLASS: (\w+)")
+
+
+def combined(record, text):
+    """The one-word result of a run. FIXTURE_FAIL needs the controller's own evidence line; without it a
+    functional failure is a FUNCTIONAL_FAIL."""
+    if record.get("code") is None and not record["timeout"]:
+        return "NOT_EVALUATED"                       # the command could not be started
+    functional, process = record["functional_result"], record["process_result"]
+    if "TIMEOUT" in (functional, process):
+        return "TIMEOUT"
+    if process == "UNKNOWN_NATIVE_CRASH":
+        return "UNKNOWN_NATIVE_CRASH"
+    if functional == "PASS":
+        return {"PASS": "PASS", "KNOWN_ENGINE_CRASH": "KNOWN_ENGINE_CRASH"}.get(process, "FUNCTIONAL_FAIL")
+    named = FAILURE_CLASS.findall(text)
+    return "FIXTURE_FAIL" if named and named[-1] == "FIXTURE_FAIL" else "FUNCTIONAL_FAIL"
+
+
+def summarize(results, revision=""):
+    """Print one line per case and return True when every run passed."""
+    for case in dict.fromkeys(row["case"] for row in results):
+        rows = [row for row in results if row["case"] == case]
+        counts = " ".join(f"{name}={sum(row.get('result') == name for row in rows)}" for name in RESULTS)
+        commits = sorted({row.get("commit", "")[:7] for row in rows}) or [revision[:7]]
+        print(f"STABILITY SUMMARY {case} commit={','.join(commits)} runs={len(rows)} {counts}", flush=True)
+        for row in rows:
+            if row.get("result") != "PASS":
+                print(f"  not PASS: {case} run {row['run']}: {row.get('result')} exit={row.get('exit_code')} log={row.get('log')}", flush=True)
+    return bool(results) and all(row.get("result") == "PASS" for row in results)
+
+
 def commit():
     """The checked-out commit, marked when the working tree differs from it."""
     try:
@@ -60,9 +99,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default="godot")
     parser.add_argument("--repeat", type=int, default=10)
-    parser.add_argument("--case", action="append", choices=["physics", "player", "project", "traversal", "headless", "rendered", "enet2", "enet3", "local2", "local3", "lifecycle", "release", "export"])
+    parser.add_argument("--case", action="append", choices=["physics", "player", "project", "traversal", "headless", "rendered", "enet2", "enet3", "local2", "local3", "lifecycle", "release", "export",
+                                                              "exe-lifecycle", "exe-lifecycle-headless"])
     parser.add_argument("--output", type=Path, help="keep logs and results.json here instead of a temporary directory")
+    parser.add_argument("--exe", type=Path, help="an already built release EXE, for the exe-lifecycle cases")
+    parser.add_argument("--first-run", type=int, default=1, help="number of the first run (a CI matrix gives each runner its own)")
+    parser.add_argument("--expect", type=int, default=0, help="--summarize: how many runs there should be")
+    parser.add_argument("--summarize", type=Path, help="summarize every results.json under this directory and exit")
     args = parser.parse_args()
+    if args.summarize:
+        rows = []
+        for file in sorted(args.summarize.rglob("results.json")):
+            rows += json.loads(file.read_text(encoding="utf-8"))
+        missing = max(0, args.expect - len(rows))
+        if missing:
+            # A runner that died before writing its result is a run that was not evaluated, not a run that is absent.
+            print(f"STABILITY SUMMARY: {missing} of {args.expect} expected runs left no result - NOT_EVALUATED={missing}", flush=True)
+        if not rows:
+            return 1
+        return 0 if summarize(rows) and not missing else 1
+    if any(case.startswith("exe-lifecycle") for case in args.case or []) and not (args.exe and args.exe.is_file()):
+        parser.error("the exe-lifecycle cases need --exe <built release EXE>")
     if not 1 <= args.repeat <= 100:
         parser.error("repeat must be between 1 and 100")
     if args.output:
@@ -89,12 +146,20 @@ def main():
                                 "--ipv6", "auto"], "SESSION LIFECYCLE RECOVERY PASS", 280),
         # Builds the release EXE, then runs content, mixed editor/EXE ENet and both lifecycles against it.
         "release": (python + ["tools/build_windows_demo.py", "--godot", args.godot, "--rendered"], "WINDOWS DEMO BUILD AND EXE VALIDATION PASS", 900),
+        # The actual release EXE through the whole lifecycle. Each run has its own artifact directory, and
+        # in it each role its own user data directory (APPDATA) and its own process.
+        "exe-lifecycle": (python + ["tools/test_session_recovery.py", "--godot", args.godot, "--exe", str(args.exe), "--rendered",
+                                    "--artifacts", str(output / "exe-lifecycle-{run}"), "--ipv6", "auto"],
+                          "SESSION LIFECYCLE RECOVERY PASS", 1800),
+        "exe-lifecycle-headless": (python + ["tools/test_session_recovery.py", "--godot", args.godot, "--exe", str(args.exe),
+                                             "--artifacts", str(output / "exe-lifecycle-headless-{run}"), "--ipv6", "auto"],
+                                   "SESSION LIFECYCLE RECOVERY PASS", 900),
         "export": ([args.godot, "--headless", "--path", str(ROOT), "--export-release", "Windows Desktop", str(output / "ReturnToCage.exe"), "--quit"], "", 120),
     }
     results = []
     for case in args.case or list(commands):
         template, marker, timeout = commands[case]
-        for index in range(args.repeat):
+        for index in range(args.first_run - 1, args.first_run - 1 + args.repeat):
             # Each run gets its own artifact directory; runners refuse to reuse one.
             command = [part.replace("{run}", f"{index + 1:02}") for part in template]
             started = time.monotonic()
@@ -133,11 +198,14 @@ def main():
                               and record["remaining_children"] in (0, None) and not record["cowdata"]
                               and re.search(r"(?:^|\n)(?:SCRIPT )?ERROR:|ObjectDB instances leaked|resources still in use", text) is None)
             record["functional_result"], record["process_result"] = classify(record, text)
+            record["result"] = combined(record, text)
+            record["failure_class_line"] = (FAILURE_CLASS.findall(text) or [""])[-1]
             record.update(commit=revision, exit_code=f"0x{record['code'] & 0xFFFFFFFF:08X}" if record["code"] is not None else None)
             results.append(record)
             (output / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
-            print(f"STABILITY {case} {index + 1}/{args.repeat} pass={record['pass']} functional={record['functional_result']} "
+            print(f"STABILITY {case} {index + 1} result={record['result']} pass={record['pass']} functional={record['functional_result']} "
                   f"process={record['process_result']} code={record['code']} children={record['remaining_children']} ms={record['wall_ms']}", flush=True)
+    summarize(results, revision)
     for case in dict.fromkeys(row["case"] for row in results):
         rows = [row for row in results if row["case"] == case]
         count = lambda field, value: sum(row[field] == value for row in rows)
