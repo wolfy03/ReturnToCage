@@ -668,6 +668,15 @@ func _execute(command: Dictionary) -> void:
 				await _item_key(KEY_I)
 			if restore_equipment:
 				await _item_key(KEY_P)
+			# The move is a run on the ground. An actor that has just entered a world is still falling to its
+			# floor; a key held for 0.6 s of that fall moves it sideways with the fall animation, and the
+			# observers never see a run. How long the steps before this one took decided which it was.
+			var mover := _actor(_player_id)
+			if mover == null or not await _wait(func() -> bool:
+				return is_instance_valid(mover) and mover.movement.mode == MovementComponent.Mode.GROUND
+			):
+				_fail("the mover was not standing on the ground within 10 s, so its move cannot be a run")
+				return
 			var input_action: StringName = &"move_left" if command.get("left", false) else &"move_right"
 			_key_trace = "%s:%d:%s:action" % [role, _sequence, input_action]
 			_key_trace_frame = Engine.get_process_frames()
