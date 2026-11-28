@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 from types import SimpleNamespace
 import subprocess
@@ -20,7 +21,127 @@ ROOT = Path(__file__).resolve().parents[1]
 # A buff's remaining time and the Host's tick counter are read in the same frame, but the buff is
 # advanced once per rendered frame and the counter once per physics tick: they can be a frame apart.
 BUFF_CLOCK_TOLERANCE_SECONDS = 0.5
-INJECTIONS = ("buff-delay", "stall-observer", "hold-result", "hold-item", "max-fps")
+INJECTIONS = ("buff-delay", "stall-observer", "hold-result", "hold-item", "max-fps", "focus-out", "steal-focus",
+              "click-interrupt", "real-cursor", "real-mouse")
+
+
+class RealCursor:
+    """Reproduction aid (Windows): keep the desktop's real cursor moving over a game window for a while."""
+
+    def __init__(self, pid: int, seconds: float) -> None:
+        import ctypes
+        from ctypes import wintypes
+        import threading
+        self.user32 = ctypes.WinDLL("user32")
+        self.wintypes, self.ctypes = wintypes, ctypes
+        self.pid, self.until = pid, time.monotonic() + seconds
+        self.moves = 0
+        self.saved = wintypes.POINT()
+        self.user32.GetCursorPos(ctypes.byref(self.saved))
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def window_rect(self):
+        found = []
+        owner = self.wintypes.DWORD(0)
+
+        def visit(window, _):
+            self.user32.GetWindowThreadProcessId(window, self.ctypes.byref(owner))
+            if owner.value == self.pid and self.user32.IsWindowVisible(window):
+                found.append(window)
+            return True
+
+        self.user32.EnumWindows(self.ctypes.WINFUNCTYPE(self.wintypes.BOOL, self.wintypes.HWND, self.wintypes.LPARAM)(visit), 0)
+        if not found:
+            return None
+        rect = self.wintypes.RECT()
+        self.user32.GetWindowRect(found[0], self.ctypes.byref(rect))
+        return rect
+
+    def run(self) -> None:
+        while time.monotonic() < self.until:
+            rect = self.window_rect()
+            if rect is not None:
+                # In and out of the window's left edge: enter, motion and exit events for that window.
+                inside = self.moves % 2 == 0
+                self.user32.SetCursorPos(rect.left + (120 if inside else -40) + self.moves % 7, (rect.top + rect.bottom) // 2)
+                self.moves += 1
+            time.sleep(0.03)
+        self.user32.SetCursorPos(self.saved.x, self.saved.y)
+
+    def finish(self) -> int:
+        self.until = 0.0
+        self.thread.join(timeout=5)
+        return self.moves
+FOCUS_KINDS = ("application_focus_out", "window_focus_out")
+MOVE_SECONDS = 0.6            # how long the probe's "move" holds its key (session_recovery_probe.gd)
+
+
+def input_verdict(trace: list[dict], action: str) -> dict:
+    """Why a key the probe pressed did not move its player, from the pressing process's own trace.
+
+    ``trace`` is that process's ``input_trace``; ``action`` is ``move_left`` or ``move_right``. The answer
+    names a class and the evidence for it. It is ``FIXTURE_FAIL`` only when the trace shows the key was
+    taken away by something outside the game's input handling; anything it cannot show stays ``UNKNOWN``,
+    and a key that stayed pressed while the player did not move is ``FUNCTIONAL_FAIL``.
+    """
+    direction = 1.0 if action == "move_right" else -1.0
+    presses = [index for index, event in enumerate(trace)
+               if event.get("kind") == "action_pressed" and event.get("action") == action]
+    if not presses:
+        return {"class": "UNKNOWN", "reason": f"the trace has no {action} press: the key event never became a pressed action"}
+    press = presses[-1]
+    later = trace[press + 1:]
+    release = next((event for event in later if event.get("kind") == "action_released" and event.get("action") == action), None)
+    if release is not None:
+        held = release["unix"] - trace[press]["unix"]
+        if release.get("by") != "not the probe":
+            return {"class": "UNKNOWN", "reason": f"{action} was released by the probe's own key event {release.get('by')} "
+                                                  f"{held:.2f} s after the press"}
+        focus = next((event for event in later if event.get("kind") in FOCUS_KINDS
+                      and event["unix"] <= release["unix"] + 0.1), None)
+        if focus is not None:
+            return {"class": "FIXTURE_FAIL", "reason":
+                    f"{action} was released {held:.2f} s after the press without a key-up: the process received "
+                    f"{focus['kind']} {release['unix'] - focus['unix']:.3f} s earlier, and the engine releases every "
+                    f"pressed key and action when the application loses focus"}
+        return {"class": "UNKNOWN", "reason": f"{action} was released {held:.2f} s after the press with neither a probe key-up "
+                                              f"nor a focus change in the trace"}
+    sent = [event for event in later if event.get("kind") == "sent_axis"]
+    last = sent[-1] if sent else next((event for event in reversed(trace[:press + 1]) if event.get("kind") == "sent_axis"), None)
+    if last is not None and last.get("axis", 0.0) * direction > 0.5:
+        return {"class": "FUNCTIONAL_FAIL", "reason": f"{action} stayed pressed and this client sent axis {last['axis']} from move "
+                                                      f"sequence {last['move_sequence']} on; the Host did not turn it into movement"}
+    blocked = trace[press].get("gameplay_blocked")
+    return {"class": "FUNCTIONAL_FAIL", "reason": f"{action} stayed pressed but this client's actor never took the axis "
+                                                  f"(last sent axis {last.get('axis') if last else None}; gameplay_blocked at the "
+                                                  f"press: {blocked})"}
+
+
+def publication_state(folder: Path) -> dict:
+    """The OS side of a result that was not published: what is on disk and whether it can be opened."""
+    state: dict = {}
+    for name in ("result.json", "result.json.tmp", "result.json.publication_failure.json"):
+        path = folder / name
+        entry: dict = {"exists": path.exists()}
+        if path.exists():
+            entry["bytes"] = path.stat().st_size
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                entry["valid_json"] = True
+                entry["sequence"] = data.get("sequence")
+                if name.endswith("publication_failure.json"):
+                    entry["report"] = data
+            except (OSError, ValueError) as error:
+                entry["valid_json"] = False
+                entry["read_error"] = repr(error)
+            try:
+                with path.open("r+b"):
+                    entry["open_read_write"] = "ok"
+            except OSError as error:
+                entry["open_read_write"] = f"errno={error.errno} winerror={getattr(error, 'winerror', None)} {error.strerror}"
+        state[name] = entry
+    return state
 
 
 def blocked_tick_problem(before: dict, after: dict) -> str:
@@ -85,6 +206,8 @@ class LifecycleChecks(RosterController):
         self.active_step: dict = {}
         # Reproduction aids (``--inject``). None of them changes what is asserted.
         self.inject = dict(inject or {})
+        self.moving: dict | None = None
+        self.real_mouse = False                      # tools/test_os_input.py sends real mouse input
         self.max_fps = int(self.inject.pop("max-fps", 0))
         self.tick_checks: list[dict] = []
 
@@ -105,7 +228,8 @@ class LifecycleChecks(RosterController):
             command += ["--max-fps", str(self.max_fps)]   # reproduction aid: a slow-rendering machine
         if os.environ.get("RTC_VALIDATION_AUDIO_DRIVER"):
             command += ["--audio-driver", os.environ["RTC_VALIDATION_AUDIO_DRIVER"]]
-        command += ["--log-file", str(folder / "engine.log"), "--", "--export-validation=lifecycle",
+        extra = ["--real-mouse"] if self.inject.get("real-mouse") or self.real_mouse else []
+        command += ["--log-file", str(folder / "engine.log"), "--", "--export-validation=lifecycle", *extra,
                     f"--export-result={folder / 'bootstrap.json'}",
                     f"--role={role}", f"--port={self.port}",
                     f"--command={folder / 'command.json'}", f"--result={folder / 'result.json'}"]
@@ -185,7 +309,14 @@ class LifecycleChecks(RosterController):
     def start_input_movement(self, role: str, *, left: bool = False) -> dict:
         origin = self.authority_input(role)
         self.input_key(role, "left" if left else "right", True)
-        return self.authority_input(role, -1 if left else 1, after=origin["sequence"], from_x=origin["x"])
+        self.moving = {"role": role, "action": "move_left" if left else "move_right"}
+        if self.inject.get("focus-out") and role == "D":
+            self.call(role, "app_focus_out")          # what the engine is told when another app takes the foreground
+        if self.inject.get("steal-focus") and role == "D":
+            self.call("A", "grab_focus")              # another window really takes the foreground
+        sample = self.authority_input(role, -1 if left else 1, after=origin["sequence"], from_x=origin["x"])
+        self.moving = None
+        return sample
 
     def verify_input_isolation(self, *, third: bool) -> None:
         self.input_windows("B")
@@ -273,7 +404,8 @@ class LifecycleChecks(RosterController):
                 self._run_world_drop()
             else:
                 self._run_sequence()
-        except (OSError, RuntimeError, subprocess.SubprocessError):
+        except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+            failed_step = dict(self.active_step)
             states = {}
             for role, item in self.roles.items():
                 if not item["log_file"].closed:
@@ -283,10 +415,50 @@ class LifecycleChecks(RosterController):
                     states[role] = json.loads(report.read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     states[role] = {"exit": item["process"].poll()}
-            failure = {"failed_step": self.active_step, "last_reports": states}
+            failure = {"failed_step": failed_step, "error": str(error)[:2000], "last_reports": states,
+                       "exit_codes": {role: item["process"].poll() for role, item in self.roles.items()},
+                       "publication": {role: publication_state(item["folder"]) for role, item in self.roles.items()}}
+            # last_reports are each role's last answer, not its state now. Ask the roles that are still
+            # running once more, so the traces cover the moment of the failure too.
+            final = {}
+            for role, item in self.roles.items():
+                if item["process"].poll() is None and states[role].get("status") != "fail":
+                    try:
+                        final[role] = super().call(role, "noop")
+                    except (OSError, RuntimeError, subprocess.SubprocessError) as late:
+                        final[role] = {"unavailable": str(late)[:300]}
+            failure["reports_after_failure"] = final
+            verdict = self.classify_failure(failed_step, str(error), final, failure["publication"])
+            failure["verdict"] = verdict
+            print(f"LIFECYCLE FAILURE CLASS: {verdict['class']} - {verdict['reason']}", flush=True)
             (self.directory / "failure.json").write_text(json.dumps(failure, indent=2), encoding="utf-8")
             print("SESSION LIFECYCLE FAILURE STATES", json.dumps(failure), flush=True)
             raise
+
+    def classify_failure(self, step: dict, error: str, final: dict, publication: dict) -> dict:
+        """FIXTURE_FAIL only with evidence that the test's own means failed; otherwise FUNCTIONAL_FAIL or UNKNOWN."""
+        if "publication failed" in error or any(entry["result.json.publication_failure.json"]["exists"]
+                                                for entry in publication.values()):
+            return {"class": "FIXTURE_FAIL", "reason": "a probe could not publish its result file (see publication)"}
+        if step.get("action") == "input_authority" and step.get("axis") and self.moving:
+            trace = final.get(self.moving["role"], {}).get("input_trace")
+            if trace is None:
+                return {"class": "UNKNOWN", "reason": f"{self.moving['role']} could not be asked for its input trace"}
+            return input_verdict(trace, self.moving["action"])
+        if re.search(r"window_events_during_click=\[[^\]]*(?:window_focus_out|window_mouse_exit|application_focus_out)", error):
+            return {"class": "FIXTURE_FAIL", "reason": "a synthetic click was interrupted by a window focus or mouse-exit event"}
+        if step.get("action") == "assert_motion":
+            # The mover holds its key for MOVE_SECONDS. An observer that rendered no frame for longer than
+            # that had no frame in which to see the run animation; the probe reports its largest gap.
+            gap = re.search(r"max_frame_gap_msec=(\d+)", error)
+            if gap and int(gap.group(1)) >= MOVE_SECONDS * 1000:
+                return {"class": "FIXTURE_FAIL", "reason": f"the observer rendered no frame for {gap.group(1)} ms, longer "
+                                                           f"than the {MOVE_SECONDS} s the move lasted"}
+            return {"class": "FUNCTIONAL_FAIL", "reason": "the observer had frames during the move"
+                    + (f" (largest gap {gap.group(1)} ms)" if gap else "") + " and did not see the run animation"}
+        if "the pointer never reached the control" in error:
+            return {"class": "FIXTURE_FAIL", "reason": "the synthetic pointer never reached the control it was sent to"}
+        return {"class": "FUNCTIONAL_FAIL", "reason": "no evidence that the failure was the fixture's own"}
 
     def race_field_gear(self) -> str:
         for role in ("B", "D"):
@@ -337,8 +509,13 @@ class LifecycleChecks(RosterController):
     def _run_sequence(self) -> None:
         self.launch("A")
         self.call("A", "new_game")
-        self.call("A", "item_windows")
-        self.call("A", "slot_ui")
+        cursor = RealCursor(self.roles["A"]["game_pid"], 20) if self.inject.get("real-cursor") and sys.platform == "win32" else None
+        try:
+            self.call("A", "item_windows")
+            self.call("A", "slot_ui")
+        finally:
+            if cursor is not None:
+                print("real cursor moves over A's window:", cursor.finish(), flush=True)
         self.call("A", "item_seed", player=self.roles["A"]["player_id"], instance="offline-demo-vest")
         self.call("A", "item_ui", operation="equip")
         self.call("A", "field_gear_materials")
@@ -370,6 +547,8 @@ class LifecycleChecks(RosterController):
         self.call("B", "slot_rpc", to=4)
         self.call("B", "slot_rpc", **{"from": 4, "to": 0})
         self.call("A", "slot_transition_fixture", player=self.roles["B"]["player_id"], block=True)
+        if self.inject.get("click-interrupt"):
+            self.call("B", "click_interrupt", by="window_focus_out")
         self.call("B", "slot_ui", reject=True)
         self.call("A", "slot_transition_fixture", player=self.roles["B"]["player_id"], block=False)
         self.call("B", "slot_ui")
@@ -605,7 +784,12 @@ def main() -> int:
                              "sample), stall-observer=<msec> (the watching process runs no frame while the other "
                              "player moves), hold-result=<seconds> (hold B's result file open while B publishes), "
                              "hold-item=<seconds> (keep each held item reply held this long), max-fps=<n> (every process "
-                             "renders at most n frames per second).")
+                             "renders at most n frames per second), focus-out=1 (D's application loses focus right "
+                             "after D presses its move key), steal-focus=1 (A's window takes the foreground then), "
+                             "click-interrupt=1 (B's bag-tab click is interrupted between press and release), "
+                             "real-cursor=1 (the desktop's real cursor moves over A's window during A's first GUI "
+                             "steps), real-mouse=1 (the game windows receive the real mouse, as before this fixture "
+                             "isolated them).")
     loopback_policy.add_arguments(parser)
     args = parser.parse_args()
     if args.exe and sys.platform != "win32":

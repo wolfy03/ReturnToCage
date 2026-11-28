@@ -48,6 +48,13 @@ var _axis_seen: Dictionary[int, float] = {}
 var _key_trace := ""
 var _key_trace_frame := -10
 var _held_berries := -1
+var _os_target: Dictionary = {}
+var _click_interrupt := ""
+## The probe's pointer is synthetic (Viewport.push_input). The desktop's real cursor is not part of the test:
+## when it rests over a game window the OS keeps telling that window about it (enter, exit, motion), and one
+## of those between a synthetic press and release cancels the click. Unless --real-mouse is given, the window
+## lets the real mouse through to whatever is behind it; the synthetic events take the same GUI path as before.
+var _real_mouse := false
 const INPUT_KEYS := {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "jump": KEY_SPACE,
 	"attack": KEY_J, "dodge": KEY_SHIFT, "interact": KEY_E, "quick": KEY_Q,
@@ -86,6 +93,8 @@ func _ready() -> void:
 			command_path = argument.trim_prefix("--command=")
 		elif argument.begins_with("--result="):
 			result_path = argument.trim_prefix("--result=")
+		elif argument == "--real-mouse":
+			_real_mouse = true
 	_watchdog = CommandWatchdog.new(COMMAND_TIMEOUT_MSEC, IDLE_TIMEOUT_MSEC, Time.get_ticks_msec())
 	if app == null:
 		app = (load("res://core/boot.tscn") as PackedScene).instantiate() as AppRoot
@@ -106,6 +115,8 @@ func _ready() -> void:
 	NetworkManager.peer_joined.connect(_on_probe_peer_joined)
 	NetworkManager.multiplayer_session_ended.connect(_on_probe_session_ended)
 	NetworkManager.server_disconnected.connect(_on_probe_server_disconnected)
+	if _gui_mode and not _real_mouse and DisplayServer.get_name() != "headless":
+		get_window().mouse_passthrough = true
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_player_id = GameSession.get_local_player_id()
@@ -581,6 +592,40 @@ func _execute(command: Dictionary) -> void:
 			await get_tree().physics_frame
 		"noop":
 			pass # Answers with the usual result; used to exercise publication itself.
+		"app_focus_out":
+			# Reproduction aid: exactly what the engine is told when another application takes the
+			# foreground. SceneTree answers it by releasing every pressed key and action.
+			get_tree().notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			await get_tree().process_frame
+		"grab_focus":
+			# Reproduction aid: this process takes the foreground, so the others really lose it.
+			DisplayServer.window_move_to_foreground()
+			get_window().grab_focus()
+			await get_tree().create_timer(0.3).timeout
+		"click_interrupt":
+			# Reproduction aid: the next synthetic click is interrupted between press and release.
+			_click_interrupt = String(command.get("by", "window_focus_out"))
+		"os_target", "os_expect_tab":
+			# For tools/test_os_input.py: where on the screen a bag tab button is, and which tab is open.
+			var items: InventoryPresenter = app.get_node("UILayer/GameHUD").inventory_presenter
+			var bag := items.inventory_window
+			if not bag.visible:
+				await _item_key(KEY_I)
+			var tab: int = {"equipment": InventoryWindow.Tab.EQUIPMENT, "consumable": InventoryWindow.Tab.CONSUMABLE,
+				"other": InventoryWindow.Tab.OTHER, "quest": InventoryWindow.Tab.QUEST}[String(command.tab)]
+			var tab_button: Button = bag.tab_buttons[tab]
+			if action == "os_expect_tab" and not await _wait(func() -> bool: return bag.current_tab == tab):
+				var under := get_viewport().gui_get_hovered_control()
+				_fail("the real mouse click did not switch the bag tab: current=%d expected=%d mouse=%s hovered=%s button_rect=%s bag_visible=%s focused=%s" % [
+					bag.current_tab, tab, get_viewport().get_mouse_position(), under.get_path() if under != null else NodePath(),
+					tab_button.get_global_rect(), bag.visible, get_window().has_focus()])
+				return
+			# Measured after the layout has settled; the bag may have opened two frames ago.
+			for _frame in 4:
+				await get_tree().process_frame
+			var center: Vector2 = Vector2(get_window().position) + get_viewport().get_final_transform() * tab_button.get_global_rect().get_center()
+			_os_target = {"screen_x": center.x, "screen_y": center.y, "current_tab": bag.current_tab, "tab": tab,
+				"mouse_passthrough": get_window().mouse_passthrough}
 		"stall":
 			# Reproduction aid: this process renders and polls nothing for the given time, as a starved
 			# CI runner does. The command is acknowledged first so the controller can move on meanwhile.
@@ -627,6 +672,8 @@ func _execute(command: Dictionary) -> void:
 			var run_deadline := Time.get_ticks_msec() + 500
 			while _watched_id == _player_id and not _saw_run and Time.get_ticks_msec() < run_deadline:
 				await get_tree().process_frame
+			_key_trace = "%s:%d:%s:action-release" % [role, _sequence, input_action]
+			_key_trace_frame = Engine.get_process_frames()
 			Input.action_release(input_action)
 			await get_tree().create_timer(0.15).timeout
 			if restore_inventory:
@@ -1490,15 +1537,37 @@ func _click(button: Button) -> bool:
 	var listener := func() -> void: received[0] = true
 	var viewport := button.get_viewport()
 	var hovered_before := viewport.gui_get_hovered_control()
-	_click_note = "before: dragging=%s hovered=%s focus=%s rect=%s disabled=%s visible=%s" % [
+	var traced := _input_events.size()
+	var first_event: Dictionary = _input_events[0] if traced > 0 else {}
+	_click_note = "before: dragging=%s hovered=%s focus=%s rect=%s disabled=%s visible=%s window_focused=%s" % [
 		viewport.gui_is_dragging(), hovered_before.get_path() if hovered_before != null else NodePath(),
-		viewport.gui_get_focus_owner(), button.get_global_rect(), button.disabled, button.is_visible_in_tree()]
-	button.pressed.connect(listener, CONNECT_ONE_SHOT)
+		viewport.gui_get_focus_owner(), button.get_global_rect(), button.disabled, button.is_visible_in_tree(),
+		get_window().has_focus()]
+	# The pointer goes to the control first, and the click waits until the control's rectangle has stopped
+	# moving and the viewport itself reports the control (or a child of it) under the pointer. A click sent
+	# at a rectangle that a pending layout pass is about to move lands somewhere else.
 	var position := button.get_global_rect().get_center()
 	var motion := InputEventMouseMotion.new()
-	motion.position = position
-	motion.global_position = position
-	button.get_viewport().push_input(motion, true)
+	var settled := false
+	var hover_frames := 0
+	while hover_frames < 30 and not settled:
+		position = button.get_global_rect().get_center()
+		motion = InputEventMouseMotion.new()
+		motion.position = position
+		motion.global_position = position
+		viewport.push_input(motion, true)
+		await get_tree().process_frame
+		hover_frames += 1
+		var under := viewport.gui_get_hovered_control()
+		settled = position == button.get_global_rect().get_center() and under != null \
+			and (under == button or button.is_ancestor_of(under))
+	var hovered_ready := viewport.gui_get_hovered_control()
+	_click_note += " pointer: settled=%s frames=%d hovered=%s" % [settled, hover_frames,
+		hovered_ready.get_path() if hovered_ready != null else NodePath()]
+	if not settled:
+		_click_note += " (the pointer never reached the control; no click was sent)"
+		return false
+	button.pressed.connect(listener, CONNECT_ONE_SHOT)
 	var down := InputEventMouseButton.new()
 	down.position = position
 	down.global_position = position
@@ -1507,6 +1576,11 @@ func _click(button: Button) -> bool:
 	down.pressed = true
 	button.get_viewport().push_input(down, true)
 	await get_tree().process_frame
+	if not _click_interrupt.is_empty():
+		# Reproduction aid (click_interrupt): what the window is told when it stops being the active one.
+		var interrupt := _click_interrupt
+		_click_interrupt = ""
+		get_window().propagate_notification(NOTIFICATION_WM_MOUSE_EXIT if interrupt == "mouse_exit" else NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	var up := down.duplicate() as InputEventMouseButton
 	up.pressed = false
 	up.button_mask = 0
@@ -1516,9 +1590,18 @@ func _click(button: Button) -> bool:
 	if button.pressed.is_connected(listener):
 		button.pressed.disconnect(listener)
 	var hovered_after := viewport.gui_get_hovered_control()
-	_click_note += " after: dragging=%s hovered=%s rect=%s received=%s" % [
+	# What the window was told while the click was in flight. The trace is a ring: find where it was.
+	var during: Array[String] = []
+	var from := traced
+	if traced > 0 and (_input_events.is_empty() or _input_events[0] != first_event):
+		from = 0
+	for index in range(from, _input_events.size()):
+		var kind := String(_input_events[index].kind)
+		if kind.begins_with("window_") or kind.begins_with("application_"):
+			during.append(kind)
+	_click_note += " after: dragging=%s hovered=%s rect=%s received=%s window_focused=%s window_events_during_click=%s" % [
 		viewport.gui_is_dragging(), hovered_after.get_path() if hovered_after != null else NodePath(),
-		button.get_global_rect(), received[0]]
+		button.get_global_rect(), received[0], get_window().has_focus(), during]
 	return received[0]
 
 func _state_dump() -> Dictionary:
@@ -1571,7 +1654,9 @@ func _write(status: String, error: String = "") -> void:
 			"window_focused": get_window().has_focus(), "ticks_msec": Time.get_ticks_msec()},
 		"network": {"events": _net_events, "hold": _hold, "hold_open": _hold_open,
 			"multiplayer_poll": get_tree().multiplayer_poll, "connection": _connection_note()},
-		"input_trace": _input_events, "clock": _stamp(),
+		"input_trace": _input_events, "clock": _stamp(), "click_note": _click_note, "os_target": _os_target,
+		"window": {"mouse_passthrough": get_window().mouse_passthrough, "real_mouse": _real_mouse,
+			"position": str(get_window().position), "size": str(get_window().size)},
 		"state": _state_dump(), "export_context": _context}
 	var file := FileAccess.open(result_path + ".tmp", FileAccess.WRITE)
 	file.store_string(JSON.stringify(data, "\t"))
@@ -1582,7 +1667,30 @@ func _write(status: String, error: String = "") -> void:
 		# Retry publication only. Gameplay commands have already run exactly once.
 		attempts += 1
 		if Time.get_ticks_msec() >= deadline:
-			push_error("PLAYER ROSTER RESULT publication failed after %d attempts in 3000 ms: %s" % [attempts, result_path])
+			# What the file system said. Godot reports its own Error codes, not the OS error; the
+			# controller adds the OS side (failure.json, "publication").
+			var rename_error := DirAccess.rename_absolute(result_path + ".tmp", result_path)
+			var readable := FileAccess.open(result_path, FileAccess.READ)
+			var read_error := FileAccess.get_open_error()
+			if readable != null:
+				readable.close()
+			var writable := FileAccess.open(result_path, FileAccess.READ_WRITE)
+			var write_error := FileAccess.get_open_error()
+			if writable != null:
+				writable.close()
+			var report := {"sequence": _sequence, "attempts": attempts, "elapsed_msec": Time.get_ticks_msec() - (deadline - 3000),
+				"rename_error": rename_error, "rename_error_text": error_string(rename_error),
+				"temporary_exists": FileAccess.file_exists(result_path + ".tmp"),
+				"temporary_bytes": FileAccess.get_file_as_bytes(result_path + ".tmp").size(),
+				"target_exists": FileAccess.file_exists(result_path),
+				"target_open_read": error_string(read_error), "target_open_read_write": error_string(write_error),
+				"clock": _stamp()}
+			var sidecar := FileAccess.open(result_path + ".publication_failure.json", FileAccess.WRITE)
+			if sidecar != null:
+				sidecar.store_string(JSON.stringify(report, "\t"))
+				sidecar.close()
+			push_error("PLAYER ROSTER RESULT publication failed after %d attempts in 3000 ms: %s %s" % [
+				attempts, result_path, JSON.stringify(report)])
 			get_tree().quit(1)
 			return
 		# Paced by the clock, not by frames. The controller holds the old file for a moment each time it
