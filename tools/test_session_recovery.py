@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # A buff's remaining time and the Host's tick counter are read in the same frame, but the buff is
 # advanced once per rendered frame and the counter once per physics tick: they can be a frame apart.
 BUFF_CLOCK_TOLERANCE_SECONDS = 0.5
-INJECTIONS = ("buff-delay", "stall-observer", "hold-result")
+INJECTIONS = ("buff-delay", "stall-observer", "hold-result", "hold-item")
 
 
 def blocked_tick_problem(before: dict, after: dict) -> str:
@@ -538,6 +538,8 @@ class LifecycleChecks(RosterController):
         self.call("A", "check_menu")
         self.call("B", "remember", player=self.roles["B"]["player_id"])
         self.call("B", "item_ui", operation="use", hold_response=True)
+        if self.inject.get("hold-item"):
+            time.sleep(self.inject["hold-item"])      # a slow runner: the reply stays held this long
         self.call("D", "kill", player=self.roles["B"]["player_id"])
         self.call("B", "item_resume")
         self.call("B", "assert_replaced", player=self.roles["B"]["player_id"])
@@ -588,7 +590,8 @@ def main() -> int:
     parser.add_argument("--inject", action="append", default=[], metavar="NAME=VALUE",
                         help="Reproduction aid, repeatable: buff-delay=<seconds> (wait before the second blocked-UI "
                              "sample), stall-observer=<msec> (the watching process runs no frame while the other "
-                             "player moves), hold-result=<seconds> (hold B's result file open while B publishes).")
+                             "player moves), hold-result=<seconds> (hold B's result file open while B publishes), "
+                             "hold-item=<seconds> (keep B's item reply held this long before the Host kills B).")
     loopback_policy.add_arguments(parser)
     args = parser.parse_args()
     if args.exe and sys.platform != "win32":

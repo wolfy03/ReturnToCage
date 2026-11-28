@@ -33,6 +33,20 @@ var _watch_max_gap_msec := 0
 var _watch_last_msec := 0
 var _watch_applied_at_start := 0
 var _input_edges: Dictionary[int, Array] = {}
+# Diagnostics only (docs/runtime_stabilization.md section 7): what the connection did around a held item
+# reply, and what this process's own keyboard, window and move axis did. Neither changes what is asserted.
+const TRACE_LIMIT := 120
+const ENET_TIMEOUT_NOTE := "engine default (limit 32, minimum 5000 ms, maximum 30000 ms); NetworkManager sets none"
+var _net_events: Array[Dictionary] = []
+var _hold: Dictionary = {}
+var _hold_open := false
+var _hold_last_msec := 0
+var _departed: Dictionary[int, bool] = {}
+var _input_events: Array[Dictionary] = []
+var _action_seen: Dictionary[StringName, bool] = {}
+var _axis_seen: Dictionary[int, float] = {}
+var _key_trace := ""
+var _key_trace_frame := -10
 const INPUT_KEYS := {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "jump": KEY_SPACE,
 	"attack": KEY_J, "dodge": KEY_SHIFT, "interact": KEY_E, "quick": KEY_Q,
@@ -87,6 +101,10 @@ func _ready() -> void:
 		app.multiplayer_panel.host_saved_requested.connect(func() -> void: app._host_saved_game("", port, 4))
 		app.multiplayer_panel.join_requested.disconnect(app._join_game)
 		app.multiplayer_panel.join_requested.connect(func(address: String) -> void: app._join_game(address, port))
+	NetworkManager.peer_left.connect(_on_probe_peer_left)
+	NetworkManager.peer_joined.connect(_on_probe_peer_joined)
+	NetworkManager.multiplayer_session_ended.connect(_on_probe_session_ended)
+	NetworkManager.server_disconnected.connect(_on_probe_server_disconnected)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_player_id = GameSession.get_local_player_id()
@@ -99,7 +117,131 @@ func _ready() -> void:
 		get_tree().create_timer(0.05).timeout.connect(func() -> void: reader.close(), CONNECT_ONE_SHOT)
 	await _write("ready")
 
+func _exit_tree() -> void:
+	for binding: Array in [
+		[NetworkManager.peer_left, _on_probe_peer_left], [NetworkManager.peer_joined, _on_probe_peer_joined],
+		[NetworkManager.multiplayer_session_ended, _on_probe_session_ended],
+		[NetworkManager.server_disconnected, _on_probe_server_disconnected],
+	]:
+		var source: Signal = binding[0]
+		if source.is_connected(binding[1]):
+			source.disconnect(binding[1])
+
+func _notification(what: int) -> void:
+	# The engine releases every pressed key and action when the application loses focus.
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT: _trace(_input_events, "application_focus_out")
+		NOTIFICATION_APPLICATION_FOCUS_IN: _trace(_input_events, "application_focus_in")
+		NOTIFICATION_WM_WINDOW_FOCUS_OUT: _trace(_input_events, "window_focus_out")
+		NOTIFICATION_WM_WINDOW_FOCUS_IN: _trace(_input_events, "window_focus_in")
+		NOTIFICATION_WM_MOUSE_EXIT: _trace(_input_events, "window_mouse_exit")
+		NOTIFICATION_WM_MOUSE_ENTER: _trace(_input_events, "window_mouse_enter")
+
+func _stamp() -> Dictionary:
+	return {"unix": Time.get_unix_time_from_system(), "msec": Time.get_ticks_msec(),
+		"physics_tick": Engine.get_physics_frames(), "frame": Engine.get_process_frames(), "drawn": Engine.get_frames_drawn()}
+
+func _trace(log: Array[Dictionary], kind: String, detail: Dictionary = {}) -> void:
+	var entry := _stamp()
+	entry["kind"] = kind
+	entry["during_sequence"] = _sequence
+	entry.merge(detail)
+	log.append(entry)
+	if log.size() > TRACE_LIMIT:
+		log.pop_front()
+
+func _connection_note() -> Dictionary:
+	var note := {"state": int(NetworkManager.state), "local_peer": NetworkManager.local_peer_id(),
+		"status": int(multiplayer.multiplayer_peer.get_connection_status()) if multiplayer.multiplayer_peer != null else -1}
+	var transport := NetworkManager._peer
+	if transport != null and not NetworkManager.is_server() and NetworkManager.is_session_connected():
+		var server := transport.get_peer(1)
+		if server != null:
+			note["enet_state"] = int(server.get_state())
+			note["round_trip_msec"] = server.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)
+			note["last_round_trip_msec"] = server.get_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME)
+	return note
+
+func _on_probe_peer_left(peer: int) -> void:
+	_trace(_net_events, "peer_left", {"peer": peer, "player_id": String(GameSession.get_player_id(peer)),
+		"authoritative_actor_present": NetworkManager.is_server() and NetworkManager.authoritative_actor(peer) != null})
+	_departed[peer] = true
+
+func _on_probe_peer_joined(peer: int) -> void:
+	_trace(_net_events, "peer_joined", {"peer": peer})
+
+func _on_probe_session_ended(reason: String) -> void:
+	_trace(_net_events, "session_ended", {"reason": reason, "hold_open": _hold_open, "last_error": NetworkManager.last_error})
+
+func _on_probe_server_disconnected() -> void:
+	_trace(_net_events, "server_disconnected", {"hold_open": _hold_open})
+
+## A held item reply starts here. `mechanism` names how it is held.
+func _begin_hold(mechanism: String) -> void:
+	var world := GameSession.get_peer_world(NetworkManager.local_peer_id())
+	_hold = {"mechanism": mechanism, "started": _stamp(), "peer": NetworkManager.local_peer_id(),
+		"player_id": String(_player_id), "world": String(world.world_id) if world != null else "",
+		"world_revision": world.revision if world != null else -1,
+		"item_request_sequence": PlayerItemReplicationService._next_local_sequence + 1,
+		"transport_generation": NetworkManager._transport_generation, "session_id": GameSession.session_id,
+		"connection": _connection_note(), "enet_timeout": ENET_TIMEOUT_NOTE, "frames": 0, "max_frame_gap_msec": 0}
+	_hold_open = true
+	_hold_last_msec = Time.get_ticks_msec()
+	_trace(_net_events, "hold_begin", {"mechanism": mechanism})
+
+func _end_hold(why: String) -> void:
+	if not _hold_open:
+		return
+	_hold_open = false
+	var ended := _stamp()
+	var started: Dictionary = _hold.started
+	_hold.merge({"ended": ended, "ended_by": why, "held_msec": ended.msec - started.msec,
+		"held_game_seconds": (ended.physics_tick - started.physics_tick) / float(Engine.physics_ticks_per_second),
+		"held_drawn_frames": ended.drawn - started.drawn, "connection_at_end": _connection_note(),
+		"session_at_end": GameSession.session_id, "generation_at_end": NetworkManager._transport_generation,
+		"item_sequence_at_end": PlayerItemReplicationService._next_local_sequence}, true)
+	_trace(_net_events, "hold_end", {"why": why, "held_msec": _hold.held_msec})
+
+func _observe_diagnostics() -> void:
+	var now := Time.get_ticks_msec()
+	if _hold_open:
+		_hold.frames += 1
+		_hold.max_frame_gap_msec = maxi(_hold.max_frame_gap_msec, now - _hold_last_msec)
+		_hold_last_msec = now
+	for peer: int in _departed.keys():
+		if not NetworkManager.is_server() or NetworkManager.authoritative_actor(peer) == null:
+			_trace(_net_events, "actor_removed", {"peer": peer})
+			_departed.erase(peer)
+	var by_probe := Engine.get_process_frames() - _key_trace_frame <= 1
+	for action: StringName in [&"move_left", &"move_right"]:
+		var pressed := Input.is_action_pressed(action)
+		if pressed != _action_seen.get(action, false):
+			_action_seen[action] = pressed
+			_trace(_input_events, "action_pressed" if pressed else "action_released", {"action": String(action),
+				"by": _key_trace if by_probe else "not the probe", "window_focused": get_window().has_focus(),
+				"gameplay_blocked": LocalInputContext.is_gameplay_blocked()})
+	# The axis this process is sending (its own actor) and, on the Host, the axis each authoritative actor
+	# last received: the move sequence is the identifier the two sides share.
+	var local := _actor(_player_id)
+	if local != null and not local.is_simulation_authority():
+		_observe_axis(local, "sent_axis", local.network._local_sequence)
+	if NetworkManager.is_server():
+		for peer: int in NetworkManager.players:
+			var authority := NetworkManager.authoritative_actor(peer)
+			if authority != null:
+				_observe_axis(authority, "received_axis", authority.network._last_received_sequence)
+
+func _observe_axis(actor: PlayerActor, kind: String, move_sequence: int) -> void:
+	var id := actor.get_instance_id() * (1 if kind == "sent_axis" else -1)
+	var axis := actor.input.move_axis
+	if not _axis_seen.has(id) or _axis_seen[id] != axis:
+		_axis_seen[id] = axis
+		_trace(_input_events, kind, {"peer": actor.peer_id, "axis": axis, "move_sequence": move_sequence,
+			"actor_instance": actor.get_instance_id(), "x": actor.position.x,
+			"controls_locked": actor.movement.controls_locked})
+
 func _process(_delta: float) -> void:
+	_observe_diagnostics()
 	if _failed:
 		return
 	var watched := _actor(_watched_id)
@@ -329,7 +471,7 @@ func _execute(command: Dictionary) -> void:
 				_fail("equipment/consumption GUI did not reconcile: %s" % command)
 				return
 		"item_resume":
-			if get_tree().multiplayer_poll or not await _resume_pending_item():
+			if not _hold_open or not await _resume_pending_item():
 				_fail("pending item command did not settle after resuming ENet")
 				return
 		"item_display":
@@ -470,6 +612,8 @@ func _execute(command: Dictionary) -> void:
 			if restore_equipment:
 				await _item_key(KEY_P)
 			var input_action: StringName = &"move_left" if command.get("left", false) else &"move_right"
+			_key_trace = "%s:%d:%s:action" % [role, _sequence, input_action]
+			_key_trace_frame = Engine.get_process_frames()
 			Input.action_press(input_action)
 			await get_tree().create_timer(0.6).timeout
 			# Keep the original run assertion even on a slow rendered runner.
@@ -512,7 +656,7 @@ func _execute(command: Dictionary) -> void:
 			var result := NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region") if action == "enter" \
 				else NetworkManager.request_escape_at_point(&"sewer_entrance")
 			var destination: StringName = &"adventure:sewer_region" if action == "enter" else &"settlement"
-			if not get_tree().multiplayer_poll and not await _resume_pending_item():
+			if _hold_open and not await _resume_pending_item():
 				_fail("item request did not settle during world transition")
 				return
 			if not result.success or not await _wait(func() -> bool: return _ready_world() and SceneRouter.current_world_id() == destination):
@@ -569,6 +713,7 @@ func _execute(command: Dictionary) -> void:
 			else:
 				app._leave_game()
 			get_tree().multiplayer_poll = true
+			_end_hold("disconnect")
 			if not await _wait(_menu_clean):
 				_fail("scene cleanup failed")
 				return
@@ -992,6 +1137,7 @@ func _item_ui(command: Dictionary) -> bool:
 	var hold_response := bool(command.get("hold_response", false))
 	var delay_response := hold_response or bool(command.get("delay_response", false))
 	if delay_response:
+		_begin_hold("multiplayer_poll")
 		get_tree().multiplayer_poll = false
 	var event := InputEventMouseButton.new()
 	event.position = target.get_global_rect().get_center()
@@ -1018,6 +1164,7 @@ func _item_ui(command: Dictionary) -> bool:
 			locked = locked and changed_tab and bag._pending and player.item_state_revision == revision and _slot_layout(player) == before
 			if not hold_response or not locked:
 				get_tree().multiplayer_poll = true
+				_end_hold("delay elapsed" if locked else "the request did not lock")
 		if not locked:
 			print("Item GUI did not lock or submitted twice: pending=%s seq=%s->%s revision=%s->%s status=%s" % [
 				bag._pending, sequence, PlayerItemReplicationService._next_local_sequence, revision, player.item_state_revision, bag._status.text])
@@ -1050,6 +1197,7 @@ func _resume_pending_item() -> bool:
 	var items: InventoryPresenter = app.get_node("UILayer/GameHUD").inventory_presenter
 	var was_pending := items.inventory_window._pending
 	get_tree().multiplayer_poll = true
+	_end_hold("resume")
 	return was_pending and await _wait(func() -> bool:
 		return _ready_world() and items._state == GameSession.get_local_player() and not items.inventory_window._pending
 	)
@@ -1135,6 +1283,8 @@ func _probe_key(physical: Key, pressed: bool) -> void:
 	event.pressed = pressed
 	if physical == KEY_SHIFT:
 		event.location = KEY_LOCATION_LEFT
+	_key_trace = "%s:%d:%s:%s" % [role, _sequence, OS.get_keycode_string(physical), "down" if pressed else "up"]
+	_key_trace_frame = Engine.get_process_frames()
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
@@ -1385,6 +1535,9 @@ func _write(status: String, error: String = "") -> void:
 		"local_input": {"gameplay_blocked": LocalInputContext.is_gameplay_blocked(),
 			"move_left": Input.is_action_pressed(&"move_left"), "move_right": Input.is_action_pressed(&"move_right"),
 			"window_focused": get_window().has_focus(), "ticks_msec": Time.get_ticks_msec()},
+		"network": {"events": _net_events, "hold": _hold, "hold_open": _hold_open,
+			"multiplayer_poll": get_tree().multiplayer_poll, "connection": _connection_note()},
+		"input_trace": _input_events, "clock": _stamp(),
 		"state": _state_dump(), "export_context": _context}
 	var file := FileAccess.open(result_path + ".tmp", FileAccess.WRITE)
 	file.store_string(JSON.stringify(data, "\t"))
