@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # advanced once per rendered frame and the counter once per physics tick: they can be a frame apart.
 BUFF_CLOCK_TOLERANCE_SECONDS = 0.5
 INJECTIONS = ("buff-delay", "stall-observer", "hold-result", "hold-item", "max-fps", "focus-out", "steal-focus",
-              "click-interrupt", "real-cursor", "real-mouse", "loop-x", "rest-only", "delivery-seconds", "delivery-stall")
+              "click-interrupt", "real-cursor", "real-mouse", "loop-x", "rest-only", "delivery-seconds", "delivery-stall", "overlap")
 
 
 class RealCursor:
@@ -493,6 +493,10 @@ class LifecycleChecks(RosterController):
         self.worlds["B"] = "settlement"
         self.check("action loop")
         self.call("A", "input_place", player=self.roles["B"]["player_id"], x=int(self.inject.get("loop-x", 700)))
+        if self.inject.get("overlap"):
+            # Reproduction aid: the Host's own player is put this many pixels from the client's.
+            self.call("A", "input_place", player=self.roles["A"]["player_id"],
+                      x=int(self.inject.get("loop-x", 700)) + int(self.inject["overlap"]))
         base = self.authority_input("B")
         if self.inject.get("rest-only"):
             # Reproduction aid: the client only stands where it was placed; each check is the usual "at rest".

@@ -36,10 +36,12 @@ var _has_snapshot: bool = false
 ## it ignored because their sequence was not newer than the last applied one.
 var snapshots_applied: int = 0
 var snapshots_stale: int = 0
-## Diagnostics only: of the applied snapshots, how many carried a horizontal speed; and on the Host, how
+## Diagnostics only: of the applied (and, on the Host, the produced) snapshots, how many carried a
+## horizontal speed; and on the Host, how
 ## many move commands this actor accepted and how many of them had the jump flag raised. Move commands and
 ## transform snapshots are unreliable: these say what actually arrived.
 var snapshots_moving: int = 0
+var snapshots_moving_produced: int = 0
 var move_commands_received: int = 0
 var jump_flags_received: int = 0
 var _target_position: Vector2
@@ -138,6 +140,8 @@ func server_snapshot_tick(delta: float) -> void:
 		return
 	_snapshot_accumulator = fmod(_snapshot_accumulator, SNAPSHOT_INTERVAL)
 	_snapshot_sequence += 1
+	if absf(actor.velocity.x) > 5.0:
+		snapshots_moving_produced += 1
 	var runtime := GameSession.get_player_runtime(actor.peer_id)
 	if runtime != null:
 		runtime.transform_sequence = _snapshot_sequence

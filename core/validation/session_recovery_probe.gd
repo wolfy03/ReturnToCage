@@ -225,6 +225,7 @@ func _collect_net_stats() -> Dictionary:
 			var shown := manager.get_actor(peer)
 			if shown != null:
 				stats.actors[str(peer)] = {"snapshots_applied": shown.network.snapshots_applied,
+					"snapshots_moving_applied": shown.network.snapshots_moving,
 					"snapshots_stale": shown.network.snapshots_stale, "local_move_sequence": shown.network._local_sequence}
 	if NetworkManager.is_server():
 		for peer: int in NetworkManager.players:
@@ -232,6 +233,7 @@ func _collect_net_stats() -> Dictionary:
 			if authority != null:
 				var entry: Dictionary = stats.actors.get(str(peer), {})
 				entry.merge({"snapshots_produced": authority.network._snapshot_sequence,
+					"snapshots_moving_produced": authority.network.snapshots_moving_produced,
 					"move_commands_received": authority.network.move_commands_received,
 					"last_received_sequence": authority.network._last_received_sequence})
 				stats.actors[str(peer)] = entry
@@ -1513,8 +1515,17 @@ func _check_authoritative_input(player_id: StringName, command: Dictionary) -> b
 			and is_equal_approx(actor.position.x, stopped_x)
 		if not still:
 			# Diagnostics only: the sample that said "at rest", and what was different 0.1 s later.
+			# Where every other authoritative player in that world stands: bodies that overlap push each
+			# other apart a fraction of a pixel per tick, with no velocity.
+			var others: Array[Dictionary] = []
+			for other_peer: int in NetworkManager.players:
+				var other := NetworkManager.authoritative_actor(other_peer)
+				if other != null and other != actor and other.world_id == actor.world_id:
+					others.append({"peer": other_peer, "x": other.position.x, "y": other.position.y,
+						"distance_x": other.position.x - actor.position.x, "velocity": str(other.velocity)})
 			_input_sample["rest_check"] = {"at_rest": rested, "stopped_x": stopped_x, "x_after": actor.position.x,
-				"moved": actor.position.x - stopped_x, "waited_msec": Time.get_ticks_msec() - rest_started}
+				"moved": actor.position.x - stopped_x, "waited_msec": Time.get_ticks_msec() - rest_started,
+				"other_players": others}
 		return still
 	return true
 
