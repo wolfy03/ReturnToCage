@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # advanced once per rendered frame and the counter once per physics tick: they can be a frame apart.
 BUFF_CLOCK_TOLERANCE_SECONDS = 0.5
 INJECTIONS = ("buff-delay", "stall-observer", "hold-result", "hold-item", "max-fps", "focus-out", "steal-focus",
-              "click-interrupt", "real-cursor", "real-mouse")
+              "click-interrupt", "real-cursor", "real-mouse", "loop-x", "rest-only")
 
 
 class RealCursor:
@@ -207,6 +207,7 @@ class LifecycleChecks(RosterController):
         # Reproduction aids (``--inject``). None of them changes what is asserted.
         self.inject = dict(inject or {})
         self.moving: dict | None = None
+        self.jump_baseline: int | None = None
         self.real_mouse = False                      # tools/test_os_input.py sends real mouse input
         self.max_fps = int(self.inject.pop("max-fps", 0))
         self.tick_checks: list[dict] = []
@@ -265,7 +266,8 @@ class LifecycleChecks(RosterController):
         return data
 
     def hold_result(self, role: str, seconds: float) -> None:
-        """Reproduction aid: keep ``result.json`` open the way a reader or a scanner would."""
+        """Reproduction aid: keep ``result.json`` open the way a reader or a scanner would. That used to stop
+        the next publication (it replaced this file); results now have their own names and it does not."""
         with (self.roles[role]["folder"] / "result.json").open("rb"):
             time.sleep(seconds)
 
@@ -377,8 +379,10 @@ class LifecycleChecks(RosterController):
         self.input_windows("B", escape=True)
         self.authority_input("B", after=still_neutral["sequence"])
         if third:
+            self.jump_baseline = self.authority_input("B").get("jump_flags_received")
             self.input_key("B", "jump")
             self.authority_input("B", jump=still_neutral["jump"] + 1)
+            self.jump_baseline = None
         self.input_key("B", "right", False)
         self.start_input_movement("B", left=True)
         self.input_key("B", "left", False)
@@ -406,9 +410,43 @@ class LifecycleChecks(RosterController):
         self.call("A", "slot_ui")
         self._finish_processes()
 
-    def run(self, world_drop_only: bool = False, opening_only: bool = False) -> None:
+    def _run_action_loop(self, count: int) -> None:
+        """A Host and one client; the client attacks and dodges ``count`` times, each checked on the Host as
+        the full sequence checks it (executed once, then idle, grounded and at rest)."""
+        self.launch("A")
+        self.call("A", "host")
+        self.worlds["A"] = "settlement"
+        self.launch("B")
+        self.call("B", "join", address=self.loopback.primary)
+        self.worlds["B"] = "settlement"
+        self.check("action loop")
+        self.call("A", "input_place", player=self.roles["B"]["player_id"], x=int(self.inject.get("loop-x", 700)))
+        base = self.authority_input("B")
+        if self.inject.get("rest-only"):
+            # Reproduction aid: the client only stands where it was placed; each check is the usual "at rest".
+            for _ in range(count):
+                self.authority_input("B")
+                time.sleep(0.5)
+            count = 0
+        for index in range(count):
+            self.authority_input("B", ready_action=True)
+            self.input_key("B", "attack")
+            self.authority_input("B", attack=base["attack"] + 1 + index, attack_executed=index + 1, ready_action=True)
+            self.input_key("B", "dodge")
+            self.authority_input("B", dodge=base["dodge"] + 1 + index, dodge_executed=index + 1, ready_action=True)
+            if index % 2:
+                self.call("A", "input_place", player=self.roles["B"]["player_id"], x=int(self.inject.get("loop-x", 700)))
+            time.sleep(1.2)                          # stamina for the next pair
+        self.call("A", "disconnect")
+        self.worlds.clear()
+        self.call("B", "check_menu")
+        self._finish_processes()
+
+    def run(self, world_drop_only: bool = False, opening_only: bool = False, action_loop: int = 0) -> None:
         try:
-            if opening_only:
+            if action_loop:
+                self._run_action_loop(action_loop)
+            elif opening_only:
                 self._run_opening()
             elif world_drop_only:
                 self._run_world_drop()
@@ -421,10 +459,11 @@ class LifecycleChecks(RosterController):
             for role, item in self.roles.items():
                 if not item["log_file"].closed:
                     item["log_file"].flush()
-                report = item["folder"] / "result.json"
+                # A role's last report: its failure file if it left one, else what the controller last read.
+                failed = sorted(item["folder"].glob("result.*.fail.json"))
                 try:
-                    states[role] = json.loads(report.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
+                    states[role] = json.loads(failed[-1].read_text(encoding="utf-8")) if failed else dict(item["last_result"])
+                except (OSError, ValueError, KeyError):
                     states[role] = {"exit": item["process"].poll()}
             failure = {"failed_step": failed_step, "error": str(error)[:2000], "last_reports": states,
                        "exit_codes": {role: item["process"].poll() for role, item in self.roles.items()},
@@ -451,6 +490,14 @@ class LifecycleChecks(RosterController):
         if "publication failed" in error or any(entry["result.json.publication_failure.json"]["exists"]
                                                 for entry in publication.values()):
             return {"class": "FIXTURE_FAIL", "reason": "a probe could not publish its result file (see publication)"}
+        if step.get("action") == "input_authority" and step.get("jump") and self.jump_baseline is not None:
+            # Was the jump flag ever delivered? Move commands are unreliable; the flag rides on a few of them.
+            now = re.search(r'"jump_flags_received": (\d+)', error)
+            if now and int(now.group(1)) == self.jump_baseline:
+                return {"class": "FUNCTIONAL_FAIL", "reason":
+                        "no move command with the jump flag reached the Host after the key press "
+                        f"(jump_flags_received stayed {self.jump_baseline}): the press was lost in transit"}
+            return {"class": "FUNCTIONAL_FAIL", "reason": "the jump flag reached the Host and no jump was requested"}
         if step.get("action") == "input_authority" and step.get("axis") and self.moving:
             trace = final.get(self.moving["role"], {}).get("input_trace")
             if trace is None:
@@ -465,8 +512,17 @@ class LifecycleChecks(RosterController):
             if gap and int(gap.group(1)) >= MOVE_SECONDS * 1000:
                 return {"class": "FIXTURE_FAIL", "reason": f"the observer rendered no frame for {gap.group(1)} ms, longer "
                                                            f"than the {MOVE_SECONDS} s the move lasted"}
-            return {"class": "FUNCTIONAL_FAIL", "reason": "the observer had frames during the move"
-                    + (f" (largest gap {gap.group(1)} ms)" if gap else "") + " and did not see the run animation"}
+            moving = re.search(r"moving_frames=(\d+)", error)
+            arrived = re.search(r"moving_snapshots_applied=(-?\d+)", error)
+            if moving and int(moving.group(1)) == 0:
+                # Transform snapshots are unreliable and the newest one wins: in none of the observer's frames
+                # was a snapshot with a horizontal speed the newest. There was no run for its presenter to show.
+                return {"class": "FIXTURE_FAIL", "reason":
+                        f"the watched actor had no horizontal speed in any of the observer's frames "
+                        f"({arrived.group(1) if arrived else '?'} snapshots that carried one were applied; "
+                        f"largest frame gap {gap.group(1) if gap else '?'} ms)"}
+            return {"class": "FUNCTIONAL_FAIL", "reason": "the observer had frames in which the actor was moving"
+                    + (f" ({moving.group(1)} of them)" if moving else "") + " and did not show the run animation"}
         if "the pointer never reached the control" in error:
             return {"class": "FIXTURE_FAIL", "reason": "the synthetic pointer never reached the control it was sent to"}
         return {"class": "FUNCTIONAL_FAIL", "reason": "no evidence that the failure was the fixture's own"}
@@ -789,6 +845,8 @@ def main() -> int:
     parser.add_argument("--artifacts", type=Path)
     parser.add_argument("--rendered", action="store_true")
     parser.add_argument("--world-drop-only", action="store_true", help="Exercise a Client GUI drop and the Host replica.")
+    parser.add_argument("--action-loop", type=int, default=0, metavar="N",
+                        help="Only a Host and a client that attacks and dodges N times, each checked on the Host.")
     parser.add_argument("--opening-only", action="store_true",
                         help="Only the first GUI steps (New Game, item windows, slot drag) of one fresh process.")
     parser.add_argument("--rendering-method", choices=("gl_compatibility", "forward_plus"))
@@ -821,7 +879,7 @@ def main() -> int:
         print("Session lifecycle validation failed:", error, file=sys.stderr)
         return 1
     try:
-        checks.run(world_drop_only=args.world_drop_only, opening_only=args.opening_only)
+        checks.run(world_drop_only=args.world_drop_only, opening_only=args.opening_only, action_loop=args.action_loop)
         return 0
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:
         print("Session lifecycle validation failed:", error, file=sys.stderr)

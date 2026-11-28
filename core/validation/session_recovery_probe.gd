@@ -32,6 +32,9 @@ var _watch_frames := 0
 var _watch_max_gap_msec := 0
 var _watch_last_msec := 0
 var _watch_applied_at_start := 0
+var _watch_moving_at_start := 0
+var _watch_moving_frames := 0
+var _watch_max_speed := 0.0
 var _input_edges: Dictionary[int, Array] = {}
 # Diagnostics only (docs/runtime_stabilization.md section 7): what the connection did around a held item
 # reply, and what this process's own keyboard, window and move axis did. Neither changes what is asserted.
@@ -129,8 +132,9 @@ func _ready() -> void:
 	# The real Python controller can hold the same short-lived sharing lock.
 	if OS.get_name() == "Windows":
 		await _write("initializing")
-		var reader := FileAccess.open(result_path, FileAccess.READ)
-		get_tree().create_timer(0.05).timeout.connect(func() -> void: reader.close(), CONNECT_ONE_SHOT)
+		var reader := FileAccess.open(_published_path(0, "initializing"), FileAccess.READ)
+		if reader != null:
+			get_tree().create_timer(0.05).timeout.connect(func() -> void: reader.close(), CONNECT_ONE_SHOT)
 	await _write("ready")
 
 func _exit_tree() -> void:
@@ -272,6 +276,10 @@ func _process(_delta: float) -> void:
 			_watch_max_gap_msec = maxi(_watch_max_gap_msec, frame_msec - _watch_last_msec)
 		_watch_last_msec = frame_msec
 		_watch_frames += 1
+		# In how many of this observer's own frames the watched actor had a horizontal speed at all.
+		_watch_max_speed = maxf(_watch_max_speed, absf(watched.velocity.x))
+		if absf(watched.velocity.x) > 5.0:
+			_watch_moving_frames += 1
 		_saw_motion = _saw_motion or (watched.position.x - _watch_origin.x) * _watch_direction > 12.0
 		var visual := watched.player_visual().get_node("PlayerAnimationPresenter") as PlayerAnimationPresenter
 		_saw_run = _saw_run or visual != null and visual.current_animation() == &"run" and watched.facing == _watch_direction
@@ -658,6 +666,9 @@ func _execute(command: Dictionary) -> void:
 			_watch_max_gap_msec = 0
 			_watch_last_msec = 0
 			_watch_applied_at_start = actor.network.snapshots_applied
+			_watch_moving_at_start = actor.network.snapshots_moving
+			_watch_moving_frames = 0
+			_watch_max_speed = 0.0
 		"move":
 			# Exercise real movement with the item windows closed, then restore
 			# the existing lifecycle fixture's window state for later checks.
@@ -699,10 +710,11 @@ func _execute(command: Dictionary) -> void:
 			if not await _wait(func() -> bool: return _saw_motion and _saw_run):
 				var actor := _actor(_watched_id)
 				var authority := NetworkManager.authoritative_actor(NetworkManager.peer_id_for_player(_watched_id)) if NetworkManager.is_server() else null
-				_fail("transform/run animation missing for %s motion=%s run=%s pos=%s direction=%s transform_sequence=%s observed=%s frames=%s max_frame_gap_msec=%s applied_during_watch=%s snapshots=%s authority=%s" % [
+				_fail("transform/run animation missing for %s motion=%s run=%s pos=%s direction=%s transform_sequence=%s observed=%s frames=%s max_frame_gap_msec=%s moving_frames=%s max_speed_seen=%s moving_snapshots_applied=%s applied_during_watch=%s snapshots=%s authority=%s" % [
 					_watched_id, _saw_motion, _saw_run, actor.position if actor != null else Vector2.INF,
 					_watch_direction, actor.network._snapshot_sequence if actor != null else -1, _watch_trace,
-					_watch_frames, _watch_max_gap_msec,
+					_watch_frames, _watch_max_gap_msec, _watch_moving_frames, _watch_max_speed,
+					(actor.network.snapshots_moving - _watch_moving_at_start) if actor != null else -1,
 					(actor.network.snapshots_applied - _watch_applied_at_start) if actor != null else -1,
 					{"applied": actor.network.snapshots_applied, "stale": actor.network.snapshots_stale, "has": actor.network._has_snapshot,
 					"world_ready": NetworkManager.is_local_world_ready(), "local_authority": actor.is_simulation_authority()} if actor != null else {},
@@ -1450,10 +1462,17 @@ func _check_authoritative_input(player_id: StringName, command: Dictionary) -> b
 		return false
 	if is_zero_approx(direction):
 		var stopped_x := actor.position.x
+		var rested := _input_sample.duplicate()
+		var rest_started := Time.get_ticks_msec()
 		await get_tree().create_timer(0.1).timeout
 		_record_authoritative_input(actor)
-		return actor.input.move_vector == Vector2.ZERO and absf(actor.velocity.x) < 0.01 \
+		var still := actor.input.move_vector == Vector2.ZERO and absf(actor.velocity.x) < 0.01 \
 			and is_equal_approx(actor.position.x, stopped_x)
+		if not still:
+			# Diagnostics only: the sample that said "at rest", and what was different 0.1 s later.
+			_input_sample["rest_check"] = {"at_rest": rested, "stopped_x": stopped_x, "x_after": actor.position.x,
+				"moved": actor.position.x - stopped_x, "waited_msec": Time.get_ticks_msec() - rest_started}
+		return still
 	return true
 
 func _record_authoritative_input(actor: PlayerActor) -> void:
@@ -1467,6 +1486,8 @@ func _record_authoritative_input(actor: PlayerActor) -> void:
 		"position": str(actor.position), "velocity": str(actor.velocity),
 		"hunger": state.survival.hunger, "thirst": state.survival.thirst, "quick_paws": effect.remaining if effect != null else -1.0,
 		"snapshot": actor.network._snapshot_sequence,
+		"move_commands_received": actor.network.move_commands_received,
+		"jump_flags_received": actor.network.jump_flags_received,
 		# Whose sample this is and when it was taken, so two samples can be compared as a rate.
 		"peer": actor.peer_id, "player_id": String(NetworkManager.player_id_for_peer(actor.peer_id)), "actor_instance": actor.get_instance_id(),
 		"world": String(GameSession.get_peer_world_id(actor.peer_id)),
@@ -1479,6 +1500,9 @@ func _record_authoritative_input(actor: PlayerActor) -> void:
 		"hunger_at_minimum": state.survival.hunger <= 0.0, "thirst_at_minimum": state.survival.thirst <= 0.0,
 		# The parts of ready_action, so a mismatch names which one was missing.
 		"action_idle": actor.combat_action.is_idle(), "on_floor": actor.is_on_floor(),
+		"action_state": CombatActionController.State.keys()[actor.combat_action.current_state()],
+		"dodge_active": actor.dodge.is_active(), "dodge_remaining": actor.dodge.remaining(),
+		"stamina": GameSession.get_player_runtime(actor.peer_id).combat.stamina if GameSession.get_player_runtime(actor.peer_id) != null else -1.0,
 		"movement_mode": MovementComponent.Mode.keys()[actor.movement.mode]}
 
 func _check_blocked_enemy_tick(player_id: StringName) -> bool:
@@ -1695,21 +1719,27 @@ func _write(status: String, error: String = "") -> void:
 	var file := FileAccess.open(result_path + ".tmp", FileAccess.WRITE)
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
+	# Each result is published under its own name and never replaces a file. Replacing result.json failed for
+	# a whole 3 s window on slow Windows runners while that file - complete, and openable by this process -
+	# was being read by something else; a name nobody has opened yet cannot be in that state. A reader that
+	# waits for (sequence, status) finds exactly that file, so a partial or an older result is never taken
+	# for it. result.json remains as a copy of the latest result for people and artifacts; nothing waits on it.
+	var published := _published_path(_sequence, status)
 	var publication_started := Time.get_ticks_msec()
 	var deadline := publication_started + 3000
 	var attempts := 0
-	while DirAccess.rename_absolute(result_path + ".tmp", result_path) != OK:
+	while DirAccess.rename_absolute(result_path + ".tmp", published) != OK:
 		# Retry publication only. Gameplay commands have already run exactly once.
 		attempts += 1
 		if Time.get_ticks_msec() >= deadline:
 			# What the file system said. Godot reports its own Error codes, not the OS error; the
 			# controller adds the OS side (failure.json, "publication").
-			var rename_error := DirAccess.rename_absolute(result_path + ".tmp", result_path)
-			var readable := FileAccess.open(result_path, FileAccess.READ)
+			var rename_error := DirAccess.rename_absolute(result_path + ".tmp", published)
+			var readable := FileAccess.open(published, FileAccess.READ)
 			var read_error := FileAccess.get_open_error()
 			if readable != null:
 				readable.close()
-			var writable := FileAccess.open(result_path, FileAccess.READ_WRITE)
+			var writable := FileAccess.open(published, FileAccess.READ_WRITE)
 			var write_error := FileAccess.get_open_error()
 			if writable != null:
 				writable.close()
@@ -1717,7 +1747,7 @@ func _write(status: String, error: String = "") -> void:
 				"rename_error": rename_error, "rename_error_text": error_string(rename_error),
 				"temporary_exists": FileAccess.file_exists(result_path + ".tmp"),
 				"temporary_bytes": FileAccess.get_file_as_bytes(result_path + ".tmp").size(),
-				"target_exists": FileAccess.file_exists(result_path),
+				"target": published, "target_exists": FileAccess.file_exists(published),
 				"target_open_read": error_string(read_error), "target_open_read_write": error_string(write_error),
 				"clock": _stamp()}
 			var sidecar := FileAccess.open(result_path + ".publication_failure.json", FileAccess.WRITE)
@@ -1735,8 +1765,12 @@ func _write(status: String, error: String = "") -> void:
 			await get_tree().process_frame
 		else:
 			OS.delay_msec(10)
+	var latest_copy := DirAccess.copy_absolute(published, result_path)
 	_last_publication = {"sequence": _sequence, "failed_attempts": attempts, "msec": Time.get_ticks_msec() - publication_started,
-		"bytes": FileAccess.get_file_as_bytes(result_path).size()}
+		"bytes": FileAccess.get_file_as_bytes(published).size(), "latest_copy": error_string(latest_copy)}
+
+func _published_path(sequence: int, status: String) -> String:
+	return "%s.%d.%s.json" % [result_path.trim_suffix(".json"), sequence, status]
 
 func _fail(message: String) -> void:
 	_failed = true

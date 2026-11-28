@@ -76,21 +76,36 @@ class Probe:
         self.roles[role]["player_id"] = data["profile_id"]
 
     def wait(self, role: str, sequence: int, status: str = "pass") -> dict:
+        """The probe publishes each result as ``result.<sequence>.<status>.json`` (it never replaces
+        a file). Only the file for the awaited sequence and status is a result; a failure is its own file."""
         item = self.roles[role]
+        folder = item["folder"]
+        wanted = folder / f"result.{sequence}.{status}.json"
         deadline = time.monotonic() + 25
+        exited_at = None
         while time.monotonic() < deadline:
-            result = item["folder"] / "result.json"
-            if result.exists():
+            for path in [*sorted(folder.glob("result.*.fail.json")), wanted]:
+                if not path.exists():
+                    continue
                 try:
-                    data = json.loads(result.read_text(encoding="utf-8"))
+                    data = json.loads(path.read_text(encoding="utf-8"))
                 except (ValueError, OSError):
-                    data = {}
+                    continue                          # not readable yet; the rename itself is atomic
+                item["last_result"] = data
                 if data.get("status") == "fail":
                     raise RuntimeError(f"{role}: {data}")
                 if data.get("sequence") == sequence and data.get("status") == status:
+                    try:
+                        path.unlink()                 # read once; result.json keeps the latest for people
+                    except OSError:
+                        pass
                     return data
             if item["process"].poll() is not None:
-                raise RuntimeError(f"{role} exited {item['process'].returncode} before {sequence}/{status}")
+                # One more look: the process may have published and exited between two polls.
+                if exited_at is None:
+                    exited_at = time.monotonic()
+                elif time.monotonic() - exited_at > 0.5:
+                    raise RuntimeError(f"{role} exited {item['process'].returncode} before {sequence}/{status}")
             time.sleep(0.03)
         raise RuntimeError(f"{role} timeout waiting for {sequence}/{status}")
 
