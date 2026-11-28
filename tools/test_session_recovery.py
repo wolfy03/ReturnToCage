@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # A buff's remaining time and the Host's tick counter are read in the same frame, but the buff is
 # advanced once per rendered frame and the counter once per physics tick: they can be a frame apart.
 BUFF_CLOCK_TOLERANCE_SECONDS = 0.5
-INJECTIONS = ("buff-delay", "stall-observer", "hold-result", "hold-item")
+INJECTIONS = ("buff-delay", "stall-observer", "hold-result", "hold-item", "max-fps")
 
 
 def blocked_tick_problem(before: dict, after: dict) -> str:
@@ -85,6 +85,7 @@ class LifecycleChecks(RosterController):
         self.active_step: dict = {}
         # Reproduction aids (``--inject``). None of them changes what is asserted.
         self.inject = dict(inject or {})
+        self.max_fps = int(self.inject.pop("max-fps", 0))
         self.tick_checks: list[dict] = []
 
     def launch(self, role: str) -> None:
@@ -100,6 +101,8 @@ class LifecycleChecks(RosterController):
             command.append("--headless")
         elif self.rendering_method:
             command += ["--rendering-method", self.rendering_method]
+        if self.max_fps:
+            command += ["--max-fps", str(self.max_fps)]   # reproduction aid: a slow-rendering machine
         if os.environ.get("RTC_VALIDATION_AUDIO_DRIVER"):
             command += ["--audio-driver", os.environ["RTC_VALIDATION_AUDIO_DRIVER"]]
         command += ["--log-file", str(folder / "engine.log"), "--", "--export-validation=lifecycle",
@@ -141,6 +144,13 @@ class LifecycleChecks(RosterController):
         """Reproduction aid: keep ``result.json`` open the way a reader or a scanner would."""
         with (self.roles[role]["folder"] / "result.json").open("rb"):
             time.sleep(seconds)
+
+    def hold_item_reply(self, role: str, **values) -> dict:
+        """``role`` uses an item and the Host's reply is held where it arrives (the request stays pending)."""
+        data = self.call(role, "item_ui", hold_response=True, **values)
+        if self.inject.get("hold-item"):
+            time.sleep(self.inject["hold-item"])      # a slow runner: the reply stays held this long
+        return data
 
     def check(self, label: str) -> None:
         for role, world in self.worlds.items():
@@ -251,9 +261,9 @@ class LifecycleChecks(RosterController):
         self.input_windows("A", bag=True, gear=True)
         self.input_windows("B", bag=True, gear=True)
 
-    def travel(self, role: str, action: str) -> None:
+    def travel(self, role: str, action: str, **values) -> None:
         self.call("A", "place", player=self.roles[role]["player_id"], destination=action)
-        self.call(role, action)
+        self.call(role, action, **values)
         self.worlds[role] = "adventure:sewer_region" if action == "enter" else "settlement"
         self.check(role + " " + action)
 
@@ -409,7 +419,7 @@ class LifecycleChecks(RosterController):
                                               ("seed_ring", "stamina_regen", 20.0, 35)):
             self.call("B", "item_ui", operation="equip", item=item, stat=stat, value=value, durability=durability)
         self.call("D", "slot_privacy")
-        self.call("B", "item_ui", operation="use", hold_response=True)
+        self.hold_item_reply("B", operation="use")
         self.travel("B", "enter")
         self.input_windows("A", gear=True)
         self.call("A", "input_world_tick", player=self.roles["B"]["player_id"])
@@ -467,7 +477,12 @@ class LifecycleChecks(RosterController):
         self.travel("A", "enter")
         self.movement("A")
         self.movement("B")
-        self.travel("B", "return")
+        # The layout remembered before the first entry has survived it; the next step spends a berry.
+        self.call("B", "slot_check")
+        # A reply that is still held when the world (and its revision) changes, released afterwards.
+        self.hold_item_reply("B", operation="use")
+        self.travel("B", "return", late_item_reply=True)
+        self.call("B", "slot_remember")
         self.travel("B", "enter")
         self.check("Sewer re-entry")
         self.call("B", "slot_check")
@@ -498,7 +513,7 @@ class LifecycleChecks(RosterController):
         self.call("B", "item_ui", operation="equip")
         self.call("B", "slot_remember")
         self.call("A", "slot_transition_fixture", player=self.roles["B"]["player_id"], block=True)
-        self.call("B", "item_ui", operation="use", hold_response=True)
+        self.hold_item_reply("B", operation="use")
         self.input_key("B", "right", True)
         self.call("B", "disconnect")
         del self.worlds["B"]
@@ -537,9 +552,7 @@ class LifecycleChecks(RosterController):
         self.movement("B")
         self.call("A", "check_menu")
         self.call("B", "remember", player=self.roles["B"]["player_id"])
-        self.call("B", "item_ui", operation="use", hold_response=True)
-        if self.inject.get("hold-item"):
-            time.sleep(self.inject["hold-item"])      # a slow runner: the reply stays held this long
+        self.hold_item_reply("B", operation="use")
         self.call("D", "kill", player=self.roles["B"]["player_id"])
         self.call("B", "item_resume")
         self.call("B", "assert_replaced", player=self.roles["B"]["player_id"])
@@ -591,7 +604,8 @@ def main() -> int:
                         help="Reproduction aid, repeatable: buff-delay=<seconds> (wait before the second blocked-UI "
                              "sample), stall-observer=<msec> (the watching process runs no frame while the other "
                              "player moves), hold-result=<seconds> (hold B's result file open while B publishes), "
-                             "hold-item=<seconds> (keep B's item reply held this long before the Host kills B).")
+                             "hold-item=<seconds> (keep each held item reply held this long), max-fps=<n> (every process "
+                             "renders at most n frames per second).")
     loopback_policy.add_arguments(parser)
     args = parser.parse_args()
     if args.exe and sys.platform != "win32":

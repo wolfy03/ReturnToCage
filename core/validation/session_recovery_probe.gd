@@ -47,6 +47,7 @@ var _action_seen: Dictionary[StringName, bool] = {}
 var _axis_seen: Dictionary[int, float] = {}
 var _key_trace := ""
 var _key_trace_frame := -10
+var _held_berries := -1
 const INPUT_KEYS := {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "jump": KEY_SPACE,
 	"attack": KEY_J, "dodge": KEY_SHIFT, "interact": KEY_E, "quick": KEY_Q,
@@ -177,6 +178,11 @@ func _on_probe_server_disconnected() -> void:
 	_trace(_net_events, "server_disconnected", {"hold_open": _hold_open})
 
 ## A held item reply starts here. `mechanism` names how it is held.
+func _release_hold(why: String) -> void:
+	if _hold_open:
+		_hold["release"] = _item_service().release_inbound_for_validation()
+	_end_hold(why)
+
 func _begin_hold(mechanism: String) -> void:
 	var world := GameSession.get_peer_world(NetworkManager.local_peer_id())
 	_hold = {"mechanism": mechanism, "started": _stamp(), "peer": NetworkManager.local_peer_id(),
@@ -656,12 +662,23 @@ func _execute(command: Dictionary) -> void:
 			var result := NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region") if action == "enter" \
 				else NetworkManager.request_escape_at_point(&"sewer_entrance")
 			var destination: StringName = &"adventure:sewer_region" if action == "enter" else &"settlement"
-			if _hold_open and not await _resume_pending_item():
+			# late_item_reply: the held reply is released only after the world (and its revision) changed.
+			var late := bool(command.get("late_item_reply", false))
+			if late and not _hold_open:
+				_fail("late_item_reply needs a held item reply")
+				return
+			if _hold_open and not late and not await _resume_pending_item():
 				_fail("item request did not settle during world transition")
 				return
 			if not result.success or not await _wait(func() -> bool: return _ready_world() and SceneRouter.current_world_id() == destination):
 				_fail("world transition failed: %s" % result.message)
 				return
+			if late:
+				var player := GameSession.get_local_player()
+				if not await _resume_pending_item() or player.inventory.count(&"berry") != _held_berries - 1:
+					_fail("a reply released after the world changed did not settle exactly once: berries %d, had %d, release=%s" % [
+						player.inventory.count(&"berry"), _held_berries, _hold.get("release", {})])
+					return
 		"remember":
 			var actor := _actor(target)
 			_remembered[target] = actor.get_instance_id() if actor != null else 0
@@ -712,8 +729,18 @@ func _execute(command: Dictionary) -> void:
 					return
 			else:
 				app._leave_game()
-			get_tree().multiplayer_poll = true
-			_end_hold("disconnect")
+			if _hold_open:
+				# Ending the session must close the hold and drop the reply: it belongs to that session.
+				var service := _item_service()
+				var closed := await _wait(func() -> bool:
+					return not service.inbound_hold_open() and service.held_inbound_kinds().is_empty())
+				_hold["discarded_at_session_end"] = service.inbound_discarded_count()
+				_hold["open_after_session_end"] = service.inbound_hold_open()
+				_hold["held_after_session_end"] = service.held_inbound_kinds()
+				_end_hold("disconnect")
+				if not closed:
+					_fail("a held item reply survived the end of its session")
+					return
 			if not await _wait(_menu_clean):
 				_fail("scene cleanup failed")
 				return
@@ -835,6 +862,7 @@ func _menu_clean() -> bool:
 		and not items.inventory_window.visible and not items.equipment_window.visible and not items.tooltip.visible \
 		and items._state == null and items._pending_item_type == -1 and items._pending_sequence == -1 \
 		and not items.inventory_window._pending and _item_service()._pending_item_types.is_empty() \
+		and not _item_service().inbound_hold_open() and _item_service().held_inbound_kinds().is_empty() \
 		and not app.new_game_button.disabled and not app.load_game_button.disabled \
 		and not app.multiplayer_panel.host_button.disabled and not app.multiplayer_panel.host_saved_button.disabled \
 		and not app.multiplayer_panel.join_button.disabled and app.multiplayer_panel.disconnect_button.disabled
@@ -1137,8 +1165,12 @@ func _item_ui(command: Dictionary) -> bool:
 	var hold_response := bool(command.get("hold_response", false))
 	var delay_response := hold_response or bool(command.get("delay_response", false))
 	if delay_response:
-		_begin_hold("multiplayer_poll")
-		get_tree().multiplayer_poll = false
+		# The Host's reply is held where it arrives. The transport keeps polling: the connection, the
+		# other players' snapshots and every other message go on as usual.
+		if not _item_service().hold_inbound_for_validation():
+			return false
+		_begin_hold("inbound_hold")
+		_held_berries = berry_count
 	var event := InputEventMouseButton.new()
 	event.position = target.get_global_rect().get_center()
 	event.global_position = event.position
@@ -1160,11 +1192,14 @@ func _item_ui(command: Dictionary) -> bool:
 		locked = locked and PlayerItemReplicationService._next_local_sequence == sequence
 		if delay_response:
 			var changed_tab := await _click(bag.tab_buttons[InventoryWindow.Tab.QUEST])
+			# Wait until the reply is actually in hand, so "still pending" below is a statement about
+			# a reply that arrived and was not applied, not about one that is still on its way.
+			var arrived := await _wait(func() -> bool: return _item_service().held_inbound_kinds().has("command_result"))
 			await get_tree().create_timer(0.2).timeout
-			locked = locked and changed_tab and bag._pending and player.item_state_revision == revision and _slot_layout(player) == before
+			_hold["held_kinds"] = _item_service().held_inbound_kinds()
+			locked = locked and changed_tab and arrived and bag._pending and player.item_state_revision == revision and _slot_layout(player) == before
 			if not hold_response or not locked:
-				get_tree().multiplayer_poll = true
-				_end_hold("delay elapsed" if locked else "the request did not lock")
+				_release_hold("delay elapsed" if locked else "the request did not lock")
 		if not locked:
 			print("Item GUI did not lock or submitted twice: pending=%s seq=%s->%s revision=%s->%s status=%s" % [
 				bag._pending, sequence, PlayerItemReplicationService._next_local_sequence, revision, player.item_state_revision, bag._status.text])
@@ -1196,8 +1231,7 @@ func _item_ui(command: Dictionary) -> bool:
 func _resume_pending_item() -> bool:
 	var items: InventoryPresenter = app.get_node("UILayer/GameHUD").inventory_presenter
 	var was_pending := items.inventory_window._pending
-	get_tree().multiplayer_poll = true
-	_end_hold("resume")
+	_release_hold("resume")
 	return was_pending and await _wait(func() -> bool:
 		return _ready_world() and items._state == GameSession.get_local_player() and not items.inventory_window._pending
 	)
@@ -1561,6 +1595,9 @@ func _write(status: String, error: String = "") -> void:
 
 func _fail(message: String) -> void:
 	_failed = true
+	if _hold_open and _item_service() != null:
+		_item_service().discard_inbound_for_validation() # A failed check leaves no hold behind.
+		_end_hold("failure")
 	print("SESSION FAILURE STATE %s" % JSON.stringify(_state_dump()))
 	await _write("fail", message)
 	push_error("PLAYER ROSTER PROBE FAIL %s: %s" % [role, message])
