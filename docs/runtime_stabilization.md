@@ -581,6 +581,12 @@ CI([Godot validation, run 46158895829](https://github.com/wolfy03/ReturnToCage/a
 (`--editor --quit` 1, `test_runner --restart-read/write` 3 — 각각 `TEST PASS` 뒤), roster 3인 1회, CI OS 입력 job 1회.
 최종 commit의 Project Check 5회에서는 0회.
 
+문서만 바꾼 다음 commit `6a7201d`의 CI([run 46221934960](https://github.com/wolfy03/ReturnToCage/actions/runs/46221934960))는
+`windows-exe-content-enet`에서 실패했다: 에디터 바이너리의 content 검사가 `EXPORT VALIDATION PASS content`를 출력한 뒤
+종료 코드 `0xC0000005`로 끝났다(같은 유형, 1회 더). 그래서 `windows-demo`도 실패로 끝났고 EXE는 게시되지 않았다 —
+나눈 구조가 의도대로 동작한 것이다. 같은 실행의 lifecycle(headless·rendered), editor E2E는 성공했다. 재실행해서
+덮지 않았다.
+
 **MONSTER-STEP 4-B.** 시작하지 않는다. §7.10의 세 가지(정지 뒤 이동, 점프 미도달, 움직이는 snapshot이 관찰자에게 오지
 않음)는 실제 Runtime 쪽 원인을 배제하지 못한 채 남아 있고, 마지막 것은 최종 commit의 로컬 릴리스 EXE에서 10회 중 2회
 같은 자리에서 났다. MONSTER-STEP 4-A는 이 문제와 독립이다.
