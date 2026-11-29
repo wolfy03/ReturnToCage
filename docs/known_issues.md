@@ -102,7 +102,10 @@ python tools/repeat_stability.py --godot <new godot> --repeat 30 --case physics 
 | `editor-exe-client exit=3221225477` (에디터·EXE 혼합 ENet 단계) | 성공 marker 이전 | Unknown native crash |
 
 **순서.** MONSTER-STEP 4-A(Attack Pattern Editor / Timeline GUI)는 게임 런타임을 바꾸지 않으므로 이 문제와 독립이다.
-MONSTER-STEP 4-B(실제 Combat Runtime, 프로토콜 변경)의 판단 근거는 [runtime_stabilization.md](runtime_stabilization.md) §7.9에 있다.
+MONSTER-STEP 4-B(실제 Combat Runtime, 프로토콜 변경)는 **시작하지 않는다**: 원인을 확정하지 못한 실패 셋이 남아 있다
+(정지로 판정된 actor가 0.1초 안에 움직임, 점프가 Host에서 일어나지 않음, 움직이는 동안의 snapshot이 관찰자에게
+적용되지 않음 — 마지막 것은 로컬 릴리스 EXE에서 10회 중 2회 재현). 표와 근거는
+[runtime_stabilization.md](runtime_stabilization.md) §7.10, 검증 수치는 §7.11.
 
 ## 정착지 왼쪽 끝에서 끝없이 떨어진다
 
