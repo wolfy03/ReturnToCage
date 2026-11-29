@@ -121,6 +121,12 @@ MONSTER-STEP 4-B(실제 Combat Runtime, 프로토콜 변경)는 **시작하지 �
 |---|---|---|
 | Map Editor bridge의 `prepare`(격리 import editor) | V6 10회 왕복 중 1회. 게시 전 단계라 원본은 그대로였고 재실행은 10/10 통과 | 미해결. 덤프를 확보하지 못해 기존 버그와 같은지 확인하지 못했다 |
 
+Native crash는 아니지만 같은 성격(엔진 내부, 원인 미확인)의 관찰: `93f0d1f`의 Windows CI
+([run 46222730366](https://github.com/wolfy03/ReturnToCage/actions/runs/46222730366))에서 Disconnect recovery(에디터
+바이너리, headless)가 모든 probe PASS·종료 코드 0인데도 실패했다. 엔진이 `ERROR: Parameter "t" is null`
+(dummy `texture_storage.h:85`, `player.gd`의 `_setup_presentation` 중)을 내고 종료 때 dummy texture RID 1개 누수를
+보고했다. 1회 관찰, 미해결.
+
 새로 관찰하면 여기에 단계·빈도·commit·로그 위치를 적는다. 근거가 생기기 전에는 known으로 옮기지 않는다.
 
 ## Spawn 캡슐 겹침 경고 (`Player Body Clearance`)

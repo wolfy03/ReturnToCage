@@ -587,6 +587,14 @@ CI([Godot validation, run 46158895829](https://github.com/wolfy03/ReturnToCage/a
 나눈 구조가 의도대로 동작한 것이다. 같은 실행의 lifecycle(headless·rendered), editor E2E는 성공했다. 재실행해서
 덮지 않았다.
 
+그 다음 문서 commit `93f0d1f`의 CI([run 46222730366](https://github.com/wolfy03/ReturnToCage/actions/runs/46222730366))는
+다른 자리에서 실패했다: `windows-editor-e2e`의 Disconnect recovery(에디터 바이너리, headless). 모든 probe가
+`DISCONNECT RECOVERY PROBE PASS`를 냈고 프로세스 종료 코드도 0이었지만, 엔진이 플레이어 표현을 만들 때
+`ERROR: Parameter "t" is null`(`servers/rendering/dummy/storage/texture_storage.h:85`)을 내고 종료 때 dummy texture
+RID 1개가 샜다고 보고했다 — 이 저장소는 그런 출력을 실패로 본다. headless dummy renderer 안의 오류이고 이번
+작업에서 처음 기록됐다. 원인 미확인, 1회 관찰. content·ENet, lifecycle(headless·rendered), inventory GUI, roster는
+성공했다. 이 두 문서 commit은 코드를 바꾸지 않았다.
+
 **MONSTER-STEP 4-B.** 시작하지 않는다. §7.10의 세 가지(정지 뒤 이동, 점프 미도달, 움직이는 snapshot이 관찰자에게 오지
 않음)는 실제 Runtime 쪽 원인을 배제하지 못한 채 남아 있고, 마지막 것은 최종 commit의 로컬 릴리스 EXE에서 10회 중 2회
 같은 자리에서 났다. MONSTER-STEP 4-A는 이 문제와 독립이다.
