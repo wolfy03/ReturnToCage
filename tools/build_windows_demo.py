@@ -1,4 +1,16 @@
-"""Build and validate a pinned Windows release before publishing the demo EXE."""
+"""Build and validate a pinned Windows release before publishing the demo EXE.
+
+Without ``--stage`` this builds, runs every validation and publishes in one process (local use).
+CI splits the same work so that one slow validation cannot take the others, or the evidence, with it:
+
+    --stage build                       import, export a *candidate* EXE and its manifest; publishes nothing
+    --stage validate --mode M --checks  run some of content / enet / lifecycle against that exact candidate
+    --stage publish                     publish the candidate only if every required validation of that
+                                        exact binary and commit is present and passed
+
+The publication rule is the same either way: no EXE is published unless content, ENet and lifecycle passed,
+headless and rendered, against the bytes being published.
+"""
 from __future__ import annotations
 
 import argparse
@@ -15,6 +27,10 @@ import tempfile
 from test_windows_export import ERRORS, ExportChecks
 
 ROOT = Path(__file__).resolve().parents[1]
+MODES = ("headless", "rendered")
+CHECKS = ("content", "enet", "lifecycle")
+REQUIRED_VALIDATIONS = tuple((mode, check) for mode in MODES for check in CHECKS)
+CANDIDATE_MANIFEST = "candidate_manifest.json"
 
 
 def source_identity(allow_dirty: bool = False) -> dict:
@@ -67,6 +83,133 @@ def inspect_executable(path: Path) -> dict:
             "sha256": digest.hexdigest()}
 
 
+def validation_summary(mode: str, checks: tuple[str, ...], results: dict) -> dict:
+    """What one validation run established, in the shape the manifest records."""
+    summary: dict = {"mode": mode, "checks": list(checks)}
+    if "content" in checks:
+        content = results["export-content"]
+        summary["content"] = {"display_server": content["display_server"], "rendering_method": content["rendering_method"],
+                              "content_definitions": len(content["content_ids"])}
+    if "lifecycle" in checks:
+        summary["lifecycle"] = results["lifecycle"]
+    return summary
+
+
+def stage_build(args, actual: str) -> int:
+    candidate = args.candidate.resolve()
+    candidate.parent.mkdir(parents=True, exist_ok=True)
+    logs = ROOT / "build/validation/build"
+    logs.mkdir(parents=True, exist_ok=True)
+    source = source_identity(args.allow_dirty)
+    run([args.godot, "--headless", "--path", str(ROOT), "--editor", "--quit"], logs / "import.log")
+    run([args.godot, "--headless", "--path", str(ROOT), "--export-release", "Windows Desktop", str(candidate)], logs / "export.log")
+    manifest = inspect_executable(candidate)
+    if source_identity(args.allow_dirty) != source:
+        raise RuntimeError("Source changed during the build; refusing to record a candidate")
+    manifest.update({"schema_version": 1, "git_commit": source["git_commit"], "git_branch": source["git_branch"],
+                     "source_dirty": source["source_dirty"], "source_fingerprint": source["fingerprint"],
+                     "engine": actual, "built_at_utc": datetime.now(timezone.utc).isoformat(), "published": False})
+    (candidate.parent / CANDIDATE_MANIFEST).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    print("WINDOWS RELEASE CANDIDATE BUILT", candidate, manifest["sha256"], flush=True)
+    return 0
+
+
+def read_candidate(candidate: Path, allow_dirty: bool) -> dict:
+    """The candidate's manifest, after checking that the file and this checkout are what it describes."""
+    manifest = json.loads((candidate.parent / CANDIDATE_MANIFEST).read_text(encoding="utf-8"))
+    actual = inspect_executable(candidate)
+    if actual["sha256"] != manifest["sha256"] or actual["size"] != manifest["size"]:
+        raise RuntimeError("The candidate EXE is not the binary its manifest describes")
+    source = source_identity(allow_dirty)
+    if source["git_commit"] != manifest["git_commit"]:
+        raise RuntimeError(f"The candidate was built from {manifest['git_commit']}, this checkout is {source['git_commit']}")
+    return manifest
+
+
+def stage_validate(args) -> int:
+    candidate = args.candidate.resolve()
+    manifest = read_candidate(candidate, args.allow_dirty)
+    checks = tuple(part.strip() for part in args.checks.split(",") if part.strip())
+    if not checks or any(check not in CHECKS for check in checks) or args.mode not in MODES:
+        raise RuntimeError(f"--checks takes {', '.join(CHECKS)}; --mode takes {' or '.join(MODES)}")
+    artifacts = (args.artifacts or ROOT / "build/validation" / f"{args.mode}-{'-'.join(checks)}").resolve()
+    if artifacts.exists() and any(artifacts.iterdir()):
+        raise RuntimeError(f"Validation artifacts directory is not empty: {artifacts}")
+    record = {"schema_version": 1, "exe_sha256": manifest["sha256"], "git_commit": manifest["git_commit"],
+              "mode": args.mode, "checks": list(checks), "status": "fail"}
+    runner = ExportChecks(args.godot, candidate, artifacts, args.mode == "rendered", args.rendering_method)
+    try:
+        try:
+            runner.run(checks)
+            if inspect_executable(candidate)["sha256"] != manifest["sha256"]:
+                raise RuntimeError("EXE changed during validation")
+            record.update(status="pass", summary=validation_summary(args.mode, checks, runner.results))
+        finally:
+            runner.close()
+            (artifacts / "validation.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+            print("Build validation artifacts:", artifacts, flush=True)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"WINDOWS RELEASE VALIDATION PASS {args.mode} {','.join(checks)}", flush=True)
+    return 0
+
+
+def collect_validations(paths: list[Path], manifest: dict) -> dict:
+    """``(mode, check) -> summary`` for the validations that passed against exactly this candidate."""
+    files: list[Path] = []
+    for path in paths:
+        files += sorted(path.rglob("validation.json")) if path.is_dir() else [path]
+    covered: dict = {}
+    for file in files:
+        record = json.loads(file.read_text(encoding="utf-8"))
+        if record.get("status") != "pass":
+            raise RuntimeError(f"A validation did not pass: {file}")
+        if record.get("exe_sha256") != manifest["sha256"] or record.get("git_commit") != manifest["git_commit"]:
+            raise RuntimeError(f"A validation is of another binary or commit: {file}")
+        for check in record["checks"]:
+            covered[(record["mode"], check)] = record["summary"]
+    missing = [f"{mode}:{check}" for mode, check in REQUIRED_VALIDATIONS if (mode, check) not in covered]
+    if missing:
+        raise RuntimeError("Required validations are missing: " + ", ".join(missing))
+    return covered
+
+
+def stage_publish(args, actual: str) -> int:
+    candidate = args.candidate.resolve()
+    output = args.output.resolve()
+    manifest = read_candidate(candidate, args.allow_dirty)
+    covered = collect_validations([path.resolve() for path in args.validations], manifest)
+    if manifest["engine"] != actual:
+        raise RuntimeError(f"The candidate was built with {manifest['engine']}; this is {actual}")
+    validations = []
+    for mode in MODES:
+        content = covered[(mode, "content")]["content"]
+        validations.append({"rendered": mode == "rendered", "display_server": content["display_server"],
+                            "rendering_method": content["rendering_method"],
+                            "content_definitions": content["content_definitions"], "content_parity": True,
+                            "host_join": True, "session_recovery": covered[(mode, "lifecycle")]["lifecycle"]})
+    published = {key: manifest[key] for key in ("architecture", "embedded_pck", "size", "sha256", "schema_version",
+                                                "git_commit", "git_branch", "source_dirty", "built_at_utc")}
+    published.update({"manual_two_pc_test": False, "validations": validations,
+                      "audio_driver_requested": os.environ.get("RTC_VALIDATION_AUDIO_DRIVER", "default"),
+                      "audio_playback_verified": False, "engine": actual, "protocol": 20, "save": 5, "profile": 1,
+                      "release": True, "validation_artifacts": [str(path) for path in args.validations],
+                      "rendered_checked": True})
+    output.parent.mkdir(parents=True, exist_ok=True)
+    pending = output.with_name(output.stem + ".pending.exe")
+    pending.write_bytes(candidate.read_bytes())
+    if inspect_executable(pending)["sha256"] != manifest["sha256"]:
+        pending.unlink()
+        raise RuntimeError("The copy to publish differs from the validated candidate")
+    pending.replace(output)
+    (output.parent / "build_manifest.json").write_text(json.dumps(published, indent=2), encoding="utf-8")
+    (output.parent / "SHA256SUMS.txt").write_text(f"{published['sha256']}  {output.name}\n", encoding="utf-8")
+    print("WINDOWS DEMO BUILD AND EXE VALIDATION PASS", output, flush=True)
+    print(json.dumps(published, indent=2), flush=True)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
@@ -74,6 +217,14 @@ def main() -> int:
     parser.add_argument("--rendered", action="store_true", help="Verify the default Windows renderer as well as headless execution")
     parser.add_argument("--rendering-method", choices=("gl_compatibility", "forward_plus"))
     parser.add_argument("--allow-dirty", action="store_true", help="Local preflight only; manifest records source_dirty=true")
+    parser.add_argument("--stage", choices=("all", "build", "validate", "publish"), default="all")
+    parser.add_argument("--candidate", type=Path, default=ROOT / "build/windows/candidate/ReturnToCage_Demo.exe",
+                        help="The unpublished EXE that --stage build writes and the other stages read")
+    parser.add_argument("--mode", choices=MODES, default="headless", help="--stage validate")
+    parser.add_argument("--checks", default=",".join(CHECKS), help="--stage validate: comma separated content, enet, lifecycle")
+    parser.add_argument("--artifacts", type=Path, help="--stage validate: an empty directory for this validation's evidence")
+    parser.add_argument("--validations", type=Path, nargs="*", default=[],
+                        help="--stage publish: validation.json files, or directories that contain them")
     args = parser.parse_args()
     if sys.platform != "win32":
         parser.error("This release validation requires actual Windows EXE execution")
@@ -81,6 +232,16 @@ def main() -> int:
     actual = subprocess.check_output([args.godot, "--version"], text=True, timeout=15).strip()
     if not actual.startswith(version + "."):
         raise RuntimeError(f"Expected Godot {version}; found {actual}")
+    if args.stage != "all":
+        try:
+            if args.stage == "build":
+                return stage_build(args, actual)
+            if args.stage == "validate":
+                return stage_validate(args)
+            return stage_publish(args, actual)
+        except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            print(error, file=sys.stderr)
+            return 1
     output = args.output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     validation_root = ROOT / "build/validation"

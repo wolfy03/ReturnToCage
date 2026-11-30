@@ -32,7 +32,37 @@ var _watch_frames := 0
 var _watch_max_gap_msec := 0
 var _watch_last_msec := 0
 var _watch_applied_at_start := 0
+var _watch_moving_at_start := 0
+var _watch_moving_frames := 0
+var _watch_max_speed := 0.0
 var _input_edges: Dictionary[int, Array] = {}
+# Diagnostics only (docs/runtime_stabilization.md section 7): what the connection did around a held item
+# reply, and what this process's own keyboard, window and move axis did. Neither changes what is asserted.
+const TRACE_LIMIT := 48
+# Where a step's time went: when the controller published the command, when this process read it, when the
+# action finished, and how the previous result's publication went.
+var _timing: Dictionary = {}
+var _last_publication: Dictionary = {}
+const ENET_TIMEOUT_NOTE := "engine default (limit 32, minimum 5000 ms, maximum 30000 ms); NetworkManager sets none"
+var _net_events: Array[Dictionary] = []
+var _hold: Dictionary = {}
+var _hold_open := false
+var _hold_last_msec := 0
+var _departed: Dictionary[int, bool] = {}
+var _input_events: Array[Dictionary] = []
+var _action_seen: Dictionary[StringName, bool] = {}
+var _axis_seen: Dictionary[int, float] = {}
+var _key_trace := ""
+var _key_trace_frame := -10
+var _held_berries := -1
+var _os_target: Dictionary = {}
+var _net_stats: Dictionary = {}
+var _click_interrupt := ""
+## The probe's pointer is synthetic (Viewport.push_input). The desktop's real cursor is not part of the test:
+## when it rests over a game window the OS keeps telling that window about it (enter, exit, motion), and one
+## of those between a synthetic press and release cancels the click. Unless --real-mouse is given, the window
+## lets the real mouse through to whatever is behind it; the synthetic events take the same GUI path as before.
+var _real_mouse := false
 const INPUT_KEYS := {
 	"left": KEY_A, "right": KEY_D, "up": KEY_W, "jump": KEY_SPACE,
 	"attack": KEY_J, "dodge": KEY_SHIFT, "interact": KEY_E, "quick": KEY_Q,
@@ -71,6 +101,8 @@ func _ready() -> void:
 			command_path = argument.trim_prefix("--command=")
 		elif argument.begins_with("--result="):
 			result_path = argument.trim_prefix("--result=")
+		elif argument == "--real-mouse":
+			_real_mouse = true
 	_watchdog = CommandWatchdog.new(COMMAND_TIMEOUT_MSEC, IDLE_TIMEOUT_MSEC, Time.get_ticks_msec())
 	if app == null:
 		app = (load("res://core/boot.tscn") as PackedScene).instantiate() as AppRoot
@@ -87,6 +119,12 @@ func _ready() -> void:
 		app.multiplayer_panel.host_saved_requested.connect(func() -> void: app._host_saved_game("", port, 4))
 		app.multiplayer_panel.join_requested.disconnect(app._join_game)
 		app.multiplayer_panel.join_requested.connect(func(address: String) -> void: app._join_game(address, port))
+	NetworkManager.peer_left.connect(_on_probe_peer_left)
+	NetworkManager.peer_joined.connect(_on_probe_peer_joined)
+	NetworkManager.multiplayer_session_ended.connect(_on_probe_session_ended)
+	NetworkManager.server_disconnected.connect(_on_probe_server_disconnected)
+	if _gui_mode and not _real_mouse and DisplayServer.get_name() != "headless":
+		get_window().mouse_passthrough = true
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_player_id = GameSession.get_local_player_id()
@@ -95,11 +133,182 @@ func _ready() -> void:
 	# The real Python controller can hold the same short-lived sharing lock.
 	if OS.get_name() == "Windows":
 		await _write("initializing")
-		var reader := FileAccess.open(result_path, FileAccess.READ)
-		get_tree().create_timer(0.05).timeout.connect(func() -> void: reader.close(), CONNECT_ONE_SHOT)
+		var reader := FileAccess.open(_published_path(0, "initializing"), FileAccess.READ)
+		if reader != null:
+			get_tree().create_timer(0.05).timeout.connect(func() -> void: reader.close(), CONNECT_ONE_SHOT)
 	await _write("ready")
 
+func _exit_tree() -> void:
+	for binding: Array in [
+		[NetworkManager.peer_left, _on_probe_peer_left], [NetworkManager.peer_joined, _on_probe_peer_joined],
+		[NetworkManager.multiplayer_session_ended, _on_probe_session_ended],
+		[NetworkManager.server_disconnected, _on_probe_server_disconnected],
+	]:
+		var source: Signal = binding[0]
+		if source.is_connected(binding[1]):
+			source.disconnect(binding[1])
+
+func _notification(what: int) -> void:
+	# The engine releases every pressed key and action when the application loses focus.
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT: _trace(_input_events, "application_focus_out")
+		NOTIFICATION_APPLICATION_FOCUS_IN: _trace(_input_events, "application_focus_in")
+		NOTIFICATION_WM_WINDOW_FOCUS_OUT: _trace(_input_events, "window_focus_out")
+		NOTIFICATION_WM_WINDOW_FOCUS_IN: _trace(_input_events, "window_focus_in")
+		NOTIFICATION_WM_MOUSE_EXIT: _trace(_input_events, "window_mouse_exit")
+		NOTIFICATION_WM_MOUSE_ENTER: _trace(_input_events, "window_mouse_enter")
+
+func _stamp() -> Dictionary:
+	return {"unix": Time.get_unix_time_from_system(), "msec": Time.get_ticks_msec(),
+		"physics_tick": Engine.get_physics_frames(), "frame": Engine.get_process_frames(), "drawn": Engine.get_frames_drawn()}
+
+func _trace(log: Array[Dictionary], kind: String, detail: Dictionary = {}) -> void:
+	var entry := _stamp()
+	entry["kind"] = kind
+	entry["during_sequence"] = _sequence
+	entry.merge(detail)
+	log.append(entry)
+	if log.size() > TRACE_LIMIT:
+		log.pop_front()
+
+func _connection_note() -> Dictionary:
+	var note := {"state": int(NetworkManager.state), "local_peer": NetworkManager.local_peer_id(),
+		"status": int(multiplayer.multiplayer_peer.get_connection_status()) if multiplayer.multiplayer_peer != null else -1}
+	var transport := NetworkManager._peer
+	if transport != null and not NetworkManager.is_server() and NetworkManager.is_session_connected():
+		var server := transport.get_peer(1)
+		if server != null:
+			note["enet_state"] = int(server.get_state())
+			note["round_trip_msec"] = server.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)
+			note["last_round_trip_msec"] = server.get_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME)
+	return note
+
+func _on_probe_peer_left(peer: int) -> void:
+	_trace(_net_events, "peer_left", {"peer": peer, "player_id": String(GameSession.get_player_id(peer)),
+		"authoritative_actor_present": NetworkManager.is_server() and NetworkManager.authoritative_actor(peer) != null})
+	_departed[peer] = true
+
+func _on_probe_peer_joined(peer: int) -> void:
+	_trace(_net_events, "peer_joined", {"peer": peer})
+
+func _on_probe_session_ended(reason: String) -> void:
+	_trace(_net_events, "session_ended", {"reason": reason, "hold_open": _hold_open, "last_error": NetworkManager.last_error})
+
+func _on_probe_server_disconnected() -> void:
+	_trace(_net_events, "server_disconnected", {"hold_open": _hold_open})
+
+## A held item reply starts here. `mechanism` names how it is held.
+func _collect_net_stats() -> Dictionary:
+	var stats := {"clock": _stamp(), "peers": {}, "actors": {}}
+	var transport := NetworkManager._peer
+	if transport != null and NetworkManager.is_session_connected():
+		var remotes: Array = multiplayer.get_peers() if NetworkManager.is_server() else [1]
+		for remote: int in remotes:
+			var link := transport.get_peer(remote)
+			if link == null:
+				continue
+			stats.peers[str(remote)] = {
+				"throttle": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE),
+				"throttle_limit": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_LIMIT),
+				"throttle_acceleration": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_ACCELERATION),
+				"throttle_deceleration": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_DECELERATION),
+				"throttle_interval": link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_INTERVAL),
+				"round_trip_msec": link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME),
+				"round_trip_variance": link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE),
+				"last_round_trip_msec": link.get_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME),
+				"packet_loss": link.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS)}
+	# Presentation actors: transform snapshots this process applied. Authoritative actors (Host): snapshots
+	# it produced for each player and move commands it accepted from them.
+	var manager := _manager()
+	if manager != null:
+		for peer: int in manager._actors:
+			var shown := manager.get_actor(peer)
+			if shown != null:
+				stats.actors[str(peer)] = {"snapshots_applied": shown.network.snapshots_applied,
+					"snapshots_moving_applied": shown.network.snapshots_moving,
+					"snapshots_stale": shown.network.snapshots_stale, "local_move_sequence": shown.network._local_sequence}
+	if NetworkManager.is_server():
+		for peer: int in NetworkManager.players:
+			var authority := NetworkManager.authoritative_actor(peer)
+			if authority != null:
+				var entry: Dictionary = stats.actors.get(str(peer), {})
+				entry.merge({"snapshots_produced": authority.network._snapshot_sequence,
+					"snapshots_moving_produced": authority.network.snapshots_moving_produced,
+					"move_commands_received": authority.network.move_commands_received,
+					"last_received_sequence": authority.network._last_received_sequence})
+				stats.actors[str(peer)] = entry
+	return stats
+
+func _release_hold(why: String) -> void:
+	if _hold_open:
+		_hold["release"] = _item_service().release_inbound_for_validation()
+	_end_hold(why)
+
+func _begin_hold(mechanism: String) -> void:
+	var world := GameSession.get_peer_world(NetworkManager.local_peer_id())
+	_hold = {"mechanism": mechanism, "started": _stamp(), "peer": NetworkManager.local_peer_id(),
+		"player_id": String(_player_id), "world": String(world.world_id) if world != null else "",
+		"world_revision": world.revision if world != null else -1,
+		"item_request_sequence": PlayerItemReplicationService._next_local_sequence + 1,
+		"transport_generation": NetworkManager._transport_generation, "session_id": GameSession.session_id,
+		"connection": _connection_note(), "enet_timeout": ENET_TIMEOUT_NOTE, "frames": 0, "max_frame_gap_msec": 0}
+	_hold_open = true
+	_hold_last_msec = Time.get_ticks_msec()
+	_trace(_net_events, "hold_begin", {"mechanism": mechanism})
+
+func _end_hold(why: String) -> void:
+	if not _hold_open:
+		return
+	_hold_open = false
+	var ended := _stamp()
+	var started: Dictionary = _hold.started
+	_hold.merge({"ended": ended, "ended_by": why, "held_msec": ended.msec - started.msec,
+		"held_game_seconds": (ended.physics_tick - started.physics_tick) / float(Engine.physics_ticks_per_second),
+		"held_drawn_frames": ended.drawn - started.drawn, "connection_at_end": _connection_note(),
+		"session_at_end": GameSession.session_id, "generation_at_end": NetworkManager._transport_generation,
+		"item_sequence_at_end": PlayerItemReplicationService._next_local_sequence}, true)
+	_trace(_net_events, "hold_end", {"why": why, "held_msec": _hold.held_msec})
+
+func _observe_diagnostics() -> void:
+	var now := Time.get_ticks_msec()
+	if _hold_open:
+		_hold.frames += 1
+		_hold.max_frame_gap_msec = maxi(_hold.max_frame_gap_msec, now - _hold_last_msec)
+		_hold_last_msec = now
+	for peer: int in _departed.keys():
+		if not NetworkManager.is_server() or NetworkManager.authoritative_actor(peer) == null:
+			_trace(_net_events, "actor_removed", {"peer": peer})
+			_departed.erase(peer)
+	var by_probe := Engine.get_process_frames() - _key_trace_frame <= 1
+	for action: StringName in [&"move_left", &"move_right"]:
+		var pressed := Input.is_action_pressed(action)
+		if pressed != _action_seen.get(action, false):
+			_action_seen[action] = pressed
+			_trace(_input_events, "action_pressed" if pressed else "action_released", {"action": String(action),
+				"by": _key_trace if by_probe else "not the probe", "window_focused": get_window().has_focus(),
+				"gameplay_blocked": LocalInputContext.is_gameplay_blocked()})
+	# The axis this process is sending (its own actor) and, on the Host, the axis each authoritative actor
+	# last received: the move sequence is the identifier the two sides share.
+	var local := _actor(_player_id)
+	if local != null and not local.is_simulation_authority():
+		_observe_axis(local, "sent_axis", local.network._local_sequence)
+	if NetworkManager.is_server():
+		for peer: int in NetworkManager.players:
+			var authority := NetworkManager.authoritative_actor(peer)
+			if authority != null:
+				_observe_axis(authority, "received_axis", authority.network._last_received_sequence)
+
+func _observe_axis(actor: PlayerActor, kind: String, move_sequence: int) -> void:
+	var id := actor.get_instance_id() * (1 if kind == "sent_axis" else -1)
+	var axis := actor.input.move_axis
+	if not _axis_seen.has(id) or _axis_seen[id] != axis:
+		_axis_seen[id] = axis
+		_trace(_input_events, kind, {"peer": actor.peer_id, "axis": axis, "move_sequence": move_sequence,
+			"actor_instance": actor.get_instance_id(), "x": actor.position.x,
+			"controls_locked": actor.movement.controls_locked})
+
 func _process(_delta: float) -> void:
+	_observe_diagnostics()
 	if _failed:
 		return
 	var watched := _actor(_watched_id)
@@ -109,6 +318,10 @@ func _process(_delta: float) -> void:
 			_watch_max_gap_msec = maxi(_watch_max_gap_msec, frame_msec - _watch_last_msec)
 		_watch_last_msec = frame_msec
 		_watch_frames += 1
+		# In how many of this observer's own frames the watched actor had a horizontal speed at all.
+		_watch_max_speed = maxf(_watch_max_speed, absf(watched.velocity.x))
+		if absf(watched.velocity.x) > 5.0:
+			_watch_moving_frames += 1
 		_saw_motion = _saw_motion or (watched.position.x - _watch_origin.x) * _watch_direction > 12.0
 		var visual := watched.player_visual().get_node("PlayerAnimationPresenter") as PlayerAnimationPresenter
 		_saw_run = _saw_run or visual != null and visual.current_animation() == &"run" and watched.facing == _watch_direction
@@ -130,6 +343,8 @@ func _process(_delta: float) -> void:
 	if int(command.get("sequence", 0)) <= _sequence:
 		return
 	_sequence = int(command.sequence)
+	_timing = {"sent_unix": float(command.get("sent_unix", 0.0)), "seen_unix": Time.get_unix_time_from_system(),
+		"seen_frame": Engine.get_process_frames()}
 	_watchdog.command_started(Time.get_ticks_msec())
 	_busy = true
 	if _gui_mode:
@@ -329,7 +544,7 @@ func _execute(command: Dictionary) -> void:
 				_fail("equipment/consumption GUI did not reconcile: %s" % command)
 				return
 		"item_resume":
-			if get_tree().multiplayer_poll or not await _resume_pending_item():
+			if not _hold_open or not await _resume_pending_item():
 				_fail("pending item command did not settle after resuming ENet")
 				return
 		"item_display":
@@ -433,6 +648,43 @@ func _execute(command: Dictionary) -> void:
 			await get_tree().physics_frame
 		"noop":
 			pass # Answers with the usual result; used to exercise publication itself.
+		"app_focus_out":
+			# Reproduction aid: exactly what the engine is told when another application takes the
+			# foreground. SceneTree answers it by releasing every pressed key and action.
+			get_tree().notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			await get_tree().process_frame
+		"grab_focus":
+			# Reproduction aid: this process takes the foreground, so the others really lose it.
+			DisplayServer.window_move_to_foreground()
+			get_window().grab_focus()
+			await get_tree().create_timer(0.3).timeout
+		"net_stats":
+			# What the transport itself reports, and how much unreliable traffic went out and came in.
+			_net_stats = _collect_net_stats()
+		"click_interrupt":
+			# Reproduction aid: the next synthetic click is interrupted between press and release.
+			_click_interrupt = String(command.get("by", "window_focus_out"))
+		"os_target", "os_expect_tab":
+			# For tools/test_os_input.py: where on the screen a bag tab button is, and which tab is open.
+			var items: InventoryPresenter = app.get_node("UILayer/GameHUD").inventory_presenter
+			var bag := items.inventory_window
+			if not bag.visible:
+				await _item_key(KEY_I)
+			var tab: int = {"equipment": InventoryWindow.Tab.EQUIPMENT, "consumable": InventoryWindow.Tab.CONSUMABLE,
+				"other": InventoryWindow.Tab.OTHER, "quest": InventoryWindow.Tab.QUEST}[String(command.tab)]
+			var tab_button: Button = bag.tab_buttons[tab]
+			if action == "os_expect_tab" and not await _wait(func() -> bool: return bag.current_tab == tab):
+				var under := get_viewport().gui_get_hovered_control()
+				_fail("the real mouse click did not switch the bag tab: current=%d expected=%d mouse=%s hovered=%s button_rect=%s bag_visible=%s focused=%s" % [
+					bag.current_tab, tab, get_viewport().get_mouse_position(), under.get_path() if under != null else NodePath(),
+					tab_button.get_global_rect(), bag.visible, get_window().has_focus()])
+				return
+			# Measured after the layout has settled; the bag may have opened two frames ago.
+			for _frame in 4:
+				await get_tree().process_frame
+			var center: Vector2 = Vector2(get_window().position) + get_viewport().get_final_transform() * tab_button.get_global_rect().get_center()
+			_os_target = {"screen_x": center.x, "screen_y": center.y, "current_tab": bag.current_tab, "tab": tab,
+				"mouse_passthrough": get_window().mouse_passthrough}
 		"stall":
 			# Reproduction aid: this process renders and polls nothing for the given time, as a starved
 			# CI runner does. The command is acknowledged first so the controller can move on meanwhile.
@@ -459,6 +711,9 @@ func _execute(command: Dictionary) -> void:
 			_watch_max_gap_msec = 0
 			_watch_last_msec = 0
 			_watch_applied_at_start = actor.network.snapshots_applied
+			_watch_moving_at_start = actor.network.snapshots_moving
+			_watch_moving_frames = 0
+			_watch_max_speed = 0.0
 		"move":
 			# Exercise real movement with the item windows closed, then restore
 			# the existing lifecycle fixture's window state for later checks.
@@ -469,7 +724,18 @@ func _execute(command: Dictionary) -> void:
 				await _item_key(KEY_I)
 			if restore_equipment:
 				await _item_key(KEY_P)
+			# The move is a run on the ground. An actor that has just entered a world is still falling to its
+			# floor; a key held for 0.6 s of that fall moves it sideways with the fall animation, and the
+			# observers never see a run. How long the steps before this one took decided which it was.
+			var mover := _actor(_player_id)
+			if mover == null or not await _wait(func() -> bool:
+				return is_instance_valid(mover) and mover.movement.mode == MovementComponent.Mode.GROUND
+			):
+				_fail("the mover was not standing on the ground within 10 s, so its move cannot be a run")
+				return
 			var input_action: StringName = &"move_left" if command.get("left", false) else &"move_right"
+			_key_trace = "%s:%d:%s:action" % [role, _sequence, input_action]
+			_key_trace_frame = Engine.get_process_frames()
 			Input.action_press(input_action)
 			await get_tree().create_timer(0.6).timeout
 			# Keep the original run assertion even on a slow rendered runner.
@@ -477,6 +743,8 @@ func _execute(command: Dictionary) -> void:
 			var run_deadline := Time.get_ticks_msec() + 500
 			while _watched_id == _player_id and not _saw_run and Time.get_ticks_msec() < run_deadline:
 				await get_tree().process_frame
+			_key_trace = "%s:%d:%s:action-release" % [role, _sequence, input_action]
+			_key_trace_frame = Engine.get_process_frames()
 			Input.action_release(input_action)
 			await get_tree().create_timer(0.15).timeout
 			if restore_inventory:
@@ -487,10 +755,11 @@ func _execute(command: Dictionary) -> void:
 			if not await _wait(func() -> bool: return _saw_motion and _saw_run):
 				var actor := _actor(_watched_id)
 				var authority := NetworkManager.authoritative_actor(NetworkManager.peer_id_for_player(_watched_id)) if NetworkManager.is_server() else null
-				_fail("transform/run animation missing for %s motion=%s run=%s pos=%s direction=%s transform_sequence=%s observed=%s frames=%s max_frame_gap_msec=%s applied_during_watch=%s snapshots=%s authority=%s" % [
+				_fail("transform/run animation missing for %s motion=%s run=%s pos=%s direction=%s transform_sequence=%s observed=%s frames=%s max_frame_gap_msec=%s moving_frames=%s max_speed_seen=%s moving_snapshots_applied=%s applied_during_watch=%s snapshots=%s authority=%s" % [
 					_watched_id, _saw_motion, _saw_run, actor.position if actor != null else Vector2.INF,
 					_watch_direction, actor.network._snapshot_sequence if actor != null else -1, _watch_trace,
-					_watch_frames, _watch_max_gap_msec,
+					_watch_frames, _watch_max_gap_msec, _watch_moving_frames, _watch_max_speed,
+					(actor.network.snapshots_moving - _watch_moving_at_start) if actor != null else -1,
 					(actor.network.snapshots_applied - _watch_applied_at_start) if actor != null else -1,
 					{"applied": actor.network.snapshots_applied, "stale": actor.network.snapshots_stale, "has": actor.network._has_snapshot,
 					"world_ready": NetworkManager.is_local_world_ready(), "local_authority": actor.is_simulation_authority()} if actor != null else {},
@@ -512,12 +781,23 @@ func _execute(command: Dictionary) -> void:
 			var result := NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region") if action == "enter" \
 				else NetworkManager.request_escape_at_point(&"sewer_entrance")
 			var destination: StringName = &"adventure:sewer_region" if action == "enter" else &"settlement"
-			if not get_tree().multiplayer_poll and not await _resume_pending_item():
+			# late_item_reply: the held reply is released only after the world (and its revision) changed.
+			var late := bool(command.get("late_item_reply", false))
+			if late and not _hold_open:
+				_fail("late_item_reply needs a held item reply")
+				return
+			if _hold_open and not late and not await _resume_pending_item():
 				_fail("item request did not settle during world transition")
 				return
 			if not result.success or not await _wait(func() -> bool: return _ready_world() and SceneRouter.current_world_id() == destination):
 				_fail("world transition failed: %s" % result.message)
 				return
+			if late:
+				var player := GameSession.get_local_player()
+				if not await _resume_pending_item() or player.inventory.count(&"berry") != _held_berries - 1:
+					_fail("a reply released after the world changed did not settle exactly once: berries %d, had %d, release=%s" % [
+						player.inventory.count(&"berry"), _held_berries, _hold.get("release", {})])
+					return
 		"remember":
 			var actor := _actor(target)
 			_remembered[target] = actor.get_instance_id() if actor != null else 0
@@ -568,7 +848,18 @@ func _execute(command: Dictionary) -> void:
 					return
 			else:
 				app._leave_game()
-			get_tree().multiplayer_poll = true
+			if _hold_open:
+				# Ending the session must close the hold and drop the reply: it belongs to that session.
+				var service := _item_service()
+				var closed := await _wait(func() -> bool:
+					return not service.inbound_hold_open() and service.held_inbound_kinds().is_empty())
+				_hold["discarded_at_session_end"] = service.inbound_discarded_count()
+				_hold["open_after_session_end"] = service.inbound_hold_open()
+				_hold["held_after_session_end"] = service.held_inbound_kinds()
+				_end_hold("disconnect")
+				if not closed:
+					_fail("a held item reply survived the end of its session")
+					return
 			if not await _wait(_menu_clean):
 				_fail("scene cleanup failed")
 				return
@@ -690,6 +981,7 @@ func _menu_clean() -> bool:
 		and not items.inventory_window.visible and not items.equipment_window.visible and not items.tooltip.visible \
 		and items._state == null and items._pending_item_type == -1 and items._pending_sequence == -1 \
 		and not items.inventory_window._pending and _item_service()._pending_item_types.is_empty() \
+		and not _item_service().inbound_hold_open() and _item_service().held_inbound_kinds().is_empty() \
 		and not app.new_game_button.disabled and not app.load_game_button.disabled \
 		and not app.multiplayer_panel.host_button.disabled and not app.multiplayer_panel.host_saved_button.disabled \
 		and not app.multiplayer_panel.join_button.disabled and app.multiplayer_panel.disconnect_button.disabled
@@ -992,7 +1284,12 @@ func _item_ui(command: Dictionary) -> bool:
 	var hold_response := bool(command.get("hold_response", false))
 	var delay_response := hold_response or bool(command.get("delay_response", false))
 	if delay_response:
-		get_tree().multiplayer_poll = false
+		# The Host's reply is held where it arrives. The transport keeps polling: the connection, the
+		# other players' snapshots and every other message go on as usual.
+		if not _item_service().hold_inbound_for_validation():
+			return false
+		_begin_hold("inbound_hold")
+		_held_berries = berry_count
 	var event := InputEventMouseButton.new()
 	event.position = target.get_global_rect().get_center()
 	event.global_position = event.position
@@ -1014,10 +1311,14 @@ func _item_ui(command: Dictionary) -> bool:
 		locked = locked and PlayerItemReplicationService._next_local_sequence == sequence
 		if delay_response:
 			var changed_tab := await _click(bag.tab_buttons[InventoryWindow.Tab.QUEST])
+			# Wait until the reply is actually in hand, so "still pending" below is a statement about
+			# a reply that arrived and was not applied, not about one that is still on its way.
+			var arrived := await _wait(func() -> bool: return _item_service().held_inbound_kinds().has("command_result"))
 			await get_tree().create_timer(0.2).timeout
-			locked = locked and changed_tab and bag._pending and player.item_state_revision == revision and _slot_layout(player) == before
+			_hold["held_kinds"] = _item_service().held_inbound_kinds()
+			locked = locked and changed_tab and arrived and bag._pending and player.item_state_revision == revision and _slot_layout(player) == before
 			if not hold_response or not locked:
-				get_tree().multiplayer_poll = true
+				_release_hold("delay elapsed" if locked else "the request did not lock")
 		if not locked:
 			print("Item GUI did not lock or submitted twice: pending=%s seq=%s->%s revision=%s->%s status=%s" % [
 				bag._pending, sequence, PlayerItemReplicationService._next_local_sequence, revision, player.item_state_revision, bag._status.text])
@@ -1049,7 +1350,7 @@ func _item_ui(command: Dictionary) -> bool:
 func _resume_pending_item() -> bool:
 	var items: InventoryPresenter = app.get_node("UILayer/GameHUD").inventory_presenter
 	var was_pending := items.inventory_window._pending
-	get_tree().multiplayer_poll = true
+	_release_hold("resume")
 	return was_pending and await _wait(func() -> bool:
 		return _ready_world() and items._state == GameSession.get_local_player() and not items.inventory_window._pending
 	)
@@ -1135,6 +1436,8 @@ func _probe_key(physical: Key, pressed: bool) -> void:
 	event.pressed = pressed
 	if physical == KEY_SHIFT:
 		event.location = KEY_LOCATION_LEFT
+	_key_trace = "%s:%d:%s:%s" % [role, _sequence, OS.get_keycode_string(physical), "down" if pressed else "up"]
+	_key_trace_frame = Engine.get_process_frames()
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
@@ -1204,10 +1507,26 @@ func _check_authoritative_input(player_id: StringName, command: Dictionary) -> b
 		return false
 	if is_zero_approx(direction):
 		var stopped_x := actor.position.x
+		var rested := _input_sample.duplicate()
+		var rest_started := Time.get_ticks_msec()
 		await get_tree().create_timer(0.1).timeout
 		_record_authoritative_input(actor)
-		return actor.input.move_vector == Vector2.ZERO and absf(actor.velocity.x) < 0.01 \
+		var still := actor.input.move_vector == Vector2.ZERO and absf(actor.velocity.x) < 0.01 \
 			and is_equal_approx(actor.position.x, stopped_x)
+		if not still:
+			# Diagnostics only: the sample that said "at rest", and what was different 0.1 s later.
+			# Where every other authoritative player in that world stands: bodies that overlap push each
+			# other apart a fraction of a pixel per tick, with no velocity.
+			var others: Array[Dictionary] = []
+			for other_peer: int in NetworkManager.players:
+				var other := NetworkManager.authoritative_actor(other_peer)
+				if other != null and other != actor and other.world_id == actor.world_id:
+					others.append({"peer": other_peer, "x": other.position.x, "y": other.position.y,
+						"distance_x": other.position.x - actor.position.x, "velocity": str(other.velocity)})
+			_input_sample["rest_check"] = {"at_rest": rested, "stopped_x": stopped_x, "x_after": actor.position.x,
+				"moved": actor.position.x - stopped_x, "waited_msec": Time.get_ticks_msec() - rest_started,
+				"other_players": others}
+		return still
 	return true
 
 func _record_authoritative_input(actor: PlayerActor) -> void:
@@ -1221,6 +1540,8 @@ func _record_authoritative_input(actor: PlayerActor) -> void:
 		"position": str(actor.position), "velocity": str(actor.velocity),
 		"hunger": state.survival.hunger, "thirst": state.survival.thirst, "quick_paws": effect.remaining if effect != null else -1.0,
 		"snapshot": actor.network._snapshot_sequence,
+		"move_commands_received": actor.network.move_commands_received,
+		"jump_flags_received": actor.network.jump_flags_received,
 		# Whose sample this is and when it was taken, so two samples can be compared as a rate.
 		"peer": actor.peer_id, "player_id": String(NetworkManager.player_id_for_peer(actor.peer_id)), "actor_instance": actor.get_instance_id(),
 		"world": String(GameSession.get_peer_world_id(actor.peer_id)),
@@ -1233,6 +1554,9 @@ func _record_authoritative_input(actor: PlayerActor) -> void:
 		"hunger_at_minimum": state.survival.hunger <= 0.0, "thirst_at_minimum": state.survival.thirst <= 0.0,
 		# The parts of ready_action, so a mismatch names which one was missing.
 		"action_idle": actor.combat_action.is_idle(), "on_floor": actor.is_on_floor(),
+		"action_state": CombatActionController.State.keys()[actor.combat_action.current_state()],
+		"dodge_active": actor.dodge.is_active(), "dodge_remaining": actor.dodge.remaining(),
+		"stamina": GameSession.get_player_runtime(actor.peer_id).combat.stamina if GameSession.get_player_runtime(actor.peer_id) != null else -1.0,
 		"movement_mode": MovementComponent.Mode.keys()[actor.movement.mode]}
 
 func _check_blocked_enemy_tick(player_id: StringName) -> bool:
@@ -1306,15 +1630,43 @@ func _click(button: Button) -> bool:
 	var listener := func() -> void: received[0] = true
 	var viewport := button.get_viewport()
 	var hovered_before := viewport.gui_get_hovered_control()
-	_click_note = "before: dragging=%s hovered=%s focus=%s rect=%s disabled=%s visible=%s" % [
+	var traced := _input_events.size()
+	var first_event: Dictionary = _input_events[0] if traced > 0 else {}
+	_click_note = "before: dragging=%s hovered=%s focus=%s rect=%s disabled=%s visible=%s window_focused=%s" % [
 		viewport.gui_is_dragging(), hovered_before.get_path() if hovered_before != null else NodePath(),
-		viewport.gui_get_focus_owner(), button.get_global_rect(), button.disabled, button.is_visible_in_tree()]
-	button.pressed.connect(listener, CONNECT_ONE_SHOT)
+		viewport.gui_get_focus_owner(), button.get_global_rect(), button.disabled, button.is_visible_in_tree(),
+		get_window().has_focus()]
+	# The pointer goes to the control first, and the click waits until the control's rectangle has stopped
+	# moving and the viewport itself reports the control (or a child of it) under the pointer. A click sent
+	# at a rectangle that a pending layout pass is about to move lands somewhere else.
 	var position := button.get_global_rect().get_center()
 	var motion := InputEventMouseMotion.new()
-	motion.position = position
-	motion.global_position = position
-	button.get_viewport().push_input(motion, true)
+	var settled := false
+	var hover_frames := 0
+	while hover_frames < 30 and not settled:
+		position = button.get_global_rect().get_center()
+		motion = InputEventMouseMotion.new()
+		motion.position = position
+		motion.global_position = position
+		viewport.push_input(motion, true)
+		await get_tree().process_frame
+		hover_frames += 1
+		var under := viewport.gui_get_hovered_control()
+		settled = position == button.get_global_rect().get_center() and under != null \
+			and (under == button or button.is_ancestor_of(under))
+	var hovered_ready := viewport.gui_get_hovered_control()
+	_click_note += " pointer: settled=%s frames=%d hovered=%s" % [settled, hover_frames,
+		hovered_ready.get_path() if hovered_ready != null else NodePath()]
+	if not settled:
+		_click_note += " (the pointer never reached the control; no click was sent)"
+		return false
+	button.pressed.connect(listener, CONNECT_ONE_SHOT)
+	# Which half of the click the control itself saw: the press, the release, both or neither.
+	var saw := [false, false]
+	var on_down := func() -> void: saw[0] = true
+	var on_up := func() -> void: saw[1] = true
+	button.button_down.connect(on_down)
+	button.button_up.connect(on_up)
 	var down := InputEventMouseButton.new()
 	down.position = position
 	down.global_position = position
@@ -1322,7 +1674,19 @@ func _click(button: Button) -> bool:
 	down.button_mask = MOUSE_BUTTON_MASK_LEFT
 	down.pressed = true
 	button.get_viewport().push_input(down, true)
-	await get_tree().process_frame
+	var hovered_pressed := viewport.gui_get_hovered_control()
+	var pressed_note := "down_seen=%s hovered=%s" % [saw[0], hovered_pressed.get_path() if hovered_pressed != null else NodePath()]
+	# Press and release go in together. With a frame between them, anything the window is told in that frame
+	# (it stops being the active window, for one) drops the viewport's mouse focus and the release never
+	# reaches the control: seen 1 in 60 fresh release-EXE processes, 4 s after start. The control still gets
+	# a real press and a real release through the viewport.
+	if not _click_interrupt.is_empty():
+		# Reproduction aid (click_interrupt): the click spans a frame, and the window is told in it that it
+		# stopped being the active one.
+		await get_tree().process_frame
+		var interrupt := _click_interrupt
+		_click_interrupt = ""
+		get_window().propagate_notification(NOTIFICATION_WM_MOUSE_EXIT if interrupt == "mouse_exit" else NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	var up := down.duplicate() as InputEventMouseButton
 	up.pressed = false
 	up.button_mask = 0
@@ -1331,10 +1695,23 @@ func _click(button: Button) -> bool:
 	await get_tree().process_frame
 	if button.pressed.is_connected(listener):
 		button.pressed.disconnect(listener)
+	button.button_down.disconnect(on_down)
+	button.button_up.disconnect(on_up)
+	_click_note += " press: %s up_seen=%s control_disabled=%s control_visible=%s rect_now=%s" % [
+		pressed_note, saw[1], button.disabled, button.is_visible_in_tree(), button.get_global_rect()]
 	var hovered_after := viewport.gui_get_hovered_control()
-	_click_note += " after: dragging=%s hovered=%s rect=%s received=%s" % [
+	# What the window was told while the click was in flight. The trace is a ring: find where it was.
+	var during: Array[String] = []
+	var from := traced
+	if traced > 0 and (_input_events.is_empty() or _input_events[0] != first_event):
+		from = 0
+	for index in range(from, _input_events.size()):
+		var kind := String(_input_events[index].kind)
+		if kind.begins_with("window_") or kind.begins_with("application_"):
+			during.append(kind)
+	_click_note += " after: dragging=%s hovered=%s rect=%s received=%s window_focused=%s window_events_during_click=%s" % [
 		viewport.gui_is_dragging(), hovered_after.get_path() if hovered_after != null else NodePath(),
-		button.get_global_rect(), received[0]]
+		button.get_global_rect(), received[0], get_window().has_focus(), during]
 	return received[0]
 
 func _state_dump() -> Dictionary:
@@ -1385,17 +1762,55 @@ func _write(status: String, error: String = "") -> void:
 		"local_input": {"gameplay_blocked": LocalInputContext.is_gameplay_blocked(),
 			"move_left": Input.is_action_pressed(&"move_left"), "move_right": Input.is_action_pressed(&"move_right"),
 			"window_focused": get_window().has_focus(), "ticks_msec": Time.get_ticks_msec()},
+		"network": {"events": _net_events, "hold": _hold, "hold_open": _hold_open,
+			"multiplayer_poll": get_tree().multiplayer_poll, "connection": _connection_note()},
+		"input_trace": _input_events, "clock": _stamp(), "click_note": _click_note, "os_target": _os_target,
+		"net_stats": _net_stats,
+		"timing": _timing.merged({"finished_unix": Time.get_unix_time_from_system(),
+			"finished_frame": Engine.get_process_frames(), "previous_publication": _last_publication}),
+		"window": {"mouse_passthrough": get_window().mouse_passthrough, "real_mouse": _real_mouse,
+			"position": str(get_window().position), "size": str(get_window().size)},
 		"state": _state_dump(), "export_context": _context}
 	var file := FileAccess.open(result_path + ".tmp", FileAccess.WRITE)
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
-	var deadline := Time.get_ticks_msec() + 3000
+	# Each result is published under its own name and never replaces a file. Replacing result.json failed for
+	# a whole 3 s window on slow Windows runners while that file - complete, and openable by this process -
+	# was being read by something else; a name nobody has opened yet cannot be in that state. A reader that
+	# waits for (sequence, status) finds exactly that file, so a partial or an older result is never taken
+	# for it. result.json remains as a copy of the latest result for people and artifacts; nothing waits on it.
+	var published := _published_path(_sequence, status)
+	var publication_started := Time.get_ticks_msec()
+	var deadline := publication_started + 3000
 	var attempts := 0
-	while DirAccess.rename_absolute(result_path + ".tmp", result_path) != OK:
+	while DirAccess.rename_absolute(result_path + ".tmp", published) != OK:
 		# Retry publication only. Gameplay commands have already run exactly once.
 		attempts += 1
 		if Time.get_ticks_msec() >= deadline:
-			push_error("PLAYER ROSTER RESULT publication failed after %d attempts in 3000 ms: %s" % [attempts, result_path])
+			# What the file system said. Godot reports its own Error codes, not the OS error; the
+			# controller adds the OS side (failure.json, "publication").
+			var rename_error := DirAccess.rename_absolute(result_path + ".tmp", published)
+			var readable := FileAccess.open(published, FileAccess.READ)
+			var read_error := FileAccess.get_open_error()
+			if readable != null:
+				readable.close()
+			var writable := FileAccess.open(published, FileAccess.READ_WRITE)
+			var write_error := FileAccess.get_open_error()
+			if writable != null:
+				writable.close()
+			var report := {"sequence": _sequence, "attempts": attempts, "elapsed_msec": Time.get_ticks_msec() - (deadline - 3000),
+				"rename_error": rename_error, "rename_error_text": error_string(rename_error),
+				"temporary_exists": FileAccess.file_exists(result_path + ".tmp"),
+				"temporary_bytes": FileAccess.get_file_as_bytes(result_path + ".tmp").size(),
+				"target": published, "target_exists": FileAccess.file_exists(published),
+				"target_open_read": error_string(read_error), "target_open_read_write": error_string(write_error),
+				"clock": _stamp()}
+			var sidecar := FileAccess.open(result_path + ".publication_failure.json", FileAccess.WRITE)
+			if sidecar != null:
+				sidecar.store_string(JSON.stringify(report, "\t"))
+				sidecar.close()
+			push_error("PLAYER ROSTER RESULT publication failed after %d attempts in 3000 ms: %s %s" % [
+				attempts, result_path, JSON.stringify(report)])
 			get_tree().quit(1)
 			return
 		# Paced by the clock, not by frames. The controller holds the old file for a moment each time it
@@ -1405,9 +1820,18 @@ func _write(status: String, error: String = "") -> void:
 			await get_tree().process_frame
 		else:
 			OS.delay_msec(10)
+	var latest_copy := DirAccess.copy_absolute(published, result_path)
+	_last_publication = {"sequence": _sequence, "failed_attempts": attempts, "msec": Time.get_ticks_msec() - publication_started,
+		"bytes": FileAccess.get_file_as_bytes(published).size(), "latest_copy": error_string(latest_copy)}
+
+func _published_path(sequence: int, status: String) -> String:
+	return "%s.%d.%s.json" % [result_path.trim_suffix(".json"), sequence, status]
 
 func _fail(message: String) -> void:
 	_failed = true
+	if _hold_open and _item_service() != null:
+		_item_service().discard_inbound_for_validation() # A failed check leaves no hold behind.
+		_end_hold("failure")
 	print("SESSION FAILURE STATE %s" % JSON.stringify(_state_dump()))
 	await _write("fail", message)
 	push_error("PLAYER ROSTER PROBE FAIL %s: %s" % [role, message])

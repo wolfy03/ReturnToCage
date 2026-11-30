@@ -1,0 +1,24 @@
+name: Pinned Windows Godot
+description: Python plus the pinned Godot editor and export templates; sets GODOT, RTC_GODOT and RTC_TEMPLATES.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Configure pinned Godot paths
+      shell: pwsh
+      run: |
+        "RTC_GODOT=$env:RUNNER_TEMP\godot" >> $env:GITHUB_ENV
+        "RTC_TEMPLATES=$env:APPDATA\Godot\export_templates" >> $env:GITHUB_ENV
+    - uses: actions/cache@v4
+      with:
+        path: ${{ env.RTC_TEMPLATES }}
+        key: rtc-windows-templates-${{ hashFiles('.godot-version') }}
+    - name: Install official Windows editor and export templates
+      shell: pwsh
+      run: |
+        python tools/install_windows_godot.py --editor-dir "$env:RTC_GODOT" --templates-dir "$env:RTC_TEMPLATES"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        $version = (Get-Content .godot-version).Trim()
+        "GODOT=$env:RTC_GODOT\Godot_v$version-stable_win64_console.exe" >> $env:GITHUB_ENV

@@ -15,6 +15,16 @@ static var _last_command_sequences: Dictionary[int, int] = {}
 var _pending_item_types: Dictionary[int, bool] = {}
 var _last_sent_revisions: Dictionary[int, int] = {}
 
+## Validation-only seam (docs/runtime_stabilization.md section 7). An owner message from the Host is
+## normally applied the moment it arrives. A validation run can hold those messages instead - in
+## arrival order, while the transport keeps polling and every other message is handled as usual - to
+## see what a late reply does. No message can open a hold: only in-process code calls
+## hold_inbound_for_validation(), and it is refused outside a debug build or an --export-validation run.
+## A hold never outlives its session: ending the session closes it and discards what it held.
+var _inbound_hold_open := false
+var _held_inbound: Array[Dictionary] = []
+var _inbound_discarded := 0
+
 func _ready() -> void:
 	add_to_group(&"player_item_replication_service")
 	GameSession.player_item_state_changed.connect(_on_player_item_state_changed)
@@ -35,6 +45,65 @@ func _exit_tree() -> void:
 
 func _on_session_ended(_reason: String) -> void:
 	_pending_item_types.clear()
+	discard_inbound_for_validation()
+
+static func inbound_hold_allowed_for(debug_build: bool, user_arguments: PackedStringArray) -> bool:
+	if debug_build:
+		return true
+	for argument in user_arguments:
+		if argument.begins_with("--export-validation="):
+			return true
+	return false
+
+func hold_inbound_for_validation() -> bool:
+	if NetworkManager.is_server() or not inbound_hold_allowed_for(OS.is_debug_build(), OS.get_cmdline_user_args()):
+		return false
+	_inbound_hold_open = true
+	return true
+
+func inbound_hold_open() -> bool:
+	return _inbound_hold_open
+
+## The kinds of the held messages, oldest first: "item_snapshot", "command_result", "slot_result".
+func held_inbound_kinds() -> PackedStringArray:
+	var kinds := PackedStringArray()
+	for entry in _held_inbound:
+		kinds.append(entry.kind)
+	return kinds
+
+func inbound_discarded_count() -> int:
+	return _inbound_discarded
+
+## Closes the hold and applies what it held, oldest first. A message that arrived in another session
+## or over another connection is discarded instead; the report says how many of each.
+func release_inbound_for_validation() -> Dictionary:
+	_inbound_hold_open = false
+	var held := _held_inbound
+	_held_inbound = []
+	var report := {"applied": PackedStringArray(), "discarded": 0}
+	for entry in held:
+		if entry.session_id != GameSession.session_id or entry.peer_id != NetworkManager.local_peer_id():
+			report.discarded += 1
+			_inbound_discarded += 1
+			continue
+		report.applied.append(entry.kind)
+		(entry.apply as Callable).call()
+	return report
+
+## Closes the hold and drops what it held without applying any of it.
+func discard_inbound_for_validation() -> int:
+	var dropped := _held_inbound.size()
+	_inbound_hold_open = false
+	_held_inbound = []
+	_inbound_discarded += dropped
+	return dropped
+
+func _hold_inbound(kind: String, apply: Callable) -> bool:
+	if not _inbound_hold_open:
+		return false
+	_held_inbound.append({"kind": kind, "apply": apply, "session_id": GameSession.session_id,
+		"peer_id": NetworkManager.local_peer_id()})
+	return true
 
 func request_equip(instance_id: String) -> bool:
 	return _submit(CommandType.EQUIP, instance_id, -1, &"", "", 1)
@@ -110,8 +179,12 @@ func _execute_slot(peer_id: int, command: Dictionary, local: bool) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_slot_result(sequence: int, success: bool, message: String) -> void:
-	if not NetworkManager.is_server():
-		slot_result.emit(sequence, success, message)
+	if NetworkManager.is_server() or _hold_inbound("slot_result", _apply_slot_result.bind(sequence, success, message)):
+		return
+	_apply_slot_result(sequence, success, message)
+
+func _apply_slot_result(sequence: int, success: bool, message: String) -> void:
+	slot_result.emit(sequence, success, message)
 
 func _submit(
 	command_type: CommandType,
@@ -278,8 +351,11 @@ func _emit_result(command_type: CommandType, success: bool, message: String) -> 
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_item_snapshot(payload: Dictionary) -> void:
-	if NetworkManager.is_server():
+	if NetworkManager.is_server() or _hold_inbound("item_snapshot", _apply_item_snapshot.bind(payload)):
 		return
+	_apply_item_snapshot(payload)
+
+func _apply_item_snapshot(payload: Dictionary) -> void:
 	var snapshot := PlayerItemStateSnapshot.from_payload(payload, ContentRegistry, GameSession.get_local_player_id())
 	if snapshot.error_message.is_empty():
 		GameSession.apply_player_item_network_snapshot(snapshot)
@@ -288,6 +364,11 @@ func _receive_item_snapshot(payload: Dictionary) -> void:
 func _receive_command_result(command_type: int, success: bool, message: String) -> void:
 	if command_type < CommandType.EQUIP or command_type > CommandType.TRANSFER:
 		return
+	if _hold_inbound("command_result", _apply_command_result.bind(command_type, success, message)):
+		return
+	_apply_command_result(command_type, success, message)
+
+func _apply_command_result(command_type: int, success: bool, message: String) -> void:
 	if command_type != CommandType.TRANSFER and not _pending_item_types.erase(command_type):
 		return
 	_emit_result(command_type as CommandType, success, message)

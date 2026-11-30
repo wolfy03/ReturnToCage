@@ -518,6 +518,14 @@ packets. The attached player and current world readiness are checked on the
 server for equipment and consumption actions. Clients keep one in-flight
 request per command type and apply the existing owner-private item snapshot.
 
+
+`PlayerItemReplicationService` has one validation-only seam: an inbound hold that keeps the Host's owner
+messages (item snapshot, command result, slot result) where they arrive, in arrival order, until it is released.
+The transport keeps polling and every other message is handled as usual. No message can open it - there is no RPC
+for it and `NetworkProtocol.VERSION` is unchanged - and it is refused outside a debug build or an
+`--export-validation=` run. Ending the session closes it and discards what it held, so a reply never reaches a later
+session. Tests must use this instead of `SceneTree.multiplayer_poll = false`, which stops ENet itself: the Host
+drops a peer that stops acknowledging for about 5 seconds (`docs/runtime_stabilization.md` section 7).
 ## Indexed inventory synchronization (Protocol v17)
 
 The owner-private item and shared storage snapshots now retain capacity and exact slot indices. Existing item-ID/instance-ID commands remain, and the new slot intents are server-approved with owner, session, world, revision, sequence and cell-fingerprint validation. v16 handshakes are rejected. See [inventory_persistence.md](inventory_persistence.md) for the precise wire and test contracts.

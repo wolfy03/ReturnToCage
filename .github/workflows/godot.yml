@@ -1,7 +1,7 @@
 name: Godot validation
 on:
   push:
-    branches-ignore: ['feature/field-editor', 'feature/field-editor-**', 'feature/python-map-editor', 'upgrade/godot-4.8', 'upgrade/godot-4.8-**']
+    branches-ignore: ['feature/field-editor', 'feature/field-editor-**', 'feature/python-map-editor', 'upgrade/godot-4.8', 'upgrade/godot-4.8-**', 'stability/**']
     paths-ignore:
       - 'tools/python_map_editor/**'
       - 'docs/python_map_editor.md'
@@ -94,54 +94,183 @@ jobs:
           path: build/validation/disconnect-ui
           if-no-files-found: warn
           retention-days: 14
-  windows-demo:
+  # The Windows release validation used to be one 20 minute job: one slow check took the others, and
+  # nearly the evidence, with it (docs/known_issues.md, master 709356e). It is now one build and four
+  # independent validations of that exact binary, and `windows-demo` publishes only when all of them passed.
+  # Every validation command runs under tools/run_validation_step.py with a limit shorter than its job's,
+  # so a check that runs out of time fails as a step and its logs are still uploaded.
+  windows-build:
     needs: headless
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Configure pinned Godot paths
-        shell: pwsh
-        run: |
-          "RTC_GODOT=$env:RUNNER_TEMP\godot" >> $env:GITHUB_ENV
-          "RTC_TEMPLATES=$env:APPDATA\Godot\export_templates" >> $env:GITHUB_ENV
-      - uses: actions/cache@v4
-        with:
-          path: ${{ env.RTC_TEMPLATES }}
-          key: rtc-windows-templates-${{ hashFiles('.godot-version') }}
-      - name: Install official Windows editor and export templates
-        shell: pwsh
-        run: |
-          python tools/install_windows_godot.py --editor-dir "$env:RTC_GODOT" --templates-dir "$env:RTC_TEMPLATES"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $version = (Get-Content .godot-version).Trim()
-          "GODOT=$env:RTC_GODOT\Godot_v$version-stable_win64_console.exe" >> $env:GITHUB_ENV
+      - uses: ./.github/actions/windows-godot
       - name: Release publication boundary tests
         run: python -m unittest discover -s tools/tests -p "test_*.py"
-      - name: Build release EXE and execute content and ENet validation
+      - name: Build the release candidate EXE
         shell: pwsh
-        env:
-          RTC_VALIDATION_AUDIO_DRIVER: Dummy
-        run: python tools/build_windows_demo.py --godot "$env:GODOT" --rendered
+        run: python tools/run_validation_step.py --name build --evidence build/validation --timeout 480 -- python tools/build_windows_demo.py --godot "$env:GODOT" --stage build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-Release-Candidate
+          path: |
+            build/windows/candidate/ReturnToCage_Demo.exe
+            build/windows/candidate/candidate_manifest.json
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-Build-Logs
+          path: build/validation
+          if-no-files-found: warn
+          retention-days: 14
+  windows-exe-content-enet:
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      RTC_VALIDATION_AUDIO_DRIVER: Dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-Release-Candidate
+          path: build/windows/candidate
+      - name: Import the project for the editor binary
+        shell: pwsh
+        run: python tools/run_validation_step.py --name import --evidence build/validation --timeout 300 -- "$env:GODOT" --headless --path . --editor --quit
+      - name: Content parity and Editor/EXE ENet, headless
+        shell: pwsh
+        run: python tools/run_validation_step.py --name content-enet-headless --evidence build/validation --exe build/windows/candidate/ReturnToCage_Demo.exe --timeout 360 -- python tools/build_windows_demo.py --godot "$env:GODOT" --stage validate --mode headless --checks content,enet
+      - name: Content parity and Editor/EXE ENet, rendered
+        if: always()
+        shell: pwsh
+        run: python tools/run_validation_step.py --name content-enet-rendered --evidence build/validation --exe build/windows/candidate/ReturnToCage_Demo.exe --timeout 360 -- python tools/build_windows_demo.py --godot "$env:GODOT" --stage validate --mode rendered --checks content,enet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-Content-ENet-Logs
+          path: build/validation
+          if-no-files-found: warn
+          retention-days: 14
+  windows-exe-lifecycle-headless:
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      RTC_VALIDATION_AUDIO_DRIVER: Dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-Release-Candidate
+          path: build/windows/candidate
+      - name: Release EXE session lifecycle, headless
+        shell: pwsh
+        run: python tools/run_validation_step.py --name lifecycle-headless --evidence build/validation --exe build/windows/candidate/ReturnToCage_Demo.exe --timeout 780 -- python tools/build_windows_demo.py --godot "$env:GODOT" --stage validate --mode headless --checks lifecycle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-Lifecycle-Headless-Logs
+          path: build/validation
+          if-no-files-found: warn
+          retention-days: 14
+  windows-exe-lifecycle-rendered:
+    needs: windows-build
+    runs-on: windows-latest
+    # The rendered lifecycle alone took about 18 minutes on a slow runner (run 46142693035).
+    timeout-minutes: 40
+    env:
+      RTC_VALIDATION_AUDIO_DRIVER: Dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-Release-Candidate
+          path: build/windows/candidate
+      - name: Release EXE session lifecycle, rendered
+        shell: pwsh
+        run: python tools/run_validation_step.py --name lifecycle-rendered --evidence build/validation --exe build/windows/candidate/ReturnToCage_Demo.exe --timeout 1800 -- python tools/build_windows_demo.py --godot "$env:GODOT" --stage validate --mode rendered --checks lifecycle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-Lifecycle-Rendered-Logs
+          path: build/validation
+          if-no-files-found: warn
+          retention-days: 14
+  windows-editor-e2e:
+    needs: headless
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-godot
+      - name: Import the project for the editor binary
+        shell: pwsh
+        run: python tools/run_validation_step.py --name import --evidence build/validation --timeout 300 -- "$env:GODOT" --headless --path . --editor --quit
       - name: Inventory slot and equipment GUI input
         shell: pwsh
         env:
           RTC_VALIDATION_AUDIO_DRIVER: Dummy
-        run: python tools/test_inventory_ui.py --godot "$env:GODOT" --rendered
+        run: python tools/run_validation_step.py --name inventory-ui --evidence build/validation --timeout 300 -- python tools/test_inventory_ui.py --godot "$env:GODOT" --rendered
       - name: Disconnect menu input and session recovery E2E
+        if: always()
         shell: pwsh
-        run: python tools/test_multiplayer_disconnect.py --godot "$env:GODOT" --artifacts build/validation/disconnect-ui --ipv6 require
-      - name: Host and Client presentation roster ENet E2E
+        run: python tools/run_validation_step.py --name disconnect-recovery --evidence build/validation --timeout 300 -- python tools/test_multiplayer_disconnect.py --godot "$env:GODOT" --artifacts build/validation/disconnect-ui --ipv6 require
+      - name: Host and Client presentation roster ENet E2E, 2 players
+        if: always()
+        shell: pwsh
+        run: python tools/run_validation_step.py --name roster2 --evidence build/validation --timeout 240 -- python tools/test_multiplayer_roster.py --godot "$env:GODOT" --players 2 --artifacts build/validation/roster2
+      - name: Host and Client presentation roster ENet E2E, 3 players
+        if: always()
+        shell: pwsh
+        run: python tools/run_validation_step.py --name roster3 --evidence build/validation --timeout 240 -- python tools/test_multiplayer_roster.py --godot "$env:GODOT" --players 3 --artifacts build/validation/roster3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-Editor-E2E-Logs
+          path: build/validation
+          if-no-files-found: warn
+          retention-days: 14
+  windows-demo:
+    # Keeps the name of the old single job. It runs even when a validation failed, and fails with it:
+    # a skipped job would read as a pass to anything that only looks at this check.
+    needs: [windows-build, windows-exe-content-enet, windows-exe-lifecycle-headless, windows-exe-lifecycle-rendered, windows-editor-e2e]
+    if: always()
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Every validation of this commit must have passed
         shell: pwsh
         run: |
-          python tools/test_multiplayer_roster.py --godot "$env:GODOT" --players 2 --artifacts build/validation/roster2
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tools/test_multiplayer_roster.py --godot "$env:GODOT" --players 3 --artifacts build/validation/roster3
+          $results = [ordered]@{
+            'windows-build' = '${{ needs.windows-build.result }}'
+            'windows-exe-content-enet' = '${{ needs.windows-exe-content-enet.result }}'
+            'windows-exe-lifecycle-headless' = '${{ needs.windows-exe-lifecycle-headless.result }}'
+            'windows-exe-lifecycle-rendered' = '${{ needs.windows-exe-lifecycle-rendered.result }}'
+            'windows-editor-e2e' = '${{ needs.windows-editor-e2e.result }}'
+          }
+          $results.GetEnumerator() | ForEach-Object { "{0}: {1}" -f $_.Key, $_.Value }
+          if ($results.Values | Where-Object { $_ -ne 'success' }) { Write-Error 'A required Windows validation did not succeed; nothing is published.'; exit 1 }
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-godot
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-Release-Candidate
+          path: build/windows/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Windows-*-Logs
+          path: build/validation-evidence
+      - name: Publish the validated candidate
+        shell: pwsh
+        run: python tools/build_windows_demo.py --godot "$env:GODOT" --stage publish --validations build/validation-evidence
       - uses: actions/upload-artifact@v4
-        if: success()
         with:
           name: ReturnToCage-Windows-Demo-x86_64
           path: |
@@ -149,19 +278,4 @@ jobs:
             build/windows/build_manifest.json
             build/windows/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Windows-Export-Validation-Logs
-          path: |
-            build/validation/**/*.log
-            build/validation/**/result.json
-            build/validation/**/result.json.tmp
-            build/validation/**/summary.json
-            build/validation/**/steps.json
-            build/validation/**/failure.json
-            build/validation/**/bootstrap.json
-            build/validation/inventory-ui/inventory-ui.png
-          if-no-files-found: warn
           retention-days: 14

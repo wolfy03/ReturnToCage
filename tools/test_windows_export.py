@@ -108,7 +108,22 @@ class ExportChecks:
         print(name, "PASS", flush=True)
         return data
 
-    def run(self) -> None:
+    PARTS = ("content", "enet", "lifecycle")
+
+    def run(self, parts: tuple[str, ...] | None = None) -> None:
+        """Every part by default. A CI job may run a subset; the publication stage requires all of them."""
+        parts = tuple(parts or self.PARTS)
+        if not parts or any(part not in self.PARTS for part in parts):
+            raise RuntimeError(f"unknown export validation part in {parts}")
+        if "content" in parts:
+            self.run_content()
+        if "enet" in parts:
+            self.run_enet()
+        if "lifecycle" in parts:
+            self.run_lifecycle()
+        (self.artifacts / "summary.json").write_text(json.dumps(self.results, indent=2), encoding="utf-8")
+
+    def run_content(self) -> None:
         editor = self.finish("editor-content", self.launch("editor-content", "content", True))
         exported = self.finish("export-content", self.launch("export-content", "content", False))
         if editor["content_ids"] != exported["content_ids"] or editor["difficulty_ids"] != exported["difficulty_ids"]:
@@ -118,6 +133,8 @@ class ExportChecks:
         if not exported["content_valid"] or "default_game_start" not in exported["content_ids"]:
             raise RuntimeError("Export omitted mandatory dynamic content")
         print(f"EDITOR/EXPORT CONTENT PARITY PASS ({len(exported['content_ids'])} IDs)", flush=True)
+
+    def run_enet(self) -> None:
         for label, host_editor, client_editor in [
             ("exe-exe", False, False), ("editor-exe", True, False), ("exe-editor", False, True)
         ]:
@@ -137,8 +154,9 @@ class ExportChecks:
             release.touch()
             self.finish(f"{label}-host", host)
             self.finish(f"{label}-client", client)
-        # Keep every original content/Editor/EXE check above. The additional
-        # lifecycle uses the same release binary outside the source directory.
+
+    def run_lifecycle(self) -> None:
+        # The lifecycle uses the same release binary outside the source directory.
         from test_session_recovery import LifecycleChecks
         # The release lifecycle keeps its IPv6 loopback step mandatory.
         lifecycle = LifecycleChecks(self.godot, self.executable, self.artifacts / "lifecycle",
@@ -148,7 +166,6 @@ class ExportChecks:
             self.results["lifecycle"] = json.loads((lifecycle.directory / "summary.json").read_text(encoding="utf-8"))
         finally:
             lifecycle.close()
-        (self.artifacts / "summary.json").write_text(json.dumps(self.results, indent=2), encoding="utf-8")
 
     def close(self) -> None:
         for process, _, _ in self.processes:

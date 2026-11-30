@@ -288,3 +288,313 @@ Windows 11, Godot 4.7.2-stable, 같은 PC, 순차 실행, 실행마다 새 프�
 - 릴리스 EXE 반복은 3회뿐이다. 10회를 채우지 않았다.
 
 로그: 로컬 scratch 폴더(커밋하지 않음). CI 결과는 이 브랜치의 보고에 적는다.
+
+## 7. RUNTIME-STABILITY STEP 2 (2026-11-28, `feature/runtime-stability-step2`, master `709356e` 기준)
+
+게임 Runtime의 동작과 네트워크 프로토콜(20), Save(5)는 바뀌지 않았다. 바뀐 것은 검증 fixture, 검증 전용 seam 하나,
+CI 구조다. 아래의 "확정"은 재현과 기록으로 확인한 것이고, 기록이 없는 과거 실행에 대해서는 그렇게 적었다.
+
+### 7.1 `709356e`의 `kill` 실패 — 전체 polling 중단이 ENet 연결을 끊는다 (확정)
+
+`item_ui(hold_response)` / `delay_response`는 "아이템 응답이 늦는 상황"을 만들려고 `SceneTree.multiplayer_poll = false`를
+썼다. 이 설정은 응답 하나가 아니라 **ENet 자체**를 멈춘다: 보내지도, 받지도, 상대의 reliable packet에 ack를 돌려주지도
+않는다.
+
+진단을 먼저 넣고(`network.hold`, `network.events` — 보류 시작·종료의 벽시계/게임 시간/physics tick/프레임 수/최대 프레임
+간격, ENet 상태·RTT, peer·player·world revision·아이템 sequence, Host의 `peer_left`와 actor 제거 시각, 세션 종료 사유)
+보류 시간을 제어해(`--inject hold-item=<초>`) 기존 방식을 돌렸다(headless, 에디터 바이너리, 로컬):
+
+| 보류(주입) | B가 polling을 멈춘 실제 시간 | 결과 |
+|---|---|---|
+| 3.0 s | 3.4 s | PASS |
+| 4.5 s | 4.9 s | PASS |
+| 5.5 s | 5.9 s | PASS |
+| 8.0 s | (재개 전에 끊김) | **FAIL** — Role D `kill`, `missing lethal damage target` (CI와 같은 문구) |
+
+8초 실행의 기록: B의 `hold_begin` 918.333 → Host D의 `peer_left`(B) 923.457 — **5.12초 뒤**. 그 사이 B에는
+`session_ended`가 없다(polling을 하지 않으니 끊긴 줄도 모른다). 보류 시작 시점의 B는 `enet_state=CONNECTED`, RTT 6–13 ms.
+
+- **ENet timeout인가, 명시적 종료인가.** Host가 peer를 스스로 끊는 코드는 handshake 거절 경로
+  (`_disconnect_rejected_peer`) 하나뿐이고, B는 한참 전에 handshake를 마친 peer다. B 쪽의 `leave_game`도 불리지 않았다
+  (`manual_leave` 기록 없음). 남는 것은 전송 계층이다: `NetworkManager`는 ENet timeout을 설정하지 않으므로 엔진
+  기본값(limit 32, minimum 5000 ms, maximum 30000 ms)이 적용되고, Host가 보낸 reliable packet(ping 포함)이 ack 없이
+  5초를 넘기면 peer를 끊는다. 관측된 5.12초와 "5.9초는 통과, 8초는 실패"가 이것과 맞는다(기준 시각은 polling을 멈춘
+  때가 아니라 Host의 첫 미확인 packet이 나간 때라서 5초보다 조금 뒤다).
+- **CI 실행(46142693035).** 같은 문구, 같은 순서(`[NET] Disconnected peer` → `kill` 실패)다. 그 실행의 B는 27.4초 동안
+  190프레임(약 7 fps)을 그렸고 `item_ui` 한 단계가 27–48초 걸렸다. 보류가 5초를 넘기에 충분하다. 다만 그 실행에는
+  보류 시간 기록이 없다(진단이 없던 때다). 기전은 재현으로 확정했고, 그 실행이 그 기전이었다는 것은 정황이다.
+- timeout을 늘려 피하지 않았다. `set_timeout`을 건드리지 않았다.
+
+기존 방식에는 또 하나의 문제가 있었다: polling이 꺼져 있으면 **요청도 나가지 않는다.** 즉 그 테스트가 본 것은
+"응답이 늦게 온 상황"이 아니라 "요청이 늦게 나간 상황"이었다.
+
+### 7.2 대체: 도착한 응답의 적용만 보류한다
+
+`PlayerItemReplicationService`에 검증 전용 inbound hold를 넣었다.
+
+- hold가 열려 있으면 Host가 보낸 owner 메시지(`item_snapshot`, `command_result`, `slot_result`)는 도착한 자리에서
+  **도착 순서대로** 대기한다. 그 밖의 모든 것 — ENet polling, 연결 유지, 다른 플레이어의 snapshot, 서버 물리·전투,
+  월드 전환·사망·부활 메시지 — 은 평소대로 처리된다.
+- `release_inbound_for_validation()`이 대기 중인 메시지를 오래된 것부터 적용한다. 다른 세션이나 다른 연결(local peer id)에서
+  받은 것은 적용하지 않고 버린다.
+- **세션이 끝나면 hold는 닫히고 대기 중인 메시지는 버려진다**(`multiplayer_session_ended`). 새 세션으로 넘어가지 않는다.
+- **열 수 있는 것은 프로세스 안의 코드뿐이다.** 어떤 네트워크 메시지도 hold를 열지 못하고(RPC가 없다), debug build이거나
+  `--export-validation=` 인자로 시작한 실행이 아니면 거절한다 — 일반 릴리스 세션에서는 켜지지 않는다. 릴리스 EXE 검증은
+  그 인자로 시작하므로 쓸 수 있다. 프로토콜에 테스트 전용 패킷은 추가하지 않았다.
+
+**응답 보류와 적용 보류의 차이.** Host가 응답을 늦게 보내게 하면 Host 쪽에 테스트 코드와 테스트 패킷이 필요하고 서버
+시뮬레이션의 순서가 바뀐다. 클라이언트에서 적용을 보류하면 Host는 실제와 똑같이 즉시 처리·응답하고, 클라이언트가 그
+응답을 늦게 본다 — 느린 네트워크에서 실제로 일어나는 일과 같은 모양이고 변경 범위가 수신 함수 세 개다. 이쪽을 골랐다.
+이제 요청은 즉시 Host에 도착해 실행되고, **응답이 손에 들어온 것을 확인한 뒤** "아직 pending"을 단언한다
+(이전에는 응답이 아직 오지 않았을 뿐이었다).
+
+세 시나리오와 유지·추가한 검증:
+
+| 시나리오 | 유지한 기대 | 추가로 확인하는 것 |
+|---|---|---|
+| 응답 대기 중 지역 이동 (`hold` → `enter`) | 중복 전송 없음, pending UI 유지, 재개 뒤 잠금 해제 | 새 단계: **월드 revision이 바뀐 뒤에** 놓은 응답이 정확히 한 번 반영된다(`late_item_reply`, 열매 수 −1) |
+| 응답 대기 중 수동 연결 해제 | 메뉴가 깨끗해짐(pending 없음) | hold가 닫히고 보류 메시지가 버려졌는지(`discarded_at_session_end`). 보류 메시지가 남아 있으면 메뉴 정리 판정이 실패한다 |
+| 응답 대기 중 사망·actor 교체 | 재개 뒤 pending 해제, 표현 actor 교체 | Host는 사망 전에 요청을 실행했고, 클라이언트는 actor가 바뀐 뒤 그 응답을 적용한다 |
+| `delay_response` (장착) | 잠금, 탭 전환 중에도 pending, 해제 뒤 결과 반영 | 응답 도착 확인 |
+
+검사 실패·예외 시에는 probe가 hold를 버리고 닫는다(`_fail`). 단위 테스트 `tests/unit/test_item_inbound_hold.gd`:
+허용 조건(일반 릴리스 거절), 도착 순서 유지, 다수 메시지와 뒤바뀐 도착 순서(12개), 세션 종료 시 폐기, 다른 세션·다른
+연결의 메시지 폐기, 폐기 뒤 정상 동작.
+
+수정 후(headless): 보류 0초 PASS, **12초 보류 PASS** — 네 번의 보류가 각각 12.35–12.40초였고 끝날 때 ENet 상태는
+CONNECTED, 연결 해제 시나리오는 `discarded=1`이었다.
+
+### 7.3 D의 이동 입력 — 앱이 포커스를 잃으면 엔진이 누른 키를 놓는다
+
+기존 표본(로컬 릴리스 EXE 3회 중 1회): D가 오른쪽 키를 눌렀는데 Host의 D actor가 `axes=(0,0)`, `x=180.36`(시작 180.0),
+sequence는 계속 증가.
+
+입력 경로를 단계별로 기록하게 했다. 식별자는 move sequence다(클라이언트가 붙이고 Host가 그대로 받는다).
+
+| 단계 | 기록 (`input_trace`, 프로세스별) |
+|---|---|
+| 1–3 키 이벤트 생성·전달·action 상태 | `action_pressed` / `action_released` — 누가 했는지(`by`: probe의 키 이벤트 id 또는 `not the probe`) |
+| 4 `LocalInputContext` 차단 | 각 이벤트의 `gameplay_blocked`, 결과의 `local_input` |
+| 5–6 이동 벡터, 송신 직전 데이터 | `sent_axis` — 축 값과 그 값이 시작된 `move_sequence` |
+| 7–9 Host 수신·검증·권위 actor 적용 | Host의 `received_axis` — 축 값과 `move_sequence`(`_last_received_sequence`), `controls_locked` |
+| 10–12 물리·snapshot·replica | 기존 `input_sample`(위치·속도·snapshot sequence)과 `assert_motion`의 관찰 기록 |
+| 창·앱 상태 | `application_focus_out/in`, `window_focus_out/in`, `window_mouse_enter/exit` |
+
+실패하면 제어기가 살아 있는 역할에 한 번 더 물어 실패 순간까지의 trace를 받고(`reports_after_failure`),
+`input_verdict()`가 분류한다: 포커스 변화 뒤 probe의 key-up 없이 action이 풀렸으면 `FIXTURE_FAIL`, 키가 눌린 채로
+축이 전송됐는데 Host에서 움직이지 않았으면 `FUNCTIONAL_FAIL`, trace가 보여주지 못하면 `UNKNOWN`.
+
+**재현.** `--inject focus-out=1`은 D가 키를 누른 직후 엔진이 "다른 앱이 foreground를 가져갔다"고 통지받는 것과 같은 알림
+(`NOTIFICATION_APPLICATION_FOCUS_OUT`)을 보낸다. 결과는 기존 표본과 같은 모양이다: Host 표본 `axes=(0,0)`,
+`x=182.92`(시작 180.0), sequence 증가, `velocity=0`. D의 trace: press 71.069 → `sent_axis 1.0`(seq 82) →
+`application_focus_out` 71.108 → `action_released`(by `not the probe`) 71.117 → `sent_axis 0.0`(seq 85).
+엔진(`SceneTree`)은 앱 포커스 상실 때 눌린 키와 action을 전부 놓는다. 이것은 엔진의 정상 동작이고 실제 키보드에서도
+같다(§7.4).
+
+**자연 발생하는 포커스 상실.** 같은 trace에서, 다른 게임 프로세스가 **새로 뜰 때** 먼저 떠 있던 프로세스가
+`application_focus_out`을 받는 것이 보인다(D가 뜰 때 B). lifecycle 순서에서 키를 누른 채 다른 프로세스를 띄우는 곳은
+없다. 그 뒤의 포커스 변화는 바깥에서 온다(같은 데스크톱의 다른 창).
+
+**기존 표본의 원인.** 그 실행에는 trace가 없었다. 모양(잠깐 움직였다가 축 0, 명령은 계속 도착, 잠금 없음)은 포커스
+상실과 일치하고, 사람이 쓰는 데스크톱에서 돈 실행이었다. **가장 유력한 원인이지만 그 실행에 대해서는 확정이 아니다.**
+이번 변경 뒤로는 같은 일이 생기면 실패 기록이 스스로 답한다. Host가 정상 축을 버린 흔적(클라이언트는 1을 보냈는데
+Host가 0을 받음)은 어떤 실행에서도 관측되지 않았다.
+
+### 7.4 실제 OS 입력과 합성 입력 (`tools/test_os_input.py`)
+
+probe의 입력은 엔진 안에서 시작한다(`Input.parse_input_event`, `Viewport.push_input`). 같은 것을 Windows 입력 큐
+(`SendInput`)로 밖에서 보내 비교한다. 게임 창이 foreground가 아니면 아무것도 보내지 않고 `NOT_EVALUATED`(exit 3)로 끝난다.
+
+1. 실제 D 키 → actor가 움직인다(action을 누른 것은 probe가 아니다).
+2. 키가 물리적으로 눌린 채 foreground를 다른 창으로 옮긴다 → 엔진이 action을 놓고 actor가 멈춘다.
+3. 키가 눌린 채 foreground가 돌아온다 → 저절로 다시 움직이지 않는다.
+4. 실제 마우스 클릭 → 가방 탭이 바뀐다.
+
+결과는 §7.11.
+
+### 7.5 `slot_ui` 합성 클릭 — 실제 마우스 커서가 끼어든다 (확정)
+
+진단에 창 이벤트와 클릭 전후의 hover를 넣은 뒤, 느린 프레임 조건(`--inject max-fps=6`)의 rendered 실행에서 자연 발생한
+실패를 기록으로 잡았다: 클릭 전 hover가 probe가 보낸 곳이 아니라 HUD의 다른 컨테이너(데스크톱의 **실제 커서**가 있던
+곳)였고, press와 release 사이에 `window_mouse_exit` → `window_mouse_enter`가 들어왔으며, 끝난 뒤 hover는 버튼이 아니라
+그 부모였다(`received=false`). 게임 창 셋은 같은 자리(320,156, 1280×720)에 겹쳐 뜨고 화면 가운데의 실제 커서는 그 안에
+있다. 창이 뜨거나 가려지거나 프레임이 길어질 때 OS는 커서 아래의 창에 실제 마우스 이벤트를 보내고, 그것이 합성 press와
+release 사이에 끼면 버튼은 눌림을 취소한다. 프레임이 느릴수록 press와 release 사이가 길어 잘 걸린다 — CI의 약 7 fps와
+맞는다.
+
+- 실제 마우스를 받는 기존 상태(`real-mouse=1`) + `max-fps=6`: 2회 중 2회 실패(자연 발생, 서로 다른 클릭).
+- **수정**: probe 실행에서는 게임 창이 실제 마우스를 뒤의 창으로 통과시킨다(`Window.mouse_passthrough`,
+  `--real-mouse`를 주면 끈다). 합성 이벤트는 전과 같은 GUI 경로(`Viewport.push_input`)를 탄다 — `pressed` 직접 호출이나
+  내부 함수 호출로 우회하지 않는다.
+- 수정 후 `real-cursor=1`(실제 커서를 A의 창 안팎으로 242번 움직임) + `max-fps=6`: PASS, 세 프로세스의 trace에
+  `window_mouse_*` 이벤트 0건.
+- `_click`은 이제 포인터를 먼저 보내고, 컨트롤의 사각형이 멈추고 viewport가 그 컨트롤(또는 자식)을 hover로 보고할 때까지
+  (최대 30프레임) 기다린 뒤 누른다. 닿지 못하면 클릭을 보내지 않고 그 사실을 보고한다.
+- 창 포커스 상실도 press와 release 사이에 오면 클릭을 취소한다: 새로 뜬 릴리스 EXE 60개 중 1개에서, 시작 4초 뒤에
+  자연 발생했다(컨트롤은 press를 봤고 release는 못 봤으며 그 사이에 `window_focus_out`). 그래서 press와 release를
+  **같은 프레임에** 보낸다 — 그 사이에 창이 통지받을 틈이 없다. 컨트롤은 여전히 viewport를 통해 실제 press와
+  release를 받는다. `click-interrupt=1`은 예전 간격으로 그 실패를 재현한다(`FIXTURE_FAIL`로 분류).
+  드래그(`slot_ui`의 이동)는 여러 프레임에 걸칠 수밖에 없어 같은 노출이 남는다.
+
+`0513b42`의 CI 실패는 그 실행의 기록으로는 여전히 식별할 수 없다. 로컬 재발과 이번에 잡은 실패는 이 두 기전이다.
+수정 뒤 새 릴리스 EXE 프로세스 30개의 첫 GUI 단계(New Game, 아이템 창, 슬롯 드래그)는 30/30 통과했다.
+
+### 7.6 `assert_motion`
+
+판정은 그대로다(이동 거리와 run 애니메이션 둘 다). 관찰 준비와 이동 시작의 동기화를 검토했다:
+
+- "모든 관찰자가 볼 때까지 키를 누르고 있기"를 구현해 돌려 보았고 **버렸다.** 관찰자가 1.5초 멈춘 동안 mover가
+  정착지 바닥(x −50…1450, 벽 없음)의 왼쪽 끝을 지나 떨어졌고, 관찰자는 run이 아니라 fall을 봤다. 이동 시간을 늘리는
+  방식은 이 월드에서 안전하지 않다.
+- 그래서 0.6초 이동을 유지하고, 재현 시나리오(`stall-observer`)도 그대로 둔다. 관찰자가 0.6초보다 긴 프레임 공백을
+  기록했으면(`max_frame_gap_msec`) 그 실패는 `FIXTURE_FAIL`(관찰 수단의 실패)로, 프레임이 있었는데 run을 못 봤으면
+  `FUNCTIONAL_FAIL`로 분류한다.
+- 부수 관찰: 정착지 왼쪽 끝에는 벽도 낙사 처리도 없어 actor가 끝없이 떨어진다(`y=58022`). 기존 임시 지형의 성질이고
+  이번 범위(기존 게임플레이 유지)가 아니라서 고치지 않았다. [known_issues.md](known_issues.md)에 적었다.
+
+### 7.7 결과 파일 게시
+
+3초 제한은 그대로다. 실패하면 probe가 `result.json.publication_failure.json`에 rename의 Godot 오류 코드, 임시 파일의 존재와
+크기, 대상 파일을 읽기/읽기-쓰기로 열 수 있는지, 재시도 횟수, 실제 경과 시간을 남기고, 제어기가 `failure.json`의
+`publication`에 OS 쪽(파일 존재·크기·JSON 유효성·`winerror`)을 남긴다. 부분 JSON이나 이전 sequence의 결과는 여전히
+결과로 인정하지 않는다(`sequence`와 `status`가 맞아야 한다). 이 기록이 CI에서 실패의 모양을 드러냈고
+게시 방식 자체를 바꿨다(§7.9 d).
+
+### 7.8 CI 구조
+
+하나였던 `windows-demo` job(20분)을 빌드 1개와 독립 검증 4개, 게시 1개로 나눴다 — 표와 규칙은
+[windows_demo.md](windows_demo.md). 검증 범위는 줄지 않았다: content parity, Editor/EXE ENet 3쌍(headless·rendered),
+EXE lifecycle(headless·rendered), Inventory GUI, Disconnect recovery, Roster 2/3인이 전부 남아 있고, 게시 단계가
+"이 바이너리·이 commit에 대한 여섯 검증(headless·rendered × content·enet·lifecycle)이 모두 통과했는가"를 다시 확인한다.
+각 검증 명령은 `tools/run_validation_step.py`로 싸여 job 제한보다 짧은 자체 제한을 갖고, 끝나든 죽든
+`<step>.evidence.json`(종료 코드, commit, Godot 버전, EXE SHA-256)과 controller log를 남긴다. 실패한 job의
+`build/validation` 전체가 업로드된다. `continue-on-error`는 쓰지 않는다.
+
+`windows-stability.yml`은 push CI와 별개의 반복 검증이다: EXE를 한 번 빌드하고 rendered lifecycle을 독립 runner
+N개(기본 10)에서 한 번씩 돌린 뒤 결과를 분류별로 센다. 결과가 없는 run은 `NOT_EVALUATED`로 세어 실패로 본다.
+
+### 7.9 CI에서 처음 드러난 것 넷
+
+새 구조를 CI에 올린 뒤 세 번 고쳤다. 실패한 실행도 그대로 적는다.
+
+**(a) 단계 기록을 매번 통째로 다시 썼다 — 실행이 12–22분으로 늘었다.** 제어기는 단계가 끝날 때마다 `steps.json`
+전체(모든 단계의 결과)를 다시 썼다. 진단을 넣으면서 결과 하나가 4–9 KB에서 26–33 KB가 됐고, 350단계 실행의 끝에서는
+매 단계 8 MB를 쓰게 됐다. `80970d4`의 독립 runner 10회([run 46149673342](https://github.com/wolfy03/ReturnToCage/actions/runs/46149673342))는
+이렇게 끝났다:
+
+| 결과 | 횟수 | 내용 |
+|---|---|---|
+| PASS | 0 | |
+| TIMEOUT | 8 | 한 역할이 300초 동안 명령을 못 받음(`idle timeout`) 6건, 그 여파의 roster 불일치 1건, 실행 전체가 30분 제한을 넘김 1건. 실행 하나가 12–30분 |
+| FIXTURE_FAIL | 1 | 결과 파일 게시 실패 |
+| FUNCTIONAL_FAIL | 1 | `slot_check`(22분 걸린 실행). 원인 미확인 — 아래 |
+
+같은 push의 `windows-exe-lifecycle-rendered`도 20분 뒤 `join failed`로 실패했다. 단계마다 한 줄을 `steps.jsonl`에
+덧붙이고 `steps.json`은 20단계마다, 그리고 끝에서(성공·실패 모두) 쓰도록 고친 뒤(`0d1ee46`) 같은 워크플로는
+**10회 전부 PASS**, 실행 하나가 3–7분이었다([run 46151824784](https://github.com/wolfy03/ReturnToCage/actions/runs/46151824784)).
+runner 자체는 여전히 느리다(가려진 창은 약 7 fps, 게임 시간은 벽시계의 약 75%).
+
+22분짜리 실행의 `slot_check` 실패는 그 뒤로 재발하지 않았다. 그 실행에서 B의 갈증은 150초 시점에 79였고 초당 약
+0.14씩 줄고 있었으므로 실행 중간에 0에 닿았을 것이다(탈수 피해 → 사망 → 소지품 변화). 다만 그 실행의 기록에는
+사망 여부가 없어 **확인하지 못했다.** lifecycle은 한 세션이 10분 넘게 이어지는 상황을 전제로 만들어지지 않았다.
+
+**(b) 월드에 들어간 직후의 이동.** `0d1ee46`의 Linux `headless`가 `assert_motion`에서 실패했다: 관찰 기록이
+`fall/AIR → idle/GROUND`, 관찰자의 최대 프레임 공백 8 ms. 월드에 막 들어간 actor는 바닥으로 떨어지는 중이고, 그동안
+0.6초 눌린 키는 fall 애니메이션으로 옆으로 움직일 뿐 run이 아니다. 지금까지는 그 앞 단계들이 충분히 느려서 actor가
+먼저 착지했다 — (a)를 고치자 드러났다. mover가 **바닥에 선 뒤에** 키를 누르도록 했다(`cc444a9`). 관찰자가 봐야 하는
+것은 그대로다.
+
+**(c) 나뉜 job의 import.** 하나였던 job에서는 빌드가 import를 겸했다. 나눈 뒤 에디터 바이너리를 쓰는 두 job
+(`windows-exe-content-enet`, `windows-editor-e2e`)이 import 없는 checkout에서 시작해 모든 단계가 실패했다(`80970d4`).
+두 job에 import 단계를 넣었다.
+
+**(d) 결과 파일을 덮어쓰지 않는다.** `cc444a9`의 독립 runner 10회 중 2회가 게시 실패였고, 이번에는 기록이 남았다:
+3초 동안 283–288번의 rename이 전부 실패했는데(Godot 오류 `FAILED`), 그 순간 임시 파일과 대상 파일은 둘 다 완전한
+JSON이었고 probe 자신이 읽기·읽기쓰기로 열 수 있었다. 실패한 것은 **기존 `result.json`을 교체하는 동작**뿐이다 —
+다른 프로세스가 그 파일을 읽고 있으면 교체할 수 없다. 3초 제한은 그대로 두고 프로토콜을 바꿨다: 결과는
+`result.<sequence>.<status>.json`이라는 새 이름으로 게시되고 어떤 파일도 교체하지 않는다. 제어기는 자기가 기다리는
+sequence와 status의 파일만 결과로 읽으므로 부분 JSON이나 이전 결과를 결과로 받아들일 길이 없다. `result.json`은
+사람과 artifact를 위한 최신 사본으로 남는다(아무도 기다리지 않는다). `result.json`을 4초 동안 열어 두는 주입
+(`hold-result=4`)은 전에는 "290번 시도 뒤 게시 실패"였고 지금은 통과한다. 이후 CI 30회에서 게시 실패는 없다.
+
+### 7.10 남은 것 — 원인을 확정하지 못한 실패
+
+최종 구조에서 관측됐고 재현하지 못한 실패다. 서로 같은 원인이라고 가정하지 않는다.
+
+| 실패 | 관측 | 기록이 말하는 것 | 분류 | 상태 |
+|---|---|---|---|---|
+| "정지" 확인 뒤 actor가 움직임 (`input_authority`, `axis=0`) | 로컬 릴리스 EXE `cc444a9` 10회 중 1회(dodge 직후), CI `bb375d6` 10회 중 1회 | Host의 actor가 IDLE·접지·속도 0으로 판정된 뒤 0.1초 안에 x가 달라졌다. CI 표본: 29 ms(physics 3 tick) 사이 −0.32 px, 앞뒤 표본 모두 속도 0·IDLE·GROUND·dodge 아님 | `FUNCTIONAL_FAIL` (fixture 탓이라는 근거 없음) | **미확정.** 릴리스 EXE에서 공격+dodge 200쌍, 정지 확인 360회를 돌려 재현하지 못했다. 두 가설을 시험해 기각했다: 정착지 주민 NPC가 경로 위의 플레이어를 민다(경로 위 두 자리에 45초씩), 겹친 플레이어 body가 서로 밀어낸다(6 px 간격). 이후로는 정지로 판정한 표본, 0.1초 뒤 표본, 같은 월드의 다른 플레이어 위치가 남는다 |
+| 점프가 Host에서 일어나지 않음 (`input_authority`, `jump=1`) | CI `cc444a9` 10회 중 1회 | 클라이언트가 점프 키를 눌렀지만 Host의 jump 횟수가 그대로였다. 그 runner의 클라이언트는 7–15 fps | `FUNCTIONAL_FAIL` | **미확정.** 점프 flag는 unreliable 이동 명령에 0.15초 동안 실린다 — 7 fps에서는 packet 1–2개다. 전달되지 않았는지, 전달됐는데 Host가 받아들이지 않았는지 그 실행의 기록으로는 가를 수 없다. 이후로는 Host가 받은 jump flag 수가 남는다. 전달 손실로 확인되면 재전송 구간을 packet 수로도 보장하는 것이 최소 수정 후보다(wire 형식 불변). **근거 없이 고치지 않았다** |
+| 관찰자가 run을 못 봄 — 프레임은 있었다 (`assert_motion`) | CI `cc444a9`·`d47098d`·`bb375d6` 각 10회 중 1회, **로컬 릴리스 EXE `727b152` 10회 중 2회** | 관찰자의 최대 프레임 공백은 39–350 ms였다(굶지 않았다). 적용한 snapshot 중 수평 속도를 실은 것이 **0개**였다: 한 번은 11.5초에 14개만 적용(와야 할 것은 약 230개), 한 번은 204개를 적용했는데 전부 속도 0 | 뒤 두 건은 `FIXTURE_FAIL`("움직이는 snapshot이 관찰자에 없었다"), 첫 건은 진단이 없던 때라 `FUNCTIONAL_FAIL` | **미확정.** "느리고 불규칙한 Host에서 ENet의 packet throttle이 unreliable packet을 버린다"는 가설을 CI runner에서 직접 쟀다(`--unreliable-delivery`, runner 6대): throttle은 거의 항상 최대(32, 한 번 26)였고 전달률은 85–100%였다 — **가설을 지지하지 않는다.** 로컬 2회는 같은 자리다: Sewer에서 B가 0.6초 움직였고, Host A는 B의 run을 봤는데(A의 `assert_motion` 통과) B 자신의 표현 actor는 관찰 구간 약 11초 동안 snapshot 187개를 적용하고도 속도가 실린 것은 하나도 받지 못했다(프레임 공백 23 ms, Host 쪽 ENet throttle 32·손실 0). 즉 Host는 움직이는 snapshot을 만들었고, 움직이는 동안의 것만 B에 적용되지 않았다. **어디서 빠졌는지는 아직 모른다** — 전송, 월드 revision 검사, snapshot 유효성 검사 가운데 하나다. 이제 로컬에서 10회에 2회꼴로 재현되므로 다음 작업의 첫 대상이다 |
+| `editor-exe-client exit=0xC0000005` | 이전 기록(`508f529`) | 성공 marker 이전 | Unknown native crash | 재발 없음, 미해결 |
+
+분류 이름에 대해: 뒤 두 건의 `FIXTURE_FAIL`은 "presenter가 보여줄 것이 없었다"는 뜻이지 게임에 문제가 없다는 뜻이
+아니다. 움직이는 snapshot이 왜 없었는지가 답해지기 전에는 Runtime 쪽 원인을 배제할 수 없다.
+
+`0513b42`(`slot_ui`), `d30baab`(`assert_motion`), `43ea113`(게시 실패), 로컬 릴리스 EXE의 "D 입력"의 그 실행들은 기록이
+없어 그 실행에 대해서는 끝내 확정할 수 없다. 같은 모양을 만드는 기전은 각각 확인했고(§7.3, §7.5, §7.6, §7.9 d)
+고쳤거나 스스로 분류되게 했다.
+
+### 7.11 검증 결과
+
+코드는 `727b152`에서 끝났고 그 뒤의 commit은 문서뿐이다. 아래는 전부 **`727b152` 하나**에서 돌린 것이다(Windows 11,
+Godot 4.7.2-stable, 순차 실행, 다른 검증과 겹치지 않게). 성공할 때까지 돌린 것이 아니라 정한 횟수를 전부 적는다.
+
+| 검사 | 실행 | PASS | 그 밖 |
+|---|---|---|---|
+| **Windows 릴리스 EXE rendered lifecycle, 로컬** (`repeat_stability --case exe-lifecycle`) | 10 | **8** | `FIXTURE_FAIL` 2 — 둘 다 같은 자리(Sewer에서 B가 움직이고 B 자신이 관찰), "움직이는 snapshot이 관찰자에 없었다". §7.10 |
+| **Windows 릴리스 EXE rendered lifecycle, CI 독립 runner** ([run 46158899303](https://github.com/wolfy03/ReturnToCage/actions/runs/46158899303)) | 10 | **10** | |
+| Godot Project Check | 5 | 5 | |
+| Python 도구 단위 테스트 (`tools/tests`) | 58개 | 전부 | |
+| Monster Editor 전체 pytest, 네이티브 / offscreen | 1 / 1 | 992 passed·8 skipped / 990 passed·10 skipped | |
+| ENet E2E: restart 2인 valid·invalid·3인, worlds 2·3인, world runtime 2·3인, forest 2·3인, local 2·3인, authority 2·3인 | 13 | 13 | |
+| Disconnect recovery, Roster 2인·3인 | 3 | 3 | |
+| Headless lifecycle, Rendered lifecycle(에디터 바이너리), EXE headless lifecycle | 3 | 3 | |
+| 아이템 응답 지연: 12초 보류(headless), 7초 보류 + 6 fps(rendered) | 2 | 2 | 연결 유지 |
+| D 이동 입력: 포커스 상실 주입 | 1 | — | 의도한 재현. `FIXTURE_FAIL`, 키가 0.04초 뒤 풀림 |
+| Slot UI: 클릭 중단 주입 | 1 | — | 의도한 재현. `FIXTURE_FAIL` |
+| Slot UI: 실제 커서를 창 위에서 움직임 + 6 fps | 1 | 1 | |
+| Slot UI: 새 릴리스 EXE 프로세스의 첫 GUI 단계 | 30 | 30 | |
+| 공격+dodge 25쌍 (릴리스 EXE) | 1 | 1 | |
+| Unreliable 전달률 (릴리스 EXE, rendered) | 1 | 1 | 최악 구간 99% |
+| 실제 OS 입력 (`test_os_input.py`) | 1 | 1 | 키 이동, 포커스 상실 시 해제, 복귀 후 자동 재개 없음, 실제 클릭 |
+
+CI([Godot validation, run 46158895829](https://github.com/wolfy03/ReturnToCage/actions/runs/46158895829)): `headless`,
+`windows-build`, `windows-exe-content-enet`, `windows-exe-lifecycle-headless`, `windows-exe-lifecycle-rendered`,
+`windows-editor-e2e`, `windows-demo` 전부 성공. 같은 commit의 stability 워크플로는 lifecycle 10/10, 실제 OS 입력 성공,
+전달률 측정 3/3 성공.
+
+**CI 독립 runner의 rendered EXE lifecycle, commit별** (각 10회. 서로 다른 commit의 결과를 합쳐 최종 결과라고 하지 않는다):
+
+| commit | PASS | 그 밖 |
+|---|---|---|
+| `80970d4` | 0 | TIMEOUT 8, FIXTURE_FAIL 1, FUNCTIONAL_FAIL 1 — 단계 기록을 매번 다시 쓰던 때(§7.9 a) |
+| `0d1ee46` | 10 | |
+| `cc444a9` | 6 | FIXTURE_FAIL 2(게시 실패, §7.9 d), FUNCTIONAL_FAIL 2(점프, run 미관찰 — §7.10) |
+| `d47098d` | 9 | FIXTURE_FAIL 1(run 미관찰). 같은 실행의 OS 입력 job은 모든 단계 통과 뒤 종료 코드 `0xC0000005` — 알려진 엔진 종료 crash 유형, PASS로 세지 않음 |
+| `bb375d6` | 8 | FIXTURE_FAIL 1(run 미관찰), FUNCTIONAL_FAIL 1(정지 확인) |
+| `727b152` | 10 | |
+
+로컬 릴리스 EXE rendered lifecycle 10회: `80970d4` 9(클릭 1), `cc444a9` 9(정지 확인 1), `d47098d` 10, `727b152` 8.
+
+**알려진 엔진 종료 crash** (성공 marker 뒤의 `0xC0000005`, PASS로 세지 않음): 작업 중 Project Check에서 4회
+(`--editor --quit` 1, `test_runner --restart-read/write` 3 — 각각 `TEST PASS` 뒤), roster 3인 1회, CI OS 입력 job 1회.
+최종 commit의 Project Check 5회에서는 0회.
+
+문서만 바꾼 다음 commit `6a7201d`의 CI([run 46221934960](https://github.com/wolfy03/ReturnToCage/actions/runs/46221934960))는
+`windows-exe-content-enet`에서 실패했다: 에디터 바이너리의 content 검사가 `EXPORT VALIDATION PASS content`를 출력한 뒤
+종료 코드 `0xC0000005`로 끝났다(같은 유형, 1회 더). 그래서 `windows-demo`도 실패로 끝났고 EXE는 게시되지 않았다 —
+나눈 구조가 의도대로 동작한 것이다. 같은 실행의 lifecycle(headless·rendered), editor E2E는 성공했다. 재실행해서
+덮지 않았다.
+
+그 다음 문서 commit `93f0d1f`의 CI([run 46222730366](https://github.com/wolfy03/ReturnToCage/actions/runs/46222730366))는
+다른 자리에서 실패했다: `windows-editor-e2e`의 Disconnect recovery(에디터 바이너리, headless). 모든 probe가
+`DISCONNECT RECOVERY PROBE PASS`를 냈고 프로세스 종료 코드도 0이었지만, 엔진이 플레이어 표현을 만들 때
+`ERROR: Parameter "t" is null`(`servers/rendering/dummy/storage/texture_storage.h:85`)을 내고 종료 때 dummy texture
+RID 1개가 샜다고 보고했다 — 이 저장소는 그런 출력을 실패로 본다. headless dummy renderer 안의 오류이고 이번
+작업에서 처음 기록됐다. 원인 미확인, 1회 관찰. content·ENet, lifecycle(headless·rendered), inventory GUI, roster는
+성공했다. 이 두 문서 commit은 코드를 바꾸지 않았다.
+
+**MONSTER-STEP 4-B.** 시작하지 않는다. §7.10의 세 가지(정지 뒤 이동, 점프 미도달, 움직이는 snapshot이 관찰자에게 오지
+않음)는 실제 Runtime 쪽 원인을 배제하지 못한 채 남아 있고, 마지막 것은 최종 commit의 로컬 릴리스 EXE에서 10회 중 2회
+같은 자리에서 났다. MONSTER-STEP 4-A는 이 문제와 독립이다.
