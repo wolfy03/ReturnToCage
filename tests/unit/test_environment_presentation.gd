@@ -246,7 +246,13 @@ func _test_real_presets(t: Node) -> void:
 	var covered := sky_sprite.texture.get_size() * sky_sprite.scale
 	t.assert_true(covered.x >= viewport_size.x - 0.5 and covered.y >= viewport_size.y - 0.5, "3840x2160 sky covers the viewport")
 	t.assert_true(presenter.configure_from_path(SEWER_PRESET, true), "sewer preset loads")
-	t.assert_equal(presenter.layer_count(), 0, "sewer preset has no outdoor layers yet")
+	t.assert_equal(presenter.layer_count(), 1, "sewer preset builds one background layer")
+	var sewer_wall := presenter.get_layer_node(&"sewer_wall")
+	var sewer_sprite := sewer_wall.get_node_or_null("Texture") as Sprite2D if sewer_wall != null else null
+	t.assert_true(sewer_sprite != null and sewer_sprite.texture.resource_path == "res://assets/backgrounds/sewer/sewer_start_background.png", "sewer uses the authored wall texture")
+	t.assert_true(sewer_wall != null and sewer_wall.scroll_scale == Vector2.ZERO and sewer_wall.z_index < EnvironmentPresenter.Z_GAMEPLAY, "sewer wall stays fixed behind gameplay")
+	var sewer_definition := presenter.definition.find_layer(&"sewer_wall") if presenter.definition != null else null
+	t.assert_true(sewer_definition != null and sewer_definition.fit_mode == BackgroundLayerDefinition.FitMode.COVER, "sewer wall fills the viewport while preserving aspect ratio")
 	t.assert_equal(presenter.fallback_color(), Color("091a24"), "sewer preset keeps the dark backdrop")
 	var loading_color := Color("5a2748")
 	t.assert_true(presenter.configure_from_path(SETTLEMENT_PRESET, false, loading_color), "threaded preset load is accepted")
@@ -346,6 +352,7 @@ func _test_adventure_presentation_boundary(t: Node) -> void:
 		await presenter.environment_applied
 	t.assert_equal(presenter.environment_path, SEWER_PRESET, "Adventure environment comes from the region definition of the context")
 	t.assert_equal(presenter.fallback_color(), Color("091a24"), "Adventure presenter applies the region preset")
+	t.assert_true(presenter.get_layer_node(&"sewer_wall") != null, "the visible sewer loads its background layer")
 	visible.queue_free()
 	await t.get_tree().process_frame
 

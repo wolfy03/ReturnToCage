@@ -58,6 +58,10 @@ StaticBody2D를 이동한다. 크기를 바꿀 때 CollisionShape2D의 사각형
 Polygon2D 외곽을 함께 편집한다. 일반 지형의 layer와 mask는 1이며,
 사다리 상단 Landing의 one-way 설정은 해당 충돌 Shape 노드에 있다.
 
+하수구 배경은 `world/environment/presets/sewer_environment.tres`의 `sewer_wall` 레이어에서
+`assets/backgrounds/sewer/sewer_start_background.png`를 사용한다. 배경은 화면에 고정되며,
+`COVER` 모드로 원본 비율을 유지하고 화면을 채운다.
+
 - 적은 `FieldEnemySpawnPoint` Marker2D를 만들고 `spawn_id`, `enemy_id`,
   `enabled`를 지정한다. ID는 월드 안에서 유일해야 하며, 적 종류는 등록된
   EnemyDefinition ID를 사용한다.
