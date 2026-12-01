@@ -194,8 +194,8 @@ func _try_gather(peer_id: int, interaction_id: StringName) -> bool:
 	var actor := player_manager.get_actor(peer_id) if player_manager != null else null
 	var runtime := GameSession.get_player_runtime(peer_id)
 	if target == null or not target.enabled or point == null or not point.enabled or actor == null or runtime == null \
-			or actor != NetworkManager.authoritative_actor(peer_id) or actor.is_death_handled() \
-			or not GameSession.is_current_life(peer_id, actor._life_id) or actor.player_state() != GameSession.get_player(peer_id) \
+			or actor != NetworkManager.authoritative_actor(peer_id) or not actor.has_current_life() \
+			or actor.player_state() != GameSession.get_player(peer_id) \
 			or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE \
 			or actor.hurt.is_active() or actor.dodge.is_active() \
 			or actor.global_position.distance_to(target.global_position) > FieldGatherPoint.SERVER_DISTANCE:

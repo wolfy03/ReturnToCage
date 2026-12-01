@@ -71,6 +71,8 @@ var progression: ProgressionState = ProgressionState.new()
 var adventure: AdventureState = AdventureState.new()
 var difficulty: DifficultyState = DifficultyState.new()
 var _quest_system: QuestSystem
+var gameplay_event_generation := 1
+var _gameplay_events := GameplayEventDispatch.new()
 var _settlement_command_service: SettlementCommandService
 var _player_item_command_service: PlayerItemCommandService
 
@@ -367,6 +369,9 @@ func _add_player_state(peer_id: int, player_id: StringName, state: PlayerState) 
 	_connect_player_state_signals(peer_id, state)
 
 func _clear_player_state_registry() -> void:
+	gameplay_event_generation += 1
+	_gameplay_events.reset()
+	_gameplay_events = GameplayEventDispatch.new()
 	_disconnect_player_model_signals()
 	for state in _player_states_by_id.values():
 		(state as PlayerState).effects.paused = true
@@ -608,9 +613,30 @@ func report_quest_event(type: QuestObjectiveDefinition.ObjectiveType, target_id:
 	var actor_id := get_local_player_id() if player_id == LOCAL_EVENT_ACTOR else player_id
 	report_gameplay_event(GameplayEvent.new(type, actor_id, target_id, amount))
 
+func subscribe_gameplay_events(consumer: Callable) -> void:
+	_gameplay_events.subscribe(consumer)
+
+func unsubscribe_gameplay_events(consumer: Callable) -> void:
+	_gameplay_events.unsubscribe(consumer)
+
+func has_pending_gameplay_events() -> bool:
+	return _gameplay_events.has_pending()
+
+func event_attachment_id(player_id: StringName) -> int:
+	var peer: Variant = _attached_player_ids.find_key(player_id)
+	var runtime := get_player_runtime(peer) if peer != null else null
+	return runtime.get_instance_id() if runtime != null else 0
+
 func report_gameplay_event(event: GameplayEvent) -> void:
-	if can_mutate_authoritative_state() and _quest_system != null:
-		_quest_system.report(event)
+	if not can_mutate_authoritative_state() or _quest_system == null or event == null \
+			or event.generation != gameplay_event_generation or not event.is_valid(ContentRegistry):
+		return
+	if not event.actor_player_id.is_empty():
+		var world := get_player_world(event.actor_player_id)
+		if world == null or event.world_revision != world.revision or event.attachment_id == 0 \
+				or event.attachment_id != event_attachment_id(event.actor_player_id):
+			return
+	_gameplay_events.submit(event, _quest_system)
 
 func claim_quest_reward(quest_id: StringName, player_id: StringName = &"") -> bool:
 	# Compatibility API; detailed callers can inspect the transaction result.
@@ -715,11 +741,7 @@ func collect_adventure_loot(item_id: StringName, amount: int, peer_id: int = -1)
 	var personal := adventure.active_session.get_player_adventure(owner_peer_id)
 	if personal == null:
 		return InventoryResult.make(amount, 0, "unknown adventure player")
-	var result := personal.unsecured_loot.add_granted_item(item_id, amount)
-	if result.changed > 0:
-		inventory_changed.emit()
-		report_gameplay_event(GameplayEvent.collect_item(get_player_id(owner_peer_id), item_id, result.changed))
-	return result
+	return _grant_adventure_loot(personal, owner_peer_id, item_id, amount)
 
 func collect_adventure_loot_for_peer(item_id: StringName, amount: int, peer_id: int) -> InventoryResult:
 	if not can_mutate_authoritative_state():
@@ -728,10 +750,17 @@ func collect_adventure_loot_for_peer(item_id: StringName, amount: int, peer_id: 
 	var personal := session.get_player_adventure(peer_id) if session != null else null
 	if personal == null:
 		return InventoryResult.make(amount, 0, "Unknown adventure player")
-	var result := personal.unsecured_loot.add_granted_item(item_id, amount)
+	return _grant_adventure_loot(personal, peer_id, item_id, amount)
+
+func _grant_adventure_loot(personal: PlayerAdventureState, peer_id: int, item_id: StringName, amount: int) -> InventoryResult:
+	var inventory := personal.unsecured_loot
+	inventory.begin_update()
+	var result := inventory.add_granted_item(item_id, amount)
+	if result.changed > 0:
+		report_gameplay_event(GameplayEvent.collect_item(get_player_id(peer_id), item_id, result.changed))
+	inventory.end_update()
 	if result.changed > 0:
 		inventory_changed.emit()
-		report_gameplay_event(GameplayEvent.collect_item(get_player_id(peer_id), item_id, result.changed))
 	return result
 
 func record_enemy_kill(enemy_id: StringName, killer_player_id: StringName = LOCAL_EVENT_ACTOR) -> void:
@@ -1098,6 +1127,8 @@ func upgrade_facility(facility_id: StringName, player_id: StringName = LOCAL_EVE
 func execute_facility_upgrade_command(facility_id: StringName, actor_player_id: StringName) -> CommandResult:
 	if not can_mutate_authoritative_state():
 		return CommandResult.make(false, "Only the server can upgrade facilities")
+	if event_attachment_id(actor_player_id) == 0:
+		return CommandResult.make(false, "Facility commands require an attached player")
 	if phase != Phase.SETTLEMENT:
 		return CommandResult.make(false, "Facility upgrades require settlement state")
 	var result := _settlement_command_service.try_upgrade_facility(facility_id, actor_player_id)

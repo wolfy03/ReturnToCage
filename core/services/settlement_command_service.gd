@@ -52,9 +52,6 @@ func try_upgrade_facility(facility_id: StringName, actor_player_id: StringName) 
 		if not progression.unlocked_flags.has(flag):
 			progression.unlocked_flags.append(flag)
 			unlock_changed = true
-	settlement.end_update()
-	if unlock_changed:
-		progression.mark_shared_changed()
 	if quest_event_reporter.is_valid():
 		quest_event_reporter.call(GameplayEvent.new(
 			QuestObjectiveDefinition.ObjectiveType.UPGRADE_FACILITY,
@@ -62,4 +59,7 @@ func try_upgrade_facility(facility_id: StringName, actor_player_id: StringName) 
 			facility_id,
 			1
 		))
+	if unlock_changed:
+		progression.mark_shared_changed()
+	settlement.end_update()
 	return CommandResult.make(true, "%s upgraded to level %d" % [definition.display_name, next_level])

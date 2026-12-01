@@ -39,20 +39,25 @@ func report(event: GameplayEvent) -> void:
 	if event.type in [QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY, QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM] \
 			and event.actor_player_id.is_empty():
 		return
-	for quest_id in progression.shared_quest_states.keys():
-		var definition := registry.get_definition(quest_id) as QuestDefinition
-		var state: QuestState = progression.shared_quest_states.get(quest_id)
-		if definition != null and state != null and state.apply_event(definition, event.type, event.target_id, event.amount):
-			_notify(definition, &"")
-	if event.actor_player_id.is_empty():
-		return
+	# Commit every affected model before publishing any synchronous signal. A
+	# quest accepted by a callback cannot join this event's recipient set.
+	var states := progression.shared_quest_states.values()
 	var personal := progression.get_personal_progression(event.actor_player_id)
-	if personal == null:
-		return
-	for quest_id in personal.quest_states.keys():
-		var definition := registry.get_definition(quest_id) as QuestDefinition
-		var state: QuestState = personal.quest_states.get(quest_id)
-		if definition != null and state != null and state.apply_event(definition, event.type, event.target_id, event.amount):
+	if personal != null:
+		states.append_array(personal.quest_states.values())
+	var changed: Array[QuestState] = []
+	for state: QuestState in states:
+		var definition := registry.get_definition(state.quest_id) as QuestDefinition
+		if definition != null and state.apply_event(definition, event.type, event.target_id, event.amount, false):
+			changed.append(state)
+	for state in changed:
+		if event.generation != GameSession.gameplay_event_generation:
+			break
+		state.changed.emit()
+		if event.generation != GameSession.gameplay_event_generation:
+			break
+		var definition := registry.get_definition(state.quest_id) as QuestDefinition
+		if definition != null and progression.get_quest_state(state.quest_id, event.actor_player_id, registry) == state:
 			_notify(definition, event.actor_player_id)
 
 func claim_reward(quest_id: StringName, actor_player_id: StringName) -> CommandResult:

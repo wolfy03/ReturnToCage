@@ -57,6 +57,7 @@ func _test_host_routing(t: Node) -> void:
 	GameSession.notifications.notify_shared("shared by host", host_id)
 	t.assert_equal(GameSession.last_message, "host sentinel", "the acting host is not notified twice for its own shared event")
 	GameSession.settlement.storage.add_item(&"rusty_scrap", 3)
+	t.assert_true(GameSession.attach_player(2, REMOTE_PLAYER) != null, "upgrade fixture attaches the acting owner")
 	var remote_upgrade := GameSession.execute_facility_upgrade_command(&"workbench", REMOTE_PLAYER)
 	t.assert_true(remote_upgrade.success, "remote-actor upgrade fixture succeeds")
 	t.assert_equal(GameSession.last_message, remote_upgrade.message, "a remote player's upgrade reaches the host as a shared Settlement event")
