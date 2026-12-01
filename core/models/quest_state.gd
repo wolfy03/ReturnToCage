@@ -16,23 +16,25 @@ func initialize(definition: QuestDefinition) -> void:
 	progress.resize(definition.objectives.size())
 	progress.fill(0)
 
-func apply_event(definition: QuestDefinition, objective_type: QuestObjectiveDefinition.ObjectiveType, target_id: StringName, amount: int = 1) -> bool:
-	if completed:
+func apply_event(definition: QuestDefinition, objective_type: QuestObjectiveDefinition.ObjectiveType, target_id: StringName, amount: int = 1, notify: bool = true) -> bool:
+	if completed or amount <= 0:
 		return false
 	var updated := false
 	for index in definition.objectives.size():
 		var objective := definition.objectives[index]
 		if objective.type == objective_type and objective.target_id == target_id:
-			progress[index] = mini(objective.required_amount, progress[index] + amount)
-			updated = true
+			var remaining := objective.required_amount - progress[index]
+			if remaining > 0:
+				progress[index] += mini(amount, remaining)
+				updated = true
 	completed = true
 	for index in definition.objectives.size():
 		if progress[index] < definition.objectives[index].required_amount:
 			completed = false
 			break
-	if updated:
+	if (updated or completed) and notify:
 		changed.emit()
-	return updated
+	return updated or completed
 
 func to_dict() -> Dictionary:
 	return {"quest_id": String(quest_id), "progress": Array(progress), "completed": completed, "reward_claimed": reward_claimed}
