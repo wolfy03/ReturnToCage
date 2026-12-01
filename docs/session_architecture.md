@@ -103,7 +103,7 @@ ProgressionService, 제작 거래는 CraftingService에 둔다. GameSession은 �
 AdventureSession.rules는 원정 시작 때 확정한 AdventureRulesSnapshot이다.
 더 자세한 흐름은 [아키텍처](architecture.md)를 참고한다.
 
-Quest event decoupling, 귀환 아이템 효과 데이터화, 제작 대기열은 후속 확장 대상이다.
+권위 GameplayEvent의 추가 소비자는 GameSession에서 세션 단위로 연결한다. 귀환 아이템 효과 데이터화와 제작 대기열은 후속 확장 대상이다.
 Inventory 슬롯/ItemInstance 구조와 기존 컴포넌트의 플레이 책임은 유지했다.
 
 ## 안정화 기준점

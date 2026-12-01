@@ -129,6 +129,11 @@ const PROBE_COLLECT_ITEM_IDS: Array[StringName] = [&"moss_fiber", &"clean_pebble
 const PROBE_COLLECT_REQUIRED := 99
 const PROBE_FORGED_LOOT_OFFSET := 100000
 
+var source_events: Array[GameplayEvent] = []
+
+func _record_source(event: GameplayEvent) -> void:
+	source_events.append(event)
+
 func _ready() -> void:
 	_parse_arguments()
 	_install_probe_personal_quest()
@@ -143,6 +148,7 @@ func _ready() -> void:
 		if NetworkManager.player_id_for_peer(1) != NetworkManager.local_profile_player_id():
 			_fail("host did not attach its persistent local profile identity")
 			return
+		GameSession.subscribe_gameplay_events(_record_source)
 		NetworkManager.peer_joined.connect(_on_probe_peer_joined)
 		NetworkManager.peer_left.connect(_on_probe_peer_left)
 		GameSession.start_quest(&"sewer_supplies", GameSession.get_local_player_id())
@@ -456,6 +462,10 @@ func _process(_delta: float) -> void:
 				if personal == null or not personal.quest_states[PROBE_PERSONAL_QUEST_ID].completed \
 						or not GameSession.progression.shared_quest_states[PROBE_PARTY_QUEST_ID].completed:
 					_fail("server quest attribution failed")
+					return
+				var kills := source_events.filter(func(e: GameplayEvent) -> bool: return e.type == QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY)
+				if kills.size() != 1 or kills[0].actor_player_id != killer_id or kills[0].amount != 1:
+					_fail("expected exactly one authoritative death fact for the killer")
 					return
 				quest_result_requested = true
 				_expect_quest_result.rpc(selected_peer)
@@ -922,6 +932,13 @@ func _confirm_quest_progress() -> void:
 		quest_progress_confirmations[sender] = true
 
 func _on_session_synchronized() -> void:
+	GameSession.subscribe_gameplay_events(_record_source)
+	var local_id := GameSession.get_local_player_id()
+	GameSession.report_gameplay_event(GameplayEvent.collect_item(local_id, &"berry", 1))
+	GameSession.report_quest_event(QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY, &"sewer_beetle")
+	if not source_events.is_empty():
+		_fail("client generated a source from a mirror or unauthorized report")
+		return
 	if reconnecting:
 		if not is_equal_approx(GameSession.player.stats.base_values.get(&"move_speed", -1.0), expected_reconnect_speed) \
 				or not is_equal_approx(GameSession.player.survival.hunger, expected_reconnect_hunger) \
@@ -1192,6 +1209,11 @@ func _pickup_collect_progress() -> Dictionary[int, int]:
 func _pickup_server_state_ok(stage: String) -> bool:
 	var inventory := GameSession.get_player(selected_peer).inventory
 	var unsecured := GameSession.adventure.active_session.get_player_adventure(selected_peer).unsecured_loot
+	var collections := source_events.filter(func(e: GameplayEvent) -> bool: return e.type == QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM)
+	if collections.size() != 1 or collections[0].actor_player_id != GameSession.get_player_id(selected_peer) \
+			or collections[0].target_id != pickup_item_id or collections[0].amount != pickup_quantity:
+		_fail("pickup ownership or source event count differed: %s" % stage)
+		return false
 	var collect := _pickup_collect_progress()
 	var expected_collect := pickup_collect_before.duplicate()
 	expected_collect[selected_peer] = pickup_collect_before.get(selected_peer, 0) + pickup_quantity

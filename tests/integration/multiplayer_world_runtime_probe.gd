@@ -368,6 +368,30 @@ func _run_host_scenario() -> void:
 			_fail("consumed gather remained visible to a same-world peer")
 			return
 
+	# Both real clients race a second node within range of both server actors.
+	if c_peer > 0:
+		var second: InteractionTarget = runtime_region._gather_targets[&"scrap_cache_b"]
+		var received: Array[GameplayEvent] = []
+		var capture := func(event: GameplayEvent) -> void:
+			if event.type == QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM:
+				received.append(event)
+		var before := {}
+		for peer in [b_peer, c_peer]:
+			before[peer] = session.get_player_adventure(peer).unsecured_loot.count(&"rusty_scrap")
+			runtime.player_manager().get_actor(peer).global_position = second.global_position
+		GameSession.subscribe_gameplay_events(capture)
+		for peer in [b_peer, c_peer]:
+			_send_command(peer, "GATHER_B", 0)
+		if not await _wait_until(func() -> bool: return _confirmed("GATHER_B", b_peer) and _confirmed("GATHER_B", c_peer)):
+			_fail("both gather intents did not arrive")
+			return
+		GameSession.unsubscribe_gameplay_events(capture)
+		for peer in [b_peer, c_peer]:
+			var delta := session.get_player_adventure(peer).unsecured_loot.count(&"rusty_scrap") - int(before[peer])
+			if received.size() != 1 or received[0].amount != 2 or delta != (2 if received[0].actor_player_id == GameSession.get_player_id(peer) else 0):
+				_fail("contested gather did not produce one owner and one original result")
+				return
+		print("WORLD RUNTIME CONTESTED GATHER OK")
 	# A remote attack intent that cannot run yet is scheduled by the host, not
 	# dropped and not executed early. Hit-stun is used as the lock because the
 	# host can end it on demand, which keeps the check deterministic instead of
@@ -937,8 +961,8 @@ func _command(command: String, value: int) -> void:
 				_fail("same-world loot despawn was not replicated")
 				return
 			_confirm.rpc_id(1, command, {"empty": true})
-		"GATHER":
-			NetworkManager.request_gather(&"scrap_cache_a")
+		"GATHER", "GATHER_B":
+			NetworkManager.request_gather(&"scrap_cache_b" if command == "GATHER_B" else &"scrap_cache_a")
 			_confirm.rpc_id(1, command, {"requested": true})
 		"REPORT_GATHER_ABSENT", "REPORT_LATE_GATHER_ABSENT":
 			if not await _wait_until(func() -> bool:

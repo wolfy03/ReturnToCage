@@ -96,6 +96,11 @@ func _test_snapshot_validation(t: Node, progression: ProgressionState, definitio
 	malformed = snapshot.to_payload()
 	malformed["quest_id"] = "missing_quest"
 	t.assert_true(not QuestStateSnapshot.from_payload(malformed, ContentRegistry, &"player_b").error_message.is_empty(), "unknown quest snapshot is rejected")
+	for patch in [{"scope": 99}, {"progress": []}, {"progress": [2]}, {"completed": false},
+			{"quest_id": "_test_party_kill", "scope": int(QuestDefinition.Scope.PARTY)}]:
+		malformed = snapshot.to_payload()
+		malformed.merge(patch, true)
+		t.assert_true(not QuestStateSnapshot.from_payload(malformed, ContentRegistry, &"player_b").error_message.is_empty(), "quest snapshot rejects inconsistent fields %s" % patch)
 	var mirror := ProgressionState.new()
 	var start := ContentRegistry.get_definition(GameSession.DEFAULT_START_ID) as GameStartDefinition
 	mirror.reset(start)

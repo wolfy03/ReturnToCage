@@ -245,7 +245,77 @@ func _run_host_scenario() -> void:
 		if not (_seen_animations.get(entity_id, {}) as Dictionary).has("death"):
 			_fail("host presentation never showed the death of enemy %d" % entity_id)
 			return
+	if not await _check_cross_world_kills(runtime, b_peer):
+		return
 	_finish_success()
+
+func _check_cross_world_kills(forest: ServerWorldRuntime, b_peer: int) -> bool:
+	var host := NetworkManager.authoritative_actor(1)
+	host.global_position = forest.interaction_target(&"forest_trail").global_position
+	if not NetworkManager.request_escape_at_point(&"forest_trail").success or not await _wait_until(func() -> bool:
+		return NetworkManager.is_local_world_ready() and SceneRouter.current_world_id() == SETTLEMENT):
+		_fail("host could not return from Forest for cross-world quest check")
+		return false
+	NetworkManager.authoritative_actor(1).position = Vector2(865, 510)
+	var sewer_id := PlayerWorldState.adventure_world_id(&"sewer_region")
+	if not NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region").success or not await _wait_until(func() -> bool:
+		return NetworkManager.is_local_world_ready() and SceneRouter.current_world_id() == sewer_id):
+		_fail("host could not enter Sewer alongside B's Forest")
+		return false
+	var forest_enemy: EnemyAgent
+	for enemy in _runtime_enemies(forest):
+		if enemy.definition.id == &"sewer_beetle":
+			forest_enemy = enemy
+	if forest_enemy == null:
+		_fail("expected a remaining Forest beetle")
+		return false
+	var manager := _server_root.runtime(sewer_id).enemy_manager()
+	var shared_id := forest_enemy.network_entity_id
+	for index in shared_id:
+		if manager.get_enemy(shared_id) != null:
+			break
+		manager.spawn_enemy(&"sewer_beetle", Vector2(400, 395))
+	var sewer_enemy := manager.get_enemy(shared_id)
+	if sewer_enemy == null or sewer_enemy.definition.id != forest_enemy.definition.id:
+		_fail("two world instances did not allocate the same beetle entity id")
+		return false
+	var objective := QuestObjectiveDefinition.new()
+	objective.type = QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY
+	objective.target_id = &"sewer_beetle"
+	objective.required_amount = 2
+	var party := QuestDefinition.new()
+	party.id = &"_probe_cross_party"
+	party.objectives = [objective]
+	var personal := party.duplicate() as QuestDefinition
+	personal.id = &"_probe_cross_personal"
+	personal.scope = QuestDefinition.Scope.PERSONAL
+	ContentRegistry._definitions[party.id] = party
+	ContentRegistry._definitions[personal.id] = personal
+	GameSession.start_quest(party.id)
+	for peer in [1, b_peer]:
+		GameSession.start_quest(personal.id, GameSession.get_player_id(peer))
+	var kills: Array[GameplayEvent] = []
+	var capture := func(event: GameplayEvent) -> void:
+		if event.type == QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY:
+			kills.append(event)
+	GameSession.subscribe_gameplay_events(capture)
+	for pair in [[forest_enemy, b_peer], [sewer_enemy, 1]]:
+		var enemy: EnemyAgent = pair[0]
+		enemy.health.invulnerable_remaining = 0.0
+		enemy.health.receive_damage(DamageContext.new(9999.0, &"physical", NetworkManager.authoritative_actor(pair[1]), &"player", Vector2.ZERO))
+	var observed := await _wait_until(func() -> bool: return kills.size() >= 2)
+	GameSession.unsubscribe_gameplay_events(capture)
+	var valid := observed and kills.size() == 2 and kills[0].source_id != kills[1].source_id and GameSession.get_shared_quest_states()[party.id].progress[0] == 2
+	for peer in [1, b_peer]:
+		var owner := GameSession.get_player_id(peer)
+		valid = valid and GameSession.progression.get_quest_state(personal.id, owner, ContentRegistry).progress[0] == 1
+	ContentRegistry._definitions.erase(party.id)
+	ContentRegistry._definitions.erase(personal.id)
+	if not valid:
+		_fail("identical runtime IDs in two worlds must credit both owners and the party exactly once")
+		return false
+	print("FOREST/SEWER CROSS-WORLD QUEST SOURCES OK entity=%d" % shared_id)
+	return true
 
 func _enter_client(peer_id: int) -> bool:
 	var actor := NetworkManager.authoritative_actor(peer_id)

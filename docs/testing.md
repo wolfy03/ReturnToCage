@@ -1,5 +1,9 @@
 # 테스트와 실행 검증
 
+## 퀘스트 이벤트 회귀
+
+전체 test runner가 공통 이벤트 계약과 오프라인 채집 여정을 포함한다. 단독 재현은 `res://tests/test_runner.tscn -- --quest-events-only` 또는 `--quest-journey-only`를 사용한다. Windows 창에서는 후자를 `--rendering-method gl_compatibility`로 실행할 수 있다. 실제 사용자 데이터와 분리한 테스트용 APPDATA에서 실행한다. 기존 인벤토리 입력 검사는 `--inventory-ui-only`다.
+
 ## 환경과 공통 명령
 
 Godot 4.7.2를 사용한다. `.godot-version`과 project.godot의 4.7 feature가 일치하는지 실행 스크립트가 확인한다. Python 3.10 이상이 있으면 전체 검증을 한 번에 실행할 수 있다.
