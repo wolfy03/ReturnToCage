@@ -137,6 +137,8 @@
 
 같은 run의 attempt 2에서는 rendered lifecycle이 `PASS exit=0`으로 통과했다. 하지만 동일 이름의 최초 실패 증거와 새 통과 증거가 함께 남아 `windows-demo`가 이전 `validation.json`의 실패를 보고 종료 1을 반환했다. 해당 run 전체 결과는 실패다. 보고서 커밋을 포함한 새 push의 검증은 아래 브랜치 링크에서 추적한다. [성공한 rendered 재실행](https://github.com/wolfy03/ReturnToCage/actions/runs/47102951220/job/144246939876) · [실패한 종합 job](https://github.com/wolfy03/ReturnToCage/actions/runs/47102951220/job/144250114419) · [브랜치의 Godot validation](https://github.com/wolfy03/ReturnToCage/actions/workflows/godot.yml?query=branch%3Afeature%2Fquest-achievement-step2-event-foundation)
 
+STEP 2.1에서 새 push의 결과를 재확인했다. `a22d21c70e86df97c55d61da96fb3126ae718f46`의 run `47105804375`는 Linux와 Windows 7개 job이 모두 성공했다. 게시 EXE의 manifest 대상과 실제 SHA-256도 일치했다. [최종 STEP 2 Godot validation](https://github.com/wolfy03/ReturnToCage/actions/runs/47105804375)
+
 ## F. 수명주기, 비용 및 엔진 종료 오류
 
 - 목표 포화 상태의 서로 다른 128건에서 추가 소비자 128회, 모델 변경 0회, facade 변경 0회, revision 증가 0을 확인했다. 동일 사건이 목표 두 개를 바꾸는 경우의 변경 통지는 한 번이다.
@@ -195,8 +197,8 @@
 | S2-35 | Windows 기존 퀘스트 E2E | PASS | 렌더링 창 59개, 기존 고철·시설·보상·저장 여정 |
 | S2-36 | Windows HUD·인벤토리 입력 | PASS | 기존 HUD 3/3·1/1과 실제 창 UI 169개 |
 | S2-37 | Project Check | PASS | 최종 7개 프로세스 정상 종료, 전체 7,150 assertions |
-| S2-38 | GitHub Actions | 최초 두 attempt FAIL · 새 push 결과 추적 | Linux와 각 Windows 검사는 통과 기록이 있으나 기존 run의 종합 job은 실패했다. 새 run의 종합 결과는 E의 브랜치 링크를 기준으로 확인한다. |
+| S2-38 | GitHub Actions | PASS | 최종 STEP 2 커밋의 run `47105804375`가 종합 job까지 통과했다. 최초 run `47102951220`의 attempt 1·2는 FAIL로 보존한다. |
 | S2-39 | dedup 상태·메모리 관리 | PASS | WeakRef 회수, 큐 비움, 과거 출처 보관 0개 |
 | S2-40 | 후속 STEP 범위 제외 | PASS | 코드·리소스 diff, Save 5 및 Protocol 20 유지 |
 
-로컬 기능 검증은 `PASS_WITH_KNOWN_ENGINE_ISSUES`다. STEP 2의 필수 원격 게이트는 새 실행에서 정상 종결되어야 최종 통과다. STEP 3 진입은 `READY_WITH_CONDITIONS`로 두고 원격 게이트의 성공과 G의 제품 결정을 조건으로 한다.
+STEP 2 결과는 `PASS_WITH_KNOWN_ENGINE_ISSUES`다. 원격 게이트는 후속 push에서 통과했다. STEP 3의 기존 준비 판정은 `READY_WITH_CONDITIONS`이며 G의 제품 결정과 영속 소비자 거래 경계는 STEP 2.1에서 이어서 검토한다.
