@@ -5,17 +5,20 @@ var settlement: SettlementState
 var progression: ProgressionState
 var registry: Node
 var quest_event_reporter: Callable
+var publish_after_events: Callable
 
 func _init(
 	p_settlement: SettlementState,
 	p_progression: ProgressionState,
 	p_registry: Node,
-	p_quest_event_reporter: Callable
+	p_quest_event_reporter: Callable,
+	p_publish_after_events: Callable = Callable()
 ) -> void:
 	settlement = p_settlement
 	progression = p_progression
 	registry = p_registry
 	quest_event_reporter = p_quest_event_reporter
+	publish_after_events = p_publish_after_events
 
 func try_craft(recipe_id: StringName, actor_player_id: StringName, owner_inventory: InventoryModel = null) -> CommandResult:
 	if actor_player_id.is_empty() or recipe_id.is_empty():
@@ -59,7 +62,12 @@ func try_upgrade_facility(facility_id: StringName, actor_player_id: StringName) 
 			facility_id,
 			1
 		))
-	if unlock_changed:
-		progression.mark_shared_changed()
-	settlement.end_update()
+	var publish := func() -> void:
+		if unlock_changed:
+			progression.mark_shared_changed()
+		settlement.end_update()
+	if publish_after_events.is_valid():
+		publish_after_events.call(publish)
+	else:
+		publish.call()
 	return CommandResult.make(true, "%s upgraded to level %d" % [definition.display_name, next_level])

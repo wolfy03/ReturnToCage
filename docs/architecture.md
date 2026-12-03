@@ -91,6 +91,8 @@ PlayerInputComponent는 Input Map에서 수평·수직 축을 제공한다. Move
 
 ## 저장 경계와 시그널
 
+권위 GameplayEvent는 현재 퀘스트와 추가 상태 소비자를 동기 반영한 다음 Quest revision 신호와 읽기 전용 관찰자를 호출한다. 반영 도중 또는 아직 대기 중인 사건이 있으면 `SaveManager.can_save()`와 직접 export가 부분 스냅샷을 거절한다. 적용을 끝낸 신호에서는 대기 사건이 없으면 동기 저장이 가능하다. 세션 교체는 전체 동기 전달이 끝난 뒤에 실행한다.
+
 각 State가 자신의 flat save 필드를 직렬화한다. SessionSnapshot에서 독립 복원·검증한 뒤 전체 State를 교체한다. 치명적 오류는 현재 세션을 유지한다. 교체 시 이전 inventory/storage relay를 끊고 새 모델에 연결한다. 기존 8개 시그널은 유지하며 phase_changed/player_respawned를 추가했다. [저장 형식](save_format.md)을 참고한다.
 
 전역 EventBus, 주민 AI, 슬롯형 인벤토리, 장비 Instance 전면 재작성은 도입하지 않았다. 기존 Component와 Enemy 상태 노드는 유지한다.

@@ -111,6 +111,8 @@ func _run_host_scenario() -> void:
 	if runtime.participant_peer_ids() != _remote_peers or _presentation_roster().size() != 1:
 		_fail("host presentation/runtime participant isolation failed")
 		return
+	if c_peer > 0 and not _check_contested_discovery(runtime, b_peer, c_peer):
+		return
 	_send_command(b_peer, "SETTLEMENT_REJECT", 0)
 	if not await _wait_until(func() -> bool: return _confirmed("SETTLEMENT_REJECT", b_peer)):
 		_fail("Sewer player did not receive a Settlement-command rejection")
@@ -685,6 +687,34 @@ func _run_host_scenario() -> void:
 	if not await _check_remote_death_notice(b_peer):
 		return
 	_finish_success()
+
+func _check_contested_discovery(runtime: ServerWorldRuntime, b_peer: int, c_peer: int) -> bool:
+	var point := runtime.interaction_target(&"sewer_ladder") as EscapePoint2D
+	var b := runtime.player_manager().get_actor(b_peer)
+	var c := runtime.player_manager().get_actor(c_peer)
+	if point == null or b == null or c == null:
+		_fail("contested discovery fixture is missing")
+		return false
+	var b_position := b.global_position
+	var c_position := c.global_position
+	var discovered: Array[StringName] = []
+	var capture := func(event: GameplayEvent) -> void:
+		if event.type == QuestObjectiveDefinition.ObjectiveType.DISCOVER_POINT and event.target_id == &"sewer_ladder":
+			discovered.append(event.actor_player_id)
+			GameSession.discover_escape_for_peer(c_peer, point.interaction_id)
+	GameSession.subscribe_gameplay_events(capture)
+	b.global_position = point.global_position
+	c.global_position = point.global_position
+	point._process(0.0)
+	point._process(0.0)
+	b.global_position = b_position
+	c.global_position = c_position
+	GameSession.unsubscribe_gameplay_events(capture)
+	if discovered.size() != 1 or discovered[0] not in [GameSession.get_player_id(b_peer), GameSession.get_player_id(c_peer)]:
+		_fail("two actual actors at the same escape point must produce one discovery")
+		return false
+	print("CONTESTED ESCAPE DISCOVERY PASS")
+	return true
 
 @rpc("authority", "call_remote", "reliable")
 func _command(command: String, value: int) -> void:

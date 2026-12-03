@@ -38,6 +38,8 @@ ID는 기존 JSON의 바깥 키이며 값은 계속 `{"unlocked": true, "state":
 
 ## 저장 경계
 
+영속 상태를 쓰는 추가 이벤트 소비자는 현재 모델을 설치한 뒤 `GameSession.register_gameplay_state_consumer()`에 등록한다. 이 콜백은 자신의 세션 상태만 동기 변경한다. 외부 신호는 상태 적용이 끝난 뒤에 게시한다. 일반 관찰자에는 `subscribe_gameplay_events()`를 쓴다. dispatcher와 소비자는 New Game·Load·호스트 종료에서 교체하고, 동일 세션 재접속은 설치된 모델과 소비자를 유지한다.
+
 production 저장은 `GameSession.export_persistent_state()`가 Save v4의 `shared`와
 `players[player_id]`를 만들고, 로드는 migration 뒤 `prepare_persistent_restore()`와
 `apply_persistent_snapshot()`을 거친다. 각 State의 `to_save_dict()`와 `restore()`는 자기

@@ -94,14 +94,15 @@ func _server_execute(
 		result = GameSession.execute_craft_command(target_id, player_id)
 	else:
 		result = GameSession.execute_facility_upgrade_command(target_id, player_id)
-	if result.success:
-		# Both domain commits finish before either reliable mirror is sent. This
-		# also coalesces storage + facility + unlock changes into one pair.
-		_broadcast_current_state()
-	if local_result:
-		_emit_result(command_type, result.success, result.message)
-	else:
-		_send_result(peer_id, command_type, result.success, result.message)
+	GameSession.publish_after_gameplay_events(func() -> void:
+		if result.success:
+			# Both domain commits finish before either reliable mirror is sent.
+			_broadcast_current_state()
+		if local_result:
+			_emit_result(command_type, result.success, result.message)
+		else:
+			_send_result(peer_id, command_type, result.success, result.message)
+	)
 
 func _has_player_actor(peer_id: int) -> bool:
 	for candidate in get_tree().get_nodes_in_group(&"player"):

@@ -128,6 +128,9 @@ func _exit_tree() -> void:
 	multiplayer.multiplayer_peer = null
 
 func host_game(port: int = DEFAULT_PORT, max_players: int = MAX_PLAYERS) -> Error:
+	if not GameSession.can_replace_gameplay_state():
+		last_error = "Cannot host during gameplay event delivery"
+		return ERR_BUSY
 	if port < 1 or port > 65535 or max_players < 2 or max_players > MAX_PLAYERS:
 		last_error = "Invalid host port or player limit"
 		return ERR_INVALID_PARAMETER
@@ -150,6 +153,9 @@ func host_game(port: int = DEFAULT_PORT, max_players: int = MAX_PLAYERS) -> Erro
 # disabled. The caller must apply its already-staged SessionSnapshot and then
 # call finalize_host_restore(). This function never mutates GameSession.
 func begin_host_restore(port: int = DEFAULT_PORT, max_players: int = MAX_PLAYERS) -> Error:
+	if not GameSession.can_replace_gameplay_state():
+		last_error = "Cannot restore a host session during gameplay event delivery"
+		return ERR_BUSY
 	if state != ConnectionState.OFFLINE:
 		last_error = "Cannot restore a hosted session while networking is active"
 		return ERR_ALREADY_IN_USE
@@ -173,6 +179,9 @@ func abort_host_restore() -> void:
 		_reset_transport_only()
 
 func join_game(address: String, port: int = DEFAULT_PORT) -> Error:
+	if not GameSession.can_replace_gameplay_state():
+		last_error = "Cannot join during gameplay event delivery"
+		return ERR_BUSY
 	var target := address.strip_edges()
 	if target.is_empty() or port < 1 or port > 65535:
 		last_error = "Invalid server address or port"
@@ -197,6 +206,9 @@ func join_game(address: String, port: int = DEFAULT_PORT) -> Error:
 	return OK
 
 func leave_game() -> void:
+	if not GameSession.can_replace_gameplay_state():
+		last_error = "Cannot leave during gameplay event delivery"
+		return
 	_finish_network_session(END_REASON_MANUAL)
 	last_error = ""
 

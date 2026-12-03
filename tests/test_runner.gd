@@ -5,6 +5,14 @@ var passed: int = 0
 
 func _ready() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
+	if arguments.has("--event-benchmark-only"):
+		preload("res://tests/unit/benchmark_gameplay_events.gd").new().run(self)
+		_finish_tests()
+		return
+	if arguments.has("--event-transactions-only"):
+		preload("res://tests/unit/test_gameplay_event_transactions.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--quest-events-only"):
 		preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
 		_finish_tests()
@@ -61,6 +69,7 @@ func _ready() -> void:
 
 func run_all() -> void:
 	preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
+	preload("res://tests/unit/test_gameplay_event_transactions.gd").new().run(self)
 	await preload("res://tests/integration/test_offline_quest_journey.gd").new().run(self)
 	await preload("res://tests/integration/test_inventory_drop.gd").new().run(self)
 	await preload("res://tests/unit/test_local_input_context.gd").new().run(self)

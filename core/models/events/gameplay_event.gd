@@ -1,5 +1,8 @@
 class_name GameplayEvent
 extends RefCounted
+## Producers own one value per committed execution and submit it without changing
+## its captured context. The dispatcher stores a sealed receipt copy and gives
+## each callable a separate, non-submittable copy. This is an in-process contract.
 
 var type: QuestObjectiveDefinition.ObjectiveType
 var actor_player_id: StringName = &""
@@ -17,12 +20,20 @@ func _init(
 	p_type: QuestObjectiveDefinition.ObjectiveType = QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM,
 	p_actor_player_id: StringName = &"",
 	p_target_id: StringName = &"",
-	p_amount: int = 1
+	p_amount: int = 1,
+	receipt: GameplayEvent = null
 ) -> void:
 	type = p_type
 	actor_player_id = p_actor_player_id
 	target_id = p_target_id
 	amount = p_amount
+	if receipt != null:
+		source_id = receipt.source_id
+		generation = receipt.generation
+		attachment_id = receipt.attachment_id
+		world_revision = receipt.world_revision
+		_submitted = true
+		return
 	source_id = get_instance_id()
 	generation = GameSession.gameplay_event_generation
 	attachment_id = GameSession.event_attachment_id(actor_player_id)
@@ -36,13 +47,7 @@ func take_for_dispatch() -> bool:
 	return true
 
 func delivery_copy() -> GameplayEvent:
-	var result := GameplayEvent.new(type, actor_player_id, target_id, amount)
-	result.source_id = source_id
-	result.generation = generation
-	result.attachment_id = attachment_id
-	result.world_revision = world_revision
-	result._submitted = true
-	return result
+	return GameplayEvent.new(type, actor_player_id, target_id, amount, self)
 
 func is_valid(registry: Node) -> bool:
 	if amount <= 0 or amount > 0x7fffffff or target_id.is_empty():

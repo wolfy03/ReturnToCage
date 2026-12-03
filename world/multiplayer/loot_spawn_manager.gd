@@ -145,9 +145,11 @@ func server_try_pickup(peer_id: int, entity_id: int) -> CommandResult:
 	_despawn_authoritative(entity_id, player)
 	if not loot.dropped_from_inventory:
 		GameSession.report_gameplay_event(GameplayEvent.collect_item(world.player_id, item_id, quantity))
-	destination.end_update()
-	print("[LOOT] Claimed entity %d by peer %d" % [entity_id, peer_id])
-	NetworkManager.send_loot_pickup_result(peer_id, true, item_id, quantity, "Picked up")
+	GameSession.publish_after_gameplay_events(func() -> void:
+		destination.end_update()
+		print("[LOOT] Claimed entity %d by peer %d" % [entity_id, peer_id])
+		NetworkManager.send_loot_pickup_result(peer_id, true, item_id, quantity, "Picked up")
+	)
 	return CommandResult.make(true, "Picked up")
 
 func _can_mutate_loot() -> bool:

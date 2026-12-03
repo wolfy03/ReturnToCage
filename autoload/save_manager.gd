@@ -40,7 +40,7 @@ enum IdentityInspectionStatus {
 }
 
 func can_save() -> CommandResult:
-	if GameSession.has_pending_gameplay_events():
+	if not GameSession.can_read_committed_gameplay_state():
 		return CommandResult.make(false, "Gameplay results are still being applied")
 	if NetworkManager.is_host_restoring():
 		return CommandResult.make(false, "Save is unavailable while the host session is restoring")
@@ -51,6 +51,8 @@ func can_save() -> CommandResult:
 	return CommandResult.make(true)
 
 func can_load() -> CommandResult:
+	if not GameSession.can_replace_gameplay_state():
+		return CommandResult.make(false, "Load is unavailable while a gameplay event is being delivered")
 	if not NetworkManager.is_local_identity_activated():
 		return CommandResult.make(false, "Local player identity is not activated")
 	if NetworkManager.is_host_restoring():

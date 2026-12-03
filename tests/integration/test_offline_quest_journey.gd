@@ -72,7 +72,7 @@ func run(t: Node) -> void:
 		t.assert_true(restored.completed and restored.reward_claimed, "completed and claimed flags survive load")
 		t.assert_true(SceneRouter.go_to_settlement(), "load presents the restored settlement")
 		await _verify_next_field(t, boot)
-		_verify_pickup_save(t, boot)
+		await _verify_pickup_save(t, boot)
 	boot.queue_free()
 	await t.get_tree().process_frame
 	SceneRouter.register_world_layer(null)
@@ -92,11 +92,18 @@ func _verify_pickup_save(t: Node, boot: AppRoot) -> void:
 	var entity := manager.spawn_loot(ItemStack.new(&"berry", 1), actor.global_position)
 	var path := "user://event_pickup_save.json"
 	var snapshots := []
+	var committed_sources: Array[int] = []
+	t.assert_true(GameSession.register_gameplay_state_consumer(func(event: GameplayEvent) -> void:
+		if event.type == QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM and event.target_id == &"berry":
+			committed_sources.append(event.source_id)
+	), "settlement pickup has a canonical collection consumer")
 	var capture := func() -> void:
-		snapshots.append([bag.count(&"berry"), GameSession.get_shared_quest_states()[quest.id].completed, SaveManager.save_game(path)])
+		snapshots.append([bag.count(&"berry"), GameSession.get_shared_quest_states()[quest.id].completed,
+			committed_sources.size(), manager.server_try_pickup(1, entity).success, SaveManager.save_game(path)])
 	bag.changed.connect(capture, CONNECT_ONE_SHOT)
-	t.assert_true(manager.server_try_pickup(1, entity).success, "settlement field pickup succeeds")
-	t.assert_equal(snapshots, [[before + 1, true, true]], "bag observer saves only after collection progress commits")
+	await _press_target(t, manager.get_loot(entity))
+	t.assert_true(not is_instance_valid(manager.get_loot(entity)), "the actual key consumes settlement field loot")
+	t.assert_equal(snapshots, [[before + 1, true, 1, false, true]], "bag observer sees both committed consumers and cannot pick up the same entity")
 	t.assert_true(SaveManager.load_game(path) and GameSession.get_shared_quest_states()[quest.id].completed, "synchronously saved pickup progress restores")
 	t.assert_equal(GameSession.get_local_player().inventory.count(&"berry"), before + 1, "synchronously saved item restores exactly once")
 	GameSession.start_new_game()
@@ -129,7 +136,9 @@ func _check_death_sources(t: Node, region: Node, actor: PlayerActor) -> void:
 	var capture := func(event: GameplayEvent) -> void:
 		if event.type == QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY:
 			kills.append(event)
-			first.drop_loot_and_remove() # Reentrant death callback inside the first report.
+			if is_instance_valid(first):
+				first.drop_loot_and_remove() # Reentrant death callback inside the first report.
+				first.finished.emit(first)
 	GameSession.subscribe_gameplay_events(capture)
 	first.health.receive_damage(DamageContext.new(9999.0, &"physical", actor, &"player", Vector2.ZERO))
 	environment.health.receive_periodic_damage(9999.0)
@@ -137,20 +146,49 @@ func _check_death_sources(t: Node, region: Node, actor: PlayerActor) -> void:
 		if not is_instance_valid(first) and not is_instance_valid(environment):
 			break
 		await t.get_tree().physics_frame
-	GameSession.unsubscribe_gameplay_events(capture)
 	t.assert_equal(session.enemy_kills.get(&"sewer_beetle", 0), before + 2, "each real death counts once in expedition including environment")
 	t.assert_true(kills.size() == 1 and kills[0].actor_player_id == GameSession.get_local_player_id(), "no event for environment or reentrant death callback")
+	var delayed := manager.get_enemy(manager.spawn_enemy(&"sewer_beetle", Vector2(570, 395)))
+	var former_runtime := GameSession.get_player_runtime(actor.peer_id)
+	delayed.health.receive_damage(DamageContext.new(9999.0, &"physical", actor, &"player", Vector2.ZERO))
+	# Replace only the attachment identity, as a reconnect would, so the real
+	# visual death callback runs on the same live scene with the old credit.
+	GameSession._player_runtime[actor.peer_id] = PlayerRuntimeState.new(actor.peer_id)
+	t.assert_true(delayed.last_damage_attachment_id != GameSession.event_attachment_id(GameSession.get_local_player_id()),
+		"the real death holds the previous player attachment")
+	for frame in 120:
+		if not is_instance_valid(delayed):
+			break
+		await t.get_tree().physics_frame
+	GameSession._player_runtime[actor.peer_id] = former_runtime
+	GameSession.unsubscribe_gameplay_events(capture)
+	t.assert_equal(session.enemy_kills.get(&"sewer_beetle", 0), before + 3, "the death still counts as an expedition fact")
+	t.assert_equal(kills.size(), 1, "a delayed death does not award credit to a replacement attachment")
 
 func _verify_next_field(t: Node, boot: AppRoot) -> void:
+	var discoveries: Array[int] = []
+	GameSession.subscribe_gameplay_events(func(event: GameplayEvent) -> void:
+		if event.type == QuestObjectiveDefinition.ObjectiveType.DISCOVER_POINT and event.target_id == &"sewer_entrance":
+			discoveries.append(event.source_id)
+			GameSession.discover_escape(&"sewer_entrance")
+	)
 	await _interact(t, boot, &"sewer_gate")
 	var region: Node = boot.world_layer.get_child(0)
+	var actor := NetworkManager.authoritative_actor(1)
+	var original_position := actor.global_position
+	for child in region.get_children():
+		if child is EscapePoint2D and child.interaction_id == &"sewer_entrance":
+			actor.global_position = child.global_position
+			child._process(0.0)
+			child._process(0.0)
+	actor.global_position = original_position
+	t.assert_equal(discoveries.size(), 1, "new expedition reports a fresh first discovery and rejects reentrant rediscovery")
 	var loot := GameSession.adventure.active_session.unsecured_loot
 	var facts: Array[int] = []
 	GameSession.subscribe_gameplay_events(func(e: GameplayEvent) -> void:
 		if e.type == QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM:
 			facts.append(e.amount)
 	)
-	var actor := NetworkManager.authoritative_actor(1)
 	var target := region.get_node("scrap_cache_a") as InteractionTarget
 	t.assert_true(not region._try_gather(1, target.interaction_id), "out of range gather rejected")
 	t.assert_true(not region._try_gather(9876, target.interaction_id), "absent world participant rejected")
@@ -168,4 +206,13 @@ func _verify_next_field(t: Node, boot: AppRoot) -> void:
 	t.assert_equal(loot.count(&"rusty_scrap"), max_stack, "positive partial grant fills final slot")
 	t.assert_true(not region._try_gather(1, &"scrap_cache_a"), "consumed partial node stays consumed")
 	await _check_death_sources(t, region, actor)
+	var manager := region.get_node("EnemySpawnManager") as EnemySpawnManager
+	var late := manager.get_enemy(manager.spawn_enemy(&"sewer_beetle", Vector2(600, 395)))
+	var old_session := GameSession.adventure.active_session
+	var before: int = old_session.enemy_kills.get(&"sewer_beetle", 0)
+	late.health.receive_damage(DamageContext.new(9999.0, &"physical", actor, &"player", Vector2.ZERO))
 	NetworkManager.request_return_to_settlement(AdventureSession.Result.NORMAL_ESCAPE)
+	t.assert_equal(SceneRouter.current_world_id(), &"settlement", "old world is retired before its delayed death signal")
+	if is_instance_valid(late):
+		late.finished.emit(late)
+	t.assert_equal(old_session.enemy_kills.get(&"sewer_beetle", 0), before, "a retired world cannot apply a delayed enemy death")

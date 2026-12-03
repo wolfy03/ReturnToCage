@@ -2,6 +2,8 @@
 
 ## 퀘스트 이벤트 회귀
 
+`--event-transactions-only`는 현재 처리 중인 마지막 사건의 저장 차단, 상태 소비자와 관찰자 순서, 재진입 FIFO, 모델 교체, 보상·후속 퀘스트 저장을 검증한다. `--event-benchmark-only`는 선택 실행이며 사건별 처리 시간, 최대 대기 깊이, WeakRef 해제 및 Godot 메모리·객체 지표를 출력한다.
+
 전체 test runner가 공통 이벤트 계약과 오프라인 채집 여정을 포함한다. 단독 재현은 `res://tests/test_runner.tscn -- --quest-events-only` 또는 `--quest-journey-only`를 사용한다. Windows 창에서는 후자를 `--rendering-method gl_compatibility`로 실행할 수 있다. 실제 사용자 데이터와 분리한 테스트용 APPDATA에서 실행한다. 기존 인벤토리 입력 검사는 `--inventory-ui-only`다.
 
 ## 환경과 공통 명령
