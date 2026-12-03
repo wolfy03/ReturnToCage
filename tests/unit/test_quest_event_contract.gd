@@ -101,15 +101,18 @@ func _test_dispatch(t: Node) -> void:
 	GameSession.report_quest_event(QuestObjectiveDefinition.ObjectiveType.DISCOVER_POINT, &"sewer_ladder", 1, &"")
 	t.assert_equal(amounts.size(), 3, "ownerless discovery remains a shared fact")
 	var old := GameplayEvent.collect_item(owner, &"berry", 1)
-	var remote_id := &"event_test_remote"
-	GameSession.attach_player(123, remote_id)
+	var remote_id := &"player_19e9203d4aac4dfeaa00657da46cdd59"
+	t.assert_true(GameSession.attach_player(123, remote_id) != null, "attach an authoritative player for world revision coverage")
 	var moved := GameplayEvent.collect_item(remote_id, &"berry", 1)
-	GameSession.move_player_to_world(123, PlayerWorldState.WorldKind.ADVENTURE, &"adventure:sewer_region", &"sewer_region", &"sewer_entrance")
+	var transition := GameSession.move_player_to_world(
+		123, PlayerWorldState.WorldKind.ADVENTURE, &"adventure:sewer_region", &"sewer_region", &"sewer_entrance"
+	)
+	t.assert_true(transition.success, "move the authoritative player before delivering the old world result")
 	GameSession.report_gameplay_event(moved)
 	t.assert_equal(amounts.size(), 3, "old authoritative world revision cannot create a new source")
 	var detached := GameplayEvent.collect_item(remote_id, &"berry", 1)
 	GameSession.detach_player(123)
-	GameSession.attach_player(124, remote_id)
+	t.assert_true(GameSession.attach_player(124, remote_id) != null, "reattach the same stable identity on a different peer")
 	GameSession.report_gameplay_event(detached)
 	t.assert_equal(amounts.size(), 3, "delayed source from an old attachment rejected")
 	GameSession.start_new_game()
