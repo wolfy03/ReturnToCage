@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="PlayerSpriteManifest" load_steps=27 format=3]
+[gd_resource type="Resource" script_class="PlayerSpriteManifest" load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://presentation/definitions/player_sprite_manifest.gd" id="1_manifest"]
 [ext_resource type="Script" path="res://presentation/definitions/player_sprite_animation_entry.gd" id="2_entry"]
@@ -13,6 +13,9 @@
 [ext_resource type="Texture2D" path="res://assets/characters/player_hamster/source/hamster_attack_one_handed.png" id="11_attack"]
 [ext_resource type="Texture2D" path="res://assets/characters/player_hamster/source/hamster_attack_2.png" id="12_attack2"]
 [ext_resource type="Texture2D" path="res://assets/characters/player_hamster/source/hamster_land.png" id="13_land"]
+[ext_resource type="Texture2D" path="res://assets/characters/player_hamster/source/hamster_climb_idle.png" id="14_climb_idle"]
+[ext_resource type="Texture2D" path="res://assets/characters/player_hamster/source/hamster_attack_3.png" id="15_attack3"]
+[ext_resource type="Texture2D" path="res://assets/characters/player_hamster/source/hamster_save_sleep.png" id="16_save_sleep"]
 
 [sub_resource type="Resource" id="Idle"]
 script = ExtResource("2_entry")
@@ -77,12 +80,12 @@ loop = true
 [sub_resource type="Resource" id="ClimbIdle"]
 script = ExtResource("2_entry")
 semantic_name = &"climb_idle"
-texture = ExtResource("7_climb")
+texture = ExtResource("14_climb_idle")
 columns = 4
 rows = 2
 frame_count = 8
-fps = 6.0
-loop = false
+fps = 6.7
+loop = true
 
 [sub_resource type="Resource" id="Dodge"]
 script = ExtResource("2_entry")
@@ -137,13 +140,24 @@ loop = false
 [sub_resource type="Resource" id="Attack3"]
 script = ExtResource("2_entry")
 semantic_name = &"attack_3"
-texture = ExtResource("11_attack")
+texture = ExtResource("15_attack3")
 columns = 4
 rows = 2
 frame_count = 8
 fps = 12.0
 loop = false
 
+[sub_resource type="Resource" id="SaveSleep"]
+script = ExtResource("2_entry")
+semantic_name = &"save_sleep"
+texture = ExtResource("16_save_sleep")
+columns = 4
+rows = 2
+frame_count = 8
+fps = 10.0
+loop = false
+frame_durations = PackedFloat32Array(1.3, 1.3, 1.3, 1.3, 2.5, 2.5, 2.5, 2.5)
+
 [resource]
 script = ExtResource("1_manifest")
-animations = Array[PlayerSpriteAnimationEntry]([SubResource("Idle"), SubResource("Run"), SubResource("Jump"), SubResource("Fall"), SubResource("Land"), SubResource("Climb"), SubResource("ClimbIdle"), SubResource("Dodge"), SubResource("Hurt"), SubResource("Death"), SubResource("Attack1"), SubResource("Attack2"), SubResource("Attack3")])
+animations = Array[PlayerSpriteAnimationEntry]([SubResource("Idle"), SubResource("Run"), SubResource("Jump"), SubResource("Fall"), SubResource("Land"), SubResource("Climb"), SubResource("ClimbIdle"), SubResource("Dodge"), SubResource("Hurt"), SubResource("Death"), SubResource("Attack1"), SubResource("Attack2"), SubResource("Attack3"), SubResource("SaveSleep")])

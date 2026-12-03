@@ -28,6 +28,7 @@ var _dodge_direction: float = 1.0
 var _restart_requested: bool = false
 var _was_airborne := false
 var _land_remaining := 0.0
+var _save_sleep_requested := false
 ## Magnitude only. Facing sets the sign of x around it, so an authored visual
 ## scale and a left-facing actor compose instead of overwriting each other.
 var _base_scale: Vector2 = Vector2.ONE
@@ -38,6 +39,7 @@ func configure(p_actor: PlayerActor) -> void:
 	actor = p_actor
 	_was_airborne = false
 	_land_remaining = 0.0
+	_save_sleep_requested = false
 	_apply_profile()
 	if actor == null:
 		set_process(false)
@@ -45,6 +47,8 @@ func configure(p_actor: PlayerActor) -> void:
 	actor.attack_presented.connect(_on_attack_presented)
 	actor.dodge_presented.connect(_on_dodge_presented)
 	actor.hurt_presented.connect(_on_hurt_presented)
+	if actor.is_local_player():
+		SaveManager.save_finished.connect(_on_save_finished)
 	set_process(true)
 	refresh(0.0)
 
@@ -52,6 +56,8 @@ func _exit_tree() -> void:
 	_disconnect_actor()
 
 func _disconnect_actor() -> void:
+	if SaveManager.save_finished.is_connected(_on_save_finished):
+		SaveManager.save_finished.disconnect(_on_save_finished)
 	if actor == null:
 		return
 	if actor.attack_presented.is_connected(_on_attack_presented):
@@ -74,6 +80,8 @@ func refresh(delta: float = 0.0) -> void:
 	_resolve_presentation()
 	if _current_animation != profile.land_animation:
 		_land_remaining = 0.0
+	if _current_animation != profile.save_sleep_animation:
+		_save_sleep_requested = false
 
 func current_animation() -> StringName:
 	return _current_animation
@@ -191,6 +199,9 @@ func _apply_locomotion() -> void:
 				animation = profile.land_animation
 			elif absf(actor.velocity.x) > RUN_VELOCITY_THRESHOLD:
 				animation = profile.run_animation
+			elif _save_sleep_requested and (_current_animation != profile.save_sleep_animation \
+					or _restart_requested or sprite.is_playing()):
+				animation = profile.save_sleep_animation
 	_apply_animation(animation, false, 0)
 	_apply_facing(_canonical_facing() if ignore_facing else actor.facing)
 
@@ -297,6 +308,13 @@ func _on_attack_presented(
 	if not actor.is_simulation_authority():
 		_remote_transient = Transient.ATTACK
 	_restart_requested = true
+
+func _on_save_finished(success: bool, _message: String) -> void:
+	if success and profile != null and _frame_count(profile.save_sleep_animation) > 0:
+		_save_sleep_requested = true
+		if _current_animation == profile.save_sleep_animation:
+			sprite.stop()
+			_restart_requested = true
 
 func _on_dodge_presented(_sequence: int, direction: float, duration_seconds: float) -> void:
 	_dodge_direction = direction

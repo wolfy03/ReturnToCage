@@ -111,4 +111,5 @@ static func _add_animation(frames: SpriteFrames, entry: PlayerSpriteAnimationEnt
 		var atlas := AtlasTexture.new()
 		atlas.atlas = entry.texture
 		atlas.region = entry.region_for(index)
-		frames.add_frame(animation, atlas)
+		var duration := 1.0 if entry.frame_durations.is_empty() else entry.frame_durations[index]
+		frames.add_frame(animation, atlas, duration)

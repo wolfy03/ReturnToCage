@@ -151,6 +151,19 @@ func _test_scene_separation(t: Node) -> void:
 	visual.presenter.configure(presented)
 	visual.presenter.refresh()
 	t.assert_equal(visual.presenter.current_animation(), &"run", "reconfiguring the presenter drops an unfinished landing")
+	presented.velocity = Vector2.ZERO
+	SaveManager.save_finished.emit(false, "save rejected")
+	visual.presenter.refresh()
+	t.assert_equal(visual.presenter.current_animation(), &"idle", "a rejected save never plays sleep")
+	SaveManager.save_finished.emit(true, "saved")
+	visual.presenter.refresh()
+	t.assert_equal(visual.presenter.current_animation(), &"save_sleep", "successful local save plays the sleep clip")
+	presented.velocity = Vector2(80, 0)
+	visual.presenter.refresh()
+	t.assert_equal(visual.presenter.current_animation(), &"run", "running immediately interrupts the save animation")
+	presented.velocity = Vector2.ZERO
+	visual.presenter.refresh()
+	t.assert_equal(visual.presenter.current_animation(), &"idle", "a cancelled sleep clip does not resume later")
 	presented.movement.mode = MovementComponent.Mode.AIR
 	presented.velocity = Vector2(0, 60)
 	visual.presenter.refresh()

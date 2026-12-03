@@ -32,18 +32,20 @@ when a frame canvas is not 256x256.
 | `fall` | `hamster_fall.png` | 3x2 / 6 | 9 | yes |
 | `land` | `hamster_land.png` | 3x2 / 6 | 20 | no |
 | `climb` | `hamster_climb_ladder.png` | 4x2 / 8 | 10 | yes |
-| `climb_idle` | `hamster_climb_ladder.png` | 4x2 / 8 | 6 | no |
+| `climb_idle` | `hamster_climb_idle.png` | 4x2 / 8 | 6.7 | yes |
 | `dodge` | `hamster_dodge.png` | 4x2 / 8 | 12 | no |
 | `hurt` | `hamster_hurt.png` | 4x2 / 8 | 12 | no |
 | `death` | `hamster_death.png` | 4x2 / 8 | 10 | no |
 | `attack_1` | `hamster_attack_one_handed.png` | 4x2 / 8 | 12 | no |
 | `attack_2` | `hamster_attack_2.png` | 4x2 / 8 | 12 | no |
-| `attack_3` | `hamster_attack_one_handed.png` | 4x2 / 8 | 12 | no |
+| `attack_3` | `hamster_attack_3.png` | 4x2 / 8 | 12 | no |
+| `save_sleep` | `hamster_save_sleep.png` | 4x2 / 8 | 10 | no |
 
 The hand-aligned walk sheet drives the existing moving-ground clip. The optional
 `land` clip plays after an air-to-ground transition and yields to combat and death
-presentation. `climb_idle` shares the climb texture, and `attack_3` shares the
-first attack texture through separate manifest entries.
+presentation. `climb_idle` and `attack_3` use their own hand-aligned sheets.
+`save_sleep` plays after a successful local save while standing still. Its
+settling frames hold for 130 ms each and its sleeping frames for 250 ms each.
 
 The active profile uses `visual_scale = (0.35, 0.35)` and
 `visual_offset = (0, -72)`. These transform only the presentation child; actor,

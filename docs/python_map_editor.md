@@ -118,7 +118,8 @@ Select a registered terrain theme in the platform Inspector or the platform brus
 `forest_region`은 Python Map Editor에서 그대로 열린다. 9-Slice 테마 4종
 (`forest_grass_dirt`, `forest_soil`, `forest_tree_root`, `forest_fallen_log`)은 `assets/terrain/`에
 등록돼 플랫폼 브러시와 Inspector에서 고를 수 있다. Godot에서 가져온 숲 문서는 Enemy 스폰을
-포함하므로 Schema V6로 저장된다.
+포함하므로 Schema V6로 저장된다. 포털 PNG는 배치 편집이 가능하고, 무당벌레처럼
+애니메이션을 담은 장식 씬은 Godot에서 편집하며 Python 편집기의 왕복 저장에서 보존된다.
 
 ```powershell
 python tools/python_map_editor/check_forest_region_bridge.py --godot <godot-exe> --artifacts <output-directory>

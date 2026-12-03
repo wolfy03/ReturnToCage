@@ -752,13 +752,14 @@ func _test_shipped_profile_state(t: Node) -> void:
 		&"fall": [3, 2, 6, 9.0, true, "hamster_fall.png"],
 		&"land": [3, 2, 6, 20.0, false, "hamster_land.png"],
 		&"climb": [4, 2, 8, 10.0, true, "hamster_climb_ladder.png"],
-		&"climb_idle": [4, 2, 8, 6.0, false, "hamster_climb_ladder.png"],
+		&"climb_idle": [4, 2, 8, 6.7, true, "hamster_climb_idle.png"],
 		&"dodge": [4, 2, 8, 12.0, false, "hamster_dodge.png"],
 		&"hurt": [4, 2, 8, 12.0, false, "hamster_hurt.png"],
 		&"death": [4, 2, 8, 10.0, false, "hamster_death.png"],
 		&"attack_1": [4, 2, 8, 12.0, false, "hamster_attack_one_handed.png"],
 		&"attack_2": [4, 2, 8, 12.0, false, "hamster_attack_2.png"],
-		&"attack_3": [4, 2, 8, 12.0, false, "hamster_attack_one_handed.png"],
+		&"attack_3": [4, 2, 8, 12.0, false, "hamster_attack_3.png"],
+		&"save_sleep": [4, 2, 8, 10.0, false, "hamster_save_sleep.png"],
 	}
 	t.assert_equal(manifest.animations.size(), expected.size(), "the production manifest contains every expected clip")
 	t.assert_equal(frames.get_animation_names().size(), expected.size(), "the generated resource contains every expected clip")
@@ -767,9 +768,12 @@ func _test_shipped_profile_state(t: Node) -> void:
 		var authored: Array = expected[semantic]
 		t.assert_true(entry != null, "the production manifest authors '%s'" % semantic)
 		t.assert_equal([entry.columns, entry.rows, entry.frame_count], [authored[0], authored[1], authored[2]], "'%s' uses its inspected grid and frame count" % semantic)
-		t.assert_equal(entry.fps, authored[3], "'%s' uses its authored playback rate" % semantic)
+		t.assert_true(is_equal_approx(entry.fps, authored[3]), "'%s' uses its authored playback rate" % semantic)
 		t.assert_equal(entry.loop, authored[4], "'%s' uses its authored loop policy" % semantic)
 		t.assert_true(entry.texture.resource_path.ends_with(authored[5]), "'%s' maps to its intended source sheet" % semantic)
+
+	t.assert_true(is_equal_approx(frames.get_frame_duration(&"save_sleep", 0), 1.3), "save settle frame keeps its hold")
+	t.assert_true(is_equal_approx(frames.get_frame_duration(&"save_sleep", 4), 2.5), "save sleep frame keeps its longer hold")
 
 	# The player profile specifically needs all three combo clips bound. That is
 	# a player rule, not a rule for every character, so it lives here rather than

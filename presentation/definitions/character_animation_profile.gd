@@ -11,6 +11,7 @@ extends Resource
 @export var jump_animation: StringName = &"jump"
 @export var fall_animation: StringName = &"fall"
 @export var land_animation: StringName = &""
+@export var save_sleep_animation: StringName = &""
 @export var climb_animation: StringName = &"climb"
 @export var climb_idle_animation: StringName = &"climb_idle"
 @export var dodge_animation: StringName = &"dodge"
@@ -84,10 +85,12 @@ func validation_errors() -> PackedStringArray:
 			errors.append("%s animation '%s' is missing" % [semantic, animation])
 		elif sprite_frames.get_frame_count(animation) <= 0:
 			errors.append("%s animation '%s' must contain frames" % [semantic, animation])
-	if not land_animation.is_empty():
-		if not sprite_frames.has_animation(land_animation) or sprite_frames.get_frame_count(land_animation) <= 0:
-			errors.append("land animation '%s' must contain frames" % land_animation)
-		elif sprite_frames.get_animation_loop(land_animation):
-			errors.append("land animation '%s' must play once" % land_animation)
+	for animation: StringName in [land_animation, save_sleep_animation]:
+		if animation.is_empty():
+			continue
+		if not sprite_frames.has_animation(animation) or sprite_frames.get_frame_count(animation) <= 0:
+			errors.append("animation '%s' must contain frames" % animation)
+		elif sprite_frames.get_animation_loop(animation):
+			errors.append("animation '%s' must play once" % animation)
 	return errors
 

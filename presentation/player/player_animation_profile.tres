@@ -22,13 +22,14 @@ active_end_frame = 6
 script = ExtResource("2_binding")
 presentation_key = &"attack_3"
 animation_name = &"attack_3"
-startup_end_frame = 3
-active_end_frame = 5
+startup_end_frame = 2
+active_end_frame = 4
 
 [resource]
 script = ExtResource("1_profile")
 sprite_frames = ExtResource("3_frames")
 land_animation = &"land"
+save_sleep_animation = &"save_sleep"
 visual_scale = Vector2(0.35, 0.35)
 visual_offset = Vector2(0, -72)
 attack_bindings = Array[AttackAnimationBinding]([SubResource("Attack1"), SubResource("Attack2"), SubResource("Attack3")])

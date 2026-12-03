@@ -52,7 +52,8 @@ def main():
         assert all(item.properties.terrain == themes[item.properties.terrain.theme_id] for item in platforms)
         assert sum(item.properties.one_way for item in platforms) == 6
         assert {item.properties.texture_path for item in decorations} == {
-            "assets/decorations/forest/bush.png", "assets/decorations/forest/mushroom.png"}
+            "assets/decorations/forest/park_portal_drain.png", "assets/decorations/forest/park_portal_root.png",
+            "assets/decorations/forest/park_portal_stone.png", "assets/decorations/forest/mushroom.png"}
         points = {(item.kind, item.point_id) for item in draft.design.region_points}
         assert points == {("ENTRY", "forest_trail"), ("ESCAPE", "forest_trail"), ("ESCAPE", "forest_overlook")}
         assert sorted(item.spawn_index for item in draft.design.spawn_points) == [0, 1, 2, 3]
@@ -78,7 +79,7 @@ def main():
 
         # Edit terrain, decoration and a marker without touching the enemy list.
         log = next(item for item in platforms if item.properties.terrain.theme_id == "forest_fallen_log")
-        bush = next(item for item in decorations if item.properties.texture_path.endswith("bush.png"))
+        bush = next(item for item in decorations if item.properties.texture_path.endswith("park_portal_drain.png"))
         overlook = next(item for item in draft.design.region_points if item.point_id == "forest_overlook")
         moved_log = replace(log, position=(log.position[0] + 16, log.position[1]), size=(log.size[0] + 32, log.size[1]))
         moved_bush = replace(bush, position=(bush.position[0] + 24, bush.position[1]))

@@ -157,8 +157,8 @@ python tools/test_multiplayer_forest.py       --godot <godot> --players 3
   validation 을 통과하면 profile 의 `sprite_frames` 를 연결하고 `allow_placeholder = false` 로
   바꾼다(그래야 이후 누락이 CI 에서 바로 드러난다). 일부만 있으면 placeholder 를 그대로 쓴다 —
   Polygon clip과 sprite clip을 섞지 않는다. 전용 sheet가 아직 없는 semantic은 manifest에서
-  명시적인 별도 entry로 같은 texture를 임시 참조할 수 있다. 현재 `climb_idle → climb`,
-  `attack_3 → attack_1`만 문서화된 temporary alias이며 gameplay/presenter 코드에 alias
+  명시적인 별도 entry로 같은 texture를 임시 참조할 수 있다. 현재 각 semantic에는 전용 sheet가
+  연결되어 있으며 gameplay/presenter 코드에 alias
   분기를 만들지 않는다. `PlaceholderVisual` 은 활성화 후에도 diagnostic fallback으로 씬에 남긴다.
 - **art 때문에 gameplay 를 바꾸지 않는다.** production pose 가 timing 과 안 맞아 보이면
   `AttackAnimationBinding` 의 frame partition 을 먼저 맞춘다 — `AttackDefinition` 의
@@ -374,7 +374,8 @@ func run(t: Node) -> void:            # 비동기가 필요하면 -> void 유지
   배경만 `assets/backgrounds/` 에 실제 텍스처가 있다
   (단, `stars_overlay_3840x2160.png` 는 잘린 파일이라 임포트 실패 상태 — 재출력 필요).
 - `forest_region.tscn`은 `region_scaffold.tscn`과 같은 그룹 구조에 nine-slice `FieldPlatform`만으로
-  지형을 만든다. 숲 지형·배경·장식과 딱정벌레·개구리 sprite는 전부 **임시 프로그래머 아트**다.
+  지형을 만든다. 공원 배경·잔디 타일·포털·무당벌레는 표현 리소스에 연결되어 있다.
+  뿌리·통나무·버섯과 딱정벌레·개구리 sprite는 임시 아트다.
   Enemy 표현 구조는 `docs/enemy_animation.md`를 따른다: profile은 문자열 경로로만 참조하고,
   서버 런타임 actor는 visual을 만들지 않으며, presenter는 gameplay를 읽기만 한다.
 - z-index 규약: Backdrop `-1100`, 배경 `-1000..-100`, 게임플레이 `0`, 전경(미구현) `100..900`.

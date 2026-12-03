@@ -26,6 +26,8 @@ extends Resource
 @export_range(1, 256, 1) var frame_count: int = 8
 @export_range(1.0, 120.0, 0.1) var fps: float = 12.0
 @export var loop: bool = true
+## Optional hold-time multipliers relative to a frame at [member fps].
+@export var frame_durations: PackedFloat32Array = []
 
 ## The frame canvas the build tool produces. A different size is not an error —
 ## the grid only has to divide evenly — but it is worth flagging, because mixing
@@ -73,6 +75,13 @@ func validation_errors(owner_id: StringName = &"") -> PackedStringArray:
 		errors.append("%ssprite entry frame_count %d exceeds its %dx%d grid" % [prefix, frame_count, columns, rows])
 	if not is_finite(fps) or fps <= 0.0:
 		errors.append("%ssprite entry fps must be a positive finite rate" % prefix)
+	if not frame_durations.is_empty():
+		if frame_durations.size() != frame_count:
+			errors.append("%sframe durations must match the frame count" % prefix)
+		for duration in frame_durations:
+			if not is_finite(duration) or duration <= 0.0:
+				errors.append("%sframe durations must be positive and finite" % prefix)
+				break
 	if texture == null:
 		errors.append("%ssprite entry texture is missing" % prefix)
 		return errors

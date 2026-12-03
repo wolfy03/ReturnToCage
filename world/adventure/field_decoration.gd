@@ -29,7 +29,7 @@ static func visual_scene_issue(scene: PackedScene) -> String:
 		for property in state.get_node_property_count(index):
 			if state.get_node_property_name(index, property) == &"script":
 				return "scripted decoration scene node at %s" % path
-		if not state.get_node_type(index) in [&"Node2D", &"Sprite2D", &"Polygon2D", &"Line2D"]:
+		if not state.get_node_type(index) in [&"Node2D", &"Sprite2D", &"AnimatedSprite2D", &"Polygon2D", &"Line2D"]:
 			return "unsupported decoration scene node at %s" % path
 	return ""
 

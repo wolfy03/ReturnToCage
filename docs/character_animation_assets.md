@@ -244,21 +244,23 @@ complete manifest, deterministic generated resource, and activated production pr
 | `fall` | `hamster_fall.png` | 3×2 | 6 | 9 | yes |
 | `land` | `hamster_land.png` | 3×2 | 6 | 20 | no |
 | `climb` | `hamster_climb_ladder.png` | 4×2 | 8 | 10 | yes |
-| `climb_idle` | `hamster_climb_ladder.png` | 4×2 | 8 | 6 | no |
+| `climb_idle` | `hamster_climb_idle.png` | 4×2 | 8 | 6.7 | yes |
 | `dodge` | `hamster_dodge.png` | 4×2 | 8 | 12 | no |
 | `hurt` | `hamster_hurt.png` | 4×2 | 8 | 12 | no |
 | `death` | `hamster_death.png` | 4×2 | 8 | 10 | no |
 | `attack_1` | `hamster_attack_one_handed.png` | 4×2 | 8 | 12 | no |
 | `attack_2` | `hamster_attack_2.png` | 4×2 | 8 | 12 | no |
-| `attack_3` | `hamster_attack_one_handed.png` | 4×2 | 8 | 12 | no |
+| `attack_3` | `hamster_attack_3.png` | 4×2 | 8 | 12 | no |
+| `save_sleep` | `hamster_save_sleep.png` | 4×2 | 8 | 10 | no |
 
-`climb_idle → climb` and `attack_3 → attack_1` are explicit temporary semantic
-aliases. The hand-aligned walk sheet drives the existing moving-ground clip.
-The optional `land` clip plays once after an air-to-ground transition.
+The hand-aligned walk sheet drives the existing moving-ground clip.
+The optional `land` clip plays once after an air-to-ground transition. The
+optional `save_sleep` clip plays after a successful local save while idle.
 
 The production profile uses `visual_scale = (0.35, 0.35)` and `visual_offset = (0, -72)`. These
-transforms affect only the presentation child. Attack clips use frame partitions `[0,3)`, `[3,5)`,
-and `[5,8)` for STARTUP, ACTIVE, and RECOVERY; gameplay timing remains authoritative.
+transforms affect only the presentation child. Each attack binding partitions STARTUP, ACTIVE,
+and RECOVERY frames over the authoritative gameplay timing. The third strike uses `[0,2)`,
+`[2,4)`, and `[4,8)` for its hand-aligned poses.
 
 ## Placeholder policy
 
@@ -288,9 +290,8 @@ Only once every required clip exists and validates:
 Facing and visual transform are tuned in `player_animation_profile.tres` at this point, never added
 back to the manifest.
 
-Do not hide missing art in gameplay or presenter code. A temporary semantic alias must be an explicit
-manifest entry and documented in the shipped mapping. The currently approved aliases are only
-`climb_idle → climb` and `attack_3 → attack_1`.
+Document any temporary semantic alias as an explicit manifest entry. Each shipped semantic
+currently uses its own texture.
 
 ### Asset readiness checklist
 
