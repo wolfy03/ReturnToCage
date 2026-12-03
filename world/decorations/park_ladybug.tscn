@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://assets/decorations/settlement/park_ladybug_fly.png" id="1"]
+[ext_resource type="Script" path="res://world/decorations/park_ladybug_flight.gd" id="2_flight"]
 
 [sub_resource type="AtlasTexture" id="Fly0"]
 atlas = ExtResource("1")
@@ -27,6 +28,8 @@ animations = [{
 }]
 
 [node name="ParkLadybug" type="AnimatedSprite2D"]
+scale = Vector2(0.8, 0.8)
 sprite_frames = SubResource("Frames")
 animation = &"fly"
 autoplay = "fly"
+script = ExtResource("2_flight")

@@ -46,4 +46,5 @@ texture = ExtResource("5_stone")
 offset = Vector2(0, -29)
 
 [node name="Ladybug" parent="." instance=ExtResource("6_ladybug")]
-position = Vector2(385, 402)
+position = Vector2(385, 360)
+flight_bounds = Rect2(240, 275, 880, 115)
