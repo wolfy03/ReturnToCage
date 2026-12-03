@@ -365,7 +365,8 @@ func run(t: Node) -> void:            # 비동기가 필요하면 -> void 유지
 
 - `sewer_region.tscn`은 지형·안내문·적 스폰·채집 위치를 씬에 저장한다.
   `AdventureRegion`은 Marker를 읽어 기존 매니저와 상호작용 시스템에 연결한다.
-  `settlement.tscn`의 코드 생성 지형은 기존 방식을 사용한다. 서버 런타임에서 배경 프리셋을 로드하지 않는다.
+  `settlement.tscn`의 코드 생성 지형 위에 공원 잔디 타일을 그린다. 공원 배경·포털·무당벌레와
+  지형 스킨은 로컬 표시 씬에서 로드한다.
 - **아트가 없는 것과 아트 구조가 없는 것은 다르다.** player 쪽은 presentation/animation
   구조(manifest → builder → `SpriteFrames` → profile → presenter)와 production 햄스터 sheet가
   연결되어 기본 실행에서 `AnimatedSprite2D`로 그려진다. Polygon은 diagnostic fallback으로만
@@ -374,8 +375,7 @@ func run(t: Node) -> void:            # 비동기가 필요하면 -> void 유지
   배경만 `assets/backgrounds/` 에 실제 텍스처가 있다
   (단, `stars_overlay_3840x2160.png` 는 잘린 파일이라 임포트 실패 상태 — 재출력 필요).
 - `forest_region.tscn`은 `region_scaffold.tscn`과 같은 그룹 구조에 nine-slice `FieldPlatform`만으로
-  지형을 만든다. 공원 배경·잔디 타일·포털·무당벌레는 표현 리소스에 연결되어 있다.
-  뿌리·통나무·버섯과 딱정벌레·개구리 sprite는 임시 아트다.
+  지형을 만든다. 숲 지형·배경·장식과 딱정벌레·개구리 sprite는 전부 **임시 프로그래머 아트**다.
   Enemy 표현 구조는 `docs/enemy_animation.md`를 따른다: profile은 문자열 경로로만 참조하고,
   서버 런타임 actor는 visual을 만들지 않으며, presenter는 gameplay를 읽기만 한다.
 - z-index 규약: Backdrop `-1100`, 배경 `-1000..-100`, 게임플레이 `0`, 전경(미구현) `100..900`.

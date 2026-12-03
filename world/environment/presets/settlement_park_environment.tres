@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnvironmentDefinition" format=3]
+
+[ext_resource type="Script" path="res://world/environment/background_layer_definition.gd" id="1"]
+[ext_resource type="Script" path="res://world/environment/environment_definition.gd" id="2"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/settlement/park_roadside.png" id="3"]
+
+[sub_resource type="Resource" id="Roadside"]
+script = ExtResource("1")
+layer_name = &"roadside"
+texture = ExtResource("3")
+fit_mode = 1
+
+[resource]
+script = ExtResource("2")
+fallback_color = Color(0.5882353, 0.8039216, 0.88235295, 1)
+layers = Array[ExtResource("1")]([SubResource("Roadside")])

@@ -157,19 +157,19 @@ terrain_margins = Vector4i(16, 16, 16, 16)
 [node name="Decorations" type="Node2D" parent="."]
 
 [node name="BushWest" type="Marker2D" parent="Decorations"]
-position = Vector2(360, 507)
+position = Vector2(360, 513)
 script = ExtResource("10")
-asset_path = "res://assets/decorations/forest/park_portal_drain.png"
+asset_path = "res://assets/decorations/forest/bush.png"
 
 [node name="BushMid" type="Marker2D" parent="Decorations"]
-position = Vector2(1385, 505)
+position = Vector2(1385, 513)
 script = ExtResource("10")
-asset_path = "res://assets/decorations/forest/park_portal_root.png"
+asset_path = "res://assets/decorations/forest/bush.png"
 
 [node name="BushEast" type="Marker2D" parent="Decorations"]
-position = Vector2(2060, 506)
+position = Vector2(2060, 513)
 script = ExtResource("10")
-asset_path = "res://assets/decorations/forest/park_portal_stone.png"
+asset_path = "res://assets/decorations/forest/bush.png"
 
 [node name="MushroomTrail" type="Marker2D" parent="Decorations"]
 position = Vector2(470, 523)
@@ -195,11 +195,6 @@ asset_path = "res://assets/decorations/forest/mushroom.png"
 position = Vector2(2150, 334)
 script = ExtResource("10")
 asset_path = "res://assets/decorations/forest/mushroom.png"
-
-[node name="Ladybug" type="Marker2D" parent="Decorations"]
-position = Vector2(680, 374)
-script = ExtResource("10")
-asset_path = "res://world/decorations/park_ladybug.tscn"
 
 [node name="SpawnPoints" type="Node2D" parent="."]
 

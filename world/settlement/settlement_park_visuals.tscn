@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/terrain/park_grass_ground.png" id="1_ground"]
+[ext_resource type="Texture2D" path="res://assets/terrain/park_grass_platform.png" id="2_ledge"]
+[ext_resource type="Texture2D" path="res://assets/decorations/settlement/park_portal_drain.png" id="3_drain"]
+[ext_resource type="Texture2D" path="res://assets/decorations/settlement/park_portal_root.png" id="4_root"]
+[ext_resource type="Texture2D" path="res://assets/decorations/settlement/park_portal_stone.png" id="5_stone"]
+[ext_resource type="PackedScene" path="res://world/decorations/park_ladybug.tscn" id="6_ladybug"]
+
+[node name="ParkVisuals" type="Node2D"]
+z_index = -1
+
+[node name="Ground" type="NinePatchRect" parent="."]
+texture_filter = 1
+mouse_filter = 2
+texture = ExtResource("1_ground")
+patch_margin_left = 16
+patch_margin_top = 16
+patch_margin_right = 16
+patch_margin_bottom = 16
+axis_stretch_horizontal = 1
+axis_stretch_vertical = 1
+
+[node name="Ledge" type="NinePatchRect" parent="."]
+texture_filter = 1
+mouse_filter = 2
+texture = ExtResource("2_ledge")
+patch_margin_left = 16
+patch_margin_top = 12
+patch_margin_right = 16
+patch_margin_bottom = 10
+axis_stretch_horizontal = 1
+axis_stretch_vertical = 1
+
+[node name="sewer_gate" type="Sprite2D" parent="."]
+texture = ExtResource("3_drain")
+offset = Vector2(0, -28)
+
+[node name="forest_gate" type="Sprite2D" parent="."]
+texture = ExtResource("4_root")
+offset = Vector2(0, -30)
+
+[node name="field_gate" type="Sprite2D" parent="."]
+modulate = Color(0.79, 0.79, 0.74, 1)
+texture = ExtResource("5_stone")
+offset = Vector2(0, -29)
+
+[node name="Ladybug" parent="." instance=ExtResource("6_ladybug")]
+position = Vector2(385, 402)

@@ -1,9 +1,13 @@
 extends Node2D
 
+const PARK_VISUALS_SCENE := "res://world/settlement/settlement_park_visuals.tscn"
+const FLOOR_SIZE := Vector2(1500, 70)
+const LEDGE_SIZE := Vector2(240, 24)
+
 ## Presentation-only background preset. Kept as a plain path so the scene never
 ## references background textures directly and the server runtime never loads them.
-@export_file("*.tres") var environment_path: String = "res://world/environment/presets/settlement_environment.tres"
-@export var environment_loading_color: Color = Color("162133")
+@export_file("*.tres") var environment_path: String = "res://world/environment/presets/settlement_park_environment.tres"
+@export var environment_loading_color: Color = Color("96cdea")
 var server_runtime_mode: bool = false
 var environment_presenter: EnvironmentPresenter
 
@@ -21,17 +25,20 @@ func _ready() -> void:
 	# scene with server_runtime_mode set, and must never build or load backgrounds.
 	if not server_runtime_mode:
 		_create_environment()
-	WorldHelpers.add_platform(self, Vector2(700, 570), Vector2(1500, 70), Color("435047"))
-	WorldHelpers.add_platform(self, Vector2(650, 425), Vector2(240, 24), Color("596451"))
-	WorldHelpers.add_label(self, "MOSS-HOLLOW SETTLEMENT", Vector2(38, 38), Color("e8d6a2"))
+	var floor_body := WorldHelpers.add_platform(self, Vector2(700, 570), FLOOR_SIZE, Color("435047"))
+	var ledge_body := WorldHelpers.add_platform(self, Vector2(650, 425), LEDGE_SIZE, Color("596451"))
+	WorldHelpers.add_label(self, "MOSS-HOLLOW SETTLEMENT", Vector2(38, 38), Color("294530"))
 	WorldHelpers.add_label(self, "Milo - quest keeper", Vector2(255, 455))
 	WorldHelpers.add_label(self, "Workbench", Vector2(500, 465))
-	WorldHelpers.add_label(self, "Sewer expedition", Vector2(820, 455))
+	WorldHelpers.add_label(self, "Sewer expedition", Vector2(800, 455))
+	WorldHelpers.add_label(self, "Forest Trail", Vector2(976, 455))
 	WorldHelpers.add_label(self, "Field gate (locked)", Vector2(1110, 455), Color("a7a7a7"))
 	_create_npc()
 	_create_facility()
 	_create_exits()
 	_create_save_post()
+	if not server_runtime_mode:
+		_create_park_visuals(floor_body, ledge_body)
 	(get_node("PlayerSpawnManager") as PlayerSpawnManager).initialize_spawns()
 
 func _create_environment() -> void:
@@ -39,6 +46,36 @@ func _create_environment() -> void:
 	environment_presenter.name = "EnvironmentPresenter"
 	add_child(environment_presenter)
 	environment_presenter.configure_from_path(environment_path, false, environment_loading_color)
+
+func _create_park_visuals(floor_body: StaticBody2D, ledge_body: StaticBody2D) -> void:
+	var scene := load(PARK_VISUALS_SCENE) as PackedScene
+	if scene == null:
+		return
+	var art := scene.instantiate() as Node2D
+	add_child(art)
+	_fit_platform_art(art.get_node("Ground") as NinePatchRect, floor_body, FLOOR_SIZE)
+	_fit_platform_art(art.get_node("Ledge") as NinePatchRect, ledge_body, LEDGE_SIZE)
+	var ground_y := floor_body.position.y - FLOOR_SIZE.y * 0.5
+	for gate_name: String in ["sewer_gate", "forest_gate", "field_gate"]:
+		var portal := art.get_node(NodePath(gate_name)) as Sprite2D
+		var gate := get_node_or_null(NodePath(gate_name)) as InteractionTarget
+		if gate == null:
+			portal.hide()
+			continue
+		portal.position = Vector2(gate.position.x, ground_y)
+		_hide_placeholder(gate)
+
+
+func _fit_platform_art(patch: NinePatchRect, body: StaticBody2D, dimensions: Vector2) -> void:
+	patch.position = body.position - dimensions * 0.5
+	patch.size = dimensions
+	_hide_placeholder(body)
+
+
+func _hide_placeholder(parent: Node2D) -> void:
+	for visual: Polygon2D in parent.find_children("*", "Polygon2D", false, false):
+		visual.hide()
+
 
 func _remove_runtime_duplicate_services() -> void:
 	for child_name in ["QuestReplicationService", "SettlementReplicationService", "PlayerItemReplicationService"]:

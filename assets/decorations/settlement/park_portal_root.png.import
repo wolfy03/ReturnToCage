@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://de5upvhhgxgbf"
-path="res://.godot/imported/park_portal_stone.png-28b9369bb483484e226b182a2f7d4c8a.ctex"
+uid="uid://c55sv8vs5wote"
+path="res://.godot/imported/park_portal_root.png-fe0b2ee3e249b195d1a761e7ee212487.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/decorations/forest/park_portal_stone.png"
-dest_files=["res://.godot/imported/park_portal_stone.png-28b9369bb483484e226b182a2f7d4c8a.ctex"]
+source_file="res://assets/decorations/settlement/park_portal_root.png"
+dest_files=["res://.godot/imported/park_portal_root.png-fe0b2ee3e249b195d1a761e7ee212487.ctex"]
 
 [params]
 

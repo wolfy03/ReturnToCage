@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c55sv8vs5wote"
-path="res://.godot/imported/park_portal_root.png-947d5f1d53fa8cc9d4f55bc72d1ea63b.ctex"
+uid="uid://dyj64g4n14b6m"
+path="res://.godot/imported/park_roadside.png-5400cdac2ee5356b936fc4fa17ff6e01.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/decorations/forest/park_portal_root.png"
-dest_files=["res://.godot/imported/park_portal_root.png-947d5f1d53fa8cc9d4f55bc72d1ea63b.ctex"]
+source_file="res://assets/backgrounds/settlement/park_roadside.png"
+dest_files=["res://.godot/imported/park_roadside.png-5400cdac2ee5356b936fc4fa17ff6e01.ctex"]
 
 [params]
 

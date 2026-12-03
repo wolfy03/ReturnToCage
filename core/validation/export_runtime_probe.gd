@@ -65,7 +65,8 @@ func _run() -> void:
 	if _mode == "content":
 		# Network modes deliberately leave the Settlement preset cold so their
 		# normal threaded load also exercises binary resource remapping.
-		for path in ["res://world/environment/presets/settlement_environment.tres",
+		for path in ["res://world/environment/presets/settlement_park_environment.tres",
+				"res://world/settlement/settlement_park_visuals.tscn",
 				"res://world/environment/presets/sewer_environment.tres",
 				"res://presentation/player/player_visual.tscn",
 				"res://ui/inventory/inventory_window.tscn",

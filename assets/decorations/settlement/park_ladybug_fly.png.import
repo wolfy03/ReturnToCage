@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cgnr2bucy5gin"
-path="res://.godot/imported/park_portal_drain.png-96c38afaa273b894148867c2adc033d0.ctex"
+uid="uid://bo7j53uw14l8b"
+path="res://.godot/imported/park_ladybug_fly.png-cfac7e769b3175ec7e7ad3cb539708b9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/decorations/forest/park_portal_drain.png"
-dest_files=["res://.godot/imported/park_portal_drain.png-96c38afaa273b894148867c2adc033d0.ctex"]
+source_file="res://assets/decorations/settlement/park_ladybug_fly.png"
+dest_files=["res://.godot/imported/park_ladybug_fly.png-cfac7e769b3175ec7e7ad3cb539708b9.ctex"]
 
 [params]
 

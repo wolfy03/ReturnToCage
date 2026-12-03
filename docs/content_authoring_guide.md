@@ -81,6 +81,13 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 
 새 AdventureRegion은 [New Region과 배치 프리셋](field_editor.md#지역-생성과-배치-프리셋)으로 시작할 수 있다. 생성 후 출구 연결과 해금 조건을 작성한다.
 
+## 시작 정착지
+
+정착지의 공원 배경은 `world/environment/presets/settlement_park_environment.tres`에 있고,
+잔디 바닥·발판·무당벌레·포털은 `world/settlement/settlement_park_visuals.tscn`에서 구성한다.
+배수관은 하수구 출구, 나무뿌리는 숲 출구, 돌은 잠긴 필드 출구에 붙는다.
+지형 크기와 출입구 판정은 정착지의 기존 코드에서 정의한다.
+
 ## Forest Trail (`forest_region`)
 
 두 번째 모험 지역이다. 새 로더나 스키마 없이 기존 Region 구조만 쓴다.
@@ -90,7 +97,7 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 | 정의 | `data/content/regions/forest_region.tres` |
 | 씬 | `world/adventure/forest_region.tscn` (`region_scaffold.tscn`과 같은 그룹 구조) |
 | 정착지 출구 | `data/content/exits/forest_gate.tres`, `Settlement._create_region_exit()` |
-| 배경 | `world/environment/presets/forest_environment.tres` (공원 길가 배경, 화면 고정) |
+| 배경 | `world/environment/presets/forest_environment.tres` (far / mid / near 3 레이어) |
 | 지형 테마 | `assets/terrain/forest_grass_dirt`, `forest_soil`, `forest_tree_root`, `forest_fallen_log` |
 
 - ENTRY/ESCAPE `forest_trail`은 서쪽 입구, ESCAPE `forest_overlook`은 동쪽 위 전망대다.
@@ -100,6 +107,5 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 - 통나무·뿌리는 사각형 `FieldPlatform` + nine-slice 테마다. 불규칙 충돌체는 쓰지 않는다.
 - 새 게임만 `forest_gate`/`forest_region`이 해금된다(`default_game_start.tres`). 기존 Save는
   저장된 해금 목록을 그대로 쓰므로 숲이 열리지 않는다.
-- 풀·흙 지면과 잔디 발판에 공원 타일을 사용한다. 배수관, 나무뿌리, 돌 포털과
-  날갯짓하는 무당벌레는 장식이다. 출입구는 기존 RegionPoint에서 처리한다.
-- 통나무, 뿌리 발판과 버섯에는 임시 아트가 쓰인다.
+- **임시 프로그래머 아트**: 위 지형 테마 4종, `assets/backgrounds/forest/*.png`,
+  `assets/decorations/forest/*.png`는 전부 스크립트로 그린 placeholder다. 완성 아트가 아니다.

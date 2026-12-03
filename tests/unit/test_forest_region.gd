@@ -41,8 +41,6 @@ func run(t: Node) -> void:
 		spawn_count += 1
 		t.assert_true(spawn != null and definition.enemy_ids.has(spawn.enemy_id), "forest spawn uses a declared enemy: " + String(marker.name))
 	t.assert_true(spawn_count >= 2, "forest places enemies")
-	var ladybug := scene.get_node("Decorations/Ladybug") as FieldDecoration
-	t.assert_true(FieldDecoration.asset_issue(ladybug.asset_path).is_empty(), "forest accepts the animated ladybug decoration")
 	scene.free()
 	var gate := ContentRegistry.get_definition(&"forest_gate") as SettlementExitDefinition
 	t.assert_true(gate != null and not gate.development_locked and gate.connected_region_ids == [&"forest_region"] \
@@ -51,9 +49,12 @@ func run(t: Node) -> void:
 	t.assert_true(start.unlocked_regions.has(&"forest_region") and start.unlocked_exits.has(&"forest_gate"), "new games can use the forest gate")
 	t.assert_true((ContentRegistry.get_definition(&"field_gate") as SettlementExitDefinition).development_locked, "the development field gate stays locked")
 	var environment := ResourceLoader.load(definition.environment_path) as EnvironmentDefinition
-	t.assert_true(environment != null and environment.layers.size() == 1, "forest uses one roadside backdrop")
-	var roadside := environment.find_layer(&"roadside") if environment != null else null
-	t.assert_true(roadside != null and roadside.texture != null \
-		and roadside.texture.resource_path == "res://assets/backgrounds/forest/park_roadside.png", "forest uses the authored park background")
-	t.assert_true(roadside != null and roadside.fit_mode == BackgroundLayerDefinition.FitMode.COVER \
-		and roadside.scroll_scale == Vector2.ZERO and roadside.z_index < EnvironmentPresenter.Z_GAMEPLAY, "roadside background fills the screen behind gameplay")
+	t.assert_true(environment != null and environment.layers.size() == 3, "forest environment has far, middle and near layers")
+	if environment != null and environment.layers.size() == 3:
+		var names: Array[StringName] = []
+		for layer in environment.layers:
+			names.append(layer.layer_name)
+			t.assert_true(layer.texture != null and layer.z_index <= -100, "forest layer draws behind gameplay: " + String(layer.layer_name))
+		t.assert_equal(names, [&"far", &"mid", &"near"] as Array[StringName], "forest layers are ordered back to front")
+		t.assert_true(environment.layers[0].scroll_scale.x < environment.layers[1].scroll_scale.x \
+			and environment.layers[1].scroll_scale.x < environment.layers[2].scroll_scale.x, "nearer forest layers scroll faster")
