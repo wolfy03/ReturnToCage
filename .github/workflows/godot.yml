@@ -14,6 +14,7 @@ on:
       - '.github/workflows/python-map-editor.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
   headless:
     runs-on: ubuntu-latest
@@ -113,7 +114,7 @@ jobs:
         run: python tools/run_validation_step.py --name build --evidence build/validation --timeout 480 -- python tools/build_windows_demo.py --godot "$env:GODOT" --stage build
       - uses: actions/upload-artifact@v4
         with:
-          name: Windows-Release-Candidate
+          name: Windows-Release-Candidate-attempt-${{ github.run_attempt }}
           path: |
             build/windows/candidate/ReturnToCage_Demo.exe
             build/windows/candidate/candidate_manifest.json
@@ -135,9 +136,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/windows-godot
+      - name: Select the current build artifact
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/select_windows_ci_evidence.py
       - uses: actions/download-artifact@v4
         with:
-          name: Windows-Release-Candidate
+          artifact-ids: ${{ steps.candidate.outputs.candidate_id }}
+          merge-multiple: true
           path: build/windows/candidate
       - name: Import the project for the editor binary
         shell: pwsh
@@ -152,7 +159,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Windows-Content-ENet-Logs
+          name: Windows-Content-ENet-Logs-attempt-${{ github.run_attempt }}
           path: build/validation
           if-no-files-found: warn
           retention-days: 14
@@ -165,9 +172,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/windows-godot
+      - name: Select the current build artifact
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/select_windows_ci_evidence.py
       - uses: actions/download-artifact@v4
         with:
-          name: Windows-Release-Candidate
+          artifact-ids: ${{ steps.candidate.outputs.candidate_id }}
+          merge-multiple: true
           path: build/windows/candidate
       - name: Release EXE session lifecycle, headless
         shell: pwsh
@@ -175,7 +188,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Windows-Lifecycle-Headless-Logs
+          name: Windows-Lifecycle-Headless-Logs-attempt-${{ github.run_attempt }}
           path: build/validation
           if-no-files-found: warn
           retention-days: 14
@@ -189,9 +202,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/windows-godot
+      - name: Select the current build artifact
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/select_windows_ci_evidence.py
       - uses: actions/download-artifact@v4
         with:
-          name: Windows-Release-Candidate
+          artifact-ids: ${{ steps.candidate.outputs.candidate_id }}
+          merge-multiple: true
           path: build/windows/candidate
       - name: Release EXE session lifecycle, rendered
         shell: pwsh
@@ -199,7 +218,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Windows-Lifecycle-Rendered-Logs
+          name: Windows-Lifecycle-Rendered-Logs-attempt-${{ github.run_attempt }}
           path: build/validation
           if-no-files-found: warn
           retention-days: 14
@@ -259,17 +278,23 @@ jobs:
           if ($results.Values | Where-Object { $_ -ne 'success' }) { Write-Error 'A required Windows validation did not succeed; nothing is published.'; exit 1 }
       - uses: actions/checkout@v4
       - uses: ./.github/actions/windows-godot
+      - name: Select current release evidence
+        id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/select_windows_ci_evidence.py --publication build/validation-selection.json
       - uses: actions/download-artifact@v4
         with:
-          name: Windows-Release-Candidate
+          artifact-ids: ${{ steps.evidence.outputs.candidate_id }}
+          merge-multiple: true
           path: build/windows/candidate
       - uses: actions/download-artifact@v4
         with:
-          pattern: Windows-*-Logs
+          artifact-ids: ${{ steps.evidence.outputs.evidence_ids }}
           path: build/validation-evidence
       - name: Publish the validated candidate
         shell: pwsh
-        run: python tools/build_windows_demo.py --godot "$env:GODOT" --stage publish --validations build/validation-evidence
+        run: python tools/build_windows_demo.py --godot "$env:GODOT" --stage publish --validations build/validation-evidence --ci-selection build/validation-selection.json
       - uses: actions/upload-artifact@v4
         with:
           name: ReturnToCage-Windows-Demo-x86_64

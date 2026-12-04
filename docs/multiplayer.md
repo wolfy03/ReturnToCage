@@ -4,6 +4,8 @@ This is an experimental 2-4 player cooperative host game foundation. It is inten
 
 ## Authority model
 
+The host finishes canonical GameplayEvent mutations before publishing their quest revisions or releasing pending inventory and facility notifications. Save, New Game and network session replacement respect the same synchronous transaction boundary. The protocol and movement snapshot channels retain their existing contracts.
+
 The host runs both the authoritative server and its local client. Remote clients send movement and attack/pickup intent only:
 
 `local input -> move command -> server validation -> server MovementComponent -> authoritative transform snapshot -> client interpolation`

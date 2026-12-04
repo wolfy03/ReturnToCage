@@ -71,6 +71,8 @@ var progression: ProgressionState = ProgressionState.new()
 var adventure: AdventureState = AdventureState.new()
 var difficulty: DifficultyState = DifficultyState.new()
 var _quest_system: QuestSystem
+var gameplay_event_generation := 1
+var _gameplay_events := GameplayEventDispatch.new()
 var _settlement_command_service: SettlementCommandService
 var _player_item_command_service: PlayerItemCommandService
 
@@ -117,13 +119,16 @@ func _create_quest_system() -> void:
 		settlement,
 		progression,
 		ContentRegistry,
-		Callable(self, "report_gameplay_event")
+		Callable(self, "report_gameplay_event"),
+		Callable(self, "publish_after_gameplay_events")
 	)
 	_player_item_command_service = PlayerItemCommandService.new(ContentRegistry)
 
 func _on_quest_mutated(quest_id: StringName, scope: int, owner_player_id: StringName, revision: int) -> void:
+	var generation := gameplay_event_generation
 	quest_changed.emit(quest_id)
-	quest_state_changed.emit(quest_id, scope, owner_player_id, revision)
+	if generation == gameplay_event_generation and progression.quest_revision(quest_id, owner_player_id) == revision:
+		quest_state_changed.emit(quest_id, scope, owner_player_id, revision)
 
 func _create_player_state() -> PlayerState:
 	return PlayerState.new(
@@ -367,6 +372,9 @@ func _add_player_state(peer_id: int, player_id: StringName, state: PlayerState) 
 	_connect_player_state_signals(peer_id, state)
 
 func _clear_player_state_registry() -> void:
+	gameplay_event_generation += 1
+	_gameplay_events.reset()
+	_gameplay_events = GameplayEventDispatch.new()
 	_disconnect_player_model_signals()
 	for state in _player_states_by_id.values():
 		(state as PlayerState).effects.paused = true
@@ -506,6 +514,9 @@ func _reset_states(start: GameStartDefinition) -> void:
 		)
 
 func start_new_game() -> bool:
+	if not can_replace_gameplay_state():
+		last_message = "Cannot start a new session while a gameplay event is being delivered"
+		return false
 	if not NetworkManager.is_authoritative_simulation():
 		last_message = "Only the host can start a multiplayer session"
 		return false
@@ -520,6 +531,7 @@ func start_new_game() -> bool:
 	session_id = "%s-%s" % [Time.get_unix_time_from_system(), randi()]
 	play_time_seconds = 0.0
 	_reset_states(start)
+	_create_quest_system()
 	_phase = Phase.MENU # Explicit new-session reset, not an in-session transition.
 	set_phase(Phase.SETTLEMENT)
 	last_message = "New journey started"
@@ -595,6 +607,9 @@ func clear_difficulty_override(property_name: StringName) -> void:
 	difficulty_changed.emit(difficulty.id)
 
 func start_quest(quest_id: StringName, player_id: StringName = &"") -> bool:
+	if _gameplay_events.phase == GameplayEventDispatch.Phase.APPLYING:
+		last_message = "Quest commands are unavailable during gameplay state application"
+		return false
 	if not can_mutate_authoritative_state():
 		return false
 	var actor_id := get_local_player_id() if player_id.is_empty() else player_id
@@ -608,15 +623,52 @@ func report_quest_event(type: QuestObjectiveDefinition.ObjectiveType, target_id:
 	var actor_id := get_local_player_id() if player_id == LOCAL_EVENT_ACTOR else player_id
 	report_gameplay_event(GameplayEvent.new(type, actor_id, target_id, amount))
 
+func subscribe_gameplay_events(consumer: Callable) -> void:
+	_gameplay_events.subscribe(consumer)
+
+func unsubscribe_gameplay_events(consumer: Callable) -> void:
+	_gameplay_events.unsubscribe(consumer)
+
+## Register from session setup. The callable applies canonical state synchronously,
+## emits no external signals, and owns only this generation's models.
+func register_gameplay_state_consumer(consumer: Callable) -> bool:
+	return can_mutate_authoritative_state() and _gameplay_events.register_state_consumer(consumer)
+
+func has_pending_gameplay_events() -> bool:
+	return _gameplay_events.has_pending()
+
+func can_read_committed_gameplay_state() -> bool:
+	return _gameplay_events.can_read_committed_state()
+
+func can_replace_gameplay_state() -> bool:
+	return _gameplay_events.phase == GameplayEventDispatch.Phase.IDLE
+
+func publish_after_gameplay_events(callback: Callable) -> void:
+	_gameplay_events.publish_after_events(callback)
+
+func event_attachment_id(player_id: StringName) -> int:
+	var peer: Variant = _attached_player_ids.find_key(player_id)
+	var runtime := get_player_runtime(peer) if peer != null else null
+	return runtime.get_instance_id() if runtime != null else 0
+
 func report_gameplay_event(event: GameplayEvent) -> void:
-	if can_mutate_authoritative_state() and _quest_system != null:
-		_quest_system.report(event)
+	if not can_mutate_authoritative_state() or _quest_system == null or event == null \
+			or event.generation != gameplay_event_generation or not event.is_valid(ContentRegistry):
+		return
+	if not event.actor_player_id.is_empty():
+		var world := get_player_world(event.actor_player_id)
+		if world == null or event.world_revision != world.revision or event.attachment_id == 0 \
+				or event.attachment_id != event_attachment_id(event.actor_player_id):
+			return
+	_gameplay_events.submit(event, _quest_system)
 
 func claim_quest_reward(quest_id: StringName, player_id: StringName = &"") -> bool:
 	# Compatibility API; detailed callers can inspect the transaction result.
 	return claim_quest_reward_result(quest_id, player_id).success
 
 func claim_quest_reward_result(quest_id: StringName, player_id: StringName = &"") -> CommandResult:
+	if _gameplay_events.phase == GameplayEventDispatch.Phase.APPLYING:
+		return CommandResult.make(false, "Quest commands are unavailable during gameplay state application")
 	if not can_mutate_authoritative_state():
 		return CommandResult.make(false, "Only the server can change quest state")
 	var actor_id := get_local_player_id() if player_id.is_empty() else player_id
@@ -715,11 +767,7 @@ func collect_adventure_loot(item_id: StringName, amount: int, peer_id: int = -1)
 	var personal := adventure.active_session.get_player_adventure(owner_peer_id)
 	if personal == null:
 		return InventoryResult.make(amount, 0, "unknown adventure player")
-	var result := personal.unsecured_loot.add_granted_item(item_id, amount)
-	if result.changed > 0:
-		inventory_changed.emit()
-		report_gameplay_event(GameplayEvent.collect_item(get_player_id(owner_peer_id), item_id, result.changed))
-	return result
+	return _grant_adventure_loot(personal, owner_peer_id, item_id, amount)
 
 func collect_adventure_loot_for_peer(item_id: StringName, amount: int, peer_id: int) -> InventoryResult:
 	if not can_mutate_authoritative_state():
@@ -728,10 +776,20 @@ func collect_adventure_loot_for_peer(item_id: StringName, amount: int, peer_id: 
 	var personal := session.get_player_adventure(peer_id) if session != null else null
 	if personal == null:
 		return InventoryResult.make(amount, 0, "Unknown adventure player")
-	var result := personal.unsecured_loot.add_granted_item(item_id, amount)
+	return _grant_adventure_loot(personal, peer_id, item_id, amount)
+
+func _grant_adventure_loot(personal: PlayerAdventureState, peer_id: int, item_id: StringName, amount: int) -> InventoryResult:
+	var inventory := personal.unsecured_loot
+	inventory.begin_update()
+	var result := inventory.add_granted_item(item_id, amount)
 	if result.changed > 0:
-		inventory_changed.emit()
 		report_gameplay_event(GameplayEvent.collect_item(get_player_id(peer_id), item_id, result.changed))
+		publish_after_gameplay_events(func() -> void:
+			inventory.end_update()
+			inventory_changed.emit()
+		)
+	else:
+		inventory.end_update()
 	return result
 
 func record_enemy_kill(enemy_id: StringName, killer_player_id: StringName = LOCAL_EVENT_ACTOR) -> void:
@@ -1098,15 +1156,19 @@ func upgrade_facility(facility_id: StringName, player_id: StringName = LOCAL_EVE
 func execute_facility_upgrade_command(facility_id: StringName, actor_player_id: StringName) -> CommandResult:
 	if not can_mutate_authoritative_state():
 		return CommandResult.make(false, "Only the server can upgrade facilities")
+	if event_attachment_id(actor_player_id) == 0:
+		return CommandResult.make(false, "Facility commands require an attached player")
 	if phase != Phase.SETTLEMENT:
 		return CommandResult.make(false, "Facility upgrades require settlement state")
 	var result := _settlement_command_service.try_upgrade_facility(facility_id, actor_player_id)
 	# The actor gets its command result (remote: the settlement command-result
 	# RPC); a successful upgrade is also a shared Settlement event for everyone else.
-	notifications.notify_player(actor_player_id, result.message, false)
-	if result.success:
-		notifications.notify_shared(result.message, actor_player_id)
-		facility_changed.emit(facility_id, settlement.facility_levels.get(facility_id, 0))
+	publish_after_gameplay_events(func() -> void:
+		notifications.notify_player(actor_player_id, result.message, false)
+		if result.success:
+			notifications.notify_shared(result.message, actor_player_id)
+			facility_changed.emit(facility_id, settlement.facility_levels.get(facility_id, 0))
+	)
 	return result
 
 func make_settlement_snapshot() -> SettlementStateSnapshot:
@@ -1247,6 +1309,8 @@ func apply_shared_progression_network_snapshot(snapshot: SharedProgressionSnapsh
 func export_state() -> Dictionary:
 	# Legacy flat v1-v3 representation retained for migration fixture tests.
 	# Production saves use export_persistent_state() exclusively.
+	if not can_read_committed_gameplay_state():
+		return {}
 	var result: Dictionary = {"session_id": session_id, "play_time_seconds": play_time_seconds}
 	result.merge(player.to_save_dict())
 	result.merge(settlement.to_save_dict())
@@ -1259,6 +1323,8 @@ func export_state() -> Dictionary:
 # intentionally absent; every canonical attached or detached player is keyed by
 # the persistent logical player ID.
 func export_persistent_state() -> Dictionary:
+	if not can_read_committed_gameplay_state():
+		return {}
 	var saved_players: Dictionary = {}
 	for player_id in persistent_player_ids():
 		var state: PlayerState = _player_states_by_id[player_id]
@@ -1300,6 +1366,9 @@ func to_network_snapshot(protocol_version: int) -> Dictionary:
 	}
 
 func apply_network_snapshot(snapshot: NetworkSessionSnapshot) -> bool:
+	if not can_replace_gameplay_state():
+		last_network_snapshot_error = "Cannot replace session during gameplay event delivery"
+		return false
 	last_network_snapshot_error = _network_snapshot_issue(snapshot)
 	if not last_network_snapshot_error.is_empty():
 		return false
@@ -1368,6 +1437,8 @@ func _network_snapshot_issue(snapshot: NetworkSessionSnapshot) -> String:
 	return ""
 
 func reset_to_offline_local_player(previous_local_peer_id: int) -> void:
+	if not can_replace_gameplay_state():
+		return
 	# Leaving a multiplayer session retires every notification that belonged to it.
 	notifications.clear_local()
 	var retained_state := get_player(previous_local_peer_id)
@@ -1392,6 +1463,7 @@ func reset_to_offline_local_player(previous_local_peer_id: int) -> void:
 	session_id = ""
 	play_time_seconds = 0.0
 	_phase = Phase.MENU
+	_create_quest_system()
 	_connect_model_signals()
 	for peer_id in retired_peer_ids:
 		if previous_local_peer_id != LOCAL_SINGLEPLAYER_PEER_ID or peer_id != LOCAL_SINGLEPLAYER_PEER_ID:
@@ -1402,6 +1474,9 @@ func reset_to_offline_local_player(previous_local_peer_id: int) -> void:
 # lifecycle step. It creates a fresh menu-domain state and never applies the
 # Save snapshot that was staged only to validate the recovered identity.
 func activate_offline_local_identity() -> bool:
+	if not can_replace_gameplay_state():
+		last_message = "Cannot replace session during gameplay event delivery"
+		return false
 	if NetworkManager.is_multiplayer_active() or not NetworkManager.has_valid_local_profile():
 		last_message = "Cannot activate the offline local identity"
 		return false
@@ -1430,6 +1505,8 @@ func restore_state(data: Dictionary) -> PackedStringArray:
 	# Legacy flat v1-v3 staging facade retained for migration/restore tests only.
 	# Production file loading always migrates to Save v5 and uses the persistent
 	# snapshot path below.
+	if not can_replace_gameplay_state():
+		return PackedStringArray(["Cannot restore during gameplay event delivery"])
 	if not can_mutate_authoritative_state():
 		return PackedStringArray(["Only the server can restore session state"])
 	if adventure.active_session != null or phase == Phase.RESPAWNING:
@@ -1464,7 +1541,7 @@ func prepare_persistent_restore(data: Dictionary, selected_player_id: StringName
 
 func apply_snapshot(snapshot: SessionSnapshot) -> void:
 	# Applies only a legacy flat snapshot prepared by prepare_restore().
-	if adventure.active_session != null or phase == Phase.RESPAWNING or not snapshot.fatal_error.is_empty():
+	if not can_replace_gameplay_state() or adventure.active_session != null or phase == Phase.RESPAWNING or not snapshot.fatal_error.is_empty():
 		return
 	_clear_player_state_registry()
 	_disconnect_shared_model_signals()
@@ -1485,7 +1562,7 @@ func apply_snapshot(snapshot: SessionSnapshot) -> void:
 	session_reset.emit()
 
 func apply_persistent_snapshot(snapshot: SessionSnapshot) -> bool:
-	if adventure.active_session != null or phase == Phase.RESPAWNING \
+	if not can_replace_gameplay_state() or adventure.active_session != null or phase == Phase.RESPAWNING \
 			or snapshot == null or not snapshot.fatal_error.is_empty() \
 			or snapshot.player == null or snapshot.players_by_id.is_empty():
 		return false

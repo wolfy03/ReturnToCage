@@ -31,6 +31,7 @@ var current_state_id: StringName
 var patrol_origin: Vector2
 var patrol_direction := 1.0
 var last_damage_player_id: StringName = &""
+var last_damage_attachment_id := 0
 var facing := 1.0
 var _death_resolved: bool = false
 
@@ -181,6 +182,7 @@ func _on_damaged(context: DamageContext) -> void:
 		var resolved_player_id := GameSession.get_player_id(attacking_player.peer_id)
 		if not resolved_player_id.is_empty():
 			last_damage_player_id = resolved_player_id
+			last_damage_attachment_id = GameSession.event_attachment_id(resolved_player_id)
 	change_state(&"hurt")
 
 ## Enemy equivalent of MovementComponent's authoritative additive impulse.
@@ -197,7 +199,7 @@ func _on_died(_context: DamageContext) -> void:
 	change_state(&"dead")
 
 func drop_loot_and_remove() -> void:
-	if is_simulation_authority():
+	if _death_resolved and is_simulation_authority():
 		finished.emit(self)
 
 func _on_periodic(amount: float, damage: bool) -> void:

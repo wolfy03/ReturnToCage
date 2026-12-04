@@ -59,7 +59,7 @@ func _spawn_definition(definition: EnemyDefinition, position: Vector2, report_wa
 	actor.setup_enemy(definition, entity_id, true, world_id, not authoritative_runtime)
 	actor.global_position = position
 	get_parent().add_child(actor, true)
-	actor.finished.connect(_on_enemy_finished)
+	actor.finished.connect(_on_enemy_finished.bind(GameSession.gameplay_event_generation))
 	_enemies[entity_id] = actor
 	print("[ENEMY] Spawn %d (%s)" % [entity_id, definition.id])
 	if NetworkManager.is_server():
@@ -85,19 +85,22 @@ func get_enemy(entity_id: int) -> EnemyAgent:
 	var enemy: EnemyAgent = _enemies.get(entity_id)
 	return enemy if is_instance_valid(enemy) else null
 
-func _on_enemy_finished(actor: EnemyAgent) -> void:
-	if actor == null or _enemies.get(actor.network_entity_id) != actor:
+func _on_enemy_finished(actor: EnemyAgent, generation: int) -> void:
+	if generation != GameSession.gameplay_event_generation or not is_inside_tree() or get_parent().is_queued_for_deletion() \
+			or actor == null or not actor.is_simulation_authority() \
+			or _enemies.get(actor.network_entity_id) != actor:
 		return
-	GameSession.record_enemy_kill_for_world(world_id, actor.definition.id, actor.last_damage_player_id)
+	# Consume the entity before any quest observer or loot signal can reenter.
+	_enemies.erase(actor.network_entity_id)
+	var killer := actor.last_damage_player_id
+	if actor.last_damage_attachment_id != GameSession.event_attachment_id(killer):
+		killer = &""
+	GameSession.record_enemy_kill_for_world(world_id, actor.definition.id, killer)
 	var table := ContentRegistry.get_definition(actor.definition.loot_table_id) as LootTableDefinition
 	for stack in LootRollService.roll(table, Callable(ContentRegistry, "get_item"), GameSession.current_difficulty_for_world(world_id).loot_multiplier):
 		_loot_manager.spawn_loot(stack, actor.global_position)
 	print("[ENEMY] Death %d" % actor.network_entity_id)
-	_despawn_authoritative(actor.network_entity_id)
-
-func _despawn_authoritative(entity_id: int) -> void:
-	var actor: EnemyAgent = _enemies.get(entity_id)
-	_enemies.erase(entity_id)
+	var entity_id := actor.network_entity_id
 	_registry.unregister_entity(entity_id)
 	if is_instance_valid(actor):
 		actor.queue_free()

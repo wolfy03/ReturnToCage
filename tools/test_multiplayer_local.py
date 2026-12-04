@@ -7,6 +7,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from development_environment import user_environment
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENE = "res://tests/integration/multiplayer_probe.tscn"
@@ -32,6 +34,7 @@ def main() -> int:
                 log_file = log_path.open("wb")
                 process = subprocess.Popen(
                     common + [f"--role={role}", f"--local-profile-path={profile_path}"] + extra,
+                    env=user_environment(Path(temporary) / name),
                     stdout=log_file,
                     stderr=subprocess.STDOUT,
                 )

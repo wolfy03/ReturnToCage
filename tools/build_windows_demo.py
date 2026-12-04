@@ -25,6 +25,7 @@ import sys
 import tempfile
 
 from test_windows_export import ERRORS, ExportChecks
+from select_windows_ci_evidence import ARTIFACT_NAMES, VALIDATION_JOBS
 
 ROOT = Path(__file__).resolve().parents[1]
 MODES = ("headless", "rendered")
@@ -137,6 +138,9 @@ def stage_validate(args) -> int:
         raise RuntimeError(f"Validation artifacts directory is not empty: {artifacts}")
     record = {"schema_version": 1, "exe_sha256": manifest["sha256"], "git_commit": manifest["git_commit"],
               "mode": args.mode, "checks": list(checks), "status": "fail"}
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        record["ci"] = {"run_id": int(os.environ["GITHUB_RUN_ID"]),
+                        "attempt": int(os.environ["GITHUB_RUN_ATTEMPT"]), "job": os.environ["GITHUB_JOB"]}
     runner = ExportChecks(args.godot, candidate, artifacts, args.mode == "rendered", args.rendering_method)
     try:
         try:
@@ -155,20 +159,44 @@ def stage_validate(args) -> int:
     return 0
 
 
-def collect_validations(paths: list[Path], manifest: dict) -> dict:
+def collect_validations(paths: list[Path], manifest: dict, selected: dict | None = None) -> dict:
     """``(mode, check) -> summary`` for the validations that passed against exactly this candidate."""
-    files: list[Path] = []
-    for path in paths:
-        files += sorted(path.rglob("validation.json")) if path.is_dir() else [path]
+    files: dict[Path, tuple[str, str] | None] = {}
+    if selected is None:
+        for path in paths:
+            files.update(dict.fromkeys(sorted(path.rglob("validation.json")) if path.is_dir() else [path]))
+    else:
+        if len(paths) != 1 or selected["sha"] != manifest["git_commit"]:
+            raise RuntimeError("CI validation evidence does not match the candidate commit")
+        for job, modes in VALIDATION_JOBS.items():
+            attempt = selected["jobs"][job]["attempt"]
+            artifact_name = f"{ARTIFACT_NAMES[job]}-attempt-{attempt}"
+            if selected["jobs"][job]["name"] != artifact_name:
+                raise RuntimeError(f"Unexpected artifact name for {job}")
+            folder = paths[0] / artifact_name
+            actual = set(folder.rglob("validation.json"))
+            expected = {folder / f"{mode}-{'-'.join(checks)}" / "validation.json": (job, mode)
+                        for mode, checks in modes.items()}
+            if actual != set(expected):
+                raise RuntimeError(f"Unexpected or missing validation evidence for {job}")
+            files.update(expected)
     covered: dict = {}
-    for file in files:
+    for file, expected_source in files.items():
         record = json.loads(file.read_text(encoding="utf-8"))
         if record.get("status") != "pass":
             raise RuntimeError(f"A validation did not pass: {file}")
         if record.get("exe_sha256") != manifest["sha256"] or record.get("git_commit") != manifest["git_commit"]:
             raise RuntimeError(f"A validation is of another binary or commit: {file}")
+        if expected_source is not None:
+            job, mode = expected_source
+            identity = {"run_id": selected["run_id"], "attempt": selected["jobs"][job]["attempt"], "job": job}
+            if record.get("ci") != identity or record["mode"] != mode or record["checks"] != VALIDATION_JOBS[job][mode]:
+                raise RuntimeError(f"Validation evidence identity does not match the selected job: {file}")
         for check in record["checks"]:
-            covered[(record["mode"], check)] = record["summary"]
+            key = (record["mode"], check)
+            if key in covered:
+                raise RuntimeError(f"Duplicate validation evidence for {key}")
+            covered[key] = record["summary"]
     missing = [f"{mode}:{check}" for mode, check in REQUIRED_VALIDATIONS if (mode, check) not in covered]
     if missing:
         raise RuntimeError("Required validations are missing: " + ", ".join(missing))
@@ -179,7 +207,13 @@ def stage_publish(args, actual: str) -> int:
     candidate = args.candidate.resolve()
     output = args.output.resolve()
     manifest = read_candidate(candidate, args.allow_dirty)
-    covered = collect_validations([path.resolve() for path in args.validations], manifest)
+    selection_path = getattr(args, "ci_selection", None)
+    selected = json.loads(selection_path.read_text(encoding="utf-8")) if selection_path else None
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        if selected is None or selected["run_id"] != int(os.environ["GITHUB_RUN_ID"]) \
+                or selected["attempt"] != int(os.environ["GITHUB_RUN_ATTEMPT"]):
+            raise RuntimeError("Missing CI selection for the current publication run and attempt")
+    covered = collect_validations([path.resolve() for path in args.validations], manifest, selected)
     if manifest["engine"] != actual:
         raise RuntimeError(f"The candidate was built with {manifest['engine']}; this is {actual}")
     validations = []
@@ -223,6 +257,7 @@ def main() -> int:
     parser.add_argument("--mode", choices=MODES, default="headless", help="--stage validate")
     parser.add_argument("--checks", default=",".join(CHECKS), help="--stage validate: comma separated content, enet, lifecycle")
     parser.add_argument("--artifacts", type=Path, help="--stage validate: an empty directory for this validation's evidence")
+    parser.add_argument("--ci-selection", type=Path, help="--stage publish: selected Windows CI artifact identities")
     parser.add_argument("--validations", type=Path, nargs="*", default=[],
                         help="--stage publish: validation.json files, or directories that contain them")
     args = parser.parse_args()

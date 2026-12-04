@@ -5,6 +5,7 @@ var server_runtime_mode: bool = false
 var environment_presenter: EnvironmentPresenter
 var _gather_targets: Dictionary[StringName, InteractionTarget] = {}
 var _gather_items: Dictionary[StringName, FieldGatherPoint] = {}
+var _gather_session: AdventureSession
 var _consumed_gather: Dictionary[StringName, bool] = {}
 
 func configure(p_context: AdventureContext) -> void:
@@ -55,6 +56,7 @@ func _ready() -> void:
 		var signs := get_node_or_null("Signs") as Node2D
 		if signs != null:
 			signs.hide()
+	_gather_session = GameSession.adventure_session_for_world(PlayerWorldState.adventure_world_id(context.region_id))
 	_create_escape_points()
 	_create_death_drops()
 	var spawn_enemies := (NetworkManager.is_authoritative_simulation()
@@ -165,9 +167,11 @@ func _create_gather(point: FieldGatherPoint) -> void:
 	_gather_targets[id] = target
 	_gather_items[id] = point
 	target.activated.connect(func(actor: Node) -> void:
-		var peer_id := (actor as PlayerActor).peer_id if actor is PlayerActor else GameSession.get_local_peer_id()
-		if server_runtime_mode:
-			_try_gather(peer_id, id)
+		if not actor is PlayerActor:
+			return
+		if server_runtime_mode or not NetworkManager.is_multiplayer_active():
+			if NetworkManager.authoritative_actor(actor.peer_id) == actor:
+				_try_gather(actor.peer_id, id)
 		else:
 			NetworkManager.request_gather(id)
 	)
@@ -178,7 +182,10 @@ func _on_gather_requested(peer_id: int, world_id: StringName, interaction_id: St
 		_try_gather(peer_id, interaction_id)
 
 func _try_gather(peer_id: int, interaction_id: StringName) -> bool:
-	if not server_runtime_mode or _consumed_gather.has(interaction_id) \
+	if not NetworkManager.is_authoritative_simulation() or is_queued_for_deletion() or not is_inside_tree() \
+			or (NetworkManager.is_multiplayer_active() and not server_runtime_mode) \
+			or _consumed_gather.has(interaction_id) or context.game_session_id != GameSession.session_id \
+			or (_gather_session != null and GameSession.adventure_session_for_peer(peer_id) != _gather_session) \
 			or GameSession.get_peer_world_id(peer_id) != PlayerWorldState.adventure_world_id(context.region_id):
 		return false
 	var target: InteractionTarget = _gather_targets.get(interaction_id)
@@ -186,20 +193,26 @@ func _try_gather(peer_id: int, interaction_id: StringName) -> bool:
 	var player_manager := get_node_or_null("PlayerSpawnManager") as PlayerSpawnManager
 	var actor := player_manager.get_actor(peer_id) if player_manager != null else null
 	var runtime := GameSession.get_player_runtime(peer_id)
-	if target == null or point == null or actor == null or runtime == null \
+	if target == null or not target.enabled or point == null or not point.enabled or actor == null or runtime == null \
+			or actor != NetworkManager.authoritative_actor(peer_id) or not actor.has_current_life() \
+			or actor.player_state() != GameSession.get_player(peer_id) \
 			or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE \
 			or actor.hurt.is_active() or actor.dodge.is_active() \
 			or actor.global_position.distance_to(target.global_position) > FieldGatherPoint.SERVER_DISTANCE:
 		return false
+	_gather_session = GameSession.adventure_session_for_peer(peer_id)
+	if _gather_session == null:
+		return false
+	target.enabled = false # Reserve before synchronous inventory and quest observers.
 	var result := GameSession.collect_adventure_loot_for_peer(
 		point.item_id, point.amount, peer_id
 	)
 	if result.changed <= 0:
+		target.enabled = true
 		return false
 	_consumed_gather[interaction_id] = true
 	GameSession.notifications.notify_peer(peer_id, "Unsecured loot: %s x%d" % [point.item_id, result.changed])
 	_gather_targets.erase(interaction_id)
-	target.enabled = false
 	target.queue_free()
 	NetworkManager.broadcast_gather_consumed(PlayerWorldState.adventure_world_id(context.region_id), interaction_id)
 	return true

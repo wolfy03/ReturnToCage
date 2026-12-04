@@ -91,6 +91,8 @@ PlayerInputComponent는 Input Map에서 수평·수직 축을 제공한다. Move
 
 ## 저장 경계와 시그널
 
+권위 GameplayEvent는 현재 퀘스트와 추가 상태 소비자를 동기 반영한 다음 Quest revision 신호와 읽기 전용 관찰자를 호출한다. 반영 도중 또는 아직 대기 중인 사건이 있으면 `SaveManager.can_save()`와 직접 export가 부분 스냅샷을 거절한다. 적용을 끝낸 신호에서는 대기 사건이 없으면 동기 저장이 가능하다. 세션 교체는 전체 동기 전달이 끝난 뒤에 실행한다.
+
 각 State가 자신의 flat save 필드를 직렬화한다. SessionSnapshot에서 독립 복원·검증한 뒤 전체 State를 교체한다. 치명적 오류는 현재 세션을 유지한다. 교체 시 이전 inventory/storage relay를 끊고 새 모델에 연결한다. 기존 8개 시그널은 유지하며 phase_changed/player_respawned를 추가했다. [저장 형식](save_format.md)을 참고한다.
 
 전역 EventBus, 주민 AI, 슬롯형 인벤토리, 장비 Instance 전면 재작성은 도입하지 않았다. 기존 Component와 Enemy 상태 노드는 유지한다.
@@ -101,6 +103,11 @@ StackValidation은 모델의 입력 규칙과 저장 레코드 보정을 공유�
 instance ID 검사 집합으로 전체 저장 상태의 중복을 제거하며 전역 ItemInstance 저장소는 없다.
 InventoryModel의 restore/initialize/exchange는 최종 changed를 한 번만 발행한다.
 정확한 instance 입력은 해당 ID만 제거한다. 모든 exchange 실패는 원본을 유지한다.
+
+권위 생산자는 성공한 실행마다 GameplayEvent 하나를 만들어 GameSession.report_gameplay_event에 제출한다.
+facade가 대상·수량·플레이어 attachment·세션 및 월드 세대를 검사한다. QuestSystem은 해당 사건의 공유 및 개인 목표를 함께 반영한 뒤 변경을 알린다.
+추가 소비자는 GameSession.subscribe_gameplay_events로 세션 동안 구독하며 독립된 사본을 받는다. 같은 원본을 다시 제출하면 무시하고, 다른 원본의 재진입은 FIFO로 처리한다.
+실행 객체가 일회성 제출 상태를 소유하므로 과거 사건 키 목록을 보관할 필요가 없다. 이 문맥은 Save v5와 Protocol v20에 직렬화하지 않는다.
 
 QuestState와 SettlementState의 작은 수령 잠금은 storage_changed 콜백의 재진입을 막는다.
 reward_claimed는 지급 성공 후 확정한다. 후속 퀘스트 시작 실패는 이미 지급한 보상을

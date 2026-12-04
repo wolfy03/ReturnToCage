@@ -70,6 +70,9 @@ func is_simulation_authority() -> bool:
 func item_throw_origin() -> Vector2:
 	return to_global(Vector2(ITEM_THROW_OFFSET.x * facing, ITEM_THROW_OFFSET.y))
 
+func has_current_life() -> bool:
+	return GameSession.is_current_life(peer_id, _life_id) and not _death_handled
+
 func player_state() -> PlayerState:
 	return _bound_state
 

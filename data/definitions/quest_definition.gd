@@ -43,30 +43,7 @@ func validate_definition(registry: Node) -> PackedStringArray:
 		if objective == null or objective.required_amount < 1:
 			errors.append("%s: invalid quest objective" % id)
 			continue
-		var target: ContentDefinition = registry.get_definition(objective.target_id)
-		var valid: bool = true
-		match objective.type:
-			QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM:
-				valid = target is ItemDefinition
-			QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY:
-				valid = target is EnemyDefinition
-			QuestObjectiveDefinition.ObjectiveType.UPGRADE_FACILITY:
-				valid = target is FacilityDefinition
-			QuestObjectiveDefinition.ObjectiveType.DISCOVER_POINT:
-				valid = false
-				for content in registry.all_definitions():
-					if content is RegionDefinition and content.escape_point_ids.has(objective.target_id):
-						valid = true
-			QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC:
-				valid = false
-				for content in registry.all_definitions():
-					if content is GameStartDefinition:
-						for resident in content.residents:
-							if resident != null and resident.resident_id == objective.target_id:
-								valid = true
-			_:
-				valid = false
-		if not valid:
+		if not QuestObjectiveDefinition.valid_target(objective.type, objective.target_id, registry):
 			errors.append("%s: quest objective target type mismatch: %s" % [id, objective.target_id])
 	return errors
 

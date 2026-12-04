@@ -7,6 +7,8 @@ import time
 import json
 from contextlib import nullcontext
 from pathlib import Path
+
+from development_environment import user_environment
 from process_diagnostics import new_log_directory
 
 
@@ -55,6 +57,7 @@ def main() -> int:
                 log_file = log_path.open("wb")
                 process = subprocess.Popen(
                     common + [f"--role={role}", f"--index={index}", f"--local-profile-path={profile_path}"],
+                    env=user_environment(Path(temporary) / name),
                     stdout=log_file,
                     stderr=subprocess.STDOUT,
                 )
