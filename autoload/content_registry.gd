@@ -76,8 +76,13 @@ func validate_all() -> PackedStringArray:
 		errors.append("Missing or invalid DifficultyDefinition: normal under %s" % CONTENT_ROOT)
 	for definition in _definitions.values():
 		errors.append_array(definition.validate_definition(self))
+	errors.append_array(QuestAchievementGraphValidator.validate(all_definitions()))
 	return errors
 
+## Validates candidates as if they were registered: each candidate is checked
+## against the registered content with every candidate laid over it, so
+## candidates added together may reference each other. The registry itself is
+## never changed, whether the batch passes or fails.
 func validate_batch(resources: Array[ContentDefinition]) -> PackedStringArray:
 	var errors := PackedStringArray()
 	var seen: Dictionary[StringName, bool] = {}
@@ -88,5 +93,9 @@ func validate_batch(resources: Array[ContentDefinition]) -> PackedStringArray:
 			errors.append("duplicate content id in batch: %s" % definition.id)
 		else:
 			seen[definition.id] = true
-		errors.append_array(definition.validate_definition(self))
+	var context := ContentOverlayRegistry.new(self, resources)
+	for definition in resources:
+		errors.append_array(definition.validate_definition(context))
+	errors.append_array(QuestAchievementGraphValidator.validate(context.all_definitions()))
+	context.free()
 	return errors
