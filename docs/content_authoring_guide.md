@@ -43,6 +43,59 @@ RecipeDefinition은 입력/출력 Item ID와 수량, 시설 ID/레벨, unlock_fl
 
 비용/보상/전리품 배열 길이와 음수 수량, 선행 조건·목표의 Resource 타입을 검증한다. 주민은 아직 ResidentDefinition Registry가 없으므로 TALK_TO_NPC 대상은 시작 설정의 주민 ID로 검증한다. 발견 목표는 지역의 탈출 지점 ID로 검증한다.
 
+### 퀘스트·도전과제 정의 규칙 (STEP 3-1)
+
+정의 필드와 검증만 있다. 회차·보고·NPC 수락·해금 지급·도전과제 집계는 아직 운영 경로에서 동작하지 않는다
+([단계 계획](quest_achievement_step3/README.md)). 기존 필드의 의미와 enum 정수값은 바뀌지 않았다.
+
+- **ID**: quest/achievement ID, `objective_id`, `condition_id`, 퀘스트 `unlock_flags` 는 소문자 snake_case
+  (`[a-z_][a-z0-9_]*`). 배포한 ID 는 바꾸지 않는다 — 저장과 복제가 이 ID 로 진행량을 찾는다.
+- **목표**: 모든 목표에 퀘스트 안에서 유일한 `objective_id` 가 필요하다. 배열 순서와 표시 문구는 식별자가 아니다.
+  `stage` 는 0부터 빈칸 없이 이어진다. 같은 stage 는 AND 이고 다음 stage 는 이전 stage 가 모두 끝난 뒤 열린다.
+  stage 를 쓰지 않은 퀘스트는 전부 stage 0(기존 병렬 목표)이다. `required_amount` 는 1~9999.
+- **목표 타입**: 퀘스트 목표는 COLLECT_ITEM, KILL_ENEMY, DISCOVER_POINT, UPGRADE_FACILITY, TALK_TO_NPC 만 쓸 수 있다.
+  나머지 이벤트 타입(5~11)은 도전과제 조건 전용이다.
+- **분류·반복**: `category`(MAIN/SIDE)는 표시용이며 `repeatable` 과 독립이다.
+- **시작 정책**: `start_policy` 기본값 EXPLICIT 은 기존 동작이다. NPC 는 `offer_npc_id`(주민 ID)가 필요하고,
+  `offer_npc_id` 는 NPC 정책에서만 쓴다. AUTO 는 반복형과 함께 쓸 수 없다.
+- **보고**: `report_required = true` 이면 `report_npc_id`(주민 ID)가 필요하고, 그 반대도 마찬가지다.
+- **해금 보상**: `unlock_region_ids`/`unlock_exit_ids`/`unlock_flags` 는 공유 세계 상태이므로 PARTY/WORLD 퀘스트만
+  가질 수 있다. 퀘스트가 주는 flag 는 어떤 출구(`required_flags`), 지역 또는 레시피(`unlock_flags`)가 요구해야 한다.
+- **시설 선행**: `FacilityDefinition.prerequisite_quest_ids` 에 PERSONAL 퀘스트를 넣지 않는다(시설은 공유 진행만 읽는다).
+- **관계 그래프**: 선행(완료)·후속(보상 수령)·완료 목표를 "A 다음 B" 간선으로 합쳐 검사한다. 자기 참조, 한 목록 안의
+  중복, 모든 순환(선행·후속·혼합)은 경로와 함께 오류다. 같은 쌍을 선행과 후속으로 양쪽에 적는 것은 정상이다.
+- **보스**: `EnemyDefinition.is_boss` 만이 DEFEAT_BOSS 대상을 정한다. 기본값은 일반 적이다. Monster Editor 는 아직
+  이 필드를 편집하지 않는다(정의 파일에서 직접 설정).
+
+이벤트 타입별 대상과 수량:
+
+| 값 | 타입 | target | amount | 기여자(actor) |
+|---|---|---|---|---|
+| 0 | COLLECT_ITEM | ItemDefinition | 1..2^31-1 | 필수 |
+| 1 | KILL_ENEMY | EnemyDefinition | 1..2^31-1 | 필수 |
+| 2 | DISCOVER_POINT | 지역의 탈출 지점 ID | 1..2^31-1 | 선택 |
+| 3 | UPGRADE_FACILITY | FacilityDefinition | 1..2^31-1 | 선택 |
+| 4 | TALK_TO_NPC | 시작 설정 주민 ID | 1..2^31-1 | 선택 |
+| 5 | CRAFT_ITEM | 레시피 출력 ItemDefinition | 1..2^31-1 | 필수 |
+| 6 | COMPLETE_ADVENTURE | RegionDefinition | 1 | 필수 |
+| 7 | COMPLETE_QUEST | QuestDefinition | 1 | 선택(공유 완료는 기여자 없이 가능) |
+| 8 | DEFEAT_BOSS | `is_boss` EnemyDefinition | 1 | 필수 |
+| 9 | PLAYER_DEATH | 고정 키 `player_death` | 1 | 필수 |
+| 10 | SURVIVE_DURATION | 고정 키 `survive_seconds` (초) | 1..2^31-1 | 필수 |
+| 11 | USE_ITEM | 소모품 또는 귀환 아이템(장비 제외) | 1..2^31-1 | 필수 |
+
+0~4 의 수량 범위와 기여자 규칙은 기존 그대로다. 같은 표가 `QuestObjectiveDefinition` 의 상수와
+`GameplayEvent.is_valid()` 에 하나로 구현되어 있다.
+
+- **도전과제**: `AchievementDefinition` 은 제목이 필요하고 조건이 하나 이상이어야 한다. 조건은 모두 AND 다.
+  `AchievementConditionDefinition.kind` 는 STAT_THRESHOLD(누적 임계값, threshold 1~2^31-1) 또는
+  EVENT_OCCURRED(발생 사실, threshold 는 1)다. 전체 대상은 `all_targets = true` 와 빈 `target_id` 로만 표현한다 —
+  빈 target 이 우연히 "전체" 가 되지 않는다. 고정 키 타입(PLAYER_DEATH, SURVIVE_DURATION)은 `all_targets` 를 쓰지 않고
+  고정 키를 target 으로 쓴다. 보상은 선택이며 빈 배열이 "보상 없음"이다. 새 콘텐츠이므로 보상 수량은 1~9999 다
+  (기존 퀘스트의 0 보상은 호환을 위해 계속 허용한다). `hidden` 은 표시 정책일 뿐 비밀이 아니다.
+- **배치 검증**: `ContentRegistry.validate_batch()` 는 후보들을 기존 Registry 위에 겹친 임시 문맥에서 검사하므로
+  같이 추가하는 정의끼리 서로 참조할 수 있다. 실패해도 Registry 는 바뀌지 않는다.
+
 ### Crafting to the owner's bag
 
 Recipes normally deliver their results to Settlement storage. Set
