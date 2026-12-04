@@ -42,6 +42,9 @@ enum IdentityInspectionStatus {
 func can_save() -> CommandResult:
 	if not GameSession.can_read_committed_gameplay_state():
 		return CommandResult.make(false, "Gameplay results are still being applied")
+	var unrepresentable := GameSession.progression.v5_unrepresentable_quests()
+	if not unrepresentable.is_empty():
+		return CommandResult.make(false, "Quest history cannot be saved in format v%d: %s" % [CURRENT_VERSION, ", ".join(unrepresentable)])
 	if NetworkManager.is_host_restoring():
 		return CommandResult.make(false, "Save is unavailable while the host session is restoring")
 	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_server():

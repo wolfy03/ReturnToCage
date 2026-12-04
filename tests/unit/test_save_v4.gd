@@ -16,7 +16,7 @@ func run(t: Node) -> void:
 	var personal := GameSession.progression.ensure_personal_progression(REMOTE_PLAYER_ID)
 	var quest := QuestState.new(PERSONAL_QUEST_ID)
 	quest.initialize(definition)
-	quest.progress[0] = 1
+	quest.set_index_progress(0, 1)
 	personal.quest_states[PERSONAL_QUEST_ID] = quest
 	GameSession.start_quest(&"sewer_supplies", local_id)
 	GameSession.detach_player(42)
@@ -170,6 +170,7 @@ func _test_client_remote_cleanup(t: Node) -> void:
 
 func _register_personal_quest() -> QuestDefinition:
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"collect_berry"
 	objective.type = QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM
 	objective.target_id = &"berry"
 	objective.required_amount = 2

@@ -61,6 +61,7 @@ func run(t: Node) -> void:
 
 func _quest(id: StringName, scope: QuestDefinition.Scope, type: QuestObjectiveDefinition.ObjectiveType, target: StringName) -> QuestDefinition:
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"main"
 	objective.type = type
 	objective.target_id = target
 	objective.required_amount = 1

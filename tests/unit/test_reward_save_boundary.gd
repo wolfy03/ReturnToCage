@@ -29,6 +29,7 @@ func run(t: Node) -> void:
 	quest.reward_item_ids = [&"berry"]
 	quest.reward_amounts = [2]
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"collect_berry"
 	objective.target_id = &"berry"
 	objective.required_amount = 3
 	quest.objectives = [objective]

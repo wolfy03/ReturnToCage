@@ -35,6 +35,9 @@ static func from_state(
 	result.completed = state.completed
 	result.reward_claimed = state.reward_claimed
 	result.revision = p_revision
+	# Protocol v20 carries only the current run; refuse rather than drop history.
+	if not state.is_v5_representable():
+		result.error_message = "Quest state cannot be represented in protocol v20"
 	return result
 
 static func from_payload(payload: Dictionary, registry: Node, expected_personal_owner: StringName = &"") -> QuestStateSnapshot:

@@ -50,7 +50,31 @@ func reset(start: GameStartDefinition) -> void:
 	shared_revision = 0
 	_applying_shared_snapshot = false
 
+## Quest records a Save v5 file or a protocol v20 snapshot cannot hold (a later
+## run, a pending report, history beyond the current run). Owner "" is shared.
+## Saving or exporting must stop while this is not empty: writing the v5 record
+## anyway would silently drop that state.
+func v5_unrepresentable_quests() -> PackedStringArray:
+	var result := PackedStringArray()
+	for quest_id in shared_quest_states:
+		if not shared_quest_states[quest_id].is_v5_representable():
+			result.append(String(quest_id))
+	for player_id in personal_progression:
+		for quest_id in personal_progression[player_id].quest_states:
+			if not personal_progression[player_id].quest_states[quest_id].is_v5_representable():
+				result.append("%s/%s" % [player_id, quest_id])
+	return result
+
+func _v5_export_blocked(states: Array) -> bool:
+	for state: QuestState in states:
+		if not state.is_v5_representable():
+			push_error("Quest %s has run history Save v5 cannot hold; export refused" % state.quest_id)
+			return true
+	return false
+
 func to_save_dict() -> Dictionary:
+	if _v5_export_blocked(shared_quest_states.values()):
+		return {}
 	var quests: Array[Dictionary] = []
 	for state in shared_quest_states.values():
 		quests.append(state.to_dict())
@@ -65,6 +89,8 @@ func personal_to_save_dict(player_id: StringName) -> Dictionary:
 	var personal := get_personal_progression(player_id)
 	if personal == null:
 		return {"quests": quests}
+	if _v5_export_blocked(personal.quest_states.values()):
+		return {}
 	var quest_ids: Array = personal.quest_states.keys()
 	quest_ids.sort()
 	for quest_id in quest_ids:
@@ -96,19 +122,18 @@ func restore(data: Dictionary, registry: Node) -> PackedStringArray:
 				errors.append("invalid quest progress in save: %s[%d], expected bounded integer" % [quest_id, index])
 				continue
 			var raw_progress: int = int(progress[index])
-			state.progress[index] = clampi(raw_progress, 0, definition.objectives[index].required_amount)
-			if state.progress[index] != raw_progress:
-				errors.append("quest progress clamped in save: %s[%d] from %d to %d" % [quest_id, index, raw_progress, state.progress[index]])
-		state.completed = SaveData.boolean(raw, "completed", false, errors)
-		state.reward_claimed = SaveData.boolean(raw, "reward_claimed", false, errors)
-		if not state.reward_claimed:
-			var complete: bool = true
-			for index in definition.objectives.size():
-				if state.progress[index] < definition.objectives[index].required_amount:
-					complete = false
-			if complete != state.completed:
+			var clamped := clampi(raw_progress, 0, definition.objectives[index].required_amount)
+			state.set_index_progress(index, clamped)
+			if clamped != raw_progress:
+				errors.append("quest progress clamped in save: %s[%d] from %d to %d" % [quest_id, index, raw_progress, clamped])
+		var completed := SaveData.boolean(raw, "completed", false, errors)
+		var reward_claimed := SaveData.boolean(raw, "reward_claimed", false, errors)
+		if not reward_claimed:
+			var complete := state.objectives_met(definition)
+			if complete != completed:
 				errors.append("quest completion reconciled with objectives: %s" % quest_id)
-			state.completed = complete
+			completed = complete
+		state.adopt_v5_flags(completed, reward_claimed)
 		# The shared save collection may contain only PARTY/WORLD quest state.
 		if definition.scope != QuestDefinition.Scope.PERSONAL:
 			shared_quest_states[quest_id] = state
@@ -150,21 +175,34 @@ func restore_personal(player_id: StringName, data: Dictionary, registry: Node) -
 				errors.append("invalid personal quest progress in save: %s[%d]" % [quest_id, index])
 				continue
 			var raw_progress := int(progress[index])
-			state.progress[index] = clampi(raw_progress, 0, definition.objectives[index].required_amount)
-			if state.progress[index] != raw_progress:
+			var clamped := clampi(raw_progress, 0, definition.objectives[index].required_amount)
+			state.set_index_progress(index, clamped)
+			if clamped != raw_progress:
 				errors.append("personal quest progress clamped in save: %s[%d]" % [quest_id, index])
-		state.completed = SaveData.boolean(raw, "completed", false, errors)
-		state.reward_claimed = SaveData.boolean(raw, "reward_claimed", false, errors)
-		if not state.reward_claimed:
-			var complete := true
-			for index in definition.objectives.size():
-				if state.progress[index] < definition.objectives[index].required_amount:
-					complete = false
-			if complete != state.completed:
+		var completed := SaveData.boolean(raw, "completed", false, errors)
+		var reward_claimed := SaveData.boolean(raw, "reward_claimed", false, errors)
+		if not reward_claimed:
+			var complete := state.objectives_met(definition)
+			if complete != completed:
 				errors.append("personal quest completion reconciled with objectives: %s" % quest_id)
-			state.completed = complete
+			completed = complete
+		state.adopt_v5_flags(completed, reward_claimed)
 		personal.quest_states[quest_id] = state
 	return errors
+
+## Adds shared unlocks once each. Returns true if anything was new; the caller
+## publishes the change with mark_shared_changed() at its publication point.
+func grant_unlocks(regions: Array[StringName], exits: Array[StringName], flags: Array[StringName]) -> bool:
+	if not _can_mutate_shared():
+		return false
+	var changed := false
+	for pair in [[_unlocked_regions, regions], [_unlocked_exits, exits], [_unlocked_flags, flags]]:
+		var target: Array[StringName] = pair[0]
+		for value: StringName in pair[1]:
+			if not target.has(value):
+				target.append(value)
+				changed = true
+	return changed
 
 func mark_shared_changed() -> int:
 	if not _can_mutate_shared():

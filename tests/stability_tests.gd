@@ -243,6 +243,7 @@ func test_domain_rules_and_validation() -> void:
 	parent.id = &"test_parent"
 	parent.title = "Parent"
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"collect_berry"
 	objective.type = QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM
 	objective.target_id = &"berry"
 	parent.objectives = [objective]
@@ -339,8 +340,11 @@ func test_safe_restore() -> void:
 	var changed_quest := QuestDefinition.new()
 	changed_quest.id = &"test_updated_objectives"
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"collect_berry"
 	objective.target_id = &"berry"
-	changed_quest.objectives = [objective, objective.duplicate() as QuestObjectiveDefinition]
+	var second_objective := objective.duplicate() as QuestObjectiveDefinition
+	second_objective.objective_id = &"collect_more_berries"
+	changed_quest.objectives = [objective, second_objective]
 	register(changed_quest)
 	var progression := ProgressionState.new()
 	var record: Dictionary = {"quest_id": String(changed_quest.id), "progress": [1], "completed": true, "reward_claimed": false}

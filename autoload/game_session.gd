@@ -113,7 +113,9 @@ func _create_models() -> void:
 func _create_quest_system() -> void:
 	if _quest_system != null and _quest_system.quest_mutated.is_connected(_on_quest_mutated):
 		_quest_system.quest_mutated.disconnect(_on_quest_mutated)
-	_quest_system = QuestSystem.new(progression, settlement, ContentRegistry, Callable(self, "get_player_state_by_player_id"))
+	# Legacy quest rules until Save v6 / protocol v21 can carry run history,
+	# reports and unlock rewards (STEP 4/5). Extended rules run in fixtures only.
+	_quest_system = QuestSystem.new(progression, settlement, ContentRegistry, Callable(self, "get_player_state_by_player_id"), false)
 	_quest_system.quest_mutated.connect(_on_quest_mutated)
 	_settlement_command_service = SettlementCommandService.new(
 		settlement,
@@ -692,7 +694,8 @@ func make_quest_snapshot(quest_id: StringName, owner_player_id: StringName = &""
 	if definition == null or state == null:
 		return null
 	var owner := owner_player_id if definition.scope == QuestDefinition.Scope.PERSONAL else &""
-	return QuestStateSnapshot.from_state(definition, state, owner, progression.quest_revision(quest_id, owner))
+	var snapshot := QuestStateSnapshot.from_state(definition, state, owner, progression.quest_revision(quest_id, owner))
+	return snapshot if snapshot.error_message.is_empty() else null
 
 func quest_snapshots_for_player(player_id: StringName) -> Array[QuestStateSnapshot]:
 	var result: Array[QuestStateSnapshot] = []
@@ -724,9 +727,8 @@ func apply_quest_network_snapshot(snapshot: QuestStateSnapshot) -> bool:
 		state.initialize(definition)
 		if not progression.set_quest_state(snapshot.quest_id, owner, state, ContentRegistry):
 			return false
-	state.progress = snapshot.progress.duplicate()
-	state.completed = snapshot.completed
-	state.reward_claimed = snapshot.reward_claimed
+	state.load_index_progress(snapshot.progress)
+	state.adopt_v5_flags(snapshot.completed, snapshot.reward_claimed)
 	quest_changed.emit(snapshot.quest_id)
 	return true
 
@@ -1309,7 +1311,7 @@ func apply_shared_progression_network_snapshot(snapshot: SharedProgressionSnapsh
 func export_state() -> Dictionary:
 	# Legacy flat v1-v3 representation retained for migration fixture tests.
 	# Production saves use export_persistent_state() exclusively.
-	if not can_read_committed_gameplay_state():
+	if not can_read_committed_gameplay_state() or not progression.v5_unrepresentable_quests().is_empty():
 		return {}
 	var result: Dictionary = {"session_id": session_id, "play_time_seconds": play_time_seconds}
 	result.merge(player.to_save_dict())
@@ -1323,7 +1325,9 @@ func export_state() -> Dictionary:
 # intentionally absent; every canonical attached or detached player is keyed by
 # the persistent logical player ID.
 func export_persistent_state() -> Dictionary:
-	if not can_read_committed_gameplay_state():
+	# Quest run history that Save v5 cannot hold blocks the export instead of
+	# being dropped (SaveManager.can_save reports the reason first).
+	if not can_read_committed_gameplay_state() or not progression.v5_unrepresentable_quests().is_empty():
 		return {}
 	var saved_players: Dictionary = {}
 	for player_id in persistent_player_ids():

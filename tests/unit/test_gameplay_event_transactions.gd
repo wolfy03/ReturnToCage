@@ -224,6 +224,7 @@ func _quest(id: StringName) -> QuestDefinition:
 	var definition := QuestDefinition.new()
 	definition.id = id
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"collect_berry"
 	objective.target_id = &"berry"
 	definition.objectives = [objective]
 	return definition

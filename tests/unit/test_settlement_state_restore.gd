@@ -82,6 +82,7 @@ func test_reward_atomicity(t: Node) -> void:
 	parent.reward_item_ids = [&"berry"]
 	parent.reward_amounts = [1]
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"collect_berry"
 	objective.target_id = &"berry"
 	parent.objectives = [objective]
 	var child := QuestDefinition.new()

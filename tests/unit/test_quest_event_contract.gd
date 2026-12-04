@@ -12,13 +12,17 @@ func run(t: Node) -> void:
 	quest.reward_item_ids = [&"berry"]
 	quest.reward_amounts = [1]
 	var scrap := QuestObjectiveDefinition.new()
+	scrap.objective_id = &"collect_scrap"
 	scrap.target_id = &"rusty_scrap"
 	scrap.required_amount = 3
 	var kill := QuestObjectiveDefinition.new()
+	kill.objective_id = &"kill_beetles"
 	kill.type = QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY
 	kill.target_id = &"sewer_beetle"
 	kill.required_amount = 5
-	quest.objectives = [scrap, scrap.duplicate() as QuestObjectiveDefinition, kill]
+	var scrap_again := scrap.duplicate() as QuestObjectiveDefinition
+	scrap_again.objective_id = &"collect_scrap_again"
+	quest.objectives = [scrap, scrap_again, kill]
 	ContentRegistry._definitions[quest.id] = quest
 	var owner := GameSession.get_local_player_id()
 	GameSession.report_gameplay_event(GameplayEvent.collect_item(owner, scrap.target_id, 1))

@@ -81,6 +81,7 @@ func _verify_pickup_save(t: Node, boot: AppRoot) -> void:
 	var quest := QuestDefinition.new()
 	quest.id = &"test_pickup_save"
 	var obj := QuestObjectiveDefinition.new()
+	obj.objective_id = &"collect_berry"
 	obj.target_id = &"berry"
 	quest.objectives = [obj]
 	ContentRegistry._definitions[quest.id] = quest

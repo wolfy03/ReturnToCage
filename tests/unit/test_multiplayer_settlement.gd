@@ -217,6 +217,7 @@ func _test_shared_reward_revision(t: Node, start: GameStartDefinition) -> void:
 	settlement.reset(start, ContentRegistry)
 	progression.reset(start)
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"collect_berry"
 	objective.type = QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM
 	objective.target_id = &"berry"
 	objective.required_amount = 1
