@@ -49,10 +49,14 @@ func take_for_dispatch() -> bool:
 func delivery_copy() -> GameplayEvent:
 	return GameplayEvent.new(type, actor_player_id, target_id, amount, self)
 
+## The per-kind contract (target meaning, amount range, contributor) lives in
+## QuestObjectiveDefinition so content validation and event validation agree.
 func is_valid(registry: Node) -> bool:
-	if amount <= 0 or amount > 0x7fffffff or target_id.is_empty():
+	if not QuestObjectiveDefinition.is_known_type(type) or target_id.is_empty():
 		return false
-	if type in [QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY, QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM] and actor_player_id.is_empty():
+	if amount <= 0 or amount > QuestObjectiveDefinition.max_event_amount(type):
+		return false
+	if QuestObjectiveDefinition.requires_actor(type) and actor_player_id.is_empty():
 		return false
 	return QuestObjectiveDefinition.valid_target(type, target_id, registry)
 
