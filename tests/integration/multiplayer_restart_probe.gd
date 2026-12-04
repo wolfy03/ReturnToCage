@@ -728,6 +728,7 @@ func _saved_safe_position_matches_runtime(
 
 func _install_probe_quests() -> void:
 	var personal_objective := QuestObjectiveDefinition.new()
+	personal_objective.objective_id = &"kill_sewer_beetle"
 	personal_objective.type = QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY
 	personal_objective.target_id = &"sewer_beetle"
 	personal_objective.required_amount = 1

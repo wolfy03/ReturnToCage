@@ -631,6 +631,7 @@ func _parse_arguments() -> void:
 
 func _install_probe_personal_quest() -> void:
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"kill_sewer_beetle"
 	objective.type = QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY
 	objective.target_id = &"sewer_beetle"
 	objective.required_amount = 1
@@ -646,6 +647,7 @@ func _install_probe_personal_quest() -> void:
 	party.scope = QuestDefinition.Scope.PARTY
 	ContentRegistry._definitions[party.id] = party
 	var upgrade_objective := QuestObjectiveDefinition.new()
+	upgrade_objective.objective_id = &"upgrade_workbench"
 	upgrade_objective.type = QuestObjectiveDefinition.ObjectiveType.UPGRADE_FACILITY
 	upgrade_objective.target_id = &"workbench"
 	upgrade_objective.required_amount = 1
@@ -667,6 +669,7 @@ func _install_probe_personal_quest() -> void:
 	var collect_objectives: Array[QuestObjectiveDefinition] = []
 	for item_id in PROBE_COLLECT_ITEM_IDS:
 		var collect_objective := QuestObjectiveDefinition.new()
+		collect_objective.objective_id = StringName("collect_%s" % item_id)
 		collect_objective.type = QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM
 		collect_objective.target_id = item_id
 		collect_objective.required_amount = PROBE_COLLECT_REQUIRED

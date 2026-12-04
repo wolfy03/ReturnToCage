@@ -280,6 +280,7 @@ func _check_cross_world_kills(forest: ServerWorldRuntime, b_peer: int) -> bool:
 		_fail("two world instances did not allocate the same beetle entity id")
 		return false
 	var objective := QuestObjectiveDefinition.new()
+	objective.objective_id = &"kill_sewer_beetle"
 	objective.type = QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY
 	objective.target_id = &"sewer_beetle"
 	objective.required_amount = 2
