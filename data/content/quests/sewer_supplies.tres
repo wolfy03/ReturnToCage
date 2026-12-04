@@ -3,12 +3,14 @@
 [ext_resource path="res://data/definitions/quest_objective_definition.gd" type="Script" id="2"]
 [sub_resource type="Resource" id="Collect"]
 script = ExtResource("2")
+objective_id = &"collect_rusty_scrap"
 type = 0
 target_id = &"rusty_scrap"
 required_amount = 3
 description = "Secure rusty scrap from the sewer"
 [sub_resource type="Resource" id="Upgrade"]
 script = ExtResource("2")
+objective_id = &"upgrade_workbench"
 type = 3
 target_id = &"workbench"
 required_amount = 1
