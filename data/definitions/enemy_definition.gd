@@ -10,6 +10,9 @@ extends ContentDefinition
 @export_range(0.0, 1000.0, 1.0) var attack_range: float = 42.0
 @export var faction: StringName = &"hostile"
 @export var loot_table_id: StringName
+## Explicit boss classification for DEFEAT_BOSS facts. Display names and scene
+## names never decide it. Every shipped enemy is an ordinary enemy.
+@export var is_boss: bool = false
 
 func validate_definition(registry: Node) -> PackedStringArray:
 	var errors := super.validate_definition(registry)

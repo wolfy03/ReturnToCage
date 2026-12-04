@@ -629,7 +629,7 @@
       },
       {
         "path": "data/definitions/enemy_definition.gd",
-        "sha256": "5679d99ff1a1df2905165207b2e654592c158a0c765f98a0cbb3060ec169bb2a"
+        "sha256": "cd513a84ae4945742751c33279c8fcfa603306a68b7c3b277f9e68c068b9c6a8"
       },
       {
         "path": "gameplay/actors/enemies/attack_state.gd",
