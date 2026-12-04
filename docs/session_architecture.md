@@ -12,6 +12,27 @@
 | `AdventureState` (`adventure`) | `active_session`, `death_drops`. 활성 원정은 runtime-only이며 death drop은 stable owner player ID와 함께 복원 |
 | `DifficultyState` (`difficulty`) | `id`, `overrides`, 프리셋 복제 후 effective difficulty 생성. 허용 속성 목록은 `OVERRIDABLE_PROPERTIES` 한 곳에 정의 |
 
+### 퀘스트 상태 (STEP 3-2)
+
+`QuestState` 하나가 한 owner 도메인(PERSONAL 이면 플레이어, PARTY/WORLD 이면 공유 세계)의 한 퀘스트 이력 전체를
+소유한다. 반복 퀘스트의 다음 회차도 같은 객체를 제자리에서 초기화한다(객체를 교체하지 않으므로 mirror·listener 참조가 유지된다).
+
+- 현재 회차: `progress_by_objective_id`(canonical), `completed`, `reported`, `reward_claimed`.
+  `progress` 배열은 정의 순서의 **읽기 전용 view** 이며 Save v5·protocol v20 snapshot·HUD 가 읽는다. 쓰기는
+  `set_index_progress()`/`load_index_progress()` 어댑터를 거쳐 canonical map 에만 한다. 활성 stage 는 진행에서 계산하며 저장하지 않는다.
+- 이력: `run_id`, `completion_count`, `claimed_count`. 불변식은 `QuestState.invariant_errors()`.
+- `QuestSystem` 은 하나이며 생성 시 규칙을 받는다. `GameSession._create_quest_system()` 은 **legacy 규칙**으로 만든다:
+  시작 정책·보고·expected run·해금 보상·이력 기반 선행을 쓰지 않고, 반복 재수락은 run 1 로 다시 시작해 v5 크기를 넘지 않는다.
+  **extended 규칙**(NPC 문맥, 보고, expected run, 이력 유지, 이력 기반 선행·시설 조건, 수령 시 공유 해금, NPC 후속 대기,
+  AUTO 시작 평가)은 STEP 3 에서는 격리 fixture(`tests/fixtures/quest_domain_harness.gd`)에서만 켠다.
+- v5 유실 방지: `QuestState.is_v5_representable()` 은 `adopt_v5_flags()`(v5 레코드가 증명하는 최소 이력)의 역이다.
+  표현할 수 없는 상태가 하나라도 있으면 `SaveManager.can_save()` 가 해당 퀘스트를 이름으로 들어 거절하고,
+  `export_state()`/`export_persistent_state()` 는 빈 Dictionary, `ProgressionState.to_save_dict()` 계열은 `push_error` 와 빈 값,
+  `make_quest_snapshot()` 은 null 을 반환한다. 운영 legacy 경로에서는 이 상태가 만들어지지 않는다.
+- STEP 4 연결 지점: `QuestState.to_dict()`/`ProgressionState.restore*()` 와 `SessionSnapshot` 에 회차·이력·보고 필드를 더하고
+  `adopt_v5_flags()` 를 v5→v6 이관 규칙으로 쓴다. STEP 5 활성화 지점: `_create_quest_system()` 의 규칙 인자, Milo 상호작용
+  어댑터(`QuestInteractionContext`), `QuestReplicationService` 의 expected run payload, 새 게임·신규 개인 상태의 `evaluate_auto_starts()`.
+
 `ResidentState`는 주민 ID, `unlocked`, `current_state: StringName`을 가진다.
 ID는 기존 JSON의 바깥 키이며 값은 계속 `{"unlocked": true, "state": "idle"}`이다.
 주민 정의 Registry와 새 주민 AI는 도입하지 않았다.
