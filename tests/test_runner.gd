@@ -17,6 +17,12 @@ func _ready() -> void:
 		preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--quest-content-only"):
+		preload("res://tests/unit/test_quest_definition_extended.gd").new().run(self)
+		preload("res://tests/unit/test_achievement_definition.gd").new().run(self)
+		preload("res://tests/unit/test_quest_achievement_graph.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--quest-journey-only"):
 		await preload("res://tests/integration/test_offline_quest_journey.gd").new().run(self)
 		_finish_tests()
@@ -70,6 +76,9 @@ func _ready() -> void:
 func run_all() -> void:
 	preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
 	preload("res://tests/unit/test_gameplay_event_transactions.gd").new().run(self)
+	preload("res://tests/unit/test_quest_definition_extended.gd").new().run(self)
+	preload("res://tests/unit/test_achievement_definition.gd").new().run(self)
+	preload("res://tests/unit/test_quest_achievement_graph.gd").new().run(self)
 	await preload("res://tests/integration/test_offline_quest_journey.gd").new().run(self)
 	await preload("res://tests/integration/test_inventory_drop.gd").new().run(self)
 	await preload("res://tests/unit/test_local_input_context.gd").new().run(self)
