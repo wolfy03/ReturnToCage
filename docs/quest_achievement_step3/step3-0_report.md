@@ -132,5 +132,23 @@ attempt 1 실패는 해결이 아니라 재현되지 않은 기존 이슈로 유
   (보고 메시지에 명시).
 - 원격 master 에는 push 하지 않았다. 사용자 승인 후 master 를 fast-forward 하고 master 의 원격 CI 를 확인한 뒤,
   통합된 master 를 STEP 3-1 의 기준으로 쓴다.
+## 5. master 반영 결과
+
+- 사용자 승인 후 2026-12-04 `origin/master` 를 `3599938..3f97971` fast-forward 로 갱신(force 없음).
+  통합 브랜치도 `3f97971`. 사용자 master 작업 폴더(로컬 `master` = `6a4979d`, 미커밋 파일)는 건드리지 않았다.
+- [47342684184](https://github.com/wolfy03/ReturnToCage/actions/runs/47342684184) Python Monster Editor: **success**, 4 job.
+- [47342684258](https://github.com/wolfy03/ReturnToCage/actions/runs/47342684258) Godot validation: attempt 1·2 모두
+  **failure**. 두 번 모두 `windows-build` 의 `--headless --editor --quit` 가 `0xC0000005`(13~14 s)로 끝나 후속
+  Windows job 3개 skip, windows-demo 실패. headless(Linux)·windows-editor-e2e 는 두 attempt 모두 success.
+  - Windows-Build-Logs(`15846099039`, `15846128105`)의 `import.log` 는 두 번 모두 `reimport ... DONE`,
+    `Started (Re)Importing Assets (57 steps) ... DONE`, `loading_editor_layout ... DONE` 까지 출력한 뒤 끝난다.
+    즉 에셋 import 와 에디터 로딩이 완료된 후 종료 단계에서 crash 했다. 이 프로세스에는 정의된 성공 marker 가
+    없으므로 판정 규칙상 **UNKNOWN_NATIVE_CRASH** 로 기록한다(STEP 1 의 `--editor --quit` 기록과 같은 양상).
+  - 같은 트리(`27f0fde` 와 `3f97971` 은 문서만 다름)는 통합 브랜치에서 windows-build 를 2회 연속 통과했고,
+    workflow 에 브랜치별 분기·캐시가 없다. master 에서는 `3599938` attempt 1 포함 3회 연속 같은 지점에서 실패했다.
+    코드 회귀의 증거는 없지만 빈도가 `runtime_stabilization.md` 의 릴리스 1/10 보다 높게 관측됐다.
+  - 원격 게이트: master `3f97971` 의 Godot validation 은 **PASS 로 기록하지 않는다**. 통합 기준선 판정
+    (PASS_WITH_KNOWN_ENGINE_ISSUES)은 통합 브랜치 CI 와 로컬 검증에 근거한다.
+
 - 3-1 에 넘길 조건: 3-1 의 `EnemyDefinition` 보스 필드 추가는 Monster Editor 의 경로 조건
   (`data/definitions/enemy_definition.gd`)에 걸리므로 같은 provenance/스키마 검사를 함께 돌린다.
