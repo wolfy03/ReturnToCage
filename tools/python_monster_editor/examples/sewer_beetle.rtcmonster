@@ -645,7 +645,7 @@
       },
       {
         "path": "gameplay/actors/enemies/enemy_agent.gd",
-        "sha256": "18fa1d14e1f7e73d5b08a8df27a94f8c0ffe8187bc70b91f30cf3d7070c007ef"
+        "sha256": "a2fe2ae051452c89d652a6adac04db03b2b0b04d6fafe972a5a32312cabbfbd2"
       },
       {
         "path": "gameplay/actors/enemies/enemy_state.gd",
