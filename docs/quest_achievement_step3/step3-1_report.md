@@ -119,7 +119,18 @@ objective_id; ...`. 클라이언트는 세션 snapshot 을 받을 때 등록된 
 `QuestAchievementFixtures` builder 를 쓰거나 objective_id 를 반드시 채운다. 단일 프로세스 테스트가 코드로 만든 퀘스트
 (`stability_tests`, `test_quest_event_contract` 등)는 등록 중 `validate_all()` 을 거치지 않아 영향이 없었다.
 
-### 4.2 기존 이슈 관측 (이번 변경과 무관)
+### 4.2 원격 CI (`02f5455`)
+
+| run | 결과 |
+|---|---|
+| [47351586948](https://github.com/wolfy03/ReturnToCage/actions/runs/47351586948) Godot validation | **success** attempt 1, 7 job(headless, windows-build, windows-editor-e2e, windows-exe-content-enet, windows-exe-lifecycle-headless/rendered, windows-demo) |
+| [47351587096](https://github.com/wolfy03/ReturnToCage/actions/runs/47351587096) Python Monster Editor | **success**, 4 job(core ubuntu/windows, godot-contract, gui-windows) |
+
+Python Map Editor workflow 는 경로 조건에 걸리지 않아 실행되지 않았다.
+
+판정: **PASS**. 3-2 시작 조건(정의 필드·enum·overlay registry·fixture builder) 충족.
+
+### 4.3 기존 이슈 관측 (이번 변경과 무관)
 
 master `5a200d7`(3-0 보고서 커밋)의 Godot validation [47346256757](https://github.com/wolfy03/ReturnToCage/actions/runs/47346256757):
 windows-build 는 이번에는 통과(`--editor --quit` crash 미재현), `windows-exe-lifecycle-headless` 가
