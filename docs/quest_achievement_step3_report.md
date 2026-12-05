@@ -29,11 +29,11 @@
 |---|---|
 | STEP 3 기준 master (3-1 시작) | `5a200d7` (통합 기준선 `3f97971` + 3-0 보고서) |
 | 작업 브랜치 | `feature/quest-achievement-step3-domain-models` |
-| 최종 코드 SHA | `204a81b` (이후 커밋은 문서 전용) |
+| 최종 코드 SHA | `ae07b72` — 테스트 probe 수정(21.1). 운영 코드의 마지막 변경은 `204a81b`, 이후 커밋은 문서 전용 |
 | 저장 / 통신 버전 | `SaveManager.CURRENT_VERSION = 5`, `NetworkProtocol.VERSION = 20` — 전 단계 변경 없음 |
 
 커밋은 원본 25절 권장 순서를 따랐다: 3-1 `a92a450`…`5b6941c`(+probe `30dbde6`), 3-2 `1a2cfa8`·`d18ca5e`·`3d26709`,
-3-3 `40a299e`·`c8f6e7b`·`b6c546e`, 3-4 `07c1587`·`a563d11`·`a07a039`, 3-5 `2e9cac8`·`204a81b`. 각 코드 커밋은 단독으로 컴파일된다
+3-3 `40a299e`·`c8f6e7b`·`b6c546e`, 3-4 `07c1587`·`a563d11`·`a07a039`, 3-5 `2e9cac8`·`204a81b`, 원인 규명 `ae07b72`. 각 코드 커밋은 단독으로 컴파일된다
 (3-4 에서 한 번 어긋난 묶음을 push 전에 다시 나눔).
 
 ## 3. 신규 클래스와 실제 경로
@@ -256,6 +256,7 @@ WeakRef 해제, 새 게임 65회 전후 객체·Resource 수 안정. 3-5 최종 
 | ENet authority 2 × 3 | PASS | 3/3 |
 | ENet authority 3 × 10 (본 묶음) | **7/10** | 21절. run1·run9 채널 완료 실패, run2 성공 marker 후 종료 실패 |
 | ENet authority 3 비교(기준선 `5a200d7` ↔ HEAD 교대, 각 10) | 기준선 10/10, HEAD 10/10 | 21절 |
+| 원인 규명 후(`ae07b72`, D: worktree) | Project Check PASS(7,948), authority 3 **50/50**, authority 2 3/3 | 21.1, `quest-step3-6/summary-fixed.txt`·`summary-verify.txt` |
 | ENet restart 2 valid · 2 invalid · 3 valid | PASS | v5 저장·v20 snapshot |
 | ENet protocol 2, disconnect `--ipv6 require` | PASS | 각 exit 0 |
 
@@ -276,6 +277,11 @@ Python Map/Monster Editor workflow 는 3-5 변경이 경로 조건(`tools/python
 attempt 1·2 의 실패는 해결이 아니라 재현되지 않은 기존 이슈로 남긴다(세 실패 모두 STEP 3 이 바꾸지 않은 경로: 엔진 종료 단계, rendered
 lifecycle 관찰).
 
+### 20.4 원인 규명 커밋의 원격 CI
+
+`ae07b72`(probe 수정)와 이 보고서 갱신 커밋을 feature 브랜치에 push 했다. 그 CI 결과는 이 커밋 이후에 확인하며 보고서에는
+다음 문서 커밋에서 덧붙인다. 확인 전까지 S3-56 의 근거는 20.3 의 `204a81b` 결과다(운영 코드는 그 뒤 바뀌지 않았다).
+
 ## 21. 초기 실패 및 재실행 결과
 
 최초 실패는 모두 보존했고 재실행 성공을 해결로 기록하지 않았다.
@@ -292,23 +298,57 @@ lifecycle 관찰).
 | 3-1 | ENet local 2·3·4, restart 2 valid: probe 퀘스트에 objective_id 없음 | 테스트 fixture 가 새 규칙 미준수 | 규칙 완화 없이 probe 수정 `30dbde6` |
 | 3-1 | master `5a200d7` lifecycle-headless `input_authority` | 기존 간헐 | 기록만 |
 | 3-2 | 개발 중 `push_error`(objective_id 없는 fixture) | 테스트 fixture | 수정 후 전수 스캔 |
-| 3-3 | 원격 authority 3 채널 완료 실패, 로컬 첫 묶음 3/15 실패(1회 host UNKNOWN_NATIVE_CRASH) | 원인 미확정 간헐 | 기준선 0/20, 3-2 0/15, 재측정 0/15, 3-4 0/10. 미해결 유지 |
+| 3-3 | 원격 authority 3 채널 완료 실패, 로컬 첫 묶음 3/15 실패(1회 host UNKNOWN_NATIVE_CRASH) | 당시 원인 미확정 간헐 → 21.1 에서 probe 경합으로 규명 | 기준선 0/20, 3-2 0/15, 재측정 0/15, 3-4 0/10. 21.1 수정으로 해소 |
 | 3-4 | 통합 테스트 종료 시 객체 22·Resource 10 누수 | 테스트의 람다 순환 | 연결 해제로 수정 |
 | 3-4 | 업적 후보 중복 제거 O(N²) | 성능 결함 | `a563d11` 로 수정 |
 | 3-5 | Monster Editor 확장성: 손상 정의 사례의 contract probe 가 `MONSTER CONTRACT PROBE PASS (3 enemies)` 후 0xC0000005 → 구조화 보고서 미생성(나머지 8개 기대 PASS) | KNOWN_ENGINE_CRASH(프로세스; 그 사례의 `ERROR` 는 의도한 손상 콘텐츠), 도구 실행 FAIL | 재실행 PASS(`monster-extensibility-rerun1.log`) |
-| 3-5 | ENet authority 3 run1·run9: 3-3 과 같은 `server channel completion did not consume exactly once` / 클라이언트 `COMPLETE_ITEM` 전환 미완료 | 원인 미확정 간헐 기능 실패 | 아래 판단 |
+| 3-5 | ENet authority 3 run1·run9: 3-3 과 같은 `server channel completion did not consume exactly once` / 클라이언트 `COMPLETE_ITEM` 전환 미완료 | 최초: 원인 미확정 → 21.1 에서 probe 경합으로 규명(기준선 코드도 재현) | probe 수정 후 50/50 |
 | 3-5 | ENet authority 3 run2: 세 프로세스 PASS marker 후 client-1 종료 timeout, client-2 0xC0000005 | client-2 KNOWN_ENGINE_CRASH, client-1 종료 지연(원인 미확정), 하네스 FAIL | 같은 계열 재실행 PASS |
 | 3-5 | 원격 `47532844211` attempt 1: export 후 종료 0xC0000005, roster3 client 성공 marker 후 0xC0000005 | UNKNOWN_NATIVE_CRASH / KNOWN_ENGINE_CRASH | attempt 2 에서 두 job success |
 | 3-5 | 원격 attempt 2: lifecycle-rendered `FIXTURE_FAIL` 이동 snapshot 0 | 기존 원인 미확정 이슈 | attempt 3 success |
 
-**authority 3인 채널 완료 실패에 대한 3-5 판단.** 본 묶음은 Project Check·Monster·ENet 다수 실행 직후의 연속 부하 상태였고, 실패는 그 안에서만
-나왔다. 같은 날 기준선 `5a200d7` 과 HEAD 를 교대로 10회씩 실행하자 양쪽 모두 10/10 통과했다. 인위적 CPU 부하(Python busy loop 16개)에서는
-양쪽 모두 20/20 이 더 앞 단계(`authority peers not ready`, host listen timeout)에서 실패했고, 6개에서는 HEAD 10/10 통과·기준선 10/10 이
-`authority peers not ready` 로 실패해 채널 완료 지점을 구별하지 못했다(로그 `load-*`, `load6-*`). 이 경로(귀환 아이템 채널 완료 →
-`finish_player_adventure` → 정착지 전환)는 STEP 3 이 바꾼 코드를 지나지 않으며, 운영 경로의 STEP 3 비용은 HUD 의 `can_save()` 사전 순회와
-`progress` view 배열 생성뿐이다. 누적 관측(인위 부하 제외)은 STEP 3 브랜치 계열 60회 중 6회 실패(3-3 3/30, 3-4 0/10, 3-5 3/20), 그중 채널 완료 실패 4회이고, 기준선 계열은 31회 중 1회 실패(3-0 의 `19d1914`, 성공 marker 후 종료 crash) — 채널 완료 실패 0회다.
-**STEP 3 회귀라는 증거도, 아니라는 증명도 없다.** 해결로 기록하지 않고, probe 가 0.6 초 채널을 물리 tick 으로 진행시키는 부하 민감 구조
-(`multiplayer_authority_probe.gd:137-141`)라는 점과 함께 미확정 이슈로 남긴다.
+**authority 3인 채널 완료 실패 — 3-5 최초 판단(보존).** 3-5 최종 회귀 묶음에서는 원인을 확정하지 못했다. 기준선 `5a200d7` ↔ HEAD 교대
+10회씩은 양쪽 10/10, 인위 CPU 부하(`load-*`, `load6-*`)는 실패 지점이 앞 단계로 옮겨가 구별 불가였고, 누적 관측(STEP 3 계열 60회 중 채널 완료
+실패 4회, 기준선 계열 31회 중 0회)만 남아 "회귀라는 증거도, 아니라는 증명도 없다" 로 S3-54 를 FAIL 처리했다. 이 판단 이후 사용자 지시로 원인
+규명을 진행했다(21.1).
+
+### 21.1 authority 3인 채널 완료 실패 원인 규명 (2026-12-06)
+
+로그: `D:/Godot_Project/ReturnToCage/validation/quest-step3-6/`. probe 의 `COMPLETE_ITEM` 앞뒤에 호스트 actor 의 채널·위치·속도·입력·전환
+상태를 기록하는 진단을 넣고(실패 시에만 출력) 반복 실행했다.
+
+**원인 — probe 의 reliable 확인과 unreliable 이동 입력 사이 경합.** 세 번의 재현(HEAD run6·22·25) 모두 같은 서명이다.
+
+1. `CANCEL_ITEM_MOVE` 에서 클라이언트는 `move_right` 를 누르고, 채널 취소 이벤트를 받으면 놓은 뒤 reliable `_confirm` 을 보낸다.
+2. 호스트는 확인·`return_channel == 0`·`movement.enabled` 만 보고 곧바로 `COMPLETE_ITEM` 을 보낸다. 이때 호스트 actor 는 아직
+   `move=(1.0, 0.0)`, 취소 직후 한 tick 가속(`vel.x=21.67`) 상태다. neutral 이동 packet(`unreliable_ordered`)이 확인보다 늦게 도착했다.
+3. 클라이언트의 첫 `request_use_return_item` 으로 채널이 시작되고, 두 번째 요청은 `Return channel already active` 로 정상 거절된다.
+4. 다음 물리 tick 에 `player.gd:218` 이 남은 이동 축(`input.move_vector.length() > 0.01`)으로 채널을 **정당하게** 취소한다
+   (`signal active=false`, `move=(1.0, 0.0)`). 남은 요청이 없으므로 전환은 오지 않고 5초 뒤 양쪽이 timeout 한다.
+
+즉 게임 규칙(이동하면 귀환 채널 취소)은 설계대로 동작했고, 실패는 테스트가 "호스트가 입력 해제를 반영했는가" 를 기다리지 않은 데서 온다.
+이 경로에는 STEP 3 코드가 없다.
+
+**STEP 3 와 무관함의 확인 — 같은 코드, 다른 실행 위치.** 빈도 차이가 코드가 아니라 실행 환경에서 온다는 것을 2×2 로 확인했다. 기존 기준선
+측정은 모두 C: 임시 폴더 사본에서, HEAD 측정은 D: worktree 에서 돌았다.
+
+| 코드 | 실행 위치 | 채널 완료 실패 | 1회 소요 |
+|---|---|---|---|
+| HEAD `204a81b` | D: worktree | 3/25 (`diag-*`) | 8–9 s |
+| HEAD `204a81b` 사본 | C: 임시 폴더 | 0/40 (`diag-headcopy-*`) | 10–12 s |
+| 기준선 `5a200d7` 사본 | C: 임시 폴더 | 0/60 (`diag-base-*`) | 10–11 s |
+| 기준선 `5a200d7` 사본 | D: | **3/29** (`diag-baseD-*`, 같은 서명) | 8–11 s |
+
+STEP 3 이전 코드도 D: 에서는 같은 서명으로 실패한다. 실행이 빠른 위치에서는 확인 응답의 왕복이 neutral packet 보다 먼저 끝나는 경우가
+생기고, 느린 위치에서는 그 사이에 packet 이 도착한다. 3-5 의 "기준선 0회" 는 C: 사본에서만 측정한 결과였다.
+
+**수정 — 테스트만, 규칙 완화 없음.** `multiplayer_authority_probe.gd` 는 `CANCEL_ITEM_MOVE` 확인 뒤 호스트 actor 의
+`input.move_vector` 가 0 이고 `velocity.x` 가 0 이며 접지할 때까지 기다린 뒤 `COMPLETE_ITEM` 을 보낸다(대기 실패는 별도 메시지).
+기존 단언은 그대로이고, 실패 시 `CHANNEL TRACE` 를 출력한다. 수정 후 D: worktree 에서 authority 3 **50/50**(`fixed-*`, 종료 crash 0),
+authority 2 3/3, Project Check PASS. 운영 코드는 바꾸지 않았다.
+
+제품 관찰(결함 아님): 실제 네트워크에서도 키를 놓자마자 귀환 아이템을 쓰면 서버에 남은 이동 입력 때문에 채널이 취소될 수 있다.
+서버 권위 규칙상 올바른 결과이며 UX 조정 여부는 별도 판단 대상이다(22절).
 
 ## 22. 미확정 제품 정책
 
@@ -317,6 +357,7 @@ lifecycle 관찰).
 - 기존 완료·미수령 레코드의 정의에 목표가 추가된 경우 완료를 되돌릴지(현재 v5 로더·이관 fixture 모두 되돌림).
 - 숨김 업적 개수 표시, 추적 슬롯 수, 보스 편집 도구(Monster Editor 는 `is_boss` 를 편집하지 않음).
 - 공유 완료의 개인 귀속(현재 최종 기여자 1명), assist·참여 보상, 생존 시간의 정착지 포함 여부 등 STEP 1 9절 항목.
+- 이동 키를 놓은 직후의 귀환 아이템 사용: 서버에 남은 이동 입력이 채널을 취소할 수 있다(21.1). 현재 규칙은 올바르며, 완화 여부는 UX 판단.
 
 ## 23. 기술적 위험
 
@@ -326,7 +367,8 @@ lifecycle 관찰).
 | v5 로더의 기존 허점(`claimed ∧ ¬completed` 를 그대로 수용, 공유 중복 레코드는 마지막이 조용히 이김) | 이관 fixture 의 `differs` 사례로 문서화. STEP 4 가 의도적으로 보정 |
 | 퀘스트 flag 출처가 복제 검증에 없음 | STEP 5 활성화 전 `_known_flags()` 갱신 |
 | 업적 후보 평가 O(키당 업적 수) | 실제 규모에서 무시 가능. 업적이 한 키에 수백 개가 되면 owner 별 미달성 목록 도입 |
-| authority 3인 채널 완료 간헐 실패(원인 미확정) | 매 게이트에서 반복 관찰 중 |
+| authority 3인 채널 완료 간헐 실패 | 해소(21.1): probe 의 reliable 확인 ↔ unreliable 이동 입력 경합. 테스트가 호스트 입력 정착을 기다리도록 수정, 50/50 |
+| 다른 probe 단계의 같은 유형 경합 | 이동 직후 정지 조건을 요구하는 단계는 같은 대기가 필요하다(`docs/testing.md`). 현재 이 유형은 `COMPLETE_ITEM` 하나 |
 | Windows editor import `--editor --quit` 간헐 native crash, `input_authority` 간헐 실패 | 기존 엔진/런타임 이슈, 코드 회귀 증거 없음 |
 | 테스트가 ContentRegistry `_definitions` 를 직접 쓰는 기존 방식 | 신규 테스트는 overlay registry 를 쓰고, dispatch 통합 테스트만 실제 세션 때문에 직접 등록 후 정리 |
 
@@ -387,13 +429,13 @@ lifecycle 관찰).
 | S3-51 | Protocol v20 유지 | PASS | VERSION 20, restart·protocol mismatch 하네스 PASS |
 | S3-52 | 성능 및 메모리 | PASS | 19절, [3-4](quest_achievement_step3/step3-4_report.md) §5 |
 | S3-53 | Windows 실제 기존 GUI | PASS | 20.2 Journey·Inventory 실제 창 Compatibility/D3D12 |
-| S3-54 | 실제 ENet 2·3·4인 회귀 | **FAIL** | 모든 하네스 구성이 통과한 실행이 있으나 authority 3 본 묶음 3/10 실패(21절). 원인 미확정이며 STEP 3 회귀를 배제하지 못했다 |
+| S3-54 | 실제 ENet 2·3·4인 회귀 | PASS | 20.2 전체 목록. 최초 판정 FAIL(authority 3 본 묶음 3/10)은 21.1 에서 STEP 3 이전 코드도 재현하는 probe 경합으로 규명, 테스트 수정 후 authority 3 50/50·authority 2 3/3 |
 | S3-55 | 전체 Project Check | PASS | `ALL PROJECT CHECKS PASS`, 7,948 |
 | S3-56 | 필수 원격 CI | PASS | 20.3: `47532844211` attempt 3 에서 7 job success. attempt 1·2 실패 보존 |
 | S3-57 | 후속 STEP 기능 미도입 | PASS | Save v6·Protocol v21·업적 복제·GUI·운영 업적 콘텐츠·신규 이벤트 생산자 없음(14·17·18절) |
 | S3-58 | 최종 자체 코드 리뷰 | PASS | 아래 '자체 코드 리뷰' |
 
-PASS 57, FAIL 1(S3-54), NOT_RUN 0, N/A 0.
+PASS 58, FAIL 0, NOT_RUN 0, N/A 0. (3-5 최초 집계는 PASS 57·FAIL 1(S3-54); 21.1 이후 갱신)
 
 ### 자체 코드 리뷰 (S3-58)
 
@@ -407,12 +449,15 @@ null 을 돌려줄 수 있게 된 점은 호출부 3곳(`quest_snapshots_for_pla
 
 ## 최종 판정
 
-**최종 판정: FAIL** — 실패 항목은 S3-54 하나다. 퀘스트·도전과제 도메인, 이관 준비, 저장·프로토콜 유지, Project Check, Windows GUI,
-원격 CI 는 모두 통과했다. 그러나 ENet authority 3인 하네스가 최종 회귀 본 묶음에서 10회 중 3회 실패했고(채널 완료 2, 종료 단계 1),
-같은 채널 완료 실패가 STEP 3 브랜치에서만 관측됐으며(누적 4회, 기준선 0회) 원인을 확정하지 못했다. 교대 비교에서는 양쪽 모두
-재현되지 않아 STEP 3 회귀라는 증거는 없지만, 재실행 성공을 해결로 기록하지 않는 규칙에 따라 PASS 계열로 판정하지 않는다.
+**3-5 최초 판정(보존): FAIL** — S3-54 하나. authority 3인 채널 완료 간헐 실패의 원인을 확정하지 못해 STEP 3 회귀를 배제할 수 없었다.
+STEP 4 준비 상태는 READY_WITH_CONDITIONS 였다.
 
-**STEP 4 준비 상태: READY_WITH_CONDITIONS**
+**최종 판정(21.1 반영): PASS_WITH_KNOWN_ENGINE_ISSUES** — 58개 항목 전부 PASS. S3-54 의 실패는 재실행 성공이 아니라 원인 규명으로
+닫았다: STEP 3 이전 기준선 코드도 같은 서명으로 재현하는 probe 경합이었고, 테스트가 호스트 입력 정착을 기다리도록 고친 뒤 50/50 이다.
+남은 것은 STEP 3 와 무관한 기존 엔진/런타임 이슈뿐이다 — 성공 marker 후 종료 0xC0000005(Monster 확장성, authority run2, 원격 attempt 1),
+`--export-release` 종료 UNKNOWN_NATIVE_CRASH, rendered lifecycle `FIXTURE_FAIL`(21절).
+
+**STEP 4 준비 상태: READY**
 
 | 원본 READY 조건 | 상태 |
 |---|---|
@@ -426,10 +471,9 @@ null 을 돌려줄 수 있게 된 점은 호출부 3곳(`quest_snapshots_for_pla
 | 기존 v1~v5 호환 유지 | 충족 (S3-50) |
 | 기존 Protocol v20 유지 | 충족 (S3-51) |
 | 신규 기능의 production 격리 | 충족 (S3-49). 신규 상태가 배포 플레이에서 생겨 v5 저장에서 사라지는 경로 없음 |
-| 최종 필수 테스트 및 CI 통과 | **조건부** — CI·Project Check 통과, ENet authority 3인 간헐 실패 미해결 |
+| 최종 필수 테스트 및 CI 통과 | 충족 — Project Check, ENet 전체 목록(authority 3 원인 규명·수정 후 50/50), 원격 CI(20.3, 21.1 커밋 CI 는 20.4) |
 
-조건: (1) authority 3인 채널 완료 간헐 실패를 사용자가 STEP 3 와 무관한 미확정 이슈로 받아들이거나, STEP 4 착수 전에 원인을 규명한다
-(probe 실패 조건별 진단 출력 추가 → 재현 시 어느 조건이 깨졌는지 확인하는 것이 다음 단계). (2) STEP 4 는 `save_v6_migration_cases.json`
-의 `differs` 4사례를 의도한 정책으로 확인한 뒤 구현한다.
+STEP 4 의 첫 작업 입력: `save_v6_migration_cases.json` 의 `differs` 4사례(목표 순서 변경, 수령 회차 진행 채움, `claimed ∧ ¬completed`
+보정, 중복 레코드 우선순위)를 의도한 정책으로 확인한 뒤 구현한다. 이는 READY 조건이 아니라 STEP 4 범위의 정책 결정이다.
 
 STEP 3 은 여기서 종료한다. STEP 4(저장·복구)로 진행하지 않았고 feature 브랜치를 master 에 병합하지 않았다.
