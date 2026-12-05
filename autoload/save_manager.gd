@@ -45,6 +45,9 @@ func can_save() -> CommandResult:
 	var unrepresentable := GameSession.progression.v5_unrepresentable_quests()
 	if not unrepresentable.is_empty():
 		return CommandResult.make(false, "Quest history cannot be saved in format v%d: %s" % [CURRENT_VERSION, ", ".join(unrepresentable)])
+	var achievement_owners := GameSession.progression.v5_unrepresentable_achievements()
+	if not achievement_owners.is_empty():
+		return CommandResult.make(false, "Achievement records cannot be saved in format v%d: %s" % [CURRENT_VERSION, ", ".join(achievement_owners)])
 	if NetworkManager.is_host_restoring():
 		return CommandResult.make(false, "Save is unavailable while the host session is restoring")
 	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_server():

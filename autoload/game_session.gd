@@ -1311,7 +1311,7 @@ func apply_shared_progression_network_snapshot(snapshot: SharedProgressionSnapsh
 func export_state() -> Dictionary:
 	# Legacy flat v1-v3 representation retained for migration fixture tests.
 	# Production saves use export_persistent_state() exclusively.
-	if not can_read_committed_gameplay_state() or not progression.v5_unrepresentable_quests().is_empty():
+	if not can_read_committed_gameplay_state() or progression.has_v5_export_blockers():
 		return {}
 	var result: Dictionary = {"session_id": session_id, "play_time_seconds": play_time_seconds}
 	result.merge(player.to_save_dict())
@@ -1325,9 +1325,9 @@ func export_state() -> Dictionary:
 # intentionally absent; every canonical attached or detached player is keyed by
 # the persistent logical player ID.
 func export_persistent_state() -> Dictionary:
-	# Quest run history that Save v5 cannot hold blocks the export instead of
-	# being dropped (SaveManager.can_save reports the reason first).
-	if not can_read_committed_gameplay_state() or not progression.v5_unrepresentable_quests().is_empty():
+	# Quest run history or achievement records that Save v5 cannot hold block the
+	# export instead of being dropped (SaveManager.can_save reports the reason first).
+	if not can_read_committed_gameplay_state() or progression.has_v5_export_blockers():
 		return {}
 	var saved_players: Dictionary = {}
 	for player_id in persistent_player_ids():

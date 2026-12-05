@@ -65,6 +65,19 @@ func v5_unrepresentable_quests() -> PackedStringArray:
 				result.append("%s/%s" % [player_id, quest_id])
 	return result
 
+## Achievement records exist only in memory until Save v6; a non-empty one
+## blocks save and export like unrepresentable quest history.
+func v5_unrepresentable_achievements() -> PackedStringArray:
+	var result := PackedStringArray()
+	for player_id in personal_progression:
+		var record := personal_progression[player_id].achievements
+		if record != null and not record.is_empty():
+			result.append(String(player_id))
+	return result
+
+func has_v5_export_blockers() -> bool:
+	return not v5_unrepresentable_quests().is_empty() or not v5_unrepresentable_achievements().is_empty()
+
 func _v5_export_blocked(states: Array) -> bool:
 	for state: QuestState in states:
 		if not state.is_v5_representable():
@@ -90,6 +103,9 @@ func personal_to_save_dict(player_id: StringName) -> Dictionary:
 	if personal == null:
 		return {"quests": quests}
 	if _v5_export_blocked(personal.quest_states.values()):
+		return {}
+	if personal.achievements != null and not personal.achievements.is_empty():
+		push_error("Player %s has achievement records Save v5 cannot hold; export refused" % player_id)
 		return {}
 	var quest_ids: Array = personal.quest_states.keys()
 	quest_ids.sort()
