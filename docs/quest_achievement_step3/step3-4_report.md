@@ -120,4 +120,8 @@ burst 10,000건 peak 9,999·종료 후 pending 0. STEP 2.1 보고서의 같은 �
 | ENet authority 2 / **authority 3 × 10** | PASS / **10/10 PASS** (3-3 에서 관측한 간헐 실패 미재현 — 해결로 기록하지 않음) |
 | ENet restart 2 valid · 2 invalid · 3 valid | PASS |
 
-원격 CI: (push 후 기록)
+원격 CI: [47490345390](https://github.com/wolfy03/ReturnToCage/actions/runs/47490345390) Godot validation(`43ab3de`) **success**,
+attempt 1, 7 job(headless, windows-build, windows-editor-e2e, windows-exe-content-enet, windows-exe-lifecycle-headless/rendered,
+windows-demo). Python 편집기 workflow 는 경로 조건에 걸리지 않아 실행되지 않았다.
+
+판정: **PASS**. 3-5(이관 준비·최종 회귀·통합 보고서) 진행 가능.
