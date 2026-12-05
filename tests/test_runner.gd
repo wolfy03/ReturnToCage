@@ -36,6 +36,10 @@ func _ready() -> void:
 		preload("res://tests/unit/test_achievement_reward.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--quest-dispatch-only"):
+		preload("res://tests/integration/test_quest_achievement_dispatch.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--quest-journey-only"):
 		await preload("res://tests/integration/test_offline_quest_journey.gd").new().run(self)
 		_finish_tests()
@@ -99,6 +103,7 @@ func run_all() -> void:
 	preload("res://tests/unit/test_achievement_state.gd").new().run(self)
 	preload("res://tests/unit/test_achievement_system.gd").new().run(self)
 	preload("res://tests/unit/test_achievement_reward.gd").new().run(self)
+	preload("res://tests/integration/test_quest_achievement_dispatch.gd").new().run(self)
 	await preload("res://tests/integration/test_offline_quest_journey.gd").new().run(self)
 	await preload("res://tests/integration/test_inventory_drop.gd").new().run(self)
 	await preload("res://tests/unit/test_local_input_context.gd").new().run(self)
