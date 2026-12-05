@@ -84,7 +84,34 @@
 `game_session.gd` 두 줄이 깨졌다(이 저장소 세션의 알려진 셸 특성). 컴파일 전에 발견해 Edit 도구로 고쳤고, 조건은
 `ProgressionState.has_v5_export_blockers()` 하나로 묶었다.
 
-원격 CI: (push 후 기록)
+### 6.1 원격 CI와 authority 3인 간헐 실패
+
+[47484174086](https://github.com/wolfy03/ReturnToCage/actions/runs/47484174086) Godot validation(`a198716`) attempt 1 은 Linux
+`headless` job 에서 실패했다: `test_multiplayer_authority.py --players 3` 의 host 가
+`WORLD RUNTIME PROBE FAIL: server channel completion did not consume exactly once`(귀환 씨앗 채널 완료 단계 `COMPLETE_ITEM`),
+클라이언트가 `client world transition did not become ready: COMPLETE_ITEM`. 이후 Windows job 은 skip.
+
+- **검증 공백**: 3-1 이후 로컬 검증 스크립트가 authority 를 2인만 돌리고 있었다(3-0 은 2·3인 모두). 이 실패는 그래서 로컬에서
+  먼저 잡히지 않았다. 3-4 지시문의 게이트에 authority 2·3인을 명시했다.
+- **로컬 재현과 비교** (같은 PC, 순차, 로그 `validation/quest-step3-3/`, `bisect/`):
+
+  | 대상 | 결과 |
+  |---|---|
+  | 현재 HEAD `a198716`, 재부팅 직후 첫 묶음 | 15회 중 3회 실패 — 같은 채널 완료 실패 2회(run1, run8), host 가 성공 marker 전에 `0xC0000005` 1회(run11, UNKNOWN_NATIVE_CRASH) |
+  | 통합 기준선 master `5a200d7` | 20회 모두 통과 |
+  | 3-2 끝 `56059a3` | 15회 모두 통과 |
+  | 현재 HEAD `a198716`, 같은 조건 재측정 | 15회 모두 통과 |
+
+- **코드 경로**: 귀환 완료(`complete_return_item` → `finish_player_adventure`)는 3-3 이 바꾼 코드(도전과제 기록, v5 차단 조건)를
+  지나지 않는다. HUD 가 `can_save()` 를 주기적으로 읽는 것이 유일한 접점이며 비용은 작은 사전 순회뿐이다.
+- **판단**: 실패가 재부팅 직후 첫 측정 묶음에만 몰렸고 같은 조건의 재측정에서 재현되지 않았다. 부하에 민감한 간헐 실패로 보이나
+  **원인은 확정하지 못했다** — 3-3 의 회귀라는 증거도, 아니라는 증명도 없다. 해결로 기록하지 않고 미확정 이슈로 남긴다.
+  probe 는 0.6 초 채널을 물리 tick 으로 진행시키므로 프레임 지연에 민감한 구조다(`multiplayer_authority_probe.gd:136-141`).
+- 실패한 job 만 같은 SHA 로 1회 재실행: attempt 2 는 7 job(headless, windows-build, windows-editor-e2e,
+  windows-exe-content-enet, windows-exe-lifecycle-headless/rendered, windows-demo) 모두 **success**. attempt 1 실패는 보존한다.
+
+판정: **PASS_WITH_KNOWN_ENGINE_ISSUES** — 기능 검증은 모두 통과. authority 3인 간헐 실패(원인 미확정)와 host
+UNKNOWN_NATIVE_CRASH 1회를 미해결 관측으로 남긴다. 3-4 에서 authority 3인을 매 게이트에 포함해 계속 관찰한다.
 
 ## 7. 3-4 로 넘길 것
 

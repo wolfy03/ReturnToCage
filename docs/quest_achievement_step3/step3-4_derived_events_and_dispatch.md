@@ -84,8 +84,9 @@ revision·signal 수, 파생 큐 최대 깊이, 종료 후 pending, WeakRef 해�
 ## 검증 게이트
 
 전체 Project Check, `--quest-events-only`, `--event-transactions-only`, `--quest-journey-only`(headless),
-ENet `test_multiplayer_local.py` 2·3·4, `test_multiplayer_world_runtime.py` 2·3, `test_multiplayer_forest.py` 2
-(dispatch·GameplayEvent 를 바꿨으므로).
+ENet `test_multiplayer_local.py` 2·3·4, `test_multiplayer_world_runtime.py` 2·3, `test_multiplayer_forest.py` 2,
+`test_multiplayer_authority.py` **2·3**(3-3 에서 3인이 CI 에서만 간헐 실패했다 — 3-3 보고서 6.1), restart 2 valid
+(dispatch·GameplayEvent 를 바꿨으므로). authority 3인은 최소 10회 반복해 실패율을 기록한다.
 
 ## 산출물
 
