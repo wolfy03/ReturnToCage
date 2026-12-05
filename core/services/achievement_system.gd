@@ -37,6 +37,9 @@ var clock: Callable
 ## once per key even when two of its conditions read the same key.
 var _index: Dictionary[StringName, Array] = {}
 var _definitions: Array[AchievementDefinition] = []
+## condition -> its stat key, computed once per index build (formatting the key
+## for every evaluation dominated the cost with hundreds of achievements).
+var _condition_keys: Dictionary = {}
 
 func _init(p_progression: ProgressionState, p_registry: Node, p_player_state_resolver: Callable,
 		p_clock: Callable = Callable()) -> void:
@@ -51,6 +54,7 @@ func _init(p_progression: ProgressionState, p_registry: Node, p_player_state_res
 func rebuild_index() -> void:
 	_index.clear()
 	_definitions.clear()
+	_condition_keys.clear()
 	for content in registry.all_definitions():
 		if content is AchievementDefinition:
 			_definitions.append(content)
@@ -60,7 +64,9 @@ func rebuild_index() -> void:
 		for condition in definition.conditions:
 			if condition == null:
 				continue
-			var listed: Array = _index.get_or_add(condition.stat_key(), [])
+			var key := condition.stat_key()
+			_condition_keys[condition] = key
+			var listed: Array = _index.get_or_add(key, [])
 			if not listed.has(definition):
 				listed.append(definition)
 
@@ -83,11 +89,18 @@ func apply_gameplay_event(event: GameplayEvent) -> Changes:
 	var state := state_for(event.actor_player_id)
 	if state == null or not state.record_event(event.type, event.target_id, event.amount):
 		return changes
-	# Only achievements reading this event's keys can have just become true.
-	var candidates: Array[AchievementDefinition] = []
-	for key in [AchievementConditionDefinition.make_key(event.type, event.target_id), AchievementConditionDefinition.make_key(event.type, &"")]:
-		for definition: AchievementDefinition in _index.get(key, []):
-			if not candidates.has(definition):
+	# Only achievements reading this event's keys can have just become true. An
+	# achievement on both keys is checked once (dictionary, not Array.has, which
+	# made this quadratic in the number of achievements per key).
+	var specific: Array = _index.get(AchievementConditionDefinition.make_key(event.type, event.target_id), [])
+	var bucket: Array = _index.get(AchievementConditionDefinition.make_key(event.type, &""), [])
+	var candidates: Array = specific
+	if not bucket.is_empty():
+		var listed: Dictionary = {}
+		candidates = []
+		for definition in specific + bucket:
+			if not listed.has(definition):
+				listed[definition] = true
 				candidates.append(definition)
 	_unlock_satisfied(state, candidates, AchievementState.Cause.LIVE_EVENT, changes)
 	changes.revision = state.revision
@@ -122,7 +135,9 @@ func is_satisfied(state: AchievementState, definition: AchievementDefinition) ->
 	for condition in definition.conditions:
 		if condition == null:
 			return false
-		var key := condition.stat_key()
+		var key: StringName = _condition_keys.get(condition, &"")
+		if key.is_empty():
+			key = condition.stat_key()
 		match condition.kind:
 			AchievementConditionDefinition.Kind.STAT_THRESHOLD:
 				if state.stat(key) < condition.threshold:
