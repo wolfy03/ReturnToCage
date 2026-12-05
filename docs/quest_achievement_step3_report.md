@@ -279,8 +279,12 @@ lifecycle 관찰).
 
 ### 20.4 원인 규명 커밋의 원격 CI
 
-`ae07b72`(probe 수정)와 이 보고서 갱신 커밋을 feature 브랜치에 push 했다. 그 CI 결과는 이 커밋 이후에 확인하며 보고서에는
-다음 문서 커밋에서 덧붙인다. 확인 전까지 S3-56 의 근거는 20.3 의 `204a81b` 결과다(운영 코드는 그 뒤 바뀌지 않았다).
+| run | SHA | attempt | 결과 |
+|---|---|---|---|
+| [47557896094](https://github.com/wolfy03/ReturnToCage/actions/runs/47557896094) Godot validation | `00f0f4a`(`ae07b72` 포함) | 1 | **failure**: `windows-build` 의 `--export-release` 가 savepack `DONE` 출력 후 0xC0000005(20.3 attempt 1 과 같은 UNKNOWN_NATIVE_CRASH). headless·windows-editor-e2e success, 후속 Windows job skip, windows-demo 실패 |
+| 〃 | 〃 | 2 (실패 job 재실행) | **success**, 7 job 전체 |
+
+attempt 1 의 export 종료 crash 는 해결이 아니라 재현되지 않은 기존 엔진 이슈로 남긴다(21절 표의 원격 행과 같은 계열).
 
 ## 21. 초기 실패 및 재실행 결과
 
@@ -431,7 +435,7 @@ authority 2 3/3, Project Check PASS. 운영 코드는 바꾸지 않았다.
 | S3-53 | Windows 실제 기존 GUI | PASS | 20.2 Journey·Inventory 실제 창 Compatibility/D3D12 |
 | S3-54 | 실제 ENet 2·3·4인 회귀 | PASS | 20.2 전체 목록. 최초 판정 FAIL(authority 3 본 묶음 3/10)은 21.1 에서 STEP 3 이전 코드도 재현하는 probe 경합으로 규명, 테스트 수정 후 authority 3 50/50·authority 2 3/3 |
 | S3-55 | 전체 Project Check | PASS | `ALL PROJECT CHECKS PASS`, 7,948 |
-| S3-56 | 필수 원격 CI | PASS | 20.3: `47532844211` attempt 3 에서 7 job success. attempt 1·2 실패 보존 |
+| S3-56 | 필수 원격 CI | PASS | 20.3: `47532844211` attempt 3 에서 7 job success. 20.4: 최종 코드 `ae07b72` 포함 `47557896094` attempt 2 에서 7 job success. 앞선 attempt 실패 보존 |
 | S3-57 | 후속 STEP 기능 미도입 | PASS | Save v6·Protocol v21·업적 복제·GUI·운영 업적 콘텐츠·신규 이벤트 생산자 없음(14·17·18절) |
 | S3-58 | 최종 자체 코드 리뷰 | PASS | 아래 '자체 코드 리뷰' |
 
@@ -471,7 +475,7 @@ STEP 4 준비 상태는 READY_WITH_CONDITIONS 였다.
 | 기존 v1~v5 호환 유지 | 충족 (S3-50) |
 | 기존 Protocol v20 유지 | 충족 (S3-51) |
 | 신규 기능의 production 격리 | 충족 (S3-49). 신규 상태가 배포 플레이에서 생겨 v5 저장에서 사라지는 경로 없음 |
-| 최종 필수 테스트 및 CI 통과 | 충족 — Project Check, ENet 전체 목록(authority 3 원인 규명·수정 후 50/50), 원격 CI(20.3, 21.1 커밋 CI 는 20.4) |
+| 최종 필수 테스트 및 CI 통과 | 충족 — Project Check, ENet 전체 목록(authority 3 원인 규명·수정 후 50/50), 원격 CI(20.3, 20.4) |
 
 STEP 4 의 첫 작업 입력: `save_v6_migration_cases.json` 의 `differs` 4사례(목표 순서 변경, 수령 회차 진행 채움, `claimed ∧ ¬completed`
 보정, 중복 레코드 우선순위)를 의도한 정책으로 확인한 뒤 구현한다. 이는 READY 조건이 아니라 STEP 4 범위의 정책 결정이다.
