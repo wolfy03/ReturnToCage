@@ -116,6 +116,12 @@ inventory(instance_id·수량 보존)다. E2E는 각 경로를 실제 world 설�
 - `tools/test_multiplayer_authority.py`는 Adventure에서 드롭한 carried item을 다시 주웠을 때
   `unsecured_loot`가 아니라 owner-private main bag으로 돌아오는지 확인한다. 단위 수준의
   instance_id·수량 보존은 `tests/integration/test_inventory_drop.gd`가 검사한다.
+- probe의 확인 응답(`_confirm`)은 reliable이고 이동 입력은 `unreliable_ordered`라서, 확인이 클라이언트의
+  neutral 이동 packet을 앞지를 수 있다. 그 틈에 "정지해 있어야 하는" 서버 요청(귀환 채널 등)을 보내면
+  호스트는 아직 남은 이동 축으로 정당하게 채널을 취소한다. 그래서 authority probe는 `CANCEL_ITEM_MOVE` 뒤
+  호스트 actor의 `input.move_vector`가 0이고 수평 속도가 멈출 때까지 기다린 다음 `COMPLETE_ITEM`을 보내고,
+  실패하면 `CHANNEL TRACE` 줄로 채널 시작·취소 시점의 위치·속도·입력을 남긴다. 이동 직후 정지 조건을
+  요구하는 새 probe 단계도 같은 대기를 둔다.
 
 `test_multiplayer_disconnect.py`와 `test_session_recovery.py`의 loopback 정책은
 `tools/loopback_policy.py`가 정한다. 기본 Host/Join 주소는 IPv4 `127.0.0.1`(`--address`로 변경 가능,

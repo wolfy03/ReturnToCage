@@ -134,10 +134,36 @@ func _run_host_scenario() -> void:
 			or inventory.count(&"return_seed") != seed_count or not actor.movement.enabled:
 		_fail("movement did not cancel return without consumption")
 		return
+	# The cancel confirmation is reliable but movement input is unreliable_ordered,
+	# so the confirmation can overtake the client's neutral move packet and the Host
+	# still holds the released move_right axis. A return intent that lands in that
+	# gap is correctly cancelled by the stale movement on the next physics tick and
+	# the second request was already rejected as "already active", so completion
+	# would never come. Wait until the Host has applied the release and the body
+	# has stopped before asking for a channel that must stay still.
+	if not await _wait_until(func() -> bool:
+		return actor.input.move_vector.length() <= 0.01 and is_zero_approx(actor.velocity.x) and actor.is_on_floor()
+	):
+		_fail("released movement never reached the Host: %s" % _channel_snapshot(b, actor, "settle"))
+		return
 	actor.return_channel_required = 0.6
+	var channel_trace: Array[String] = []
+	var tracer := func(active: bool, progress: float) -> void:
+		channel_trace.append(_channel_snapshot(b, actor, "signal active=%s progress=%.2f" % [active, progress]))
+	actor.return_channel_changed.connect(tracer)
+	channel_trace.append(_channel_snapshot(b, actor, "before COMPLETE_ITEM"))
 	_send_command(b, "COMPLETE_ITEM", 0)
-	if not await _wait_until(func() -> bool: return _confirmed("COMPLETE_ITEM", b)) \
-			or inventory.count(&"return_seed") != seed_count - 1 or GameSession.get_peer_world_id(b) != SETTLEMENT:
+	var completed := await _wait_until(func() -> bool: return _confirmed("COMPLETE_ITEM", b))
+	if is_instance_valid(actor) and actor.return_channel_changed.is_connected(tracer):
+		actor.return_channel_changed.disconnect(tracer)
+	if not completed or inventory.count(&"return_seed") != seed_count - 1 or GameSession.get_peer_world_id(b) != SETTLEMENT:
+		# The channel trace is what separates a stale-input cancel from a real
+		# completion fault; without it this failure is indistinguishable.
+		for line in channel_trace:
+			print("CHANNEL TRACE ", line)
+		print("CHANNEL TRACE confirmed=%s seeds=%d expected=%d world=%s" % [completed,
+			inventory.count(&"return_seed"), seed_count - 1, GameSession.get_peer_world_id(b)])
+		print("CHANNEL TRACE ", _channel_snapshot(b, NetworkManager.authoritative_actor(b), "at failure"))
 		_fail("server channel completion did not consume exactly once")
 		return
 	_send_command(b, "STALE_ENTRY", 0)
@@ -583,6 +609,19 @@ func _command(command: String, value: int) -> void:
 		_fail("negative RPC did not receive expected rejection: %s" % command)
 		return
 	_confirm.rpc_id(1, command, {"passed": true})
+
+func _channel_snapshot(peer: int, actor: PlayerActor, label: String) -> String:
+	if actor == null or not is_instance_valid(actor):
+		return "t=%d %s actor=<none>" % [Time.get_ticks_msec(), label]
+	var world := GameSession.get_peer_world(peer)
+	return ("t=%d %s phys=%d channel=%.3f/%.2f pos=%s origin=%s dist=%.2f vel=%s move=%s enabled=%s mode=%d floor=%s "
+		+ "hurt=%s dodge=%s world=%s rev=%d ready=%s pending=%s seeds=%d") % [Time.get_ticks_msec(), label,
+		Engine.get_physics_frames(), actor.return_channel, actor.return_channel_required, actor.global_position,
+		actor.return_channel_origin, actor.global_position.distance_to(actor.return_channel_origin), actor.velocity,
+		actor.input.move_vector, actor.movement.enabled, actor.movement.mode, actor.is_on_floor(), actor.hurt.is_active(),
+		actor.dodge.is_active(), world.world_id if world != null else &"", world.revision if world != null else -1,
+		NetworkManager.is_peer_world_ready(peer), NetworkManager._pending_world_transitions.has(peer),
+		GameSession.get_player(peer).inventory.count(&"return_seed")]
 
 func _visible_drop() -> bool:
 	var scene := _current_world_root()
