@@ -109,6 +109,14 @@ facade가 대상·수량·플레이어 attachment·세션 및 월드 세대를 �
 추가 소비자는 GameSession.subscribe_gameplay_events로 세션 동안 구독하며 독립된 사본을 받는다. 같은 원본을 다시 제출하면 무시하고, 다른 원본의 재진입은 FIFO로 처리한다.
 실행 객체가 일회성 제출 상태를 소유하므로 과거 사건 키 목록을 보관할 필요가 없다. 이 문맥은 Save v5와 Protocol v20에 직렬화하지 않는다.
 
+상태 소비자(STEP 3-4)는 `register_gameplay_state_consumer(apply, publish)` 로 등록한다. `apply` 는 APPLYING 에서 canonical
+상태만 바꾸고 값을 반환하며, 선택 인자 `publish` 가 PUBLISHING 에서 그 값을 받아 신호를 낸다. 등록·해제
+(`unregister_gameplay_state_consumer`)는 사건 사이에서만 된다. 확장 퀘스트 규칙의 QuestSystem 은 사건 적용 중 파생 사실
+(회차 완료당 `COMPLETE_QUEST` 1건, 보스 처치당 `DEFEAT_BOSS` 1건)을 만들고, dispatcher 가 그 사건의 APPLYING 직후 같은 FIFO 뒤에
+넣는다 — 재귀 적용하지 않으며, 파생 사실이 남아 있는 동안 저장·export·세션 교체는 계속 거절된다. 파생 사실은 원본의 기여자와
+권위 문맥을 물려받고 자신의 source 를 가지므로 원본과 마찬가지로 한 번만 전달된다. 도메인 scope·owner·run 은 런타임 필드이며
+저장·복제하지 않는다. 운영 GameSession 은 legacy 퀘스트 규칙과 소비자 없음으로 동작하므로 파생 사실이 생기지 않는다.
+
 QuestState와 SettlementState의 작은 수령 잠금은 storage_changed 콜백의 재진입을 막는다.
 reward_claimed는 지급 성공 후 확정한다. 후속 퀘스트 시작 실패는 이미 지급한 보상을
 rollback하지 않는다. 해당 퀘스트의 선행 조건이 충족되면 기존 start_quest 경로로 시작한다.
