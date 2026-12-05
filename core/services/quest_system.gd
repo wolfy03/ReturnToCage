@@ -22,6 +22,9 @@ var settlement: SettlementState
 var registry: Node
 var player_state_resolver: Callable
 var extended_rules: bool = false
+## Facts derived while applying the current event; the dispatcher queues them
+## behind it (take_derived_events). Extended rules only.
+var _derived: Array[GameplayEvent] = []
 
 func _init(
 	p_progression: ProgressionState,
@@ -123,8 +126,15 @@ func report(event: GameplayEvent) -> void:
 	if event != null:
 		publish_event_changes(changes, event.actor_player_id)
 
+## Facts derived from the last applied event, handed over once.
+func take_derived_events() -> Array[GameplayEvent]:
+	var result := _derived
+	_derived = []
+	return result
+
 func apply_gameplay_event(event: GameplayEvent) -> Dictionary[QuestState, int]:
 	var changed: Dictionary[QuestState, int] = {}
+	_derived.clear()
 	if event == null or event.amount <= 0 or event.target_id.is_empty():
 		return changed
 	# Kill and collect credit require a concrete player contribution. This prevents
@@ -146,7 +156,10 @@ func apply_gameplay_event(event: GameplayEvent) -> Dictionary[QuestState, int]:
 		var was_completed := state.completed
 		if state.apply_event(definition, event.type, event.target_id, event.amount, false, _requires_report(definition)):
 			changed[state] = _bump_revision(definition, event.actor_player_id)
-			completed_any = completed_any or (state.completed and not was_completed)
+			if state.completed and not was_completed:
+				completed_any = true
+				_derive_completion(event, definition, state)
+	_derive_boss(event)
 	# A completion can satisfy an AUTO quest's prerequisites. Newly started quests
 	# did not exist when this event began, so they start at zero progress.
 	if completed_any:
@@ -154,6 +167,27 @@ func apply_gameplay_event(event: GameplayEvent) -> Dictionary[QuestState, int]:
 			var started := progression.get_quest_state(definition.id, event.actor_player_id, registry)
 			changed[started] = _bump_revision(definition, event.actor_player_id)
 	return changed
+
+## COMPLETE_QUEST once per owner-domain + quest + run, at the completion
+## transition (not at the claim). A PERSONAL fact belongs to its owner, who is
+## the event's contributor. A shared fact is one fact for the shared domain;
+## its actor is the player whose event met the last objective (the only one who
+## gets personal credit), or empty for an ownerless completion.
+func _derive_completion(event: GameplayEvent, definition: QuestDefinition, state: QuestState) -> void:
+	if not extended_rules:
+		return
+	var personal := definition.scope == QuestDefinition.Scope.PERSONAL
+	_derived.append(GameplayEvent.derived_from(event, QuestObjectiveDefinition.ObjectiveType.COMPLETE_QUEST,
+		definition.id, int(definition.scope), event.actor_player_id if personal else &"", state.run_id))
+
+## DEFEAT_BOSS from a contributed kill of an explicitly classified boss. The
+## kill itself still counts as KILL_ENEMY; an environment death derives nothing.
+func _derive_boss(event: GameplayEvent) -> void:
+	if not extended_rules or event.type != QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY or event.actor_player_id.is_empty():
+		return
+	var enemy := registry.get_definition(event.target_id) as EnemyDefinition
+	if enemy != null and enemy.is_boss:
+		_derived.append(GameplayEvent.derived_from(event, QuestObjectiveDefinition.ObjectiveType.DEFEAT_BOSS, event.target_id))
 
 func publish_event_changes(changed: Dictionary[QuestState, int], actor_player_id: StringName) -> void:
 	var generation := GameSession.gameplay_event_generation

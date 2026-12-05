@@ -14,6 +14,16 @@ var source_id: int
 var generation: int
 var attachment_id: int
 var world_revision: int
+## Runtime-only context of a derived fact (never saved or sent). A derived fact
+## is made by the dispatch domain from an approved original: COMPLETE_QUEST at a
+## run's completion, DEFEAT_BOSS from a boss kill. domain_scope is the quest
+## scope (-1: not a quest fact), domain_owner the PERSONAL owner ("" for shared),
+## run_id the completed run. origin_source_id links it to the original.
+var domain_scope: int = -1
+var domain_owner: StringName = &""
+var run_id: int = 0
+var derived: bool = false
+var origin_source_id: int = 0
 var _submitted := false
 
 func _init(
@@ -32,6 +42,11 @@ func _init(
 		generation = receipt.generation
 		attachment_id = receipt.attachment_id
 		world_revision = receipt.world_revision
+		domain_scope = receipt.domain_scope
+		domain_owner = receipt.domain_owner
+		run_id = receipt.run_id
+		derived = receipt.derived
+		origin_source_id = receipt.origin_source_id
 		_submitted = true
 		return
 	source_id = get_instance_id()
@@ -39,6 +54,22 @@ func _init(
 	attachment_id = GameSession.event_attachment_id(actor_player_id)
 	var world := GameSession.get_player_world(actor_player_id)
 	world_revision = world.revision if world != null else -1
+
+## A new fact derived from an approved original. It has its own source (so it
+## is delivered exactly once, like any original) and inherits the original's
+## contributor and authority context instead of being validated again.
+static func derived_from(origin: GameplayEvent, p_type: QuestObjectiveDefinition.ObjectiveType, p_target_id: StringName,
+		p_domain_scope: int = -1, p_domain_owner: StringName = &"", p_run_id: int = 0) -> GameplayEvent:
+	var fact := GameplayEvent.new(p_type, origin.actor_player_id, p_target_id, 1)
+	fact.generation = origin.generation
+	fact.attachment_id = origin.attachment_id
+	fact.world_revision = origin.world_revision
+	fact.domain_scope = p_domain_scope
+	fact.domain_owner = p_domain_owner
+	fact.run_id = p_run_id
+	fact.derived = true
+	fact.origin_source_id = origin.source_id
+	return fact
 
 func take_for_dispatch() -> bool:
 	if _submitted:

@@ -631,10 +631,14 @@ func subscribe_gameplay_events(consumer: Callable) -> void:
 func unsubscribe_gameplay_events(consumer: Callable) -> void:
 	_gameplay_events.unsubscribe(consumer)
 
-## Register from session setup. The callable applies canonical state synchronously,
-## emits no external signals, and owns only this generation's models.
-func register_gameplay_state_consumer(consumer: Callable) -> bool:
-	return can_mutate_authoritative_state() and _gameplay_events.register_state_consumer(consumer)
+## Register from session setup. consumer applies canonical state synchronously,
+## emits no external signals, and owns only this generation's models. The
+## optional publisher receives consumer's return value in the PUBLISHING step.
+func register_gameplay_state_consumer(consumer: Callable, publisher: Callable = Callable()) -> bool:
+	return can_mutate_authoritative_state() and _gameplay_events.register_state_consumer(consumer, publisher)
+
+func unregister_gameplay_state_consumer(consumer: Callable) -> bool:
+	return _gameplay_events.unregister_state_consumer(consumer)
 
 func has_pending_gameplay_events() -> bool:
 	return _gameplay_events.has_pending()
