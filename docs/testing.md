@@ -6,6 +6,20 @@
 
 전체 test runner가 공통 이벤트 계약과 오프라인 채집 여정을 포함한다. 단독 재현은 `res://tests/test_runner.tscn -- --quest-events-only` 또는 `--quest-journey-only`를 사용한다. Windows 창에서는 후자를 `--rendering-method gl_compatibility`로 실행할 수 있다. 실제 사용자 데이터와 분리한 테스트용 APPDATA에서 실행한다. 기존 인벤토리 입력 검사는 `--inventory-ui-only`다.
 
+## 퀘스트·도전과제 도메인 (STEP 3)
+
+신규 모델은 운영 세션에 연결되지 않았으므로 격리 fixture(`tests/fixtures/quest_domain_harness.gd`, `ContentOverlayRegistry`)에서 검증한다. 모두 기본 runner 에 포함되며 단독 실행 옵션은 다음과 같다.
+
+| 옵션 | 범위 |
+|---|---|
+| `--quest-content-only` | 확장 퀘스트·도전과제 정의, 이벤트 타입 계약, 콘텐츠 그래프·배치 검증 |
+| `--quest-domain-only` | 단계 진행, 회차·누계·보고·수령, 확장/legacy 규칙 격리와 v5 차단 |
+| `--achievement-only` | 도전과제 상태·집계·재평가·보상 거래 |
+| `--quest-dispatch-only` | 실제 GameSession dispatcher 위의 파생 사실·거래 경계, 시나리오 1~10 통합 여정 |
+| `--quest-migration-only` | v5 목표 순서 이관표, v5 → v6 이관 fixture 의 자기 일관성과 v5 로더 대조 |
+
+도전과제 성능 측정은 `--event-benchmark-only` 의 `ACH BENCH` 행이다.
+
 ## 환경과 공통 명령
 
 Godot 4.7.2를 사용한다. `.godot-version`과 project.godot의 4.7 feature가 일치하는지 실행 스크립트가 확인한다. Python 3.10 이상이 있으면 전체 검증을 한 번에 실행할 수 있다.

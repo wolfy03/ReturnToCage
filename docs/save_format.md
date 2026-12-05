@@ -50,6 +50,16 @@ Migration은 입력 envelope를 deep-copy한 뒤 순차 수행한다.
 
 v3에는 PERSONAL progression이 없으므로 migration은 빈 personal quest collection을 만든다. 임시 player ID를 발급해 migration하지 않는다. Local profile identity를 확보하지 못하면 migration을 실패시킨다. 기존 v1/v2 fixture는 수정하지 않고 v5까지 실제 load하는 회귀 테스트에 사용한다. 미래 버전과 malformed version은 거부한다.
 
+### v5가 담지 못하는 상태 (STEP 3)
+
+v5 퀘스트 레코드는 `{quest_id, progress(정의 순서 index 배열), completed, reward_claimed}`뿐이다. 로드는 index를 현재 정의의 `objective_id`로 옮겨 담고(`QuestState.set_index_progress`), 회차 이력은 v5가 증명하는 최소값으로 둔다(`adopt_v5_flags`: run 1, 완료 누계 = completed, 수령 누계 = reward_claimed, 완료 회차는 보고 충족). 반대로 그보다 많은 것을 아는 상태 — 2회차 이상, 누계 불일치, 보고 대기 — 또는 비어 있지 않은 도전과제 기록이 하나라도 있으면 `SaveManager.can_save()`가 이유와 함께 거절하고 두 export는 빈 값을 돌려준다. 조용히 v5 크기로 줄여 쓰지 않는다. 운영 경로(legacy 퀘스트 규칙, 도전과제 미연결)에서는 이런 상태가 생기지 않으므로 기존 저장은 그대로 동작한다.
+
+### v6 이관 준비 자료 (STEP 4 입력, 운영 미연결)
+
+- `tests/fixtures/save_v5_objective_map.json`: v5 빌드가 배포한 퀘스트의 index → `objective_id` 이관표와 그 근거 커밋. 현재는 `sewer_supplies`(0 → `collect_rusty_scrap`, 1 → `upgrade_workbench`)뿐이며 최초 커밋 이후 목표 순서가 바뀐 적이 없다. Save가 v5인 동안 배포 퀘스트는 모두 이 표에 있어야 한다(테스트가 확인).
+- `tests/fixtures/save_v6_migration_cases.json`: v5 입력과 기대 v6 상태 16쌍, 정책 요약. `tests/fixtures/save_v6_quest_migration.gd`는 같은 규칙의 순수 계산이며 SaveManager에 연결하지 않았다.
+- 각 사례는 현재 v5 로더와 결과가 같은지(`same`) 다른지(`differs`)를 적는다. `differs` 는 STEP 4가 의도적으로 바꿀 동작이다: 목표 재정렬(v5 로더는 현재 index로 읽는다), 수령 완료 회차의 진행 채움, `reward_claimed ∧ ¬completed` 보정, 중복 레코드에서 가장 앞선 상태(수령 > 완료 > 진행) 보존.
+
 ## Profile과 Save 분리
 
 `user://local_player_profile.json`은 “이 설치의 player identity가 무엇인가”를 저장한다. `user://local_player_profile.json.bak`은 이전 세대 history가 아니라 같은 identity의 검증 가능한 redundant copy다. 쓰기는 `.tmp`를 flush하고 다시 검증한 후 backup과 primary를 안전하게 교체한다. 두 파일의 호출 전 raw bytes/존재 상태는 별도 transaction rollback copy로 보존되며, 어느 설치 또는 최종 검증 단계가 실패해도 둘 다 호출 전 상태로 되돌린다. 두 disk copy의 commit이 모두 성공한 뒤에만 선택한 identity를 memory에서 활성화한다. 유효한 primary는 missing/stale backup을 보강하고, primary가 손상됐지만 backup이 유효하면 같은 ID로 primary를 복구한다. 두 파일이 모두 처음부터 없을 때만 새 ID를 만들며, 파일이 있었지만 둘 다 invalid이면 `IDENTITY_RECOVERY_REQUIRED` 상태를 유지한다.

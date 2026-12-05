@@ -232,3 +232,30 @@ players[player_id].personal_progression
 | 같은 소스·엔진에서 1회 재실행 | 콘텐츠·sprite·7,055 assertions·재시작 1/25·부트 smoke 통과 | `ALL PROJECT CHECKS PASS`, exit 0 |
 
 문서 자체 검토에서는 요청한 파일과 12가지 후보 이벤트의 실제/신규 구분, 개인·공유 보상 목적지, v5 신원 복구 조건 및 단계별 게이트를 다시 대조했다. 이번 실행 범위는 위 로컬 headless 검사까지다. 실제 Windows 저널 GUI, 신규 4인 시나리오, 원격 CI는 후속 구현의 완료 조건이다.
+
+## 10. 변경 이력
+
+위 1~9절은 STEP 1 당시의 분석이며 수정하지 않는다. 이후 단계에서 확정하거나 바꾼 결정만 여기에 덧붙인다.
+
+### 2026-12-05 STEP 3 — 콘텐츠 정의와 도메인 상태 모델
+
+근거와 검증: [STEP 3 통합 보고서](quest_achievement_step3_report.md), 하위 단계 보고서 `docs/quest_achievement_step3/`.
+
+| 주제 | 결정 | STEP 1 설계 대비 |
+|---|---|---|
+| 신규 규칙의 운영 격리 | `QuestSystem(extended_rules)` 플래그 하나. 운영 `GameSession` 은 legacy(false), 확장 규칙은 테스트 fixture 만 | 별도 모델 복제 대신 같은 클래스에 규칙 플래그. STEP 4·5 에서 Save v6·Protocol v21 과 함께 켠다 |
+| 이력 기반 선행(D-6) | `ever_completed()`/`ever_claimed()` 를 확장 규칙에서만 사용 | v5 에 누계가 없어 운영에서 켜면 로드 후 자격이 사라지므로 STEP 4 로 미룸 |
+| v5 표현 가능성 | `is_v5_representable()` = `adopt_v5_flags()` 의 정확한 역. 벗어나는 퀘스트 상태나 비어 있지 않은 도전과제 기록은 저장·export·v20 snapshot 을 거절(fail-closed) | 5절의 "구버전에서 알 수 있는 이력 한계" 를 저장 경계 규칙으로 고정. stage 는 정의에서 유도되므로 조건에서 제외 |
+| 진행 표현 | canonical = `progress_by_objective_id`, `progress` 는 정의 순서 읽기 전용 view | v5 index 배열과 v20 payload 는 그대로 |
+| 이벤트 타입 | `ObjectiveType` 0~4 유지, 5~11 신규 7종 추가. 퀘스트 목표 allowlist 는 0~4 | COMPLETE_QUEST 를 목표에서 막아 한 dispatch 안의 연쇄 완료를 차단 |
+| 보스 분류 | `EnemyDefinition.is_boss` 명시 필드(기본 false) | 9절 "명시된 보스만" 을 데이터로 고정. Monster Editor 는 아직 편집하지 않음 |
+| 파생 사실 | QuestSystem 이 COMPLETE_QUEST(회차당 1회)·DEFEAT_BOSS 를 버퍼에 모으고 dispatcher 가 같은 FIFO 뒤에 넣음. facade 재호출 없음 | 3절 처리 순서에 "파생 사실은 원본의 상태 소비자 뒤, 같은 큐" 를 추가 |
+| 공유 완료의 개인 귀속 | 마지막 목표를 채운 기여자 1명만 개인 COMPLETE_QUEST 통계를 받는다. 수령자에게 옮기지 않음 | 9절 기본값(최종 기여자 1명) 그대로 |
+| 도전과제 상태 | `PersonalProgressionState.achievements`(player_id 소유). 통계는 대상 키와 `"<type>:*"` 버킷을 같은 호출에서 함께 올리고 2^31-1 에서 포화 | 조회 시 합산 대신 저장 시 이중 기록 |
+| dispatch 연결 | `register_state_consumer(apply, publish)`. apply 는 APPLYING, publish 는 PUBLISHING | STEP 2.1 계약 유지, 게시 단계만 소비자별로 확장 |
+| 운영 연결 위치(STEP 5) | `_create_quest_system()` 에서 새 dispatcher 에 직접 등록 | STEP 2.1 보고서의 `hosting_started` 등록안은 Host Saved Game 복원 중 권위 가드에 걸려 채택하지 않음 |
+| NPC 정책 후속 퀘스트 | 확장 규칙은 부모 수령 시 자동 시작하지 않고 NPC 에서 수락 가능 상태로 둠 | 기존 `claim_reward` 즉시 시작은 legacy 에 유지 |
+| 퀘스트 해금 flag 복제 | `SharedProgressionSnapshot._known_flags()` 에 퀘스트 출처 추가가 STEP 5 활성화 전제 | 신규 |
+| v6 이관 정책 | v5 가 증명하는 것만(run 1, 누계 = 플래그, 완료 = 보고 충족, 업적 빈 상태). 진행은 이관표의 v5 index 순서로. 수령 완료 회차는 진행을 채워 재지급 불가, 중복 레코드는 가장 앞선 상태 보존 | 5절 이관 원칙을 fixture(`tests/fixtures/save_v6_migration_cases.json`)로 고정. 실제 마이그레이션은 STEP 4 |
+
+남은 제품 결정: `sewer_supplies` 의 MAIN/SIDE 분류, 재평가로 달성한 업적의 보상 수령 허용 여부, 기존 완료·미수령 레코드에 목표가 추가된 경우 완료를 되돌릴지(현재 v5 로더와 fixture 는 되돌림), 숨김 업적 개수 표시, 보스 편집 도구.
