@@ -1,0 +1,21 @@
+{
+	"format": 1,
+	"source_save_version": 5,
+	"note": "Save v5 stores quest progress as an index array in the objective order of the definition that wrote it. This table maps each historical index to the stable objective_id introduced in STEP 3. Evidence: git log -p -- data/content/quests/ (see docs/quest_achievement_step3/step3-5_report.md).",
+	"history": [
+		{"commit": "e3c9b00", "date": "2026-09-04", "save_version": 2, "change": "sewer_supplies added: [Collect rusty_scrap x3, Upgrade workbench x1], no scope field"},
+		{"commit": "f94eafb", "date": "2026-09-09", "save_version": 3, "change": "scope = PARTY added; objective order unchanged"},
+		{"commit": "23a3eb7", "date": "2026-09-10", "save_version": 4, "change": "Save v4 introduced; quest definitions unchanged"},
+		{"commit": "6b4c85d", "date": "2026-11-07", "save_version": 5, "change": "Save v5 introduced; quest definitions unchanged"},
+		{"commit": "6ef4113", "date": "2026-12-04", "save_version": 5, "change": "objective_id added (STEP 3-1); objective order unchanged"}
+	],
+	"quests": {
+		"sewer_supplies": {
+			"scope": "PARTY",
+			"objectives": [
+				{"index": 0, "type": "COLLECT_ITEM", "type_value": 0, "target_id": "rusty_scrap", "required_amount": 3, "objective_id": "collect_rusty_scrap"},
+				{"index": 1, "type": "UPGRADE_FACILITY", "type_value": 3, "target_id": "workbench", "required_amount": 1, "objective_id": "upgrade_workbench"}
+			]
+		}
+	}
+}

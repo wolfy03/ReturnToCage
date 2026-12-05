@@ -1,0 +1,1082 @@
+{
+	"format": 1,
+	"source_save_version": 5,
+	"objective_map": "res://tests/fixtures/save_v5_objective_map.json",
+	"calculation": "res://tests/fixtures/save_v6_quest_migration.gd",
+	"policy": [
+		"Only what v5 proves: run_id 1, completion_count = completed, claimed_count = reward_claimed, achievements empty.",
+		"A completed run counts as reported (the pre-report contract let it be claimed).",
+		"Progress maps by the v5 index order of the objective map, never by the current index.",
+		"Unpaid records: completion follows mapped progress (same as the v5 loader).",
+		"Paid records: completed and progress filled; never paid again.",
+		"Unknown, unmapped, malformed and wrong-scope records are dropped.",
+		"Duplicates: claimed > completed > open survives, first on a tie."
+	],
+	"test_quests": {
+		"scrap_drill": {
+			"scope": "PERSONAL",
+			"objectives": [
+				{
+					"index": 0,
+					"type": "COLLECT_ITEM",
+					"type_value": 0,
+					"target_id": "rusty_scrap",
+					"required_amount": 2,
+					"objective_id": "collect_scrap"
+				}
+			]
+		}
+	},
+	"cases": [
+		{
+			"name": "shared_open",
+			"covers": [
+				"shared_open"
+			],
+			"note": "An open PARTY quest keeps its progress by objective_id; run 1, no history.",
+			"current": {
+				"sewer_supplies": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							2,
+							0
+						],
+						"completed": false,
+						"reward_claimed": false
+					}
+				]
+			},
+			"v5_loader": "same",
+			"lossless": true,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_rusty_scrap": 2,
+							"upgrade_workbench": 0
+						}
+					}
+				],
+				"achievements": {},
+				"diagnostics": []
+			}
+		},
+		{
+			"name": "completed_unclaimed",
+			"covers": [
+				"completed_unclaimed"
+			],
+			"note": "Completed, unpaid: one completion, counts as reported so it stays claimable as before.",
+			"current": {
+				"sewer_supplies": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							3,
+							1
+						],
+						"completed": true,
+						"reward_claimed": false
+					}
+				]
+			},
+			"v5_loader": "same",
+			"lossless": true,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 0,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": false,
+						"progress": {
+							"collect_rusty_scrap": 3,
+							"upgrade_workbench": 1
+						}
+					}
+				],
+				"achievements": {},
+				"diagnostics": []
+			}
+		},
+		{
+			"name": "completed_claimed",
+			"covers": [
+				"completed_claimed"
+			],
+			"note": "Paid run: one completion and one claim; nothing is paid again.",
+			"current": {
+				"sewer_supplies": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							3,
+							1
+						],
+						"completed": true,
+						"reward_claimed": true
+					}
+				]
+			},
+			"v5_loader": "same",
+			"lossless": true,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 1,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": true,
+						"progress": {
+							"collect_rusty_scrap": 3,
+							"upgrade_workbench": 1
+						}
+					}
+				],
+				"achievements": {},
+				"diagnostics": []
+			}
+		},
+		{
+			"name": "personal_quest",
+			"covers": [
+				"personal_quest"
+			],
+			"note": "PERSONAL quest state stays with its player; achievements start empty.",
+			"current": {
+				"sewer_supplies": "v5",
+				"scrap_drill": "v5"
+			},
+			"v5": {
+				"shared": [],
+				"players": {
+					"player_a": [
+						{
+							"quest_id": "scrap_drill",
+							"progress": [
+								1
+							],
+							"completed": false,
+							"reward_claimed": false
+						}
+					]
+				}
+			},
+			"v5_loader": "same",
+			"lossless": true,
+			"expected": {
+				"quests": [
+					{
+						"owner": "player_a",
+						"quest_id": "scrap_drill",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_scrap": 1
+						}
+					}
+				],
+				"achievements": {
+					"player_a": {
+						"stats": {},
+						"unlocked": {}
+					}
+				},
+				"diagnostics": []
+			}
+		},
+		{
+			"name": "same_quest_different_owners",
+			"covers": [
+				"different_owners"
+			],
+			"note": "Each owner's record migrates on its own; one player's claim says nothing about another's.",
+			"current": {
+				"sewer_supplies": "v5",
+				"scrap_drill": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							3,
+							0
+						],
+						"completed": false,
+						"reward_claimed": false
+					}
+				],
+				"players": {
+					"player_a": [
+						{
+							"quest_id": "scrap_drill",
+							"progress": [
+								2
+							],
+							"completed": true,
+							"reward_claimed": true
+						}
+					],
+					"player_b": [
+						{
+							"quest_id": "scrap_drill",
+							"progress": [
+								1
+							],
+							"completed": false,
+							"reward_claimed": false
+						}
+					]
+				}
+			},
+			"v5_loader": "same",
+			"lossless": true,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_rusty_scrap": 3,
+							"upgrade_workbench": 0
+						}
+					},
+					{
+						"owner": "player_a",
+						"quest_id": "scrap_drill",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 1,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": true,
+						"progress": {
+							"collect_scrap": 2
+						}
+					},
+					{
+						"owner": "player_b",
+						"quest_id": "scrap_drill",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_scrap": 1
+						}
+					}
+				],
+				"achievements": {
+					"player_a": {
+						"stats": {},
+						"unlocked": {}
+					},
+					"player_b": {
+						"stats": {},
+						"unlocked": {}
+					}
+				},
+				"diagnostics": []
+			}
+		},
+		{
+			"name": "objectives_reordered",
+			"covers": [
+				"reordered"
+			],
+			"note": "Progress follows the v5 index order, not the current order. The v5 loader maps by current index (upgrade 2->1, collect 1).",
+			"current": {
+				"sewer_supplies": {
+					"scope": "PARTY",
+					"objectives": [
+						{
+							"objective_id": "upgrade_workbench",
+							"type": "UPGRADE_FACILITY",
+							"target_id": "workbench",
+							"required_amount": 1,
+							"stage": 0
+						},
+						{
+							"objective_id": "collect_rusty_scrap",
+							"type": "COLLECT_ITEM",
+							"target_id": "rusty_scrap",
+							"required_amount": 3,
+							"stage": 0
+						}
+					]
+				}
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							2,
+							1
+						],
+						"completed": false,
+						"reward_claimed": false
+					}
+				]
+			},
+			"v5_loader": "differs",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"upgrade_workbench": 1,
+							"collect_rusty_scrap": 2
+						}
+					}
+				],
+				"achievements": {},
+				"diagnostics": []
+			}
+		},
+		{
+			"name": "objective_removed",
+			"covers": [
+				"objective_removed"
+			],
+			"note": "Dropped objective's progress is discarded; the remaining objectives decide completion, as the v5 loader reconciles it.",
+			"current": {
+				"sewer_supplies": {
+					"scope": "PARTY",
+					"objectives": [
+						{
+							"objective_id": "collect_rusty_scrap",
+							"type": "COLLECT_ITEM",
+							"target_id": "rusty_scrap",
+							"required_amount": 3,
+							"stage": 0
+						}
+					]
+				}
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							3,
+							0
+						],
+						"completed": false,
+						"reward_claimed": false
+					}
+				]
+			},
+			"v5_loader": "same",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 0,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": false,
+						"progress": {
+							"collect_rusty_scrap": 3
+						}
+					}
+				],
+				"achievements": {},
+				"diagnostics": [
+					"objective_removed:shared/sewer_supplies:upgrade_workbench",
+					"completion_reconciled:shared/sewer_supplies"
+				]
+			}
+		},
+		{
+			"name": "objective_added",
+			"covers": [
+				"objective_added"
+			],
+			"note": "New objective starts at 0; an unpaid run reopens (v5 loader rule). OPEN POLICY: see the report.",
+			"current": {
+				"sewer_supplies": {
+					"scope": "PARTY",
+					"objectives": [
+						{
+							"objective_id": "collect_rusty_scrap",
+							"type": "COLLECT_ITEM",
+							"target_id": "rusty_scrap",
+							"required_amount": 3,
+							"stage": 0
+						},
+						{
+							"objective_id": "upgrade_workbench",
+							"type": "UPGRADE_FACILITY",
+							"target_id": "workbench",
+							"required_amount": 1,
+							"stage": 0
+						},
+						{
+							"objective_id": "defeat_sewer_beetles",
+							"type": "KILL_ENEMY",
+							"target_id": "sewer_beetle",
+							"required_amount": 2,
+							"stage": 0
+						}
+					]
+				}
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							3,
+							1
+						],
+						"completed": true,
+						"reward_claimed": false
+					}
+				]
+			},
+			"v5_loader": "same",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_rusty_scrap": 3,
+							"upgrade_workbench": 1,
+							"defeat_sewer_beetles": 0
+						}
+					}
+				],
+				"achievements": {},
+				"diagnostics": [
+					"objective_added:shared/sewer_supplies:defeat_sewer_beetles",
+					"completion_reconciled:shared/sewer_supplies"
+				]
+			}
+		},
+		{
+			"name": "objective_added_after_claim",
+			"covers": [
+				"objective_added",
+				"completed_claimed"
+			],
+			"note": "A paid run stays finished: its new objective is filled. The v5 loader keeps completed with unmet progress (invariant break).",
+			"current": {
+				"sewer_supplies": "v5",
+				"scrap_drill": {
+					"scope": "PERSONAL",
+					"objectives": [
+						{
+							"objective_id": "collect_scrap",
+							"type": "COLLECT_ITEM",
+							"target_id": "rusty_scrap",
+							"required_amount": 2,
+							"stage": 0
+						},
+						{
+							"objective_id": "find_sewer_ladder",
+							"type": "DISCOVER_POINT",
+							"target_id": "sewer_ladder",
+							"required_amount": 1,
+							"stage": 0
+						}
+					]
+				}
+			},
+			"v5": {
+				"shared": [],
+				"players": {
+					"player_a": [
+						{
+							"quest_id": "scrap_drill",
+							"progress": [
+								2
+							],
+							"completed": true,
+							"reward_claimed": true
+						}
+					]
+				}
+			},
+			"v5_loader": "differs",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "player_a",
+						"quest_id": "scrap_drill",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 1,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": true,
+						"progress": {
+							"collect_scrap": 2,
+							"find_sewer_ladder": 1
+						}
+					}
+				],
+				"achievements": {
+					"player_a": {
+						"stats": {},
+						"unlocked": {}
+					}
+				},
+				"diagnostics": [
+					"objective_added:player_a/scrap_drill:find_sewer_ladder",
+					"claimed_progress_filled:player_a/scrap_drill"
+				]
+			}
+		},
+		{
+			"name": "deleted_definition",
+			"covers": [
+				"deleted_definition"
+			],
+			"note": "Records of quests no longer defined, and malformed records, are dropped; the rest migrate.",
+			"current": {
+				"sewer_supplies": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "flooded_cellar",
+						"progress": [
+							1
+						],
+						"completed": false,
+						"reward_claimed": false
+					},
+					7,
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							1,
+							0
+						],
+						"completed": false,
+						"reward_claimed": false
+					}
+				]
+			},
+			"v5_loader": "same",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_rusty_scrap": 1,
+							"upgrade_workbench": 0
+						}
+					}
+				],
+				"achievements": {},
+				"diagnostics": [
+					"unknown_quest:shared/flooded_cellar",
+					"invalid_record:shared/"
+				]
+			}
+		},
+		{
+			"name": "progress_length_differs",
+			"covers": [
+				"length_differs"
+			],
+			"note": "Missing entries are 0, extra entries are ignored.",
+			"current": {
+				"sewer_supplies": "v5",
+				"scrap_drill": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							3
+						],
+						"completed": false,
+						"reward_claimed": false
+					}
+				],
+				"players": {
+					"player_a": [
+						{
+							"quest_id": "scrap_drill",
+							"progress": [
+								2,
+								7
+							],
+							"completed": true,
+							"reward_claimed": false
+						}
+					]
+				}
+			},
+			"v5_loader": "same",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_rusty_scrap": 3,
+							"upgrade_workbench": 0
+						}
+					},
+					{
+						"owner": "player_a",
+						"quest_id": "scrap_drill",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 0,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": false,
+						"progress": {
+							"collect_scrap": 2
+						}
+					}
+				],
+				"achievements": {
+					"player_a": {
+						"stats": {},
+						"unlocked": {}
+					}
+				},
+				"diagnostics": [
+					"progress_length:shared/sewer_supplies:1!=2",
+					"progress_length:player_a/scrap_drill:2!=1"
+				]
+			}
+		},
+		{
+			"name": "claimed_without_completion",
+			"covers": [
+				"invalid_reward_state"
+			],
+			"note": "A paid reward is never forgotten: claimed implies a completed, filled run. The v5 loader keeps claimed && !completed.",
+			"current": {
+				"sewer_supplies": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							1,
+							0
+						],
+						"completed": false,
+						"reward_claimed": true
+					}
+				]
+			},
+			"v5_loader": "differs",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 1,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": true,
+						"progress": {
+							"collect_rusty_scrap": 3,
+							"upgrade_workbench": 1
+						}
+					}
+				],
+				"achievements": {},
+				"diagnostics": [
+					"claimed_without_completion:shared/sewer_supplies",
+					"claimed_progress_filled:shared/sewer_supplies"
+				]
+			}
+		},
+		{
+			"name": "completion_flag_disagrees",
+			"covers": [
+				"invalid_reward_state"
+			],
+			"note": "Unpaid completion follows progress, as the v5 loader reconciles it.",
+			"current": {
+				"sewer_supplies": "v5",
+				"scrap_drill": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							1,
+							0
+						],
+						"completed": true,
+						"reward_claimed": false
+					}
+				],
+				"players": {
+					"player_a": [
+						{
+							"quest_id": "scrap_drill",
+							"progress": [
+								2
+							],
+							"completed": false,
+							"reward_claimed": false
+						}
+					]
+				}
+			},
+			"v5_loader": "same",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_rusty_scrap": 1,
+							"upgrade_workbench": 0
+						}
+					},
+					{
+						"owner": "player_a",
+						"quest_id": "scrap_drill",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 0,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": false,
+						"progress": {
+							"collect_scrap": 2
+						}
+					}
+				],
+				"achievements": {
+					"player_a": {
+						"stats": {},
+						"unlocked": {}
+					}
+				},
+				"diagnostics": [
+					"completion_reconciled:shared/sewer_supplies",
+					"completion_reconciled:player_a/scrap_drill"
+				]
+			}
+		},
+		{
+			"name": "invalid_progress_values",
+			"covers": [
+				"invalid_progress"
+			],
+			"note": "Non-integers count as 0 and values are clamped to the current required amount.",
+			"current": {
+				"sewer_supplies": "v5",
+				"scrap_drill": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							"x",
+							9
+						],
+						"completed": false,
+						"reward_claimed": false
+					}
+				],
+				"players": {
+					"player_a": [
+						{
+							"quest_id": "scrap_drill",
+							"progress": [
+								-4
+							],
+							"completed": false,
+							"reward_claimed": false
+						}
+					]
+				}
+			},
+			"v5_loader": "same",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_rusty_scrap": 0,
+							"upgrade_workbench": 1
+						}
+					},
+					{
+						"owner": "player_a",
+						"quest_id": "scrap_drill",
+						"run_id": 1,
+						"completion_count": 0,
+						"claimed_count": 0,
+						"completed": false,
+						"reported": false,
+						"reward_claimed": false,
+						"progress": {
+							"collect_scrap": 0
+						}
+					}
+				],
+				"achievements": {
+					"player_a": {
+						"stats": {},
+						"unlocked": {}
+					}
+				},
+				"diagnostics": [
+					"invalid_progress:shared/sewer_supplies[0]",
+					"progress_clamped:shared/sewer_supplies[1]:9->1",
+					"progress_clamped:player_a/scrap_drill[0]:-4->0"
+				]
+			}
+		},
+		{
+			"name": "scope_mismatch",
+			"covers": [
+				"personal_quest"
+			],
+			"note": "A record in the wrong owner collection is dropped, as the v5 loaders drop it.",
+			"current": {
+				"sewer_supplies": "v5",
+				"scrap_drill": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "scrap_drill",
+						"progress": [
+							1
+						],
+						"completed": false,
+						"reward_claimed": false
+					}
+				],
+				"players": {
+					"player_a": [
+						{
+							"quest_id": "sewer_supplies",
+							"progress": [
+								1,
+								0
+							],
+							"completed": false,
+							"reward_claimed": false
+						}
+					]
+				}
+			},
+			"v5_loader": "same",
+			"lossless": false,
+			"expected": {
+				"quests": [],
+				"achievements": {
+					"player_a": {
+						"stats": {},
+						"unlocked": {}
+					}
+				},
+				"diagnostics": [
+					"scope_mismatch:shared/scrap_drill",
+					"scope_mismatch:player_a/sewer_supplies"
+				]
+			}
+		},
+		{
+			"name": "duplicate_records",
+			"covers": [
+				"duplicate_records"
+			],
+			"note": "The most advanced duplicate survives so a paid run is never replaced by an open one. The v5 shared loader keeps the last, the personal loader the first.",
+			"current": {
+				"sewer_supplies": "v5",
+				"scrap_drill": "v5"
+			},
+			"v5": {
+				"shared": [
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							3,
+							1
+						],
+						"completed": true,
+						"reward_claimed": true
+					},
+					{
+						"quest_id": "sewer_supplies",
+						"progress": [
+							1,
+							0
+						],
+						"completed": false,
+						"reward_claimed": false
+					}
+				],
+				"players": {
+					"player_a": [
+						{
+							"quest_id": "scrap_drill",
+							"progress": [
+								0
+							],
+							"completed": false,
+							"reward_claimed": false
+						},
+						{
+							"quest_id": "scrap_drill",
+							"progress": [
+								2
+							],
+							"completed": true,
+							"reward_claimed": true
+						}
+					]
+				}
+			},
+			"v5_loader": "differs",
+			"lossless": false,
+			"expected": {
+				"quests": [
+					{
+						"owner": "",
+						"quest_id": "sewer_supplies",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 1,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": true,
+						"progress": {
+							"collect_rusty_scrap": 3,
+							"upgrade_workbench": 1
+						}
+					},
+					{
+						"owner": "player_a",
+						"quest_id": "scrap_drill",
+						"run_id": 1,
+						"completion_count": 1,
+						"claimed_count": 1,
+						"completed": true,
+						"reported": true,
+						"reward_claimed": true,
+						"progress": {
+							"collect_scrap": 2
+						}
+					}
+				],
+				"achievements": {
+					"player_a": {
+						"stats": {},
+						"unlocked": {}
+					}
+				},
+				"diagnostics": [
+					"duplicate_record:shared/sewer_supplies",
+					"duplicate_record:player_a/scrap_drill"
+				]
+			}
+		}
+	]
+}
