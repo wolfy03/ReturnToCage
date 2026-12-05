@@ -98,9 +98,8 @@
 `push_error` 가 1건 출력됐다(assertion 은 전부 통과했으나 Project Check 기준으로는 실패). fixture 에 ID 를 채운 뒤 전 테스트
 파일을 스캔해 같은 누락이 없음을 확인했다.
 
-원격 CI: 사용자 요청으로 push 직후 PC 를 종료했으므로 이 세션에서 결과를 확인하지 못했다. 다음 세션에서
-`feature/quest-achievement-step3-domain-models` 브랜치의 최신 Godot validation / Python Monster Editor run 을 확인한다
-(`gh run list --repo wolfy03/ReturnToCage --branch feature/quest-achievement-step3-domain-models`). 확인 전까지 원격 게이트는
-NOT_RUN 으로 기록한다.
+원격 CI: push 직후 PC 를 종료해 그 세션에서는 확인하지 못했고, 다음 세션(3-3 시작 시)에 확인했다.
+[47366914149](https://github.com/wolfy03/ReturnToCage/actions/runs/47366914149) Godot validation(`56059a3`) **success**, attempt 1.
+Python Monster Editor 는 경로 조건에 걸리지 않아 실행되지 않았다.
 
-판정(로컬): **PASS**. 원격 게이트 확인 후 3-3 진행.
+판정: **PASS**.
