@@ -1,23 +1,29 @@
-# 저장 형식 v5
+# 저장 형식 v6
 
-기본 경로는 `user://return_to_cage_save.json`이다. Save v5는 transient ENet 연결 상태와 persistent domain state를 분리한다.
+기본 경로는 `user://return_to_cage_save.json`이다. Save v6(`SaveManager.CURRENT_VERSION = 6`, STEP 4)은 v5의 envelope를 그대로 두고 퀘스트 회차 이력, 도전과제, 비활성 보존 기록을 더했다. transient ENet 연결 상태와 persistent domain state를 분리하는 원칙은 같다. 읽기는 v1–v6, 쓰기는 v6만 한다.
 
 ```text
-format_version: 5
+format_version: 6
 saved_at
 shared
   session
   settlement
   progression
+    quests[]            PARTY/WORLD 퀘스트 (v6 레코드)
+    archived_quests[]   현재 콘텐츠로 활성화할 수 없는 공유 퀘스트 기록
+    unlocked_regions / unlocked_exits / unlocked_flags / discovered_escape_points
   difficulty
   adventure
 players
   <persistent player_id>
     player_state
     personal_progression
+      quests[]          그 플레이어의 PERSONAL 퀘스트 (v6 레코드)
+      archived_quests[]
+      achievements      {stats[], seen[], unlocked[]}
 ```
 
-`shared.progression`에는 PARTY/WORLD 퀘스트와 공용 unlock이 들어간다. `players[player_id].personal_progression`에는 그 플레이어의 PERSONAL 퀘스트가 들어간다. `player_state`는 stats, health, survival, effects, last-safe position, inventory, protected inventory, equipment를 기존 typed model의 저장 API로 직렬화한다. `peer_id`, world-ready 상태, command sequence, actor/runtime ID, replication revision/cache는 저장하지 않는다.
+`shared.progression`에는 PARTY/WORLD 퀘스트와 공용 unlock이 들어간다. `players[player_id].personal_progression`에는 그 플레이어의 PERSONAL 퀘스트와 도전과제가 들어간다. 레코드의 소유자는 필드가 아니라 레코드가 놓인 위치(공유 영역 또는 부모 `player_id`)가 정한다. `player_state`는 stats, health, survival, effects, last-safe position, inventory, protected inventory, equipment를 기존 typed model의 저장 API로 직렬화한다. `peer_id`, world-ready 상태, command sequence, actor/runtime ID, replication revision/cache는 저장하지 않는다.
 
 `shared.settlement`에는 storage, pending loot, facility level, resident domain state를 저장한다. `shared.adventure`는 활성 원정을 재개하지 않고 persistent death-drop record만 보존한다. Death drop 소유권은 선택적 stable `owner_player_id`로 저장하며 transient `owner_peer_id`는 저장하지 않는다. 기존 owner 없는 v1–v3 record는 shared recovery 호환성을 유지한다. 원정 중 프로세스 종료 복귀는 아직 지원하지 않는다.
 
@@ -25,9 +31,9 @@ players
 
 권위 GameplayEvent의 현재 상태 적용이 진행 중이거나 후속 사건이 대기 중이면 파일 저장과 직접 상태 export를 거절한다. 같은 사건의 상태 적용이 모두 끝나고 다음 사건이 대기하지 않으면 기존 변경 신호에서도 동기 저장이 가능하다. 파일 로드로 세션을 교체하는 요청은 현재 이벤트의 전체 전달이 끝난 뒤에 허용한다.
 
-Offline은 동일한 v5 schema에 local profile player 하나를 저장한다. Multiplayer client는 파일을 쓸 수 없다. Host는 모든 active player가 Settlement safe boundary에 있을 때 canonical registry의 attached 및 detached PlayerState를 모두 저장할 수 있다. 어느 한 player라도 Adventure world에 참여 중이면 runtime world state와 unsecured loot가 Save v5에 포함되지 않으므로 Save를 거부한다. Load는 offline 또는 remote peer가 아직 없는 host에서만 허용하며, ADVENTURE/RESPAWNING 중에는 거부한다.
+Offline은 동일한 v6 schema에 local profile player 하나를 저장한다. Multiplayer client는 파일을 쓸 수 없다. Host는 모든 active player가 Settlement safe boundary에 있을 때 canonical registry의 attached 및 detached PlayerState를 모두 저장할 수 있다. 어느 한 player라도 Adventure world에 참여 중이면 runtime world state와 unsecured loot가 Save에 포함되지 않으므로 Save를 거부한다. Load는 offline 또는 remote peer가 아직 없는 host에서만 허용하며, ADVENTURE/RESPAWNING 중에는 거부한다.
 
-`Host Save`는 offline `Load Game` 뒤에 fresh Host를 실행하지 않는다. 아래 후보 선정 정책으로 고른 Save(primary 우선, 무효일 때만 검증된 backup)를 read/migrate/full-stage한 뒤에만 ENet transport를 `HOSTING_RESTORING` 상태로 열며, 이 상태에서는 protocol handshake가 canonical state를 변경할 수 없다. Transport bind가 성공한 뒤 staged snapshot을 적용하여 모든 `players[player_id]`를 복원하고 local profile player만 peer `1`에 attach한다. Network roster와 host world-ready invariant가 확인된 후에만 handshake gate를 열고 `hosting_started`를 emit한다. Saved remote records는 peer ID 없이 detached 상태로 남는다. Staging 실패는 transport를 열지 않고, bind 실패는 live session을 변경하지 않으며, post-open 실패는 transport를 닫고 offline local identity로 복귀한다.
+`Host Save`는 offline `Load Game` 뒤에 fresh Host를 실행하지 않는다. 아래 후보 선정 정책으로 고른 Save(primary 우선, 무효일 때만 검증된 backup)를 read/migrate/full-stage하고, staged 세션이 protocol v20으로 복제할 수 있는지(`SaveManager.host_compatibility_error()`) 확인한 뒤에만 ENet transport를 `HOSTING_RESTORING` 상태로 열며, 이 상태에서는 protocol handshake가 canonical state를 변경할 수 없다. Transport bind가 성공한 뒤 staged snapshot을 적용하여 모든 `players[player_id]`를 복원하고 local profile player만 peer `1`에 attach한다. Network roster와 host world-ready invariant가 확인된 후에만 handshake gate를 열고 `hosting_started`를 emit한다. Saved remote records는 peer ID 없이 detached 상태로 남는다. Staging 실패는 transport를 열지 않고, bind 실패는 live session을 변경하지 않으며, post-open 실패는 transport를 닫고 offline local identity로 복귀한다.
 
 Loader는 독립 `SessionSnapshot`에 shared와 모든 player record를 먼저 복원하고 전체 검증이 성공한 경우에만 live `GameSession`을 교체한다. Local profile의 player record가 없거나 player ID가 형식에 맞지 않으면 load를 거부한다. 복원된 remote player는 persistent registry에 detached 상태로 남고 local profile player만 peer 1에 attach한다.
 
@@ -37,7 +43,7 @@ Loader는 독립 `SessionSnapshot`에 shared와 모든 player record를 먼저 �
 `2` 머리, `3` 첫 장신구, `4` 두 번째 장신구를 추가했다. 슬롯이 없는 기존
 Save v5 및 마이그레이션된 저장은 해당 칸을 빈 상태로 복원한다.
 
-하나의 global instance registry가 settlement storage/pending loot, 모든 player inventory/protected inventory/equipment, death drops를 함께 검사한다. 비어 있지 않은 `instance_id`가 두 container나 두 player에 중복되면 Save v5 전체를 거부한다. Stack 수량, max stack, durability, equipment slot 검증은 기존 `StackValidation`을 재사용한다. Player item runtime revision과 settlement/quest replication revision은 load 후 다시 시작한다.
+하나의 global instance registry가 settlement storage/pending loot, 모든 player inventory/protected inventory/equipment, death drops를 함께 검사한다. 비어 있지 않은 `instance_id`가 두 container나 두 player에 중복되면 Save 전체를 거부한다. Stack 수량, max stack, durability, equipment slot 검증은 기존 `StackValidation`을 재사용한다. Player item runtime revision과 settlement/quest replication revision은 load 후 다시 시작한다.
 
 ## Migration
 
@@ -50,15 +56,74 @@ Migration은 입력 envelope를 deep-copy한 뒤 순차 수행한다.
 
 v3에는 PERSONAL progression이 없으므로 migration은 빈 personal quest collection을 만든다. 임시 player ID를 발급해 migration하지 않는다. Local profile identity를 확보하지 못하면 migration을 실패시킨다. 기존 v1/v2 fixture는 수정하지 않고 v5까지 실제 load하는 회귀 테스트에 사용한다. 미래 버전과 malformed version은 거부한다.
 
-### v5가 담지 못하는 상태 (STEP 3)
+5. v5 → v6 (`SaveV6Migration`, STEP 4): 아래 "v5 → v6 이관" 참고.
 
-v5 퀘스트 레코드는 `{quest_id, progress(정의 순서 index 배열), completed, reward_claimed}`뿐이다. 로드는 index를 현재 정의의 `objective_id`로 옮겨 담고(`QuestState.set_index_progress`), 회차 이력은 v5가 증명하는 최소값으로 둔다(`adopt_v5_flags`: run 1, 완료 누계 = completed, 수령 누계 = reward_claimed, 완료 회차는 보고 충족). 반대로 그보다 많은 것을 아는 상태 — 2회차 이상, 누계 불일치, 보고 대기 — 또는 비어 있지 않은 도전과제 기록이 하나라도 있으면 `SaveManager.can_save()`가 이유와 함께 거절하고 두 export는 빈 값을 돌려준다. 조용히 v5 크기로 줄여 쓰지 않는다. 운영 경로(legacy 퀘스트 규칙, 도전과제 미연결)에서는 이런 상태가 생기지 않으므로 기존 저장은 그대로 동작한다.
+### v6 퀘스트 레코드
 
-### v6 이관 준비 자료 (STEP 4 입력, 운영 미연결)
+```text
+{quest_id, run_id, completion_count, claimed_count, completed, reported, reward_claimed,
+ progress_by_objective_id: {objective_id: int}}
+```
 
-- `tests/fixtures/save_v5_objective_map.json`: v5 빌드가 배포한 퀘스트의 index → `objective_id` 이관표와 그 근거 커밋. 현재는 `sewer_supplies`(0 → `collect_rusty_scrap`, 1 → `upgrade_workbench`)뿐이며 최초 커밋 이후 목표 순서가 바뀐 적이 없다. Save가 v5인 동안 배포 퀘스트는 모두 이 표에 있어야 한다(테스트가 확인).
-- `tests/fixtures/save_v6_migration_cases.json`: v5 입력과 기대 v6 상태 16쌍, 정책 요약. `tests/fixtures/save_v6_quest_migration.gd`는 같은 규칙의 순수 계산이며 SaveManager에 연결하지 않았다.
-- 각 사례는 현재 v5 로더와 결과가 같은지(`same`) 다른지(`differs`)를 적는다. `differs` 는 STEP 4가 의도적으로 바꿀 동작이다: 목표 재정렬(v5 로더는 현재 index로 읽는다), 수령 완료 회차의 진행 채움, `reward_claimed ∧ ¬completed` 보정, 중복 레코드에서 가장 앞선 상태(수령 > 완료 > 진행) 보존.
+`QuestSaveCodec`가 쓰고 읽는다. 배열은 `quest_id` 순으로 정렬해 같은 상태가 항상 같은 파일을 만든다. 진행은 안정 `objective_id`로 키를 잡으며 index 배열(`progress`)은 v5와 v20 전용 view로만 남는다. stage는 진행에서 유도하므로 저장하지 않는다.
+
+### v6 도전과제 레코드
+
+```text
+achievements:
+  stats[]    {event_type, target_id, all_targets, value}
+  seen[]     {event_type, target_id, all_targets}
+  unlocked[] {achievement_id, unlocked_at_utc, reward_status, cause}
+```
+
+`AchievementSaveCodec`가 쓰고 읽는다. 런타임 통계 키 `"<type>:<target>"`와 전체 대상 버킷 `"<type>:*"`는 문자열이 아니라 부분으로 쓴다. `event_type`은 `QuestObjectiveDefinition.ObjectiveType` 값이고 버킷은 `all_targets = true`, `target_id = ""`이다. 통계와 단발 사실(`seen`)은 분리한다. `reward_status`(`NONE`/`PENDING`/`CLAIMED`)와 `cause`(`LIVE_EVENT`/`REEVALUATION`)는 이름으로 쓴다. 정의가 삭제된 도전과제의 달성·수령 기록도 그대로 보존한다. revision, 게시 revision, 수령 잠금은 저장하지 않는다.
+
+### 비활성 보존 영역 (`archived_quests`)
+
+```text
+{quest_id, reason, source_format_version, record: <원본 레코드>}
+```
+
+현재 콘텐츠로 안전하게 활성화할 수 없는 과거 기록을 그 도메인(공유 또는 그 플레이어)에 원본 그대로 남긴다. `reason`은 `definition_removed`(정의 삭제), `unmapped_v5_order`(v5 목표 순서 기록 없음), `objective_removed`(목표 삭제. 활성 레코드는 남은 목표로 계속되고 원본이 증거로 남는다), `duplicate_v5_record`(살아남지 못한 v5 중복 레코드)다. 보존 기록은 쓸 때마다 그대로 다시 쓰고(정수 JSON 숫자는 정수로 정규화), 명시적 매핑 없이는 진행·보고·수령·v5/v20 출력으로 돌아오지 않는다.
+
+### 엄격한 v6 reader
+
+`ProgressionState.restore_v6()`/`restore_personal_v6()`가 detached staging(`SessionSnapshot.build_persistent`)에서 읽는다. 다음은 **손상**이며 save 전체를 거절한다. 구버전 호환 보정으로 정상화하지 않는다.
+
+- 알 수 없는 필드, 빠진 필드, 잘못된 타입(정수 자리의 소수·문자열·bool 자리의 숫자), 0..2^31-1 밖의 값
+- 회차·누계·완료·보고·수령의 모순: `reported → completed`, `reward_claimed → completed ∧ reported`, `completion_count = run_id − 1 + completed`, `claimed_count = run_id − 1 + reward_claimed`, 정의 변경이 없는데 `completed`가 진행과 다름
+- 한 도메인 안의 중복 `quest_id`, 중복 통계·사실 키, 중복 달성 ID
+- 소유 도메인 위반(PERSONAL 퀘스트가 공유 영역에, PARTY/WORLD가 개인 영역에)
+- 통계 불변식 위반: 통계에는 그 사실이, 대상 통계에는 그 이상의 버킷이, 대상 사실에는 버킷 사실이 있어야 한다
+- 잘못된 보존 기록(reason·출처 버전·원본 형식), 전역 ItemInstance 중복, 미래 버전(7 이상)
+
+반대로 형식은 맞지만 현재 콘텐츠와 어긋나는 **콘텐츠 변화**는 경고와 함께 활성화한다: 정의가 사라진 기록은 보존 영역으로, 사라진 목표는 원본을 보존 영역에 남기고 활성 레코드에서 뺀다. 새 목표는 0에서 시작하고, 현재 요구량보다 큰 진행은 잘라낸다. 이때 완료는 다음 규칙으로 다시 판단한다. 수령한 회차는 진행을 채워 닫힌 상태로 두므로 다시 지급할 수 없다. 미수령 회차는 진행을 따른다.
+
+### 호환 경계
+
+- **v5 출력과 v20 복제.** `has_v5_export_blockers()`/`v5_unrepresentable_*`는 v6 writer를 막지 않는다. v5 형태의 flat export(`export_state`)와 protocol v20 퀘스트 snapshot(`QuestStateSnapshot.from_state`)만 이것으로 거절한다.
+- **Host 경계.** v20으로 표현할 수 없는 **활성** 퀘스트 상태(2회차 이상, 보고 대기, 현재 회차를 넘는 이력)가 있는 save는 Host Saved Game이 transport를 열기 전에 거절하고, 이미 serving 중인 host의 Load도 거절한다. 보존 기록과 개인 도전과제는 wire에 실리지 않으므로 막지 않는다. 호환되는 활성 퀘스트와 개인 도전과제가 함께 있는 save는 소유권을 유지한 채 호스팅되고, 재접속한 플레이어는 자기 기록에 다시 연결된다.
+- **legacy 규칙 보호.** 운영 `GameSession`은 여전히 legacy 퀘스트 규칙(`extended_rules = false`)이다. legacy 규칙이 만들 수 없는 상태를 v6 파일에서 읽으면 `QuestSystem.is_protected()`가 그 상태를 보호한다. 진행을 받지 않고 시작·수령을 거절하므로, legacy 규칙이 회차 이력을 초기화하거나 보고·수령 플래그를 덮지 못한다. 오프라인에서 읽고 다시 저장해도 그대로 남는다.
+- **부작용 없음.** 파일 load, 이관, backup 복구, 신원 검사는 달성 재평가, AUTO 시작, 완료 사건, 아이템 지급, 알림을 만들지 않는다.
+
+### v5 → v6 이관
+
+v1→v2→v3→v4→v5 단계를 그대로 거친 뒤 한 단계를 더한다(`SaveManager.migrate_with_warnings()` → `SaveV6Migration.migrate()`). 결과는 일반 v6 envelope이며 v6 파일과 같은 엄격한 reader를 통과해야 한다. 이관 진단은 load 결과의 경고 맨 앞에 붙는다. v6 입력은 깊은 복사만 하고 바꾸지 않는다.
+
+- 목표 순서는 배포된 `SaveV5ObjectiveMap.ORDER`(`sewer_supplies`: index 0 → `collect_rusty_scrap`, 1 → `upgrade_workbench`)를 쓴다. 현재 정의의 배열 순서는 쓰지 않는다. 표는 `tests/fixtures/save_v5_objective_map.json`과 같아야 한다(테스트).
+- v5가 증명하는 것만 옮긴다: run 1, `completion_count = completed`, `claimed_count = reward_claimed`, 완료 회차는 보고 충족(구 계약에서 수령할 수 있었으므로), 도전과제는 빈 상태. 과거 반복 횟수, 기여자, 달성 시각은 추정하지 않는다.
+- 미수령 레코드의 완료는 매핑된 진행을 따른다(구 로더와 같음). **목표가 추가된** 완료·미수령 레코드는 새 목표가 0에서 시작하므로 미완료로 돌아가고, 새 목표를 채울 때까지 수령 자격을 잃는다. 수령한 레코드는 진행을 채운 닫힌 상태로 남아 재지급되지 않는다.
+- 빠지거나 잘못된 unlock 목록은 v5 로더처럼 빈 목록으로, 문자열이 아닌 항목은 빼고 경고한다.
+- 형식 불명 레코드(Dictionary가 아니거나 `quest_id` 없음)와 잘못된 스코프 컬렉션의 레코드는 STEP 3 fixture처럼 활성 결과에서 버리고 경고한다. 소유권과 형식이 확인되는 과거 기록은 위의 보존 영역에 남긴다.
+
+STEP 3 fixture 16개(`tests/fixtures/save_v6_migration_cases.json`)는 실제 v5 파일로 써서 `SaveManager.prepare_load()`를 거쳐 검증한다(`test_save_v6_migration_production.gd`). 그중 구 v5 로더와 결과가 **의도적으로 다른** 네 사례는 다음과 같다.
+
+| 사례 | 구 v5 로더 | v6 이관 |
+|---|---|---|
+| `objectives_reordered` | 현재 index로 읽어 진행이 다른 목표로 간다 | 역사적 v5 index 순서로 매핑 |
+| `objective_added_after_claim` | 새 목표가 0이라 수령 완료 회차가 미완료가 된다 | 진행을 채워 수령 완료 상태 유지 |
+| `claimed_without_completion` | `reward_claimed ∧ ¬completed`를 그대로 받아 불변식이 깨진다 | 수령 사실을 보존해 완료·보고·수령 회차로 보정 |
+| `duplicate_records` | 공유는 마지막이 조용히 이기고 개인은 첫 것이 이긴다 | 수령 > 완료 > 진행, 동률은 첫 항목. 진행 합산·공유/개인 병합 없음. 나머지는 보존 영역 |
 
 ## Profile과 Save 분리
 
@@ -68,9 +133,9 @@ v5 퀘스트 레코드는 `{quest_id, progress(정의 순서 index 배열), comp
 
 ## Primary/Backup 후보 선정과 저장 트랜잭션
 
-`SaveManager.resolve_save_candidate(path)`가 Load, `prepare_load()`, Host Saved Game, identity inspection/validation/recovery의 유일한 파일 선택 경로다. 후보는 primary `path`와 backup `path.bak` 둘뿐이며 `.tmp`, `.bak.rollback`, `.corrupt`는 어떤 경우에도 후보가 아니다. 각 후보는 존재 → 읽기 → JSON parse → Dictionary → `format_version`(1–5 정수) → v1–v5 migration → `GameSession.prepare_persistent_restore()` full staging 순서로 검증한다. Full staging은 save 안의 **모든** player record를 복원하므로(첫 번째 player ID로 probe) 결과가 요청 identity와 무관하다. 즉 primary가 이 검증을 통과하면 local profile player가 없거나 다른 사람의 identity만 있어도 primary가 선택되고, 그 identity 오류는 그대로 보고된다. backup으로 다른 identity를 자동 선택하지 않는다. Primary가 없거나 검증에 실패할 때만 backup을 같은 파이프라인으로 검증하며, 그것도 실패하면 load는 실패하고 live `GameSession`은 변경되지 않는다.
+`SaveManager.resolve_save_candidate(path)`가 Load, `prepare_load()`, Host Saved Game, identity inspection/validation/recovery의 유일한 파일 선택 경로다. 후보는 primary `path`와 backup `path.bak` 둘뿐이며 `.tmp`, `.bak.rollback`, `.corrupt`는 어떤 경우에도 후보가 아니다. 각 후보는 존재 → 읽기 → JSON parse → Dictionary → `format_version`(1–6 정수) → v1–v6 migration → `GameSession.prepare_persistent_restore()` full staging 순서로 검증한다. 슬롯 호환 보정(`legacy_repairs`)은 원본 버전이 v5 미만일 때만 켠다. v5 파일은 퀘스트만 이관되고 슬롯은 예전처럼 엄격하게 읽는다. Full staging은 save 안의 **모든** player record를 복원하므로(첫 번째 player ID로 probe) 결과가 요청 identity와 무관하다. 즉 primary가 이 검증을 통과하면 local profile player가 없거나 다른 사람의 identity만 있어도 primary가 선택되고, 그 identity 오류는 그대로 보고된다. backup으로 다른 identity를 자동 선택하지 않는다. Primary가 없거나 검증에 실패할 때만 backup을 같은 파이프라인으로 검증하며, 그것도 실패하면 load는 실패하고 live `GameSession`은 변경되지 않는다.
 
-Backup으로 load에 성공하면 결과(`last_load_result`, `prepare_load()`의 `source`/`recovered_from_backup`/`primary_error`/`notice`)와 메시지에 `Primary save is missing or corrupted. A valid backup was found.`가 포함되고, 같은 문장이 `GameSession.last_message`로 HUD status에 표시된다. Load와 Host Saved Game은 복구 후 파일을 쓰지 않는다. 복구된 세션은 다음 정상 Save 때 기존 정책대로 primary로 기록된다.
+Backup으로 load에 성공하면 결과(`last_load_result`, `prepare_load()`의 `source`/`recovered_from_backup`/`primary_error`/`notice`)와 메시지에 `Primary save is missing or corrupted. A valid backup was found.`가 포함되고, 같은 문장이 `GameSession.last_message`로 HUD status에 표시된다. Load와 Host Saved Game은 복구 후 파일을 쓰지 않는다. 복구된 세션은 다음 정상 Save 때 기존 정책대로 primary로 기록된다. v1–v5 파일을 읽거나 이관하는 것도 파일을 쓰지 않는다. 다음 정상 Save가 v6 primary를 설치하면, 유효했던 구버전 primary의 원본 bytes가 그대로 `.bak`이 된다. 실패한 v6 저장은 구버전 primary bytes와 live 세션을 바꾸지 않는다(`test_save_v6_recovery.gd`).
 
 Writer(`save_game`)는 다음 불변식을 지킨다.
 
@@ -84,7 +149,7 @@ Writer(`save_game`)는 다음 불변식을 지킨다.
 
 **디스크 내구성의 한계.** `FileAccess.flush()`는 Godot/C 버퍼를 운영체제로 넘길 뿐 `fsync`가 아니며, rename 이후 디렉터리 entry도 fsync하지 않는다. 따라서 위 보장은 프로세스 crash, 강제 종료, 개별 파일 작업 실패에 대한 것이다. 정전이나 OS crash 시에는 OS가 아직 디스크에 쓰지 않은 내용이 사라지거나 rename 순서가 재배열될 수 있어 primary/backup이 모두 비거나 잘린 상태가 될 수 있다. 이 경우 loader는 손상을 검출해 실패를 보고할 뿐 데이터를 복원하지 못한다. Godot 4.7 API에는 파일·디렉터리 fsync가 없어 이 단계에서는 문서화된 잔여 위험으로 남긴다.
 
-Identity recovery backend는 Load와 같은 후보 선정 정책으로 고른 Save가 v4 또는 v5일 때 `players` key를 persistent identity candidate로 읽는다. Inspection은 후보 Save를 detached `SessionSnapshot`으로 full staging해 검증하고 candidate를 문자열 사전순으로 반환하지만 Save, profile, live `GameSession`을 변경하지 않는다. 결과에는 출처(`source`: primary/backup)와 파일 내용 fingerprint가 포함되며, AppRoot는 이 값을 `recover_identity_from_save(..., expected)`에 그대로 넘긴다. 그 사이 Save가 바뀌었거나 다른 파일이 선택되면 복구를 거절하고 dialog를 다시 inspection으로 채운다. 빈 `players`는 candidate 0개인 정상 Save가 아니라 invalid Save v5다. Legacy v1–v3은 identity source로 사용하지 않는다. 선택된 ID를 실제로 복구할 때는 같은 후보를 다시 확인하고 모든 shared/player state, global item instance registry, death drop, quest를 기존 `SessionSnapshot`에 full staging한 뒤에만 `NetworkManager`의 identity commit 경계를 호출한다.
+Identity recovery backend는 Load와 같은 후보 선정 정책으로 고른 Save의 원본 버전이 v4–v6일 때 `players` key를 persistent identity candidate로 읽는다. Inspection은 후보 Save를 detached `SessionSnapshot`으로 full staging해 검증하고 candidate를 문자열 사전순으로 반환하지만 Save, profile, live `GameSession`을 변경하지 않는다. 결과에는 출처(`source`: primary/backup)와 파일 내용 fingerprint가 포함되며, AppRoot는 이 값을 `recover_identity_from_save(..., expected)`에 그대로 넘긴다. 그 사이 Save가 바뀌었거나 다른 파일이 선택되면 복구를 거절하고 dialog를 다시 inspection으로 채운다. 빈 `players`는 candidate 0개인 정상 Save가 아니라 invalid Save다. Legacy v1–v3은 identity source로 사용하지 않는다. 선택된 ID를 실제로 복구할 때는 같은 후보를 다시 확인하고 모든 shared/player state, global item instance registry, death drop, quest를 기존 `SessionSnapshot`에 full staging한 뒤에만 `NetworkManager`의 identity commit 경계를 호출한다.
 
 `LocalPlayerProfile`은 profile file validation과 transactional persistence를 담당하고 mutable object로 일반 production caller에 노출되지 않는다. `NetworkManager`가 active local logical identity와 commit precondition을 소유하며, `SaveManager`는 Save inspection/staging과 commit 요청만 orchestration한다. Profile recovery 성공은 live Save snapshot을 암묵적으로 적용하지 않으며, startup gate가 별도 offline identity activation을 완료한 뒤 menu action을 연다.
 
@@ -92,10 +157,10 @@ Startup에서는 `AppRoot`가 profile load status를 검사한다. 정상 primar
 
 Candidate recovery 또는 새 ID commit이 성공하면 Save snapshot을 apply하지 않는다. 대신 `GameSession.activate_offline_local_identity()`가 fresh menu-domain local state를 하나만 만들고 profile ID와 일치하는지 확인한다. 그 검증 후에만 New Game, Load, Host Save, Host, Join이 활성화된다. Profile commit 이후 activation만 실패한 경우 dialog는 candidate recovery와 분리된 activation-only mode/signal을 사용한다. 따라서 candidate 선택이 없는 Create New 경로에서도 profile이나 Save를 다시 검증·기록하지 않고 activation만 반복 재시도한다. Profile v1은 그대로 유지되며, Protocol v12에서 도입된 owner-private/network-world DTO는 Save의 player-state Dictionary를 그대로 전송하지 않는다. Protocol v13이 추가한 stamina 복제도 transient runtime state이며 Save에 포함되지 않는다.
 
-`PlayerWorldState`는 active runtime participation이며 Save v5에 기록하지 않는다. Save와 Saved Host는 Settlement safe boundary에서 모든 canonical player의 world state를 `settlement`로 다시 초기화한다. Persistent identity/state는 `player_id`와 Save v5가 담당하고, 현재 scene/world revision/readiness는 transport lifetime에만 존재한다.
+`PlayerWorldState`는 active runtime participation이며 Save에 기록하지 않는다. Save와 Saved Host는 Settlement safe boundary에서 모든 canonical player의 world state를 `settlement`로 다시 초기화한다. Persistent identity/state는 `player_id`와 Save v6이 담당하고, 현재 scene/world revision/readiness는 transport lifetime에만 존재한다.
 
-`last_safe_position`은 서버 또는 offline authority가 승인한 마지막 Settlement-domain 위치다. 매 프레임 transform이나 Adventure 좌표를 기록하지 않는다. Reconnect 때 이 값은 후보일 뿐이며 live Settlement spawn policy가 bounds, collision clearance, walkable support를 다시 검증한다. World-invalid 값은 configured fallback으로 대체되어 self-heal된다. Fresh spawn slot 배정은 runtime-only라 Save v5 schema에 추가되지 않는다.
+`last_safe_position`은 서버 또는 offline authority가 승인한 마지막 Settlement-domain 위치다. 매 프레임 transform이나 Adventure 좌표를 기록하지 않는다. Reconnect 때 이 값은 후보일 뿐이며 live Settlement spawn policy가 bounds, collision clearance, walkable support를 다시 검증한다. World-invalid 값은 configured fallback으로 대체되어 self-heal된다. Fresh spawn slot 배정은 runtime-only라 Save schema에 추가되지 않는다.
 
-Process-restart E2E는 primary profile과 `.bak`, primary Save v5를 역할별 독립 `user://`에서 실제 재사용한다. 새 Host process는 저장된 `session_id`, `play_time_seconds`, host state와 detached remote records를 복원하고, 새 client process는 같은 persistent `player_id`로 기존 canonical record에 attach된다. 후속 Save에서 fallback으로 치유된 safe position이 기록되는 것도 검증한다. 이 흐름에서도 Save에는 active peer mapping, world-ready, spawn slot/assignment, replication cache가 추가되지 않는다.
+Process-restart E2E는 primary profile과 `.bak`, primary Save v6을 역할별 독립 `user://`에서 실제 재사용한다. 새 Host process는 저장된 `session_id`, `play_time_seconds`, host state와 detached remote records를 복원하고, 새 client process는 같은 persistent `player_id`로 기존 canonical record에 attach된다. 후속 Save에서 fallback으로 치유된 safe position이 기록되는 것도 검증한다. 이 흐름에서도 Save에는 active peer mapping, world-ready, spawn slot/assignment, replication cache가 추가되지 않는다.
 
 슬롯 인덱스·용량의 검증, 이전 배열과의 차이, 원본 파일 보존 정책은 [슬롯 저장 및 복제](inventory_persistence.md)를 참고한다.

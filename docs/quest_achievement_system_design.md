@@ -259,3 +259,20 @@ players[player_id].personal_progression
 | v6 이관 정책 | v5 가 증명하는 것만(run 1, 누계 = 플래그, 완료 = 보고 충족, 업적 빈 상태). 진행은 이관표의 v5 index 순서로. 수령 완료 회차는 진행을 채워 재지급 불가, 중복 레코드는 가장 앞선 상태 보존 | 5절 이관 원칙을 fixture(`tests/fixtures/save_v6_migration_cases.json`)로 고정. 실제 마이그레이션은 STEP 4 |
 
 남은 제품 결정: `sewer_supplies` 의 MAIN/SIDE 분류, 재평가로 달성한 업적의 보상 수령 허용 여부, 기존 완료·미수령 레코드에 목표가 추가된 경우 완료를 되돌릴지(현재 v5 로더와 fixture 는 되돌림), 숨김 업적 개수 표시, 보스 편집 도구.
+
+### 2026-12-06 STEP 4 — Save v6 저장과 복구
+
+근거와 검증: [STEP 4 보고서](quest_achievement_step4_report.md), 지시문 [quest_achievement_step4_instructions.md](quest_achievement_step4_instructions.md).
+
+| 주제 | 결정 | 이전 설계 대비 |
+|---|---|---|
+| 저장 형식 | Save v6. v5 envelope 유지, 도메인별 `quests[]`(회차·누계·완료·보고·수령·`progress_by_objective_id`), `archived_quests[]`, 개인 `achievements{stats,seen,unlocked}` | 5절의 "v6 에 이력 필드 추가" 를 확정. 업적 통계 키는 문자열이 아니라 `{event_type, target_id, all_targets}` 부분으로 |
+| 엄격성 | 손상(타입·범위·모순·중복·소유 도메인·미지 필드)은 save 전체 거절, 콘텐츠 변화(정의·목표 삭제/추가, 요구량 감소)는 이관 규칙으로 활성화하고 원본 보존 | v6 를 구버전 호환 보정으로 정상화하지 않는다 |
+| 비활성 보존 | 정의 삭제·v5 순서 없음·목표 삭제·v5 중복 패자를 원본 그대로 도메인별 보존 영역에. 진행·복제·지급에 쓰지 않음 | STEP 3 fixture 는 버렸던 기록. 상위 설계의 "삭제 콘텐츠 이력 보존" 을 따름. 형식 불명·잘못된 스코프는 여전히 버림 |
+| v5 → v6 | 동결된 `SaveV5ObjectiveMap` 으로 index → objective_id. run 1, 누계 = 플래그, 완료 = 보고, 업적 빈 상태. 네 가지 의도된 차이(순서, 수령 회차 채움, `claimed ∧ ¬completed` 보정, 중복은 가장 앞선 상태) | STEP 3 fixture 정책 그대로 |
+| 목표 추가된 완료·미수령 | 새 목표 0 에서 시작, 완료 재판단 → 새 목표를 채울 때까지 수령 자격 상실 | 7절 미확정 항목을 fixture 기준으로 확정 |
+| v20 경계 | v20 으로 표현 불가한 활성 퀘스트가 있으면 Host Saved Game 은 transport 전 거절, serving host 의 Load 도 거절. 보존 기록·개인 업적은 막지 않음 | 신규 |
+| legacy 규칙 보호 | `QuestSystem.is_protected()`: legacy 규칙은 표현 불가 상태에 진행·시작·수령을 하지 않음 | 새 규칙을 켜서 우회하지 않음 |
+| 리뷰 보강 | 업적 게시는 `_announce()` 하나로 revision 단조 증가. `validate_batch()` 는 종류 교체 거절, 같은 종류 교체 시 등록 정의 재검증 | 신규 |
+
+남은 STEP 5 정책: 공유 완료 후 개인 AUTO 의 평가 대상(현재 완료 기여자만, 무기여 완료는 건너뜀 — load·재접속이 소급 발화하지 않음), 보호된 상태를 extended 규칙에서 재개하는 시점, 보존 기록을 명시적으로 다시 활성화하는 매핑 형식, v21 에서 회차 이력·보고·업적을 복제하는 방식.

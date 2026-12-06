@@ -48,7 +48,7 @@ python tools/test_multiplayer_local.py --godot C:\Godot\Godot_v4.7.2-stable_win6
 python tools/test_multiplayer_local.py --godot C:\Godot\Godot_v4.7.2-stable_win64_console.exe --players 2 --host-disconnect
 ```
 
-The process-restart probe uses separate native `user://` roots for A, B, and C and reuses only the same player's directory after terminating every phase-one Godot process. It seeds a production Save v5, launches a new Host Saved Game process, reconnects newly launched client processes by persistent `player_id`, and compares canonical/private/shared state plus authoritative actor placement. It also performs a same-session reconnect after the process restart, duplicate-active-identity rejection, and final host-loss cleanup. Failure artifacts retain bounded logs and JSON phase/status diagnostics.
+The process-restart probe uses separate native `user://` roots for A, B, and C and reuses only the same player's directory after terminating every phase-one Godot process. It seeds a production Save v6, launches a new Host Saved Game process, reconnects newly launched client processes by persistent `player_id`, and compares canonical/private/shared state plus authoritative actor placement. It also performs a same-session reconnect after the process restart, duplicate-active-identity rejection, and final host-loss cleanup. Failure artifacts retain bounded logs and JSON phase/status diagnostics.
 
 ```powershell
 python tools/test_multiplayer_restart.py --godot C:\Godot\Godot_v4.7.2-stable_win64_console.exe --players 2 --scenario valid
@@ -98,7 +98,7 @@ For a visual same-machine test, each process needs its own installation-profile 
 - Stable equipment-instance command identity, monotonic anti-replay validation, and private inventory isolation
 - Cross-inventory/equipment instance validation and atomic two-container transfer previews
 - Offline single-player compatibility
-- Save v5 with shared state plus canonical attached/detached players keyed only by persistent `player_id`
+- Save v6 with shared state plus canonical attached/detached players keyed only by persistent `player_id`
 - Host-authoritative multiplayer save; clients cannot write saves and host load requires no active remote peers
 - Host Saved Game orchestration with pre-transport Save staging and a restoring-state handshake gate
 - Protocol v15 synchronization: v14 gameplay contracts plus semantic Attack/Dodge/HURT presentation-only events
@@ -121,17 +121,19 @@ Enemy kill credit requires a player-attributed server damage source. A single ki
 
 Disconnecting during an expedition explicitly forfeits that peer's current `PlayerAdventureState` and unsecured loot. Other peers' expedition loot and settlement storage are left unchanged. Joining again creates a new empty player-adventure state; same-session PlayerState reattachment does not restore the forfeited expedition participation.
 
-Personal quest progression is not erased by a transient peer disconnect inside the host session, because it is owned by logical `player_id`, not by the connection. A reconnecting peer presenting that inactive identity receives the retained personal quest state. Save v5 persists attached and detached canonical PlayerStates and personal progression under that same identity. On clients, a disconnected remote peer's private placeholder state is discarded rather than retained as reconnect authority.
+Personal quest progression is not erased by a transient peer disconnect inside the host session, because it is owned by logical `player_id`, not by the connection. A reconnecting peer presenting that inactive identity receives the retained personal quest state. Save v6 persists attached and detached canonical PlayerStates and personal progression (quests, archived records and achievements) under that same identity. On clients, a disconnected remote peer's private placeholder state is discarded rather than retained as reconnect authority.
 
 `finish_adventure()` remains the offline compatibility operation. Multiplayer exits use `finish_player_adventure(peer_id)`: only that participant's unsecured loot is secured and only that `PlayerWorldState` returns to Settlement. Other players sharing the Adventure world keep their participation and loot.
 
-Save v5 stores PARTY/WORLD quests in shared progression and PERSONAL quests under their owning `player_id`. It never stores peer IDs or runtime replication state. Offline and host saves use the same schema; clients remain read-only.
+Save v6 stores PARTY/WORLD quests in shared progression and PERSONAL quests and achievements under their owning `player_id`. It never stores peer IDs or runtime replication state. Offline and host saves use the same schema; clients remain read-only.
 
-Persistent death drops store an optional stable `owner_player_id`; the runtime `owner_peer_id` is never serialized. This preserves per-player recovery ownership across a Save v5 host restart. Migrated legacy drops without an owner retain their historical shared-recovery behavior.
+**Save v6 and protocol v20.** Save v6 can hold quest run history, pending reports and achievements; protocol v20 still carries only the current run of each quest and no achievements. Host Saved Game therefore stages the save and, before `begin_host_restore()` opens any transport, refuses it when an active quest state cannot be represented in a v20 quest snapshot (`SaveManager.host_compatibility_error()`). A host that is already serving refuses the same Load. Archived quest records and personal achievements never travel, so they do not block hosting; a returning player reattaches to the progression object that holds them.
+
+Persistent death drops store an optional stable `owner_player_id`; the runtime `owner_peer_id` is never serialized. This preserves per-player recovery ownership across a Save v6 host restart. Migrated legacy drops without an owner retain their historical shared-recovery behavior.
 
 ## 4-C.5 stable baseline
 
-The verified baseline has no known P0 or P1 defects. Save production uses only `export_persistent_state() -> Save v5` and `migrate() -> prepare_persistent_restore() -> apply_persistent_snapshot()`. Legacy flat builders remain test/migration fixtures only. Automated Godot checks, process-restart save/load, two- and three-player ENet probes, repeated same-identity reconnect, and forced host-disconnect cleanup pass on Godot 4.7.2.
+The verified baseline has no known P0 or P1 defects. Save production uses only `export_persistent_state() -> Save v6` and `migrate() -> prepare_persistent_restore() -> apply_persistent_snapshot()`. Legacy flat builders remain test/migration fixtures only. Automated Godot checks, process-restart save/load, two- and three-player ENet probes, repeated same-identity reconnect, and forced host-disconnect cleanup pass on Godot 4.7.2.
 
 The startup `AppRoot` identity gate treats valid, newly created, and backup-recovered profiles as ready. An unrecoverable profile opens a modal identity dialog backed by deterministic candidates from the primary Save v4. A single candidate is preselected but never auto-committed; multiple candidates require an explicit selection and confirmation. Cancel keeps New Game, Load, Host, and Join disabled and exposes a menu action that reopens recovery. The explicit Create New Player path has a separate warning confirmation because it does not attach existing Save player records.
 

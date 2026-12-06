@@ -18,20 +18,28 @@
 소유한다. 반복 퀘스트의 다음 회차도 같은 객체를 제자리에서 초기화한다(객체를 교체하지 않으므로 mirror·listener 참조가 유지된다).
 
 - 현재 회차: `progress_by_objective_id`(canonical), `completed`, `reported`, `reward_claimed`.
-  `progress` 배열은 정의 순서의 **읽기 전용 view** 이며 Save v5·protocol v20 snapshot·HUD 가 읽는다. 쓰기는
+  `progress` 배열은 정의 순서의 **읽기 전용 view** 이며 v5 형태 export·protocol v20 snapshot·HUD 가 읽는다(Save v6 은 map 을 쓴다). 쓰기는
   `set_index_progress()`/`load_index_progress()` 어댑터를 거쳐 canonical map 에만 한다. 활성 stage 는 진행에서 계산하며 저장하지 않는다.
 - 이력: `run_id`, `completion_count`, `claimed_count`. 불변식은 `QuestState.invariant_errors()`.
 - `QuestSystem` 은 하나이며 생성 시 규칙을 받는다. `GameSession._create_quest_system()` 은 **legacy 규칙**으로 만든다:
   시작 정책·보고·expected run·해금 보상·이력 기반 선행을 쓰지 않고, 반복 재수락은 run 1 로 다시 시작해 v5 크기를 넘지 않는다.
   **extended 규칙**(NPC 문맥, 보고, expected run, 이력 유지, 이력 기반 선행·시설 조건, 수령 시 공유 해금, NPC 후속 대기,
   AUTO 시작 평가)은 STEP 3 에서는 격리 fixture(`tests/fixtures/quest_domain_harness.gd`)에서만 켠다.
-- v5 유실 방지: `QuestState.is_v5_representable()` 은 `adopt_v5_flags()`(v5 레코드가 증명하는 최소 이력)의 역이다.
-  표현할 수 없는 상태가 하나라도 있으면 `SaveManager.can_save()` 가 해당 퀘스트를 이름으로 들어 거절하고,
-  `export_state()`/`export_persistent_state()` 는 빈 Dictionary, `ProgressionState.to_save_dict()` 계열은 `push_error` 와 빈 값,
-  `make_quest_snapshot()` 은 null 을 반환한다. 운영 legacy 경로에서는 이 상태가 만들어지지 않는다.
-- STEP 4 연결 지점: `QuestState.to_dict()`/`ProgressionState.restore*()` 와 `SessionSnapshot` 에 회차·이력·보고 필드를 더하고
-  `adopt_v5_flags()` 를 v5→v6 이관 규칙으로 쓴다. STEP 5 활성화 지점: `_create_quest_system()` 의 규칙 인자, Milo 상호작용
-  어댑터(`QuestInteractionContext`), `QuestReplicationService` 의 expected run payload, 새 게임·신규 개인 상태의 `evaluate_auto_starts()`.
+- 영속화(STEP 4): Save v6 이 회차·이력·보고·수령·`progress_by_objective_id` 를 그대로 쓰고 읽는다(`QuestSaveCodec`).
+  `QuestState.is_v5_representable()` 은 `adopt_v5_flags()`(v5 레코드가 증명하는 최소 이력)의 역이며, 이제 v6 저장을
+  막지 않고 **v5 형태 출력과 v20 복제**의 경계로만 쓴다: `export_state()` 와 `ProgressionState.to_save_dict()` 계열은 표현할 수
+  없는 상태가 있으면 빈 값을, `make_quest_snapshot()` 은 null 을 낸다. 그런 활성 상태가 있는 save 는 Host Saved Game 과
+  serving 중인 host 의 Load 가 거절한다(`SaveManager.host_compatibility_error()`).
+- legacy 규칙의 보호: v6 에서 읽은 상태 중 legacy 규칙이 만들 수 없는 것(2회차 이상, 보고 대기 등)은
+  `QuestSystem.is_protected()` 가 참이다. legacy `QuestSystem` 은 그 상태에 진행을 주지 않고 시작·수령을 거절하므로
+  회차 이력과 보고·수령 플래그를 덮지 못한다. 새 규칙을 켜서 우회하지 않는다.
+- 비활성 보존: 현재 콘텐츠로 활성화할 수 없는 과거 기록은 `ProgressionState.archived_shared_quests` 와
+  `PersonalProgressionState.archived_quests` 에 원본 그대로 남는다. 저장할 때 다시 쓰일 뿐 진행·복제·지급에 쓰이지 않는다.
+- 도전과제 상태 `PersonalProgressionState.achievements`(소유자 `player_id`)도 Save v6 이 보존한다(`AchievementSaveCodec`).
+  운영 세션은 아직 도전과제 소비자를 등록하지 않으므로 새로 만들지는 않는다. `revision` 과 `published_revision` 은 런타임 값이며
+  load 후 0 에서 다시 시작한다. 게시는 `AchievementSystem._announce()` 하나를 거쳐 revision 이 거꾸로 가지 않는다.
+- STEP 5 활성화 지점: `_create_quest_system()` 의 규칙 인자, Milo 상호작용 어댑터(`QuestInteractionContext`),
+  `QuestReplicationService` 의 expected run payload, 새 게임·신규 개인 상태의 `evaluate_auto_starts()`, 도전과제 소비자 등록.
 
 `ResidentState`는 주민 ID, `unlocked`, `current_state: StringName`을 가진다.
 ID는 기존 JSON의 바깥 키이며 값은 계속 `{"unlocked": true, "state": "idle"}`이다.
@@ -61,9 +69,11 @@ ID는 기존 JSON의 바깥 키이며 값은 계속 `{"unlocked": true, "state":
 
 영속 상태를 쓰는 추가 이벤트 소비자는 현재 모델을 설치한 뒤 `GameSession.register_gameplay_state_consumer()`에 등록한다. 이 콜백은 자신의 세션 상태만 동기 변경한다. 외부 신호는 상태 적용이 끝난 뒤에 게시한다. 일반 관찰자에는 `subscribe_gameplay_events()`를 쓴다. dispatcher와 소비자는 New Game·Load·호스트 종료에서 교체하고, 동일 세션 재접속은 설치된 모델과 소비자를 유지한다.
 
-production 저장은 `GameSession.export_persistent_state()`가 Save v4의 `shared`와
-`players[player_id]`를 만들고, 로드는 migration 뒤 `prepare_persistent_restore()`와
-`apply_persistent_snapshot()`을 거친다. 각 State의 `to_save_dict()`와 `restore()`는 자기
+production 저장은 `GameSession.export_persistent_state()`가 Save v6의 `shared`와
+`players[player_id]`(v4 envelope 그대로)를 만들고, 로드는 v1–v5 migration 뒤 `prepare_persistent_restore()`와
+`apply_persistent_snapshot()`을 거친다. 새 게임(`progression.reset`)은 보존 영역까지 비우고, load 는 staged 모델로
+교체하며, 같은 세션 재접속은 설치된 개인 진행(퀘스트·보존 기록·도전과제) 객체를 그대로 다시 연결한다. 어느 경로도
+도전과제 재평가·AUTO 시작·완료 사건·지급을 만들지 않는다. 각 State의 `to_save_dict()`와 `restore()`는 자기
 도메인만 직렬화·검증한다. v1–v3 flat snapshot builder는 migration regression test 전용으로
 유지하며 live load 경로에서 직접 적용하지 않는다.
 

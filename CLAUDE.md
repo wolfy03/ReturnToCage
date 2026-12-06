@@ -388,9 +388,11 @@ func run(t: Node) -> void:            # 비동기가 필요하면 -> void 유지
 - 사망/부활은 `DeathResolutionService` → `RespawnResult` 경로만 사용한다. 액터에는
   생명 세대(`life_id`)가 있어서 `GameSession.is_current_life()` 로 늦은 시그널을 막는다.
 - 원정 중에는 저장/불러오기/난이도 변경이 잠긴다. 진행 중 원정은 저장·재개하지 않는다.
-- Save 포맷은 **v5**. 필드를 추가하면 해당 State 의 `to_save_dict()`/`restore()` 와
-  `SessionSnapshot` 검증, 그리고 `docs/save_format.md` 를 같이 고친다. 마이그레이션
-  회귀 테스트(v1→v5)를 깨뜨리지 않는다.
+- Save 포맷은 **v6**(STEP 4). 필드를 추가하면 해당 State 의 저장/복원(v6 은 `to_save_dict_v6()`/`restore_v6()`,
+  `QuestSaveCodec`, `AchievementSaveCodec`)과 `SessionSnapshot` 검증, 그리고 `docs/save_format.md` 를 같이 고친다.
+  v6 reader 는 엄격하다 — 손상된 v6 를 구버전 호환 보정으로 정상화하지 않는다. 마이그레이션 회귀 테스트(v1→v6)와
+  `SaveV5ObjectiveMap`(동결된 v5 목표 순서)을 깨뜨리지 않는다. 운영 legacy 퀘스트 규칙은 v6 에서 읽은
+  표현 불가 상태를 `QuestSystem.is_protected()` 로 건드리지 않는다.
 
 ## 8. 문서 갱신 의무
 
