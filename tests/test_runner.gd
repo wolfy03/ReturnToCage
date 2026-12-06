@@ -46,6 +46,7 @@ func _ready() -> void:
 	if arguments.has("--save-v6-only"):
 		preload("res://tests/unit/test_save_v6.gd").new().run(self)
 		preload("res://tests/unit/test_save_v6_migration_production.gd").new().run(self)
+		await preload("res://tests/unit/test_save_v6_recovery.gd").new().run(self)
 		_finish_tests()
 		return
 	if arguments.has("--quest-migration-only"):
@@ -122,6 +123,7 @@ func run_all() -> void:
 	preload("res://tests/unit/test_save_v6_migration_fixtures.gd").new().run(self)
 	preload("res://tests/unit/test_save_v6.gd").new().run(self)
 	preload("res://tests/unit/test_save_v6_migration_production.gd").new().run(self)
+	await preload("res://tests/unit/test_save_v6_recovery.gd").new().run(self)
 	await preload("res://tests/integration/test_offline_quest_journey.gd").new().run(self)
 	await preload("res://tests/integration/test_inventory_drop.gd").new().run(self)
 	await preload("res://tests/unit/test_local_input_context.gd").new().run(self)
