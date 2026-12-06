@@ -83,19 +83,46 @@ func validate_all() -> PackedStringArray:
 ## against the registered content with every candidate laid over it, so
 ## candidates added together may reference each other. The registry itself is
 ## never changed, whether the batch passes or fails.
+##
+## A candidate whose id is already registered replaces that definition. It must
+## be the same definition class: an id that changes kind (an item id becoming a
+## quest) is refused and named. A same-class replacement can still break
+## registered content that reads it, so every registered definition outside
+## the batch is validated again against the combined view.
 func validate_batch(resources: Array[ContentDefinition]) -> PackedStringArray:
 	var errors := PackedStringArray()
 	var seen: Dictionary[StringName, bool] = {}
+	var replaced: Array[StringName] = []
 	for definition in resources:
 		if definition.id.is_empty():
 			errors.append("empty content id in batch")
-		elif seen.has(definition.id):
+			continue
+		if seen.has(definition.id):
 			errors.append("duplicate content id in batch: %s" % definition.id)
-		else:
-			seen[definition.id] = true
+			continue
+		seen[definition.id] = true
+		var existing := get_definition(definition.id)
+		if existing == null or existing == definition:
+			continue
+		replaced.append(definition.id)
+		if existing.get_script() != definition.get_script():
+			errors.append("content id %s would replace a registered %s with a %s" % [
+				definition.id, _definition_kind(existing), _definition_kind(definition)])
 	var context := ContentOverlayRegistry.new(self, resources)
 	for definition in resources:
 		errors.append_array(definition.validate_definition(context))
+	if not replaced.is_empty():
+		var replaced_ids := ", ".join(replaced.map(func(id: StringName) -> String: return String(id)))
+		for definition in all_definitions():
+			if seen.has(definition.id):
+				continue
+			for error in definition.validate_definition(context):
+				errors.append("registered %s breaks when the batch replaces %s: %s" % [definition.id, replaced_ids, error])
 	errors.append_array(QuestAchievementGraphValidator.validate(context.all_definitions()))
 	context.free()
 	return errors
+
+static func _definition_kind(definition: ContentDefinition) -> String:
+	var script := definition.get_script() as Script
+	var kind := script.get_global_name() if script != null else &""
+	return String(kind) if not kind.is_empty() else definition.get_class()

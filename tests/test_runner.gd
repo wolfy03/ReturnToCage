@@ -21,6 +21,7 @@ func _ready() -> void:
 		preload("res://tests/unit/test_quest_definition_extended.gd").new().run(self)
 		preload("res://tests/unit/test_achievement_definition.gd").new().run(self)
 		preload("res://tests/unit/test_quest_achievement_graph.gd").new().run(self)
+		preload("res://tests/unit/test_content_batch_replacement.gd").new().run(self)
 		_finish_tests()
 		return
 	if arguments.has("--quest-domain-only"):
@@ -102,6 +103,7 @@ func run_all() -> void:
 	preload("res://tests/unit/test_quest_definition_extended.gd").new().run(self)
 	preload("res://tests/unit/test_achievement_definition.gd").new().run(self)
 	preload("res://tests/unit/test_quest_achievement_graph.gd").new().run(self)
+	preload("res://tests/unit/test_content_batch_replacement.gd").new().run(self)
 	preload("res://tests/unit/test_quest_objective_stages.gd").new().run(self)
 	preload("res://tests/unit/test_quest_run_history.gd").new().run(self)
 	preload("res://tests/unit/test_quest_report_and_reward.gd").new().run(self)
