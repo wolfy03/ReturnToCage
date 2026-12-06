@@ -36,6 +36,10 @@ var unlocked: Dictionary[StringName, Unlock] = {}
 ## Raised once per committed change; never for a no-op (saturated stat, known
 ## fact, already unlocked). STEP 5 replicates by it.
 var revision: int = 0
+## The newest revision already announced to observers. Runtime only, like
+## revision: it keeps a publisher from announcing an older revision after a
+## synchronous observer (e.g. an unlock handler that claims) made a newer one.
+var published_revision: int = 0
 var _claiming: Dictionary[StringName, bool] = {}
 
 func _init(p_player_id: StringName = &"") -> void:

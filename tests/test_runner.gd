@@ -34,6 +34,7 @@ func _ready() -> void:
 		preload("res://tests/unit/test_achievement_state.gd").new().run(self)
 		preload("res://tests/unit/test_achievement_system.gd").new().run(self)
 		preload("res://tests/unit/test_achievement_reward.gd").new().run(self)
+		preload("res://tests/unit/test_achievement_publish_order.gd").new().run(self)
 		_finish_tests()
 		return
 	if arguments.has("--quest-dispatch-only"):
@@ -108,6 +109,7 @@ func run_all() -> void:
 	preload("res://tests/unit/test_achievement_state.gd").new().run(self)
 	preload("res://tests/unit/test_achievement_system.gd").new().run(self)
 	preload("res://tests/unit/test_achievement_reward.gd").new().run(self)
+	preload("res://tests/unit/test_achievement_publish_order.gd").new().run(self)
 	preload("res://tests/integration/test_quest_achievement_dispatch.gd").new().run(self)
 	preload("res://tests/integration/test_quest_achievement_domain_journey.gd").new().run(self)
 	preload("res://tests/unit/test_save_v6_migration_fixtures.gd").new().run(self)

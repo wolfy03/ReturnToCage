@@ -122,12 +122,25 @@ func reevaluate_owner(player_id: StringName) -> Changes:
 		changes.revision = state.revision
 	return changes
 
+## Unlock signals first, then one state announcement. A handler may claim a
+## reward synchronously and announce a newer revision itself; the closing
+## announcement then carries the state's current revision or is skipped, so
+## observers never see the revision go backwards.
 func publish_changes(changes: Changes) -> void:
 	if changes == null or not changes.has_changes():
 		return
 	for achievement_id in changes.unlocked:
 		achievement_unlocked.emit(changes.player_id, achievement_id, changes.cause)
-	achievement_state_changed.emit(changes.player_id, changes.revision)
+	_announce(changes.player_id, state_for(changes.player_id))
+
+## Emits achievement_state_changed only for a revision newer than the last one
+## announced for this state. The mark is set before emitting so a re-entrant
+## announcement from an observer is ordered after this one.
+func _announce(player_id: StringName, state: AchievementState) -> void:
+	if state == null or state.revision <= state.published_revision:
+		return
+	state.published_revision = state.revision
+	achievement_state_changed.emit(player_id, state.revision)
 
 func is_satisfied(state: AchievementState, definition: AchievementDefinition) -> bool:
 	if definition.conditions.is_empty():
@@ -195,7 +208,7 @@ func claim_reward(owner_player_id: StringName, achievement_id: StringName, reque
 	state.end_reward_claim(achievement_id)
 	if not reward.success:
 		return reward
-	achievement_state_changed.emit(owner_player_id, state.revision)
+	_announce(owner_player_id, state)
 	return CommandResult.make(true, "Achievement reward claimed")
 
 ## Display contract for a journal (STEP 6). A hidden achievement that the
