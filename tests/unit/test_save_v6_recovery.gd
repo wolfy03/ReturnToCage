@@ -29,6 +29,7 @@ func run(t: Node) -> void:
 	_write_fixtures(t, compatible, incompatible)
 	await _test_saved_host_boundary(t, compatible, incompatible)
 	_test_load_while_hosting(t, compatible, incompatible)
+	_test_expedition_refuses_save_and_load(t, compatible)
 	_test_failed_save_keeps_original(t, compatible)
 	_test_identity_and_candidates(t, compatible)
 	for path in _paths:
@@ -134,6 +135,20 @@ func _test_load_while_hosting(t: Node, compatible: String, incompatible: String)
 	t.assert_true(SaveManager.load_game(compatible), "a compatible v6 save loads while hosting")
 	NetworkManager.leave_game()
 	t.assert_true(GameSession.activate_offline_local_identity(), "offline after the hosting load check")
+
+func _test_expedition_refuses_save_and_load(t: Node, compatible: String) -> void:
+	GameSession.start_new_game()
+	t.assert_true(SaveManager.load_game(compatible), "the v6 save loads in the settlement")
+	var bytes := FileAccess.get_file_as_string(compatible)
+	t.assert_true(GameSession.request_adventure_from_exit(&"sewer_gate", &"sewer_region") != null, "an expedition starts")
+	var refused := SaveManager.can_save()
+	t.assert_true(not refused.success and refused.message == "Save is only available in the settlement", "saving is refused on an expedition")
+	t.assert_true(not SaveManager.save_game(compatible) and FileAccess.get_file_as_string(compatible) == bytes,
+		"the refused save leaves the v6 file")
+	t.assert_true(not SaveManager.can_load().success and not SaveManager.load_game(compatible), "loading is refused on an expedition")
+	t.assert_true(GameSession.progression.get_personal_progression(GameSession.get_local_player_id()).achievements != null,
+		"the loaded achievement record stays with the expedition player")
+	GameSession.start_new_game()
 
 func _test_failed_save_keeps_original(t: Node, compatible: String) -> void:
 	var v5 := _read(compatible)

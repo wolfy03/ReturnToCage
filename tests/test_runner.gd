@@ -43,6 +43,17 @@ func _ready() -> void:
 		preload("res://tests/integration/test_quest_achievement_domain_journey.gd").new().run(self)
 		_finish_tests()
 		return
+	# Save, Load, backup notice, identity recovery and Host Saved Game through the
+	# real AppRoot, for runs in a rendered window (STEP 4 Windows checks).
+	if arguments.has("--save-windows-only"):
+		preload("res://tests/unit/test_save_identity_recovery.gd").new().run(self)
+		preload("res://tests/unit/test_save_backup_recovery.gd").new().run(self)
+		await preload("res://tests/unit/test_identity_recovery_gate.gd").new().run(self)
+		await preload("res://tests/unit/test_host_saved_game.gd").new().run(self)
+		preload("res://tests/unit/test_save_v6.gd").new().run(self)
+		await preload("res://tests/unit/test_save_v6_recovery.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--save-v6-only"):
 		preload("res://tests/unit/test_save_v6.gd").new().run(self)
 		preload("res://tests/unit/test_save_v6_migration_production.gd").new().run(self)
