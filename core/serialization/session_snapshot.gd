@@ -13,6 +13,13 @@ var play_time_seconds: float
 var warnings: PackedStringArray = PackedStringArray()
 var fatal_error: String = ""
 
+## Active quest states the protocol v20 quest snapshot cannot carry (a later
+## run, a pending report, history beyond the current run). A session holding one
+## must not be hosted: replication would refuse those states. Archived records
+## and personal achievements never travel and do not count.
+func protocol_v20_blockers() -> PackedStringArray:
+	return progression.v5_unrepresentable_quests() if progression != null else PackedStringArray()
+
 static func build(data: Dictionary, start: GameStartDefinition, registry: Node) -> SessionSnapshot:
 	# Legacy v1-v3 flat-state builder. Production file loads migrate first and
 	# enter through build_persistent(); this remains for migration regression tests.
@@ -58,22 +65,25 @@ static func build_persistent(
 ) -> SessionSnapshot:
 	var snapshot := SessionSnapshot.new()
 	if not LocalPlayerProfile.is_valid_player_id(p_local_player_id):
-		snapshot.fatal_error = "A valid local player profile is required to load Save v5"
+		snapshot.fatal_error = "A valid local player profile is required to load a save"
 		return snapshot
 	if not data.get("shared", null) is Dictionary or not data.get("players", null) is Dictionary:
-		snapshot.fatal_error = "Invalid Save v5 shared or players object"
+		snapshot.fatal_error = "Invalid save shared or players object"
 		return snapshot
 	var shared: Dictionary = data["shared"]
-	if data.get("format_version", 0) == 5 and (not shared.get("settlement") is Dictionary or not shared["settlement"].get("settlement_storage") is Dictionary):
+	# Indexed slot layouts exist from v5 on; v1-v4 inputs were indexed by migration.
+	var version: int = int(data.get("format_version", 0)) if SaveData.is_integer(data.get("format_version", 0)) else 0
+	var strict_v6 := version >= 6
+	if version >= 5 and (not shared.get("settlement") is Dictionary or not shared["settlement"].get("settlement_storage") is Dictionary):
 		snapshot.fatal_error = "Invalid indexed settlement storage"
 		return snapshot
 	for key in ["session", "settlement", "progression", "difficulty", "adventure"]:
 		if not shared.get(key, null) is Dictionary:
-			snapshot.fatal_error = "Invalid Save v5 shared object: %s" % key
+			snapshot.fatal_error = "Invalid save shared object: %s" % key
 			return snapshot
 	var raw_players: Dictionary = data["players"]
 	if not raw_players.has(String(p_local_player_id)):
-		snapshot.fatal_error = "Save v5 does not contain the local profile player"
+		snapshot.fatal_error = "Save does not contain the local profile player"
 		return snapshot
 
 	var instances: Dictionary[String, String] = {}
@@ -87,24 +97,31 @@ static func build_persistent(
 	snapshot.session_id = SaveData.text_value(session, "session_id", "restored", snapshot.warnings)
 	snapshot.play_time_seconds = maxf(0.0, SaveData.number(session, "play_time_seconds", 0.0, snapshot.warnings))
 	snapshot.warnings.append_array(snapshot.settlement.restore(shared["settlement"], start, registry, instances, legacy_repairs))
-	snapshot.warnings.append_array(snapshot.progression.restore(shared["progression"], registry))
+	if strict_v6:
+		var shared_read: Array = snapshot.progression.restore_v6(shared["progression"], registry)
+		snapshot.warnings.append_array(shared_read[0])
+		if not String(shared_read[1]).is_empty():
+			snapshot.fatal_error = shared_read[1]
+			return snapshot
+	else:
+		snapshot.warnings.append_array(snapshot.progression.restore(shared["progression"], registry))
 	snapshot.warnings.append_array(snapshot.difficulty.restore(shared["difficulty"], start, registry))
 
 	var player_ids: Array = raw_players.keys()
 	player_ids.sort()
 	for raw_player_id in player_ids:
 		if not raw_player_id is String and not raw_player_id is StringName:
-			snapshot.fatal_error = "Save v5 contains a non-text player ID"
+			snapshot.fatal_error = "Save contains a non-text player ID"
 			return snapshot
 		var player_id := StringName(raw_player_id)
 		if not LocalPlayerProfile.is_valid_player_id(player_id):
-			snapshot.fatal_error = "Save v5 contains an invalid player ID: %s" % raw_player_id
+			snapshot.fatal_error = "Save contains an invalid player ID: %s" % raw_player_id
 			return snapshot
 		var record: Variant = raw_players[raw_player_id]
 		if not record is Dictionary \
 				or not record.get("player_state", null) is Dictionary \
 				or not record.get("personal_progression", null) is Dictionary:
-			snapshot.fatal_error = "Invalid Save v5 player record: %s" % player_id
+			snapshot.fatal_error = "Invalid save player record: %s" % player_id
 			return snapshot
 		var player_data: Dictionary = record["player_state"]
 		for key in ["player_stats", "equipment"]:
@@ -117,7 +134,7 @@ static func build_persistent(
 				return snapshot
 		for key in ["player_inventory", "protected_inventory"]:
 			var inventory_data: Variant = player_data.get(key, {})
-			if (data.get("format_version", 0) == 5 and not inventory_data is Dictionary) or not (inventory_data is Dictionary or inventory_data is Array):
+			if (version >= 5 and not inventory_data is Dictionary) or not (inventory_data is Dictionary or inventory_data is Array):
 				snapshot.fatal_error = "Invalid indexed player inventory: %s" % key
 				return snapshot
 		var state := PlayerState.new(resolver)
@@ -130,9 +147,16 @@ static func build_persistent(
 		snapshot.players_by_id[player_id] = state
 		snapshot.settlement.append_restore_overflow(state.inventory.take_restore_overflow())
 		snapshot.settlement.append_restore_overflow(state.protected_inventory.take_restore_overflow())
-		snapshot.warnings.append_array(snapshot.progression.restore_personal(
-			player_id, record["personal_progression"], registry
-		))
+		if strict_v6:
+			var personal_read: Array = snapshot.progression.restore_personal_v6(player_id, record["personal_progression"], registry)
+			snapshot.warnings.append_array(personal_read[0])
+			if not String(personal_read[1]).is_empty():
+				snapshot.fatal_error = personal_read[1]
+				return snapshot
+		else:
+			snapshot.warnings.append_array(snapshot.progression.restore_personal(
+				player_id, record["personal_progression"], registry
+			))
 
 	snapshot.warnings.append_array(snapshot.adventure.restore(shared["adventure"], instances))
 	# Restore overflow may have used the ordinary settlement mutation API while
@@ -143,12 +167,12 @@ static func build_persistent(
 			snapshot.fatal_error = warning
 			return snapshot
 		if warning.begins_with("duplicate instance ignored"):
-			snapshot.fatal_error = "Save v5 contains a duplicate item instance: %s" % warning
+			snapshot.fatal_error = "Save contains a duplicate item instance: %s" % warning
 			return snapshot
 		if warning.begins_with("invalid death drop owner player id"):
-			snapshot.fatal_error = "Save v5 contains an invalid death drop owner: %s" % warning
+			snapshot.fatal_error = "Save contains an invalid death drop owner: %s" % warning
 			return snapshot
 	snapshot.player = snapshot.players_by_id.get(p_local_player_id)
 	if snapshot.player == null:
-		snapshot.fatal_error = "Save v5 local player could not be restored"
+		snapshot.fatal_error = "Save local player could not be restored"
 	return snapshot

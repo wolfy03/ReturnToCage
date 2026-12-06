@@ -154,8 +154,10 @@ func _test_shipped_path_has_no_records(t: Node) -> void:
 	GameSession.progression.get_personal_progression(local).achievements = AchievementState.new(local)
 	t.assert_true(SaveManager.can_save().success, "an empty record does not block the save")
 	GameSession.progression.get_personal_progression(local).achievements.record_event(T.COLLECT_ITEM, &"berry", 1)
-	var blocked := SaveManager.can_save()
-	t.assert_true(not blocked.success and blocked.message.contains("Achievement records cannot be saved"), "a non-empty record blocks the save")
-	t.assert_true(GameSession.export_persistent_state().is_empty(), "and the persistent export")
+	t.assert_true(SaveManager.can_save().success, "Save v6 accepts a non-empty record")
+	var exported: Dictionary = GameSession.export_persistent_state().get("players", {}).get(String(local), {})
+	t.assert_equal(exported.get("personal_progression", {}).get("achievements", {}).get("stats", []).size(), 2,
+		"the persistent export writes the target statistic and its bucket")
+	t.assert_true(GameSession.export_state().is_empty(), "the v5-shaped flat export still refuses it")
 	GameSession.start_new_game()
 	t.assert_true(SaveManager.can_save().success, "a new game drops the record")

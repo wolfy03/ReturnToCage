@@ -3,7 +3,10 @@ extends Node
 signal save_finished(success: bool, message: String)
 signal load_finished(success: bool, message: String)
 
-const CURRENT_VERSION := 5
+const CURRENT_VERSION := 6
+## The last format before quest run history and achievements: the version whose
+## readers still repair legacy slot layouts, and the shape of a v20-era record.
+const LAST_V5_VERSION := 5
 const SAVE_PATH := "user://return_to_cage_save.json"
 
 enum SaveSource {
@@ -31,6 +34,8 @@ const OP_ROLLBACK := &"rollback"
 
 var last_load_result: Dictionary = {}
 var _failure_hook: Callable
+# Test seam: extra v5 objective orders for fixture quests (quest_id -> [objective_id]).
+var _objective_order_overrides: Dictionary = {}
 
 enum IdentityInspectionStatus {
 	SAVE_NOT_FOUND,
@@ -42,12 +47,6 @@ enum IdentityInspectionStatus {
 func can_save() -> CommandResult:
 	if not GameSession.can_read_committed_gameplay_state():
 		return CommandResult.make(false, "Gameplay results are still being applied")
-	var unrepresentable := GameSession.progression.v5_unrepresentable_quests()
-	if not unrepresentable.is_empty():
-		return CommandResult.make(false, "Quest history cannot be saved in format v%d: %s" % [CURRENT_VERSION, ", ".join(unrepresentable)])
-	var achievement_owners := GameSession.progression.v5_unrepresentable_achievements()
-	if not achievement_owners.is_empty():
-		return CommandResult.make(false, "Achievement records cannot be saved in format v%d: %s" % [CURRENT_VERSION, ", ".join(achievement_owners)])
 	if NetworkManager.is_host_restoring():
 		return CommandResult.make(false, "Save is unavailable while the host session is restoring")
 	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_server():
@@ -98,8 +97,14 @@ func load_game(path: String = SAVE_PATH) -> bool:
 		_finish_load(false, prepared.error, prepared)
 		return false
 	var snapshot: SessionSnapshot = prepared.snapshot
+	# A host that is already serving the session (no remote peer yet) replicates
+	# quests through protocol v20; refuse a save it could not replicate.
+	var host_error := host_compatibility_error(snapshot) if NetworkManager.is_multiplayer_active() else ""
+	if not host_error.is_empty():
+		_finish_load(false, host_error, prepared)
+		return false
 	if not GameSession.apply_persistent_snapshot(snapshot):
-		_finish_load(false, "Cannot apply the staged Save v5 session", prepared)
+		_finish_load(false, "Cannot apply the staged save session", prepared)
 		return false
 	var errors: PackedStringArray = prepared.warnings
 	var message := "Game loaded" if errors.is_empty() else "Game loaded with warnings: %s" % "; ".join(errors)
@@ -110,6 +115,15 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	GameSession.last_message = message
 	_finish_load(true, message, prepared)
 	return true
+
+## Why a staged save cannot be served to clients over protocol v20, or "".
+func host_compatibility_error(snapshot: SessionSnapshot) -> String:
+	if snapshot == null:
+		return "Cannot stage the saved game"
+	var blockers := snapshot.protocol_v20_blockers()
+	if blockers.is_empty():
+		return ""
+	return "This save has quest progress multiplayer protocol v%d cannot share yet: %s" % [NetworkProtocol.VERSION, ", ".join(blockers)]
 
 func _finish_load(success: bool, message: String, prepared: Dictionary = {}) -> void:
 	last_load_result = {
@@ -264,6 +278,11 @@ func resolve_save_candidate(path: String = SAVE_PATH) -> Dictionary:
 func set_failure_hook_for_tests(hook: Callable) -> void:
 	_failure_hook = hook
 
+## Adds v5 objective orders for quests that exist only in test content. Pass {}
+## to clear. Production uses SaveV5ObjectiveMap alone.
+func set_objective_order_overrides_for_tests(overrides: Dictionary) -> void:
+	_objective_order_overrides = overrides.duplicate(true)
+
 func _validate_save_file(file_path: String, source: SaveSource) -> Dictionary:
 	var result := _candidate_result(file_path, source)
 	var read_result := _read_save_dictionary(file_path)
@@ -283,10 +302,12 @@ func _validate_save_file(file_path: String, source: SaveSource) -> Dictionary:
 	if GameSession.get_start_definition() == null:
 		result.error = "Cannot load game: invalid start configuration"
 		return result
-	var migrated := migrate(envelope)
+	var migration := migrate_with_warnings(envelope)
+	var migrated: Dictionary = migration.data
 	if migrated.is_empty():
 		result.error = "Unsupported save format"
 		return result
+	result.migration_warnings = migration.warnings
 	var raw_players: Dictionary = migrated["players"]
 	if raw_players.is_empty():
 		result.error = "Save contains no player records"
@@ -303,9 +324,11 @@ func _validate_save_file(file_path: String, source: SaveSource) -> Dictionary:
 	for player_name in names:
 		player_ids.append(StringName(player_name))
 	# Full staging validates the shared state and every player record, item
-	# instance registry and reference, not just the probed local record.
-	var legacy: bool = int(result.format_version) < CURRENT_VERSION
-	var probe := GameSession.prepare_persistent_restore(migrated.duplicate(true), player_ids[0], legacy)
+	# instance registry and reference, not just the probed local record. Slot
+	# repairs belong to files written before indexed slots, i.e. below v5; a v5
+	# file's quests are migrated, but its slots are read as strictly as before.
+	var legacy: bool = int(result.format_version) < LAST_V5_VERSION
+	var probe := _stage(migrated, player_ids[0], legacy, result.migration_warnings)
 	if probe == null or not probe.fatal_error.is_empty():
 		result.error = probe.fatal_error if probe != null else "Cannot stage save"
 		return result
@@ -322,11 +345,22 @@ func _validate_save_file(file_path: String, source: SaveSource) -> Dictionary:
 func _stage_candidate(candidate: Dictionary, player_id: StringName) -> SessionSnapshot:
 	if player_id == candidate.probe_player_id and candidate.probe_snapshot != null:
 		return candidate.probe_snapshot
-	return GameSession.prepare_persistent_restore(candidate.migrated.duplicate(true), player_id, candidate.legacy)
+	return _stage(candidate.migrated, player_id, candidate.legacy, candidate.migration_warnings)
 
+# Migration diagnostics lead the staged warnings so a load reports them.
+func _stage(migrated: Dictionary, player_id: StringName, legacy: bool, migration_warnings: PackedStringArray) -> SessionSnapshot:
+	var snapshot := GameSession.prepare_persistent_restore(migrated.duplicate(true), player_id, legacy)
+	if snapshot != null and not migration_warnings.is_empty():
+		var warnings := migration_warnings.duplicate()
+		warnings.append_array(snapshot.warnings)
+		snapshot.warnings = warnings
+	return snapshot
+
+# Identity candidates come from files that key players by persistent ID: the
+# original file must be v4 or later. v1-v3 had one anonymous player.
 func _identity_version_error(candidate: Dictionary) -> String:
-	if candidate.format_version not in [4, CURRENT_VERSION]:
-		return "Identity recovery requires a Save v4/v5 file"
+	if int(candidate.format_version) < 4 or int(candidate.format_version) > CURRENT_VERSION:
+		return "Identity recovery requires a Save v4, v5 or v6 file"
 	return ""
 
 func _candidate_result(file_path: String, source: SaveSource) -> Dictionary:
@@ -343,6 +377,7 @@ func _candidate_result(file_path: String, source: SaveSource) -> Dictionary:
 		"migrated": {},
 		"player_ids": Array([], TYPE_STRING_NAME, "", null),
 		"legacy": false,
+		"migration_warnings": PackedStringArray(),
 		"probe_player_id": &"",
 		"probe_snapshot": null,
 		"recovered_from_backup": false,
@@ -520,12 +555,21 @@ func _identity_inspection_result(status: IdentityInspectionStatus, error: String
 	}
 
 func migrate(envelope: Dictionary) -> Dictionary:
+	return migrate_with_warnings(envelope).data
+
+## The migration and its diagnostics: {"data": envelope or {}, "warnings"}.
+## A v6 input is returned as a deep copy, unchanged.
+func migrate_with_warnings(envelope: Dictionary) -> Dictionary:
+	var warnings := PackedStringArray()
+	var failed := {"data": {}, "warnings": warnings}
 	var raw_version: Variant = envelope.get("format_version", null)
 	if not SaveData.is_integer(raw_version):
-		return {}
+		return failed
 	var version: int = int(raw_version)
+	if version < 1 or version > CURRENT_VERSION:
+		return failed
 	if version <= 3 and (not envelope.has("game_state") or not envelope["game_state"] is Dictionary):
-		return {}
+		return failed
 	var result: Dictionary = envelope.duplicate(true)
 	while version < CURRENT_VERSION:
 		match version:
@@ -537,19 +581,23 @@ func migrate(envelope: Dictionary) -> Dictionary:
 				result = _migrate_v3_to_v4(result)
 			4:
 				result = _migrate_v4_to_v5(result)
+			5:
+				var step := SaveV6Migration.migrate(result, ContentRegistry, _objective_order_overrides)
+				result = step.data
+				warnings.append_array(step.warnings)
 			_:
-				return {}
+				return failed
 		if result.is_empty():
-			return {}
+			return failed
 		var next_version: int = int(result.get("format_version", version))
 		if next_version <= version:
-			return {}
+			return failed
 		version = next_version
 	if version != CURRENT_VERSION:
-		return {}
+		return failed
 	if not result.get("shared", null) is Dictionary or not result.get("players", null) is Dictionary:
-		return {}
-	return result
+		return failed
+	return {"data": result, "warnings": warnings}
 
 func _migrate_v1_to_v2(envelope: Dictionary) -> Dictionary:
 	var state: Dictionary = envelope.get("game_state", {})

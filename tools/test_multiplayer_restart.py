@@ -246,9 +246,9 @@ class RestartProbe:
             for report in [host, *clients.values()]:
                 profile = report["profile"]
                 self.require(profile["display_server"] != "headless" and profile["rendered_frames"] > 0, "rendered seed role drew real frames")
-        self.require(host["canonical_count"] == self.args.players, "Save v5 contains every canonical player")
+        self.require(host["canonical_count"] == self.args.players, "Save v6 contains every canonical player")
         self.require(host["active_count"] == self.args.players, "all seed players are attached before Save")
-        self.require(host["save_exists"] and bool(host["save_sha256"]), "primary Save v5 was written")
+        self.require(host["save_exists"] and bool(host["save_sha256"]), "primary Save v6 was written")
         self.require(not host["registry_errors"], "seed runtime mappings are symmetric")
         self.require(host["profile"]["primary_exists"] and host["profile"]["backup_exists"], "host profile primary/backup exist")
         for label in self.labels:
@@ -258,11 +258,11 @@ class RestartProbe:
             self.require(record.get("label") == label, f"host Save binds client {label} by persistent player_id")
         save_path = Path(host["profile"]["user_path"]) / "return_to_cage_save.json"
         save_data = json.loads(save_path.read_text(encoding="utf-8"))
-        self.require(save_data.get("format_version") == 5, "process seed uses Save v5")
-        self.require(len(save_data.get("players", {})) == self.args.players, "Save v5 player count matches process topology")
+        self.require(save_data.get("format_version") == 6, "process seed uses Save v6")
+        self.require(len(save_data.get("players", {})) == self.args.players, "Save v6 player count matches process topology")
         forbidden = ("peer_id", "peer_to_player", "player_to_peer", "world_ready_peers")
         serialized = json.dumps(save_data)
-        self.require(not any(name in serialized for name in forbidden), "Save v5 excludes runtime peer/cache fields")
+        self.require(not any(name in serialized for name in forbidden), "Save v6 excludes runtime peer/cache fields")
 
     def validate_resume(
         self,
@@ -329,7 +329,7 @@ class RestartProbe:
                 self.require(host["players"][player_id]["last_safe_position"] == restart_assignment["position"], "healed fallback reaches host canonical state")
                 self.require(assignment["spawn_kind"] == "RETURNING_SAFE_POSITION", "same-session reconnect reuses the healed safe position")
                 self.require(assignment["position"] == restart_assignment["position"], "healed fallback is stable on repeated reconnect")
-                self.require(host["healed_save_verified"], "healed fallback is persisted by the subsequent Save v5 write")
+                self.require(host["healed_save_verified"], "healed fallback is persisted by the subsequent Save v6 write")
             else:
                 self.require(assignment["spawn_kind"] == "RETURNING_SAFE_POSITION", f"client {label} uses returning safe-position spawn")
                 self.require(self.values_equal(assignment["position"], expected["last_safe_position"]), f"client {label} returns to its saved position")

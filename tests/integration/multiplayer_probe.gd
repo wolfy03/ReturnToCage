@@ -604,7 +604,7 @@ func _verify_host_save_v5() -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
 	var parser := JSON.new()
 	var valid: bool = file != null and parser.parse(file.get_as_text()) == OK and parser.data is Dictionary \
-		and parser.data.get("format_version") == 5.0 \
+		and parser.data.get("format_version") == 6.0 \
 		and parser.data.get("players", {}).size() == expected_players
 	if not valid:
 		print("PROBE HOST SAVE INVALID: parsed=%s version=%s players=%s expected=%s" % [

@@ -10,6 +10,9 @@ var quest_states: Dictionary[StringName, QuestState]:
 	get:
 		return shared_quest_states
 var personal_progression: Dictionary[StringName, PersonalProgressionState] = {}
+## Save v6 archive entries of shared quests the current content cannot activate
+## (QuestSaveCodec). Kept and written back unchanged; never played or replicated.
+var archived_shared_quests: Array[Dictionary] = []
 var _quest_revisions: Dictionary[String, int] = {}
 var _unlocked_regions: Array[StringName] = []
 var unlocked_regions: Array[StringName]:
@@ -42,6 +45,7 @@ func reset(start: GameStartDefinition) -> void:
 	_applying_shared_snapshot = true
 	shared_quest_states.clear()
 	personal_progression.clear()
+	archived_shared_quests.clear()
 	_quest_revisions.clear()
 	unlocked_regions = start.unlocked_regions.duplicate()
 	unlocked_exits = start.unlocked_exits.duplicate()
@@ -113,11 +117,123 @@ func personal_to_save_dict(player_id: StringName) -> Dictionary:
 		quests.append(personal.quest_states[quest_id].to_dict())
 	return {"quests": quests}
 
+## Save v6 shared progression: every shared quest with its run history, the
+## archive, and the shared unlocks. Unlike the v5 export it refuses nothing.
+func to_save_dict_v6() -> Dictionary:
+	return {
+		"quests": QuestSaveCodec.states_to_v6(shared_quest_states),
+		"archived_quests": archived_shared_quests.duplicate(true),
+		"unlocked_regions": SaveData.strings(unlocked_regions),
+		"unlocked_exits": SaveData.strings(unlocked_exits),
+		"unlocked_flags": SaveData.strings(unlocked_flags),
+		"discovered_escape_points": SaveData.strings(discovered_escape_points),
+	}
+
+## Save v6 personal progression of one player.
+func personal_to_save_dict_v6(player_id: StringName) -> Dictionary:
+	var personal := get_personal_progression(player_id)
+	if personal == null:
+		return {"quests": [], "archived_quests": [], "achievements": AchievementSaveCodec.empty()}
+	return {
+		"quests": QuestSaveCodec.states_to_v6(personal.quest_states),
+		"archived_quests": personal.archived_quests.duplicate(true),
+		"achievements": AchievementSaveCodec.to_v6(personal.achievements),
+	}
+
+const V6_SHARED_KEYS: Array[String] = [
+	"quests", "archived_quests", "unlocked_regions", "unlocked_exits", "unlocked_flags", "discovered_escape_points",
+]
+const V6_PERSONAL_KEYS: Array[String] = ["quests", "archived_quests", "achievements"]
+
+## Strict Save v6 reader for the shared domain. Returns [warnings, error]; a
+## non-empty error means the data is malformed and nothing may be applied.
+func restore_v6(data: Dictionary, registry: Node) -> Array:
+	var warnings := PackedStringArray()
+	var section_error := _v6_section_error(data, V6_SHARED_KEYS, "shared progression")
+	if not section_error.is_empty():
+		return [warnings, section_error]
+	for key in ["unlocked_regions", "unlocked_exits", "unlocked_flags", "discovered_escape_points"]:
+		for value in data[key]:
+			if not value is String or String(value).is_empty():
+				return [warnings, "Invalid Save v6 shared progression %s" % key]
+	_applying_shared_snapshot = true
+	shared_quest_states.clear()
+	personal_progression.clear()
+	archived_shared_quests.clear()
+	_quest_revisions.clear()
+	var error := _read_v6_quests(data, registry, false, "shared", shared_quest_states, archived_shared_quests, warnings)
+	if error.is_empty():
+		unlocked_regions = SaveData.names(data, "unlocked_regions", warnings)
+		unlocked_exits = SaveData.names(data, "unlocked_exits", warnings)
+		unlocked_flags = SaveData.names(data, "unlocked_flags", warnings)
+		discovered_escape_points = SaveData.names(data, "discovered_escape_points", warnings)
+	shared_revision = 0
+	_applying_shared_snapshot = false
+	return [warnings, error]
+
+## Strict Save v6 reader for one player's personal domain: quests, archive and
+## achievements. Returns [warnings, error].
+func restore_personal_v6(player_id: StringName, data: Dictionary, registry: Node) -> Array:
+	var warnings := PackedStringArray()
+	if player_id.is_empty():
+		return [warnings, "invalid personal progression owner"]
+	var section_error := _v6_section_error(data, V6_PERSONAL_KEYS, "personal progression of %s" % player_id)
+	if not section_error.is_empty():
+		return [warnings, section_error]
+	var personal := ensure_personal_progression(player_id)
+	personal.quest_states.clear()
+	personal.archived_quests.clear()
+	personal.achievements = null
+	var error := _read_v6_quests(data, registry, true, String(player_id), personal.quest_states, personal.archived_quests, warnings)
+	if not error.is_empty():
+		return [warnings, error]
+	var achievements := AchievementSaveCodec.read_v6(data.achievements, player_id)
+	if not String(achievements[1]).is_empty():
+		return [warnings, achievements[1]]
+	personal.achievements = achievements[0]
+	return [warnings, ""]
+
+func _v6_section_error(data: Dictionary, keys: Array[String], label: String) -> String:
+	for key in data:
+		if not key is String or not keys.has(key):
+			return "Unknown field in Save v6 %s: %s" % [label, key]
+	for key in keys:
+		var value: Variant = data.get(key, null)
+		var valid := value is Dictionary if key == "achievements" else value is Array
+		if not valid:
+			return "Invalid Save v6 %s: %s" % [label, key]
+	return ""
+
+func _read_v6_quests(data: Dictionary, registry: Node, personal: bool, owner_label: String,
+		states: Dictionary[StringName, QuestState], archive: Array[Dictionary], warnings: PackedStringArray) -> String:
+	# A duplicate quest id is malformed v6 data, even when a copy is archived.
+	var seen: Dictionary[String, bool] = {}
+	for raw in data.quests:
+		var label := "%s/%s" % [owner_label, raw.get("quest_id", "?") if raw is Dictionary else "?"]
+		var read := QuestSaveCodec.read_v6(raw, registry, personal, label)
+		if not read.error.is_empty():
+			return read.error
+		if seen.has(raw.quest_id):
+			return "Duplicate Save v6 quest record: %s" % label
+		seen[raw.quest_id] = true
+		warnings.append_array(read.warnings)
+		if read.state != null:
+			states[read.state.quest_id] = read.state
+		if not read.archive.is_empty():
+			archive.append(read.archive)
+	for index in data.archived_quests.size():
+		var error := QuestSaveCodec.read_archive(data.archived_quests[index], "%s/archived[%d]" % [owner_label, index])
+		if not error.is_empty():
+			return error
+		archive.append(QuestSaveCodec.normalized(data.archived_quests[index]))
+	return ""
+
 func restore(data: Dictionary, registry: Node) -> PackedStringArray:
 	var errors := PackedStringArray()
 	_applying_shared_snapshot = true
 	shared_quest_states.clear()
 	personal_progression.clear()
+	archived_shared_quests.clear()
 	_quest_revisions.clear()
 	for raw in SaveData.array(data, "quests", errors):
 		if not raw is Dictionary:

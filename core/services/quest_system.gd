@@ -12,6 +12,12 @@ extends RefCounted
 ##   start policy and NPC context, reports, expected_run on commands, run
 ##   history kept across repeats, history-based prerequisites, shared unlocks on
 ##   claim, and AUTO start evaluation.
+##
+## Compatibility boundary (Save v6): a loaded state that the legacy rules could
+## not have produced (a later run, a pending report, history beyond the current
+## run) is protected under legacy rules. It earns no progress and accepts no
+## start or claim, so the legacy rules can never reset its history or overwrite
+## its report and claim flags. It waits, unchanged, for the extended rules.
 
 signal quest_mutated(quest_id: StringName, scope: int, owner_player_id: StringName, revision: int)
 
@@ -62,6 +68,8 @@ func _start_check(quest_id: StringName, actor_player_id: StringName, context: Qu
 	if not check.success or definition == null:
 		return check
 	var previous := progression.get_quest_state(quest_id, actor_player_id, registry)
+	if is_protected(previous):
+		return CommandResult.make(false, PROTECTED_MESSAGE)
 	if expected_previous_run >= 0 and expected_previous_run != (previous.run_id if previous != null else 0):
 		return CommandResult.make(false, "Quest run changed")
 	if extended_rules:
@@ -151,7 +159,7 @@ func apply_gameplay_event(event: GameplayEvent) -> Dictionary[QuestState, int]:
 	var completed_any := false
 	for state: QuestState in states:
 		var definition := registry.get_definition(state.quest_id) as QuestDefinition
-		if definition == null:
+		if definition == null or is_protected(state):
 			continue
 		var was_completed := state.completed
 		if state.apply_event(definition, event.type, event.target_id, event.amount, false, _requires_report(definition)):
@@ -235,6 +243,8 @@ func claim_reward(quest_id: StringName, actor_player_id: StringName, expected_ru
 		return CommandResult.make(false, "Unknown quest")
 	var owner := actor_player_id if definition.scope == QuestDefinition.Scope.PERSONAL else &""
 	var state := progression.get_quest_state(quest_id, actor_player_id, registry)
+	if is_protected(state):
+		return CommandResult.make(false, PROTECTED_MESSAGE)
 	if state != null and (expected_run >= 0 or extended_rules) and state.run_id != expected_run:
 		return CommandResult.make(false, "Quest run changed")
 	if state == null or not state.begin_reward_claim():
@@ -282,6 +292,12 @@ func claim_reward(quest_id: StringName, actor_player_id: StringName, expected_ru
 			break
 		_publish_revision(follow_up, actor_player_id, started[follow_up])
 	return CommandResult.make(true, "Quest reward claimed")
+
+const PROTECTED_MESSAGE := "This quest's saved history needs a newer quest system"
+
+## True for a state the active rules must not change (see the class comment).
+func is_protected(state: QuestState) -> bool:
+	return not extended_rules and state != null and not state.is_v5_representable()
 
 func _requires_report(definition: QuestDefinition) -> bool:
 	return extended_rules and definition.report_required

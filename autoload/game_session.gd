@@ -1325,20 +1325,20 @@ func export_state() -> Dictionary:
 	result.merge(adventure.to_save_dict())
 	return result
 
-# Save v5 boundary. Network peer IDs and runtime attachment state are
+# Save v6 boundary. Network peer IDs and runtime attachment state are
 # intentionally absent; every canonical attached or detached player is keyed by
-# the persistent logical player ID.
+# the persistent logical player ID. Quest run history, reports, archived records
+# and achievements are all representable, so nothing is refused for its shape;
+# only an event still being applied blocks the export.
 func export_persistent_state() -> Dictionary:
-	# Quest run history or achievement records that Save v5 cannot hold block the
-	# export instead of being dropped (SaveManager.can_save reports the reason first).
-	if not can_read_committed_gameplay_state() or progression.has_v5_export_blockers():
+	if not can_read_committed_gameplay_state():
 		return {}
 	var saved_players: Dictionary = {}
 	for player_id in persistent_player_ids():
 		var state: PlayerState = _player_states_by_id[player_id]
 		saved_players[String(player_id)] = {
 			"player_state": state.to_save_dict(true),
-			"personal_progression": progression.personal_to_save_dict(player_id),
+			"personal_progression": progression.personal_to_save_dict_v6(player_id),
 		}
 	return {
 		"shared": {
@@ -1347,7 +1347,7 @@ func export_persistent_state() -> Dictionary:
 				"play_time_seconds": play_time_seconds,
 			},
 			"settlement": settlement.to_save_dict(true),
-			"progression": progression.to_save_dict(),
+			"progression": progression.to_save_dict_v6(),
 			"difficulty": difficulty.to_save_dict(),
 			# Active expeditions are never resumed, but persistent recovery drops
 			# remain part of the shared session domain.

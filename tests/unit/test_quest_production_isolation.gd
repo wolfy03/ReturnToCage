@@ -31,14 +31,17 @@ func run(t: Node) -> void:
 	t.assert_true(not GameSession.export_persistent_state().is_empty(), "persistent export is written")
 	t.assert_true(GameSession.make_quest_snapshot(quest.id) != null, "v20 snapshot is produced")
 
-	# State only the extended rules can create must never be cut down to v5.
+	# State only the extended rules can create is never cut down to v5. Save v6
+	# (STEP 4) holds it; the v5-shaped export and the v20 snapshot still refuse.
 	state.run_id = 2
 	state.completion_count = 1
 	state.claimed_count = 1
-	var blocked := SaveManager.can_save()
-	t.assert_true(not blocked.success and blocked.message.contains("Quest history cannot be saved") and blocked.message.contains(String(quest.id)),
-		"save is refused and names the quest")
-	t.assert_true(GameSession.export_persistent_state().is_empty() and GameSession.export_state().is_empty(), "both exports refuse")
+	t.assert_true(SaveManager.can_save().success, "Save v6 accepts run history")
+	var exported := GameSession.export_persistent_state()
+	var saved_quests: Array = exported.get("shared", {}).get("progression", {}).get("quests", [])
+	t.assert_true(saved_quests.size() == 1 and saved_quests[0].run_id == 2 and saved_quests[0].claimed_count == 1,
+		"the persistent export keeps the run history")
+	t.assert_true(GameSession.export_state().is_empty(), "the v5-shaped flat export still refuses")
 	t.assert_true(GameSession.make_quest_snapshot(quest.id) == null, "no v20 snapshot is built")
 	var snapshot := QuestStateSnapshot.from_state(quest, state, &"", 1)
 	t.assert_equal(snapshot.error_message, "Quest state cannot be represented in protocol v20", "snapshot DTO reports why")
@@ -54,7 +57,7 @@ func run(t: Node) -> void:
 	personal_state.apply_event(personal, T.COLLECT_ITEM, &"berry", 1, false, true)
 	t.assert_true(GameSession.progression.v5_unrepresentable_quests().has("%s/%s" % [local_id, personal.id]),
 		"an unreported PERSONAL run is reported per owner")
-	t.assert_true(not SaveManager.can_save().success, "personal history also blocks the save")
+	t.assert_true(SaveManager.can_save().success, "an unreported PERSONAL run is saved by Save v6")
 
 	ContentRegistry._definitions.erase(quest.id)
 	ContentRegistry._definitions.erase(personal.id)

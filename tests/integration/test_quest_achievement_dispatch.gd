@@ -93,7 +93,8 @@ func _test_phase_boundaries(t: Node) -> void:
 	t.assert_equal(log[5], ["after", T.COMPLETE_QUEST, 1, 1], "the completion fact reaches the achievement record")
 	t.assert_equal(log[6], ["unlocked", finisher.id, P.PUBLISHING, false], "the completion achievement unlocks with nothing left queued")
 	t.assert_equal(log[7].slice(0, 5), ["observer", T.COMPLETE_QUEST, P.OBSERVING, false, true], "the last observer reads fully committed state")
-	t.assert_true(String(log[7][5]).contains("Achievement records cannot be saved"), "once committed, saving is refused only for the v5 record limit")
+	t.assert_true(String(log[3][5]).contains("still being applied"), "saving waits while the derived fact is queued")
+	t.assert_equal(String(log[7][5]), "", "once committed, Save v6 accepts the achievement record")
 	t.assert_equal(log.size(), 8, "nothing else ran")
 	var fact := facts[1]
 	t.assert_equal([fact.derived, fact.domain_scope, fact.domain_owner, fact.run_id, fact.actor_player_id, fact.origin_source_id],

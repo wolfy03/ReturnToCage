@@ -43,6 +43,11 @@ func _ready() -> void:
 		preload("res://tests/integration/test_quest_achievement_domain_journey.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--save-v6-only"):
+		preload("res://tests/unit/test_save_v6.gd").new().run(self)
+		preload("res://tests/unit/test_save_v6_migration_production.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--quest-migration-only"):
 		preload("res://tests/unit/test_save_v6_migration_fixtures.gd").new().run(self)
 		_finish_tests()
@@ -115,6 +120,8 @@ func run_all() -> void:
 	preload("res://tests/integration/test_quest_achievement_dispatch.gd").new().run(self)
 	preload("res://tests/integration/test_quest_achievement_domain_journey.gd").new().run(self)
 	preload("res://tests/unit/test_save_v6_migration_fixtures.gd").new().run(self)
+	preload("res://tests/unit/test_save_v6.gd").new().run(self)
+	preload("res://tests/unit/test_save_v6_migration_production.gd").new().run(self)
 	await preload("res://tests/integration/test_offline_quest_journey.gd").new().run(self)
 	await preload("res://tests/integration/test_inventory_drop.gd").new().run(self)
 	await preload("res://tests/unit/test_local_input_context.gd").new().run(self)
@@ -312,7 +319,7 @@ func test_quest_and_facility() -> void:
 func test_save_migration_and_round_trip() -> void:
 	var old := {"format_version": 1, "game_state": {}}
 	var migrated := SaveManager.migrate(old)
-	assert_equal(migrated.get("format_version"), 5, "save v1 migrates through v2/v3/v4 to v5")
+	assert_equal(migrated.get("format_version"), 6, "save v1 migrates through v2/v3/v4/v5 to v6")
 	GameSession.start_new_game()
 	GameSession.settlement.storage.add_item(&"rusty_scrap", 7)
 	GameSession.settlement.set_facility_level(&"workbench", 1)
@@ -581,7 +588,7 @@ func test_legacy_save_compatibility() -> void:
 	var original: Dictionary = old.duplicate(true)
 	var migrated: Dictionary = SaveManager.migrate(old)
 	assert_equal(old, original, "migration never mutates caller envelope")
-	assert_equal(migrated["format_version"], 5, "sequential v1 migration reaches v5")
+	assert_equal(migrated["format_version"], 6, "sequential v1 migration reaches v6")
 	var local_id := String(NetworkManager.local_profile_player_id())
 	assert_equal(migrated["shared"]["difficulty"]["difficulty_overrides"], {}, "v1 migration adds overrides")
 	assert_equal(migrated["players"][local_id]["player_state"]["protected_inventory"]["slots"], [], "v1 migration adds protected inventory")

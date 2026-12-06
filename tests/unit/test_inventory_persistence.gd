@@ -1,7 +1,7 @@
 extends RefCounted
 
 func run(t: Node) -> void:
-	t.assert_equal(SaveManager.CURRENT_VERSION, 5, "indexed inventories use Save v5")
+	t.assert_equal(SaveManager.CURRENT_VERSION, 6, "indexed inventories are written as Save v6")
 	t.assert_equal(NetworkProtocol.VERSION, 20, "indexed owner snapshots use current protocol v20")
 	if not GameSession.player.inventory.has_method("to_slot_dict"):
 		t.assert_true(false, "inventory exposes indexed serialization")
@@ -27,7 +27,7 @@ func run(t: Node) -> void:
 	var path := "user://inventory_v5_roundtrip.json"
 	t.assert_true(SaveManager.save_game(path), "v5 writes sparse inventories")
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	t.assert_equal(saved.format_version, 5.0, "writer emits v5")
+	t.assert_equal(saved.format_version, 6.0, "writer emits v6")
 	var hash_before := FileAccess.get_file_as_string(path).sha256_text()
 	GameSession.start_new_game()
 	t.assert_true(SaveManager.load_game(path), "v5 file reloads")
@@ -63,7 +63,7 @@ func run(t: Node) -> void:
 	var original := legacy.duplicate(true)
 	var migrated := SaveManager.migrate(legacy)
 	t.assert_equal(legacy, original, "v4 migration does not mutate caller data")
-	t.assert_equal(migrated.format_version, 5, "v4 migration reaches v5")
+	t.assert_equal(migrated.format_version, 6, "v4 migration reaches v6")
 	var cells: Array = migrated.players[String(owner)].player_state.player_inventory.slots
 	for index in cells.size():
 		t.assert_equal(cells[index].index, index, "v4 items migrate to contiguous front indices")
