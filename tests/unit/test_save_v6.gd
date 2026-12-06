@@ -27,6 +27,7 @@ func run(t: Node) -> void:
 	_test_round_trip(t, path)
 	_test_load_has_no_side_effects(t, path)
 	_test_legacy_rules_protect_history(t, path)
+	_test_claims_once_across_loads(t, path)
 	_test_rejections(t, path)
 	_test_legacy_files(t)
 	_cleanup()
@@ -190,6 +191,38 @@ func _test_legacy_rules_protect_history(t: Node, path: String) -> void:
 	t.assert_equal(saved.shared.progression.quests[1], before.shared.progression.quests[1], "the WORLD run 3 record is untouched")
 	t.assert_equal(saved.players[String(local)].personal_progression.quests, before.players[String(local)].personal_progression.quests,
 		"the pending-report PERSONAL run is untouched")
+
+## A paid quest run and a paid achievement reward stay paid through save and
+## load: claiming again after any number of reloads adds nothing.
+func _test_claims_once_across_loads(t: Node, path: String) -> void:
+	t.assert_true(SaveManager.load_game(path), "reload for the claim-once check")
+	var local := GameSession.get_local_player_id()
+	var sewer := GameSession.get_shared_quest_states()[&"sewer_supplies"] as QuestState
+	sewer.progress_by_objective_id[&"collect_rusty_scrap"] = 3
+	sewer.progress_by_objective_id[&"upgrade_workbench"] = 1
+	sewer.adopt_v5_flags(true, false)
+	var definition := ContentRegistry.get_definition(&"sewer_supplies") as QuestDefinition
+	var reward_id: StringName = definition.reward_item_ids[0]
+	var storage_before := GameSession.settlement.storage.count(reward_id)
+	t.assert_true(GameSession.claim_quest_reward(&"sewer_supplies"), "the completed shared run is claimed once")
+	var storage_paid := GameSession.settlement.storage.count(reward_id)
+	t.assert_true(storage_paid > storage_before, "the quest reward reached shared storage")
+	var achievements := AchievementSystem.new(GameSession.progression, ContentRegistry, Callable(GameSession, "get_player_state_by_player_id"))
+	var bag := GameSession.get_player_state_by_player_id(local).inventory
+	var berries_before := bag.count(&"berry")
+	t.assert_true(achievements.claim_reward(local, ACHIEVEMENT, local).success, "the pending achievement reward is claimed once")
+	var berries_paid := bag.count(&"berry")
+	t.assert_equal(berries_paid, berries_before + 1, "the achievement reward reached the owner's bag")
+	var paid := _path("paid")
+	t.assert_true(SaveManager.save_game(paid), "the paid session saves")
+	for attempt in 2:
+		t.assert_true(SaveManager.load_game(paid), "the paid save loads (%d)" % attempt)
+		t.assert_true(not GameSession.claim_quest_reward(&"sewer_supplies"), "the paid quest run cannot be claimed again (%d)" % attempt)
+		var reloaded := AchievementSystem.new(GameSession.progression, ContentRegistry, Callable(GameSession, "get_player_state_by_player_id"))
+		t.assert_equal(reloaded.claim_reward(local, ACHIEVEMENT, local).message, "Achievement reward already claimed",
+			"the paid achievement reward cannot be claimed again (%d)" % attempt)
+		t.assert_equal([GameSession.settlement.storage.count(reward_id), GameSession.get_player_state_by_player_id(local).inventory.count(&"berry")],
+			[storage_paid, berries_paid], "no quantity grows across reloads (%d)" % attempt)
 
 func _test_rejections(t: Node, path: String) -> void:
 	t.assert_true(SaveManager.load_game(path), "known-good session before the rejection table")
