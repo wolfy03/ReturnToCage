@@ -12,8 +12,9 @@
 | 리뷰 보강 | `5d09453` 업적 게시 revision 순서, `ae059d3` 배치 교체 재검증 |
 | v6 직렬화·이관 | `9d3ccbb` |
 | 복구·호스트 경계 | `23fd937` (마지막 운영 코드 변경), `0f304e5`, `829d54c` (테스트) |
+| lifecycle probe 원인 규명 (7.1) | `068cfc6` 진단 출력, `b09983c` join 이 item snapshot 을 기다림 |
 | 문서 | `782b5a0`, 이 보고서 커밋 |
-| 최종 코드 SHA | `829d54c` (이후는 문서 전용) |
+| 최종 코드 SHA | `b09983c` (운영 코드는 `23fd937` 이후 불변, 이후는 문서 전용) |
 | 버전 | `SaveManager.CURRENT_VERSION = 6`, `NetworkProtocol.VERSION = 20`(유지), profile 1(유지), Godot `4.7.2.stable.official.ed1daf0bf` |
 
 `3482a2e` 의 원격 CI [47559479469](https://github.com/wolfy03/ReturnToCage/actions/runs/47559479469) 는 Windows editor import 접근 위반으로 실패했고,
@@ -155,11 +156,13 @@ event-transactions 32, event-benchmark 101, Python `tools/tests` 62 OK, Monster 
 |---|---|---|---|
 | [47623878275](https://github.com/wolfy03/ReturnToCage/actions/runs/47623878275) Python Monster Editor | `782b5a0` | 1 | **success**: godot-contract, gui-windows, core(windows), core(ubuntu) |
 | [47623878330](https://github.com/wolfy03/ReturnToCage/actions/runs/47623878330) Godot validation | `782b5a0` | 1 | **failure**: headless·windows-build·editor-e2e·content-enet·lifecycle-headless success, `windows-exe-lifecycle-rendered` 가 `FUNCTIONAL_FAIL` — B `slot_check` "slot layout changed across world transition or reconnect"(field gear 저장 → Host Saved Game → 재접속 뒤), windows-demo 실패. 재실행하지 않았다 |
-| [47624829940](https://github.com/wolfy03/ReturnToCage/actions/runs/47624829940) Godot validation | **`829d54c` (최종 코드)** | 1 | **success**, 7 job 전체(headless, windows-build, windows-editor-e2e, windows-exe-content-enet, windows-exe-lifecycle-headless/rendered, windows-demo) |
+| [47624829940](https://github.com/wolfy03/ReturnToCage/actions/runs/47624829940) Godot validation | `829d54c` | 1 | **success**, 7 job 전체(headless, windows-build, windows-editor-e2e, windows-exe-content-enet, windows-exe-lifecycle-headless/rendered, windows-demo) |
+| [47818120661](https://github.com/wolfy03/ReturnToCage/actions/runs/47818120661) Godot validation | `068cfc6` (진단) | 1–6 | 재현을 위해 `windows-exe-lifecycle-rendered` 만 반복: attempt 1·2·4·5 success, 3·6 `FUNCTIONAL_FAIL` A `input_authority`(기존 이슈, 7절). `slot_check` 실패는 재현되지 않음 |
+| [47827519478](https://github.com/wolfy03/ReturnToCage/actions/runs/47827519478) Godot validation | **`b09983c` (최종 코드)** | 1 | **success**, 7 job 전체 |
 
-`829d54c` 는 `782b5a0` 에 테스트 단언만 더한 커밋이라 운영 코드는 같다. Python Monster Editor workflow 는 경로 조건 때문에
-`829d54c` 에서 다시 돌지 않았고, 같은 운영 코드의 `782b5a0` 결과가 success 다. 원격 게이트는 최종 코드 SHA 의 attempt 1 성공으로
-PASS 로 기록하되, `782b5a0` 의 rendered lifecycle 실패는 해결이 아니라 재현되지 않은 미확정 이슈로 남긴다(7절).
+`829d54c`·`068cfc6`·`b09983c` 는 테스트·검증 probe 만 바꾼 커밋이라 운영 코드는 `782b5a0` 과 같다. Python Monster Editor workflow 는
+경로 조건 때문에 이후 SHA 에서 다시 돌지 않았고, 같은 운영 코드의 `782b5a0` 결과가 success 다. 원격 게이트는 최종 코드 `b09983c` 의
+attempt 1 성공으로 PASS 다. `782b5a0` 의 rendered lifecycle 실패는 재실행 성공이 아니라 원인 규명으로 닫았다(7.1).
 
 ## 7. 엔진 종료 오류와 최초 실패
 
@@ -171,8 +174,33 @@ PASS 로 기록하되, `782b5a0` 의 rendered lifecycle 실패는 해결이 아�
 | 4-1 개발 | `--save-v6-only` 첫 실행이 테스트의 타입 추론 parse error 로 runner 가 종료하지 않음 | 테스트 작성 오류 | 수정 후 PASS. 이후 focused 실행에 timeout 을 걸었다 |
 | 4-4 | `829d54c` Project Check 에서 `--restart-write` 가 `TEST PASS: 1 assertions` 뒤 `0xC0000005` | 프로세스 KNOWN_ENGINE_CRASH, 하네스 FAIL | 재실행 |
 | 4-4 | 재실행에서 `--restart-read` 가 `TEST PASS: 25 assertions` 뒤 `0xC0000005` | 프로세스 KNOWN_ENGINE_CRASH, 하네스 FAIL | 같은 코드에서 restart write/read 를 15회씩 반복 30/30 exit 0(`restart-loop/summary.txt`), 다음 Project Check PASS |
-| 4-4 원격 | `782b5a0` rendered lifecycle: B `slot_check` 슬롯 배치 불일치(저장 → Host Saved Game → 재접속 뒤) | 원인 미확정 간헐 **기능** 실패. 실패 결과에 두 배치가 기록되지 않아 차이를 볼 수 없다 | 같은 운영 코드의 `829d54c` rendered success, 같은 SHA 의 headless lifecycle success, 로컬 에디터 바이너리 rendered 5회 중 같은 지점 실패 0. 미해결 유지(8절 조건) |
+| 4-4 원격 | `782b5a0` rendered lifecycle: B `slot_check`(seq 69) 슬롯 배치 불일치. 최초 보고에서 "저장 → Host Saved Game → 재접속" 으로 적었으나 **틀렸다**: 실패한 것은 두 번째 check 로, 원정 진입·복귀 뒤 **같은 세션 재접속** 구간이며 저장 파일이 관여하지 않는다. 같은 실행의 저장·재호스팅 뒤 첫 `slot_check`(seq 55)는 통과했다 | 검증 probe 의 대기 누락(7.1) | `b09983c` 로 수정. 결정적 재현과 수정 확인, CI success |
+| 4-5 | 원인 규명 중 Project Check `--restart-write` 가 성공 marker 뒤 `0xC0000005` 한 번 더(이번 단계 누계 3회) | 프로세스 KNOWN_ENGINE_CRASH, 하네스 FAIL | 재실행 PASS. 빈도 확인을 위해 STEP 4 이전 `3482a2e`(같은 D: 위치)와 HEAD 를 번갈아 [전체 runner → restart-write → restart-read] 6회씩: 기준선 0/12, HEAD 1/12(restart-read, `TEST PASS: 25` 뒤). 앞선 단독 반복 30/30 정상과 합쳐 유의한 차이는 확인되지 않음(`quest-step4-5/restart-compare/summary.txt`) |
+| 4-5 | 로컬 rendered lifecycle 반복 run6: B `assert_motion` FIXTURE_FAIL | 기존 원인 미확정 이슈(STEP 3 원격 attempt 2 와 같은 계열) | 나머지 9회 PASS |
 | 4-4 로컬 | rendered session lifecycle 반복 run3: A `input_authority` "authoritative input mismatch" | 기존 미해결 간헐(`runtime_stabilization.md` 1.5, STEP 3-0 에서도 원격 관측) | run1·2·4 PASS(`rendered-repeat/summary.txt`). 저장 경로 밖 |
+
+### 7.1 rendered lifecycle `slot_check` 원인 규명 (2026-12-07)
+
+로그: `D:/Godot_Project/ReturnToCage/validation/quest-step4-5/`.
+
+1. **진단.** `slot_check` 실패 시 기억한 배치와 현재 배치의 차이(슬롯별 양쪽 값), 양쪽의 item revision·월드·berry 수·pending·hold
+   상태, 마지막 inbound hold 를 출력하도록 probe 를 고쳤다(`068cfc6`).
+2. **우연 재현 실패.** 로컬 에디터 바이너리 rendered 10회, CI release EXE rendered job 6회 반복에서 `slot_check` 실패는 다시 나오지 않았다.
+3. **실제 값 추적.** 임시 계측(커밋하지 않음)으로 클라이언트 B 가 받는 모든 item snapshot 과 매 remember/check 를 찍었다. 재접속마다
+   클라이언트 mirror 는 새 `PlayerState`(revision `-1`, 빈 가방)로 만들어지고, 인벤토리·보호 가방·장비는 owner-private snapshot 이
+   아니라 호스트가 그 peer 의 world ready 를 받은 뒤 보내는 **item snapshot** 으로만 온다. CI 에서 실패한 바로 그 단계(원정 복귀 뒤 같은
+   세션 재접속)는 로컬에서도 첫 item snapshot 이 `slot_check` **72 ms 전**에야 도착했다(재호스팅 뒤 첫 check 는 230 ms 여유).
+4. **결정적 재현.** 재접속 때마다 첫 item snapshot 을 1.5 초 늦추는 임시 패치로 lifecycle 을 돌리면 매번 `slot_check` 가 실패하고, 진단은
+   기억한 모든 슬롯을 `now: null`(빈 새 mirror)로 보고한다. (처음 실험은 revision `0` 을 조건으로 잡아 지연이 두 번째 snapshot 에 걸렸고
+   통과했다. 조건을 `-1` 로 고친 뒤 재현했다.)
+5. **원인.** probe 의 `join` 단계는 세션·private·월드·스폰 수신과 로컬 world ready 만 기다리고 그 플레이어의 item snapshot 은 기다리지
+   않았다. RTT 가 큰 CI rendered 실행(실패 당시 B RTT 137–189 ms)에서는 `slot_check` 가 빈 mirror 를 비교할 수 있다.
+6. **수정.** `join` 이 `item_state_revision >= 0`(첫 item snapshot 적용)까지 기다린다(`b09983c`). 같은 1.5 초 지연을 7번의 재접속 모두에
+   걸어도 통과, 지연 없는 headless 1·rendered 3·roster 2·3·disconnect 통과, CI `47827519478` 7 job success. 운영·저장 코드는 바꾸지 않았다.
+
+결론: Save v6·인벤토리 유실과 무관한 **검증 probe 의 대기 누락**이다. 제품 관찰: 재접속 직후 첫 item snapshot 이 오기 전까지(한 RTT 남짓)
+클라이언트 가방 UI 가 비어 보일 수 있다. 권위 상태는 호스트에 있고 그 사이의 slot 의도는 revision 검사로 거절되므로 결함은 아니며,
+UI 에 "동기화 중" 표시를 둘지는 별도 판단이다(8절).
 
 ## 8. 남은 STEP 5 정책
 
@@ -182,27 +210,24 @@ PASS 로 기록하되, `782b5a0` 의 rendered lifecycle 실패는 해결이 아�
 - 재평가로 달성한 업적의 보상 수령 허용, 숨김 업적 표시 — STEP 3 에서 이어지는 항목.
 - protocol v21 에서 회차 이력·보고·업적을 복제하는 방식. 그때까지 v20 불가 save 는 호스팅할 수 없다.
 - 제품 관찰: 이동 키를 놓자마자 귀환 아이템을 쓰면 서버에 남은 이동 입력이 채널을 취소할 수 있다(STEP 3 보고서 21.1).
+- 제품 관찰: 재접속 직후 첫 item snapshot 전까지 클라이언트 가방이 비어 보일 수 있다(7.1). 동기화 중 표시 여부.
 
 ## 최종 판정
 
-**최종 판정: PASS_WITH_KNOWN_ENGINE_ISSUES** — 7절 필수 항목 11개가 모두 PASS 이고, 최종 코드 `829d54c` 의 원격 게이트가 attempt 1 에서
-7 job 모두 성공했다. 남은 실패 중 엔진 이슈는 성공 marker 전후의 `0xC0000005` 종료(editor import, restart write/read)다. 그 밖에
-원인을 확정하지 못한 **기능** 간헐 실패 두 건을 보존했다: 기존 `input_authority`(STEP 3 이전부터)와, 이번 단계에서 처음 본 rendered
-lifecycle `slot_check` 이다.
+**3-5 방식으로 최초 판정을 보존한다.** 최초 보고(`e88fd84`)는 PASS_WITH_KNOWN_ENGINE_ISSUES / STEP 5 READY_WITH_CONDITIONS 였고, 조건은
+rendered lifecycle `slot_check` 불일치의 원인이었다. 7.1 에서 검증 probe 의 대기 누락으로 규명·수정했다.
 
-**STEP 5 준비 상태: READY_WITH_CONDITIONS**
+**최종 판정: PASS_WITH_KNOWN_ENGINE_ISSUES** — 6절 필수 항목 11개가 모두 PASS 이고, 최종 코드 `b09983c` 의 원격 게이트가 attempt 1 에서
+7 job 모두 성공했다. 남은 실패는 성공 marker 전후의 `0xC0000005` 종료(editor import, restart write/read — 7절의 빈도 비교 포함)와,
+STEP 4 이전부터 있던 원인 미확정 lifecycle 간헐 실패(`input_authority`, `assert_motion` FIXTURE_FAIL)다.
+
+**STEP 5 준비 상태: READY**
 
 | READY 조건 | 상태 |
 |---|---|
 | 필수 검증과 최종 코드 원격 게이트 성공 | 충족 (6절, 6.1) |
 | 권위: 클라이언트가 v6 상태를 결정하지 않음, v20 불가 save 의 호스팅 거절 | 충족 (5절) |
 | 거래: 수령 1회, load/claim 반복에도 수량 불변, APPLYING 중 저장 거절 | 충족 (6절 동기 거래) |
-| 유실: v1–v6 왕복, 보존 기록, 실패한 저장의 원본 보존 | 충족 (6절) — 단 아래 조건 |
+| 유실: v1–v6 왕복, 보존 기록, 실패한 저장의 원본 보존 | 충족 (6절). 유일하게 의심되던 rendered lifecycle 슬롯 불일치는 probe 대기 누락으로 규명(7.1) |
 
-조건: `782b5a0` rendered lifecycle 의 `slot_check` 불일치는 **저장 → Host Saved Game → 재접속** 경로에서 나왔다. 이 단계가 플레이어
-인벤토리 직렬화를 바꾸지 않았고 같은 운영 코드가 다른 실행에서 모두 통과했지만, 인벤토리 유실·불일치가 아니라는 증거는 없다.
-STEP 5 착수 전에 `session_recovery_probe.gd` 의 `slot_check` 실패에 기억한 배치와 현재 배치, 저장 파일의 해당 플레이어 슬롯을 함께
-출력하도록 진단을 넣고 rendered lifecycle 을 반복해 원인을 확인하거나, 이 이슈를 STEP 4 와 무관한 미확정 이슈로 받아들일지
-결정해야 한다. 정책 항목은 8절.
-
-STEP 4 는 여기서 멈춘다. STEP 5 로 진행하지 않았고 feature 브랜치를 master 에 병합하지 않았다.
+STEP 5 의 정책 항목은 8절. STEP 4 는 여기서 멈춘다. STEP 5 로 진행하지 않았고 feature 브랜치를 master 에 병합하지 않았다.
