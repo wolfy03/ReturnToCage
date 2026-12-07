@@ -389,6 +389,17 @@ func _execute(command: Dictionary) -> void:
 					or not NetworkManager._received_world_assignment or not NetworkManager._received_spawn_assignment:
 				_fail("Join skipped an authoritative synchronization stage")
 				return
+			# Items are not part of the owner-private snapshot: a joining client's
+			# bag, protected bag and equipment arrive in the item snapshot the Host
+			# sends once this peer is world-ready, one round trip after the local
+			# world is. Until then the new local mirror is empty (revision -1), and
+			# a step that reads it (slot_check, slot_rpc) would compare an empty bag.
+			if not await _wait(func() -> bool:
+				var local := GameSession.get_local_player()
+				return local != null and local.item_state_revision >= 0
+			):
+				_fail("Join did not receive the owner item state")
+				return
 		"new_game", "load_game":
 			var button := app.new_game_button if action == "new_game" else app.load_game_button
 			if not await _click(button) or not await _wait(_offline_ready):

@@ -127,6 +127,10 @@ inventory(instance_id·수량 보존)다. E2E는 각 경로를 실제 world 설�
 - `tools/test_multiplayer_authority.py`는 Adventure에서 드롭한 carried item을 다시 주웠을 때
   `unsecured_loot`가 아니라 owner-private main bag으로 돌아오는지 확인한다. 단위 수준의
   instance_id·수량 보존은 `tests/integration/test_inventory_drop.gd`가 검사한다.
+- session recovery probe의 `join`은 세션·owner-private·월드·스폰 수신에 더해 그 플레이어의 item snapshot(`item_state_revision >= 0`)까지
+  기다린다. 인벤토리·보호 가방·장비는 owner-private snapshot이 아니라 호스트가 그 peer의 world ready를 받은 뒤 보내는 item
+  snapshot으로 오므로, 로컬 world ready 직후의 새 mirror는 비어 있다(revision -1). 이를 기다리지 않으면 RTT가 큰 rendered 실행에서
+  `slot_check`/`slot_rpc`가 빈 가방을 비교한다(STEP 4 보고서 7.1).
 - probe의 확인 응답(`_confirm`)은 reliable이고 이동 입력은 `unreliable_ordered`라서, 확인이 클라이언트의
   neutral 이동 packet을 앞지를 수 있다. 그 틈에 "정지해 있어야 하는" 서버 요청(귀환 채널 등)을 보내면
   호스트는 아직 남은 이동 축으로 정당하게 채널을 취소한다. 그래서 authority probe는 `CANCEL_ITEM_MOVE` 뒤
