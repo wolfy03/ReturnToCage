@@ -77,6 +77,9 @@ var _saved_slot_layout: Dictionary = {}
 var _saved_stats: Dictionary = {}
 var _saved_storage: Dictionary = {}
 var _remembered_slot_layout: Dictionary = {}
+# When and where the layout was remembered, so a slot_check failure can say
+# which item revision and world each side came from.
+var _remembered_slot_context: Dictionary = {}
 var _previous_slot_intent: Dictionary = {}
 var _prepared_slot_intent: Dictionary = {}
 var _item_presenter_id := 0
@@ -559,9 +562,12 @@ func _execute(command: Dictionary) -> void:
 				return
 		"slot_remember":
 			_remembered_slot_layout = _slot_layout(GameSession.player)
+			_remembered_slot_context = _slot_context()
 		"slot_check":
 			if _remembered_slot_layout.is_empty() or _slot_layout(GameSession.player) != _remembered_slot_layout:
-				_fail("slot layout changed across world transition or reconnect")
+				_fail("slot layout changed across world transition or reconnect: %s" % JSON.stringify({
+					"differences": _slot_differences(_remembered_slot_layout, _slot_layout(GameSession.player)),
+					"remembered": _remembered_slot_context, "now": _slot_context(), "last_hold": _hold}))
 				return
 		"slot_canonical":
 			var player := GameSession.get_player_state_by_player_id(target)
@@ -988,6 +994,41 @@ func _menu_clean() -> bool:
 
 func _item_service() -> PlayerItemReplicationService:
 	return get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
+
+func _slot_context() -> Dictionary:
+	var player := GameSession.player
+	var world := GameSession.get_peer_world(NetworkManager.local_peer_id())
+	return {"stamp": _stamp(), "item_state_revision": player.item_state_revision if player != null else -1,
+		"world": String(world.world_id) if world != null else "", "world_revision": world.revision if world != null else -1,
+		"berries": player.inventory.count(&"berry") if player != null else -1,
+		"pending": app.get_node("UILayer/GameHUD").inventory_presenter.inventory_window._pending,
+		"hold_open": _hold_open, "session_id": GameSession.session_id}
+
+## Every inventory, protected or equipment slot whose content differs, with both sides.
+static func _slot_differences(before: Dictionary, after: Dictionary) -> Array:
+	var result: Array = []
+	for section in ["inventory", "protected", "equipment"]:
+		var old: Variant = before.get(section, {})
+		var new: Variant = after.get(section, {})
+		if section != "equipment":
+			if old.get("capacity") != new.get("capacity"):
+				result.append({"section": section, "capacity": [old.get("capacity"), new.get("capacity")]})
+			old = _slots_by_index(old)
+			new = _slots_by_index(new)
+		var keys: Array = (old as Dictionary).keys()
+		for key in (new as Dictionary).keys():
+			if not keys.has(key):
+				keys.append(key)
+		for key in keys:
+			if old.get(key) != new.get(key):
+				result.append({"section": section, "slot": key, "remembered": old.get(key), "now": new.get(key)})
+	return result
+
+static func _slots_by_index(layout: Dictionary) -> Dictionary:
+	var result: Dictionary = {}
+	for cell in layout.get("slots", []):
+		result[str(cell.get("index"))] = cell.get("stack")
+	return result
 
 func _slot_layout(player: PlayerState) -> Dictionary:
 	return {"inventory": player.inventory.to_slot_dict(), "protected": player.protected_inventory.to_slot_dict(), "equipment": player.equipment.to_dict()}
