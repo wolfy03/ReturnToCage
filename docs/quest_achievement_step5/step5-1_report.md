@@ -28,6 +28,7 @@ TALK_TO_NPC 는 5-4.
 | Python `tools/tests` | 62 OK |
 | ENet | local 2·3·4, restart 2 valid·invalid·3 valid, protocol 2, worlds 2·3, world_runtime 2·3, forest 2·3, disconnect `--ipv6 require`, roster 2·3 — 전부 exit 0 |
 | session lifecycle (에디터 바이너리 headless) | PASS |
+| 원격 CI [48073196256](https://github.com/wolfy03/ReturnToCage/actions/runs/48073196256) (`0dfceec`) | attempt 1 **failure**: Linux headless lifecycle A `input_authority`(STEP 3-0 부터의 기존 간헐, 3절). attempt 2 **failure**: `windows-build` `--export-release` 가 savepack `DONE` 뒤 `0xC0000005`(STEP 3·4 와 같은 종료 crash). attempt 3 **success**, 7 job 전체 |
 
 ## 3. 최초 실패
 
@@ -35,6 +36,8 @@ TALK_TO_NPC 는 5-4.
 |---|---|---|
 | 생산자 테스트 첫 실행에서 모든 사건이 비어 있음 | 테스트 결함: `start_new_game()` 이 dispatcher 를 새로 만들어 구독이 사라짐 | 새 게임마다 다시 구독 |
 | Project Check `--restart-write` 가 `TEST PASS: 1 assertions` 뒤 `0xC0000005` | 프로세스 KNOWN_ENGINE_CRASH, 하네스 FAIL | 재실행 PASS |
+| CI attempt 1 Linux headless lifecycle `input_authority` | 기존 원인 미확정 간헐 기능 실패(저장·사건 경로 밖) | attempt 2 에서 headless success |
+| CI attempt 2 `--export-release` 종료 `0xC0000005` | 성공 marker 정의 없음 → UNKNOWN_NATIVE_CRASH(STEP 3·4 와 같은 계열) | attempt 3 success |
 
 **추세 기록.** restart write/read 의 성공 marker 뒤 종료 crash 가 STEP 4 이후 Project Check 에서 이번까지 5회다(STEP 4 보고서 7절 비교:
 단독 반복 30/30, 교대 비교 기준선 0/12·HEAD 1/12). 기능 실패는 아니지만 빈도가 높아 별도 조사 대상으로 남긴다.
