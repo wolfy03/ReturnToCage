@@ -1306,6 +1306,10 @@ func complete_return_item(actor: PlayerActor) -> CommandResult:
 		var returned := request_return_to_settlement(AdventureSession.Result.RETURN_ITEM_ESCAPE)
 		if not returned.success:
 			inventory.add_item(&"return_seed", 1)
+		else:
+			# The seed counts as used only once the return it paid for succeeded.
+			GameSession.report_gameplay_event(GameplayEvent.new(
+				QuestObjectiveDefinition.ObjectiveType.USE_ITEM, GameSession.get_player_id(actor.peer_id), &"return_seed", 1))
 		return returned
 	return _return_player_to_settlement(actor.peer_id, AdventureSession.Result.RETURN_ITEM_ESCAPE, &"", actor)
 

@@ -13,6 +13,10 @@ func _ready() -> void:
 		preload("res://tests/unit/test_gameplay_event_transactions.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--event-producers-only"):
+		preload("res://tests/integration/test_gameplay_event_producers.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--quest-events-only"):
 		preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
 		_finish_tests()
@@ -116,6 +120,7 @@ func _ready() -> void:
 
 func run_all() -> void:
 	preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
+	preload("res://tests/integration/test_gameplay_event_producers.gd").new().run(self)
 	preload("res://tests/unit/test_gameplay_event_transactions.gd").new().run(self)
 	preload("res://tests/unit/test_quest_definition_extended.gd").new().run(self)
 	preload("res://tests/unit/test_achievement_definition.gd").new().run(self)

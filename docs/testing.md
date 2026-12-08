@@ -20,6 +20,15 @@
 
 도전과제 성능 측정은 `--event-benchmark-only` 의 `ACH BENCH` 행이다.
 
+## 실제 결과 생산자 (STEP 5-1)
+
+`--event-producers-only`(`tests/integration/test_gameplay_event_producers.gd`)는 오프라인 권위에서 각 생산자가 확정된 실행마다 사건을
+정확히 한 번 보고하는지 본다: UPGRADE_FACILITY·COLLECT_ITEM·KILL_ENEMY·DISCOVER_POINT(거절·반복·기여자 없음 0), CRAFT_ITEM(출력
+item 별 수량, owner 가방 변경 게시는 사실 뒤 1회, 거절 0), USE_ITEM(성공 1, 장비·귀환 씨앗·없는 아이템 0), SURVIVE_DURATION(정착지 0,
+10초 배치, 귀환·사망 시 정수 초 flush·소수 버림), COMPLETE_ADVENTURE(성공 귀환 1, 사망 0), PLAYER_DEATH(최초 해석 1, 반복·은퇴한
+생명 0). `start_new_game()` 이 dispatcher 를 새로 만들므로 관찰자는 새 게임마다 다시 구독한다. 멀티플레이 개별 귀환의
+COMPLETE_ADVENTURE·USE_ITEM(return_seed)는 `tools/test_multiplayer_authority.py` 의 `COMPLETE_ITEM` 단계가 호스트에서 확인한다.
+
 ## Save v6 (STEP 4)
 
 실제 `user://` 파일과 `SaveManager` 를 거친다. 모두 기본 runner 에 포함된다.

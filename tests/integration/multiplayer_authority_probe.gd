@@ -152,10 +152,22 @@ func _run_host_scenario() -> void:
 		channel_trace.append(_channel_snapshot(b, actor, "signal active=%s progress=%.2f" % [active, progress]))
 	actor.return_channel_changed.connect(tracer)
 	channel_trace.append(_channel_snapshot(b, actor, "before COMPLETE_ITEM"))
+	# STEP 5-1: the committed per-player return reports its facts once.
+	var return_facts: Array[Array] = []
+	var observe_return := func(event: GameplayEvent) -> void:
+		if event.type != QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION:
+			return_facts.append([event.type, event.actor_player_id, event.target_id, event.amount])
+	GameSession.subscribe_gameplay_events(observe_return)
 	_send_command(b, "COMPLETE_ITEM", 0)
 	var completed := await _wait_until(func() -> bool: return _confirmed("COMPLETE_ITEM", b))
+	GameSession.unsubscribe_gameplay_events(observe_return)
 	if is_instance_valid(actor) and actor.return_channel_changed.is_connected(tracer):
 		actor.return_channel_changed.disconnect(tracer)
+	if completed and return_facts != [
+			[QuestObjectiveDefinition.ObjectiveType.COMPLETE_ADVENTURE, b_identity, &"sewer_region", 1],
+			[QuestObjectiveDefinition.ObjectiveType.USE_ITEM, b_identity, &"return_seed", 1]]:
+		_fail("the return-item escape did not report one COMPLETE_ADVENTURE and one USE_ITEM: %s" % [return_facts])
+		return
 	if not completed or inventory.count(&"return_seed") != seed_count - 1 or GameSession.get_peer_world_id(b) != SETTLEMENT:
 		# The channel trace is what separates a stale-input cancel from a real
 		# completion fault; without it this failure is indistinguishable.

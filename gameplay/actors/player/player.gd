@@ -318,7 +318,13 @@ func is_death_handled() -> bool:
 func consume_item(item_id: StringName) -> bool:
 	if _death_handled or hurt.is_active() or dodge.is_active() or not is_simulation_authority():
 		return false
-	return ItemUseService.use_item(_bound_state.inventory, survival, effects, item_id, Callable(ContentRegistry, "get_item"))
+	# Fallback when no item replication service exists; the service path reports
+	# through GameSession.execute_use_item_command instead, never both.
+	var used := ItemUseService.use_item(_bound_state.inventory, survival, effects, item_id, Callable(ContentRegistry, "get_item"))
+	if used:
+		GameSession.report_gameplay_event(GameplayEvent.new(
+			QuestObjectiveDefinition.ObjectiveType.USE_ITEM, GameSession.get_player_id(peer_id), item_id, 1))
+	return used
 
 func _on_survival_changed(hunger: float, thirst: float, hunger_stage: int, thirst_stage: int) -> void:
 	if not is_simulation_authority():

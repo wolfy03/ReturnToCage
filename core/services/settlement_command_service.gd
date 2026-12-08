@@ -26,9 +26,30 @@ func try_craft(recipe_id: StringName, actor_player_id: StringName, owner_invento
 	var recipe := registry.get_definition(recipe_id) as RecipeDefinition
 	if recipe == null:
 		return CommandResult.make(false, "Unknown recipe")
+	# The storage and the owner's bag stay batched until the CRAFT_ITEM facts are
+	# applied, so an observer (including a synchronous save) sees the crafted
+	# items and their statistics together.
 	settlement.begin_update()
+	if owner_inventory != null:
+		owner_inventory.begin_update()
 	var result := CraftingService.craft(recipe, settlement, progression, owner_inventory)
-	settlement.end_update()
+	if result.success and quest_event_reporter.is_valid():
+		# One fact per output item ID with its committed quantity.
+		var crafted: Dictionary[StringName, int] = {}
+		for index in recipe.output_item_ids.size():
+			var item_id: StringName = recipe.output_item_ids[index]
+			crafted[item_id] = crafted.get(item_id, 0) + recipe.output_amounts[index]
+		for item_id in crafted:
+			quest_event_reporter.call(GameplayEvent.new(
+				QuestObjectiveDefinition.ObjectiveType.CRAFT_ITEM, actor_player_id, item_id, crafted[item_id]))
+	var publish := func() -> void:
+		if owner_inventory != null:
+			owner_inventory.end_update()
+		settlement.end_update()
+	if result.success and publish_after_events.is_valid():
+		publish_after_events.call(publish)
+	else:
+		publish.call()
 	return result
 
 func try_upgrade_facility(facility_id: StringName, actor_player_id: StringName) -> CommandResult:

@@ -73,6 +73,12 @@ var difficulty: DifficultyState = DifficultyState.new()
 var _quest_system: QuestSystem
 var gameplay_event_generation := 1
 var _gameplay_events := GameplayEventDispatch.new()
+## Survival seconds of each player on an expedition, carried between frames:
+## player_id -> [world revision, seconds]. Whole seconds are reported as one
+## SURVIVE_DURATION fact per batch; the fraction left when participation ends
+## is dropped. Runtime only.
+const SURVIVAL_BATCH_SECONDS := 10
+var _survival_carry: Dictionary[StringName, Array] = {}
 var _settlement_command_service: SettlementCommandService
 var _player_item_command_service: PlayerItemCommandService
 
@@ -93,6 +99,7 @@ func _process(delta: float) -> void:
 				var runtime := get_player_runtime(peer_id)
 				if runtime != null and runtime.life_phase == PlayerRuntimeState.LifePhase.ALIVE:
 					players[peer_id].effects.tick(delta)
+		_accumulate_survival(delta)
 	for active_world_session in _adventure_sessions_by_world.values():
 		(active_world_session as AdventureSession).elapsed_seconds += delta
 	# Offline compatibility sessions predate the per-world registry.
@@ -323,6 +330,9 @@ func detach_player(peer_id: int) -> void:
 	var state: PlayerState = players[peer_id]
 	var player_id := get_player_id(peer_id)
 	var world_state: PlayerWorldState = _player_world_states.get(player_id)
+	# Leaving ends expedition participation: report the whole seconds while the
+	# player is still attached, drop the fraction.
+	_flush_survival(player_id, true)
 	_disconnect_player_state_signals(peer_id, state)
 	state.effects.paused = true
 	players.erase(peer_id)
@@ -374,6 +384,7 @@ func _add_player_state(peer_id: int, player_id: StringName, state: PlayerState) 
 	_connect_player_state_signals(peer_id, state)
 
 func _clear_player_state_registry() -> void:
+	_survival_carry.clear()
 	gameplay_event_generation += 1
 	_gameplay_events.reset()
 	_gameplay_events = GameplayEventDispatch.new()
@@ -821,6 +832,44 @@ func record_enemy_kill_for_world(
 	var actor_id := get_local_player_id() if killer_player_id == LOCAL_EVENT_ACTOR else killer_player_id
 	report_gameplay_event(GameplayEvent.kill_enemy(actor_id, enemy_id))
 
+## Adds the frame's time for every attached, living player on an expedition.
+## Carry from an earlier world revision (a previous expedition, a death or a
+## path that did not flush) is discarded rather than counted twice.
+func _accumulate_survival(delta: float) -> void:
+	if not can_mutate_authoritative_state() or delta <= 0.0:
+		return
+	for peer_id in players:
+		var player_id := get_player_id(peer_id)
+		var world: PlayerWorldState = _player_world_states.get(player_id)
+		var runtime := get_player_runtime(peer_id)
+		if world == null or world.world_kind != PlayerWorldState.WorldKind.ADVENTURE \
+				or runtime == null or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE:
+			continue
+		var carry: Array = _survival_carry.get(player_id, [])
+		if carry.is_empty() or carry[0] != world.revision:
+			carry = [world.revision, 0.0]
+		carry[1] = float(carry[1]) + delta
+		_survival_carry[player_id] = carry
+		if carry[1] >= SURVIVAL_BATCH_SECONDS:
+			_flush_survival(player_id)
+
+## Reports the whole seconds carried for player_id while it is still in the
+## expedition world the time was spent in. ending: participation ends here, so
+## the remaining fraction is dropped.
+func _flush_survival(player_id: StringName, ending: bool = false) -> void:
+	var carry: Array = _survival_carry.get(player_id, [])
+	if carry.is_empty():
+		return
+	var world: PlayerWorldState = _player_world_states.get(player_id)
+	var whole := int(floorf(float(carry[1])))
+	if ending:
+		_survival_carry.erase(player_id)
+	else:
+		carry[1] = float(carry[1]) - whole
+	if whole > 0 and world != null and world.revision == carry[0]:
+		report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION, player_id,
+			QuestObjectiveDefinition.fixed_target(QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION), whole))
+
 func finish_adventure(result: AdventureSession.Result) -> String:
 	if not can_mutate_authoritative_state():
 		return "Only the server can finish an adventure"
@@ -840,6 +889,9 @@ func finish_adventure(result: AdventureSession.Result) -> String:
 		last_message = loot_error
 		return last_message
 	adventure.active_session.result = result
+	var finished_region := adventure.active_session.context.region_id if adventure.active_session.context != null else &""
+	var finisher := get_local_player_id()
+	_flush_survival(finisher, true)
 	var secured: CommandResult = settlement.secure_loot(loot)
 	var discoveries_changed := false
 	for point in adventure.active_session.discovered_escape_points:
@@ -856,9 +908,18 @@ func finish_adventure(result: AdventureSession.Result) -> String:
 			get_local_peer_id(), PlayerWorldState.WorldKind.SETTLEMENT,
 			PlayerWorldState.SETTLEMENT_WORLD_ID
 		)
+	# Reported after the return committed and before the phase change publishes
+	# it; a save cannot run while the phase is still ADVENTURE.
+	_report_adventure_completion(finisher, finished_region)
 	set_phase(Phase.SETTLEMENT)
 	adventure_finished.emit(result, last_message)
 	return last_message
+
+## One COMPLETE_ADVENTURE per participant per successful escape (normal or
+## return item); deaths, aborts and disconnects never reach this.
+func _report_adventure_completion(player_id: StringName, region_id: StringName) -> void:
+	if not player_id.is_empty() and not region_id.is_empty():
+		report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.COMPLETE_ADVENTURE, player_id, region_id, 1))
 
 func handle_player_death(peer_id: int, death_position: Vector2, life_id: int = -1) -> RespawnResult:
 	if not can_mutate_authoritative_state():
@@ -887,9 +948,17 @@ func handle_player_death(peer_id: int, death_position: Vector2, life_id: int = -
 	player_life_changed.emit(peer_id, runtime.life_id, runtime.life_phase)
 	var peer_adventure_session := adventure_session_for_peer(peer_id) if NetworkManager.is_multiplayer_active() else adventure.active_session
 	var personal_adventure := peer_adventure_session.get_player_adventure(peer_id) if peer_adventure_session != null else null
+	var dead_player_id := get_player_id(peer_id)
+	# Survival time ends at the death; it is reported while the player is still
+	# in the world where it was spent.
+	_flush_survival(dead_player_id, true)
 	state.begin_item_update()
-	runtime.death_result = DeathResolutionService.resolve(state, settlement, adventure, rules, death_position, start.respawn_policy, start.survival_config, session_id, Callable(ContentRegistry, "get_item"), not individual_multiplayer_death, personal_adventure, peer_id, get_player_id(peer_id), peer_adventure_session)
-	state.end_item_update()
+	runtime.death_result = DeathResolutionService.resolve(state, settlement, adventure, rules, death_position, start.respawn_policy, start.survival_config, session_id, Callable(ContentRegistry, "get_item"), not individual_multiplayer_death, personal_adventure, peer_id, dead_player_id, peer_adventure_session)
+	# Only this first resolution of this life reports the death; a repeated
+	# callback returns the cached result above without reaching here.
+	report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.PLAYER_DEATH, dead_player_id,
+		QuestObjectiveDefinition.fixed_target(QuestObjectiveDefinition.ObjectiveType.PLAYER_DEATH), 1))
+	publish_after_gameplay_events(func() -> void: state.end_item_update())
 	runtime.life_phase = PlayerRuntimeState.LifePhase.RESPAWNING
 	var death_summary := runtime.death_result.summary()
 	notifications.notify_peer(peer_id, death_summary)
@@ -1067,6 +1136,8 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 	var state := get_player(peer_id)
 	if consume_return_item and (result != AdventureSession.Result.RETURN_ITEM_ESCAPE or state.inventory.count(&"return_seed") < 1):
 		return CommandResult.make(false, "Return item unavailable")
+	var finished_region := session.context.region_id if session.context != null else &""
+	_flush_survival(get_player_id(peer_id), true)
 	# Observers (including synchronous saves) only see the complete transaction.
 	state.begin_item_update()
 	state.inventory.begin_update()
@@ -1090,9 +1161,14 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 	player_world_changed.emit(candidate.player_id, candidate.copy())
 	var summary := "Expedition secured: %d loot stacks" % loot.size() if secured.success else "Storage full: %d loot stacks retained in pending storage" % loot.size()
 	notifications.notify_player(candidate.player_id, summary)
-	settlement.end_update()
-	state.inventory.end_update()
-	state.end_item_update()
+	# Facts of the committed return, in the Settlement world it now belongs to.
+	_report_adventure_completion(candidate.player_id, finished_region)
+	if consume_return_item:
+		report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.USE_ITEM, candidate.player_id, &"return_seed", 1))
+	publish_after_gameplay_events(func() -> void:
+		settlement.end_update()
+		state.inventory.end_update()
+		state.end_item_update())
 	adventure_finished.emit(result, summary)
 	return CommandResult.make(true, summary)
 
@@ -1230,9 +1306,15 @@ func execute_use_item_command(
 ) -> CommandResult:
 	if not can_mutate_authoritative_state():
 		return CommandResult.make(false, "Only the server can use items")
-	return _player_item_command_service.try_use_item(
-		get_player(peer_id), survival_component, effect_controller, item_id
-	)
+	var state := get_player(peer_id)
+	if state == null:
+		return CommandResult.make(false, "Item use requires a known item owner")
+	state.begin_item_update()
+	var result := _player_item_command_service.try_use_item(state, survival_component, effect_controller, item_id)
+	if result.success:
+		report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.USE_ITEM, get_player_id(peer_id), item_id, 1))
+	publish_after_gameplay_events(func() -> void: state.end_item_update())
+	return result
 
 func execute_item_transfer_command(
 	peer_id: int,

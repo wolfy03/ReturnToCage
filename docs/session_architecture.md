@@ -41,6 +41,23 @@
 - STEP 5 활성화 지점: `_create_quest_system()` 의 규칙 인자, Milo 상호작용 어댑터(`QuestInteractionContext`),
   `QuestReplicationService` 의 expected run payload, 새 게임·신규 개인 상태의 `evaluate_auto_starts()`, 도전과제 소비자 등록.
 
+### 실제 결과 생산자 (STEP 5-1)
+
+권위 결과는 `GameSession.report_gameplay_event()` 한 곳으로 들어온다. 각 생산자는 결과가 확정된 실행 안에서, 관련 모델 batch 가
+열려 있는 동안 보고하고 batch 종료는 `publish_after_gameplay_events()` 로 사건 적용 뒤로 미룬다(저장 관찰자가 결과와 통계를 함께 본다).
+
+| 종류 | 생산 지점 |
+|---|---|
+| CRAFT_ITEM | `SettlementCommandService.try_craft` — 출력 item ID 별 수량, 창고·owner 가방 batch |
+| USE_ITEM | `GameSession.execute_use_item_command`(명령 서비스 경로), `PlayerActor.consume_item`(서비스 없는 fallback), 귀환 씨앗은 성공한 귀환에서만(`finish_player_adventure`, 오프라인 `NetworkManager.complete_return_item`) |
+| COMPLETE_ADVENTURE | `finish_adventure`(오프라인), `finish_player_adventure`(멀티 개별) — 정상·귀환 아이템 탈출만, 정착지 world 로 커밋한 뒤 |
+| PLAYER_DEATH | `handle_player_death` 의 최초 해석. 캐시된 결과 재반환·은퇴한 생명은 도달하지 않음 |
+| SURVIVE_DURATION | `GameSession._accumulate_survival`(권위 `_process`): 원정 world·ALIVE·attach 된 플레이어만, `_survival_carry` 에 world revision 과 함께 이월, 10초마다 정수 초 배치, 귀환·사망·detach 직전 flush 후 소수 버림 |
+| COLLECT/KILL/DISCOVER/UPGRADE | 기존 생산자 그대로(STEP 2) |
+
+TALK_TO_NPC 는 대화 승인 intent 와 함께 STEP 5-4 에서 연결한다. 배포 세션은 아직 legacy 퀘스트 규칙이고 업적 소비자가 없으므로
+새 사건은 배포 플레이 결과를 바꾸지 않는다(5-2 에서 활성화).
+
 `ResidentState`는 주민 ID, `unlocked`, `current_state: StringName`을 가진다.
 ID는 기존 JSON의 바깥 키이며 값은 계속 `{"unlocked": true, "state": "idle"}`이다.
 주민 정의 Registry와 새 주민 AI는 도입하지 않았다.
