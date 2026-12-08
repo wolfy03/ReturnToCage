@@ -71,6 +71,9 @@ var progression: ProgressionState = ProgressionState.new()
 var adventure: AdventureState = AdventureState.new()
 var difficulty: DifficultyState = DifficultyState.new()
 var _quest_system: QuestSystem
+## The shipped session's achievement domain (STEP 5-2). One per quest system,
+## registered as a state consumer of the current dispatcher.
+var _achievement_system: AchievementSystem
 var gameplay_event_generation := 1
 var _gameplay_events := GameplayEventDispatch.new()
 ## Survival seconds of each player on an expedition, carried between frames:
@@ -120,10 +123,13 @@ func _create_models() -> void:
 func _create_quest_system() -> void:
 	if _quest_system != null and _quest_system.quest_mutated.is_connected(_on_quest_mutated):
 		_quest_system.quest_mutated.disconnect(_on_quest_mutated)
-	# Legacy quest rules until Save v6 / protocol v21 can carry run history,
-	# reports and unlock rewards (STEP 4/5). Extended rules run in fixtures only.
-	_quest_system = QuestSystem.new(progression, settlement, ContentRegistry, Callable(self, "get_player_state_by_player_id"), false)
+	# Extended quest rules (STEP 5-2): start policy, reports, expected runs, run
+	# history, unlock rewards and AUTO starts. Save v6 holds everything they can
+	# produce; until protocol v21 the Host boundary refuses to serve a state v20
+	# cannot carry (SaveManager.host_compatibility_error).
+	_quest_system = QuestSystem.new(progression, settlement, ContentRegistry, Callable(self, "get_player_state_by_player_id"), true)
 	_quest_system.quest_mutated.connect(_on_quest_mutated)
+	_install_achievement_system()
 	_settlement_command_service = SettlementCommandService.new(
 		settlement,
 		progression,
@@ -132,6 +138,28 @@ func _create_quest_system() -> void:
 		Callable(self, "publish_after_gameplay_events")
 	)
 	_player_item_command_service = PlayerItemCommandService.new(ContentRegistry)
+
+## Registers this generation's AchievementSystem with the current dispatcher.
+## Setup is not a gameplay command: it registers directly (Host Saved Game
+## installs a session while HOSTING_RESTORING has no gameplay authority), and a
+## previous instance still registered with the same dispatcher is removed so a
+## fact is never counted twice.
+func _install_achievement_system() -> void:
+	if _achievement_system != null:
+		_gameplay_events.unregister_state_consumer(Callable(_achievement_system, "apply_gameplay_event"))
+	_achievement_system = AchievementSystem.new(progression, ContentRegistry, Callable(self, "get_player_state_by_player_id"))
+	_gameplay_events.register_state_consumer(
+		Callable(_achievement_system, "apply_gameplay_event"), Callable(_achievement_system, "publish_changes"))
+
+func get_achievement_system() -> AchievementSystem:
+	return _achievement_system
+
+## AUTO quests are evaluated only at their defined points: a new game and a
+## player's first personal state in this save world. Load, reconnect and backup
+## recovery never evaluate, so nothing starts retroactively.
+func _evaluate_auto_starts(player_id: StringName) -> void:
+	if _quest_system != null and can_mutate_authoritative_state():
+		_quest_system.evaluate_auto_starts(player_id)
 
 func _on_quest_mutated(quest_id: StringName, scope: int, owner_player_id: StringName, revision: int) -> void:
 	var generation := gameplay_event_generation
@@ -316,7 +344,10 @@ func attach_player(peer_id: int, player_id: StringName) -> PlayerState:
 	_ensure_player_world_state(player_id)
 	_add_player_state(peer_id, player_id, state)
 	state.effects.paused = false
+	var first_personal_state := progression.get_personal_progression(player_id) == null
 	progression.ensure_personal_progression(player_id)
+	if first_personal_state:
+		_evaluate_auto_starts(player_id)
 	if adventure.active_session != null:
 		adventure.active_session.register_player(peer_id, Callable(ContentRegistry, "get_item"))
 	if peer_id == get_local_peer_id():
@@ -547,6 +578,7 @@ func start_new_game() -> bool:
 	_create_quest_system()
 	_phase = Phase.MENU # Explicit new-session reset, not an in-session transition.
 	set_phase(Phase.SETTLEMENT)
+	_evaluate_auto_starts(get_local_player_id())
 	last_message = "New journey started"
 	session_reset.emit()
 	return true
@@ -689,7 +721,10 @@ func claim_quest_reward_result(quest_id: StringName, player_id: StringName = &""
 	if not can_mutate_authoritative_state():
 		return CommandResult.make(false, "Only the server can change quest state")
 	var actor_id := get_local_player_id() if player_id.is_empty() else player_id
-	var result := _quest_system.claim_reward(quest_id, actor_id)
+	# Callers without a run (the Milo callback, the protocol v20 reward request)
+	# mean the current run. STEP 5-4 intents carry an explicit expected run.
+	var current := progression.get_quest_state(quest_id, actor_id, ContentRegistry)
+	var result := _quest_system.claim_reward(quest_id, actor_id, current.run_id if current != null else -1)
 	# Remote claimants receive this text through the quest reward-result RPC.
 	notifications.notify_player(actor_id, result.message, false)
 	return result

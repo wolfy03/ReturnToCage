@@ -74,6 +74,9 @@ static func _known_flags(registry: Node) -> Array[StringName]:
 			candidates = content.unlock_flags
 		elif content is SettlementExitDefinition:
 			candidates = content.required_flags
+		elif content is QuestDefinition:
+			# Claiming a quest grants its unlock flags (extended rules, STEP 5-2).
+			candidates = content.unlock_flags
 		elif content is FacilityDefinition:
 			for level in content.levels:
 				if level != null:

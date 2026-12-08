@@ -9,8 +9,10 @@ func run(t: Node) -> void:
 	GameSession.settlement.storage.capacity = 48
 	var saves: Array[bool] = []
 	var snapshots: Array[Dictionary] = []
+	# The persistent (Save v6) export: since STEP 5-2 the shipped session records
+	# achievements, which the v5-shaped flat export refuses.
 	var capture := func() -> void:
-		snapshots.append(GameSession.export_state())
+		snapshots.append(GameSession.export_persistent_state())
 		if saves.is_empty():
 			saves.append(SaveManager.save_game(path))
 	GameSession.storage_changed.connect(capture)
@@ -19,7 +21,7 @@ func run(t: Node) -> void:
 	t.assert_equal(saves, [true], "pending observer saves successfully")
 	t.assert_equal(snapshots.size(), 1, "pending claim publishes one committed notification")
 	for snapshot in snapshots:
-		t.assert_true(snapshot["pending_loot"].is_empty(), "observer sees cleared pending source")
+		t.assert_true(snapshot["shared"]["settlement"]["pending_loot"].is_empty(), "observer sees cleared pending source")
 	t.assert_true(SaveManager.load_game(path), "pending observer save loads")
 	GameSession.claim_pending_loot()
 	t.assert_equal(GameSession.settlement.storage.count(&"berry"), 2, "save/load/reclaim cannot duplicate pending reward")
@@ -44,7 +46,7 @@ func run(t: Node) -> void:
 	GameSession.storage_changed.disconnect(capture)
 	t.assert_equal(saves, [true], "quest claim publishes one committed notification")
 	for snapshot in snapshots:
-		for record in snapshot["quests"]:
+		for record in snapshot["shared"]["progression"]["quests"]:
 			if record["quest_id"] == String(quest.id):
 				t.assert_true(record["reward_claimed"], "observer sees committed quest reward flag")
 	t.assert_true(SaveManager.load_game(path), "quest observer save loads")

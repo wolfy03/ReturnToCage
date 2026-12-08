@@ -44,11 +44,11 @@ func test_death_and_snapshot() -> void:
 		t.assert_equal(snapshot.get(property), rules.get(property), "expedition snapshot fixed: %s" % property)
 	snapshot.inventory_loss = DifficultyDefinition.InventoryLoss.NONE
 	t.assert_equal(GameSession.current_difficulty().inventory_loss, DifficultyDefinition.InventoryLoss.ALL, "snapshot accessor returns a detached copy")
-	var before: Dictionary = GameSession.export_state()
+	var before: Dictionary = GameSession.export_persistent_state()
 	t.assert_true(not GameSession.restore_state(before).is_empty(), "facade restore cannot bypass expedition restriction")
 	t.assert_true(not SaveManager.save_game("user://blocked_save.json"), "direct expedition save denied")
 	t.assert_true(not SaveManager.load_game("res://tests/fixtures/legacy_v2_progress.json"), "direct expedition load denied")
-	t.assert_equal(GameSession.export_state(), before, "blocked persistence preserves state")
+	t.assert_equal(GameSession.export_persistent_state(), before, "blocked persistence preserves state")
 	t.assert_true(not SceneRouter.go_to_settlement(), "router cannot bypass expedition escape")
 	var result: RespawnResult = GameSession.handle_player_death(GameSession.get_local_peer_id(), Vector2(810, 510))
 	t.assert_true(result.in_adventure, "death result identifies expedition")
@@ -61,9 +61,9 @@ func test_death_and_snapshot() -> void:
 	var record: DeathDropRecord = result.drops[0]
 	t.assert_equal(record.position, Vector2(810, 510), "actual death position retained")
 	t.assert_equal(_count(record.items, &"rusty_scrap"), 12, "carried and unsecured losses are recoverable")
-	var saved: Dictionary = GameSession.export_state()
+	var saved: Dictionary = GameSession.export_persistent_state()
 	t.assert_true(GameSession.handle_player_death(GameSession.get_local_peer_id(), Vector2.ZERO) == result, "duplicate death returns original result")
-	t.assert_equal(GameSession.export_state(), saved, "duplicate death does not mutate items")
+	t.assert_equal(GameSession.export_persistent_state(), saved, "duplicate death does not mutate items")
 	GameSession.complete_respawn(GameSession.get_local_peer_id())
 	t.assert_true(SaveManager.can_save().success, "settlement recovery permits save")
 	var path: String = "user://death_drop_test.json"
@@ -302,17 +302,17 @@ func test_domain_rules_and_validation() -> void:
 
 func test_safe_restore() -> void:
 	GameSession.start_new_game()
-	var before: Dictionary = GameSession.export_state()
+	var before: Dictionary = GameSession.export_persistent_state()
 	var invalid: Dictionary = before.duplicate(true)
 	invalid["player_inventory"] = "wrong"
 	var staged: SessionSnapshot = GameSession.prepare_restore(invalid)
 	t.assert_true(not staged.fatal_error.is_empty(), "fatal save type identified before applying")
-	t.assert_equal(GameSession.export_state(), before, "staging failure preserves current state")
+	t.assert_equal(GameSession.export_persistent_state(), before, "staging failure preserves current state")
 	t.assert_true(SaveManager.migrate({"format_version": 3}).is_empty(), "missing game_state envelope rejected")
 	var path: String = "user://fatal_snapshot_test.json"
 	t._write_envelope(path, {"format_version": 3, "game_state": invalid})
 	t.assert_true(not SaveManager.load_game(path), "fatal snapshot rejected by SaveManager")
-	t.assert_equal(GameSession.export_state(), before, "fatal file does not partially overwrite session")
+	t.assert_equal(GameSession.export_persistent_state(), before, "fatal file does not partially overwrite session")
 	_cleanup(path)
 	var data: Dictionary = before.duplicate(true)
 	data["player_inventory"] = [{"item_id": "berry", "quantity": -5}, {"item_id": "rusty_scrap", "quantity": 600}]

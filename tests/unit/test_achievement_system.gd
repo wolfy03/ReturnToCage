@@ -15,7 +15,7 @@ func run(t: Node) -> void:
 	_test_index(t)
 	_test_reevaluation(t)
 	_test_hidden_presentation(t)
-	_test_shipped_path_has_no_records(t)
+	_test_shipped_path_records(t)
 
 func _content(extra: Array[ContentDefinition] = []) -> Array[ContentDefinition]:
 	var result: Array[ContentDefinition] = []
@@ -145,19 +145,22 @@ func _test_hidden_presentation(t: Node) -> void:
 		"a normal achievement shows its conditions and progress")
 	h.dispose()
 
-func _test_shipped_path_has_no_records(t: Node) -> void:
+## STEP 5-2: the shipped session records achievements through its own consumer.
+func _test_shipped_path_records(t: Node) -> void:
 	GameSession.start_new_game()
 	var local := GameSession.get_local_player_id()
+	t.assert_true(GameSession.progression.get_personal_progression(local).achievements == null, "a new game starts with no record")
 	GameSession.report_gameplay_event(GameplayEvent.collect_item(local, &"berry", 1))
-	t.assert_true(GameSession.progression.get_personal_progression(local).achievements == null, "the shipped session creates no achievement record")
-	t.assert_true(GameSession.progression.v5_unrepresentable_achievements().is_empty() and SaveManager.can_save().success, "the shipped session stays saveable")
-	GameSession.progression.get_personal_progression(local).achievements = AchievementState.new(local)
-	t.assert_true(SaveManager.can_save().success, "an empty record does not block the save")
-	GameSession.progression.get_personal_progression(local).achievements.record_event(T.COLLECT_ITEM, &"berry", 1)
-	t.assert_true(SaveManager.can_save().success, "Save v6 accepts a non-empty record")
+	var record := GameSession.progression.get_personal_progression(local).achievements
+	t.assert_true(record != null and record.player_id == local and record.stat(AchievementConditionDefinition.make_key(T.COLLECT_ITEM, &"berry")) == 1,
+		"the shipped consumer records the collection under the contributor")
+	t.assert_true(GameSession.get_achievement_system() != null and GameSession.get_achievement_system().state_for(local) == record,
+		"the shipped achievement system owns that record")
+	t.assert_true(SaveManager.can_save().success, "Save v6 accepts the record")
 	var exported: Dictionary = GameSession.export_persistent_state().get("players", {}).get(String(local), {})
 	t.assert_equal(exported.get("personal_progression", {}).get("achievements", {}).get("stats", []).size(), 2,
 		"the persistent export writes the target statistic and its bucket")
 	t.assert_true(GameSession.export_state().is_empty(), "the v5-shaped flat export still refuses it")
 	GameSession.start_new_game()
-	t.assert_true(SaveManager.can_save().success, "a new game drops the record")
+	t.assert_true(GameSession.progression.get_personal_progression(local).achievements == null and SaveManager.can_save().success,
+		"a new game drops the record")

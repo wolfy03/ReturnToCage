@@ -29,6 +29,14 @@ item 별 수량, owner 가방 변경 게시는 사실 뒤 1회, 거절 0), USE_I
 생명 0). `start_new_game()` 이 dispatcher 를 새로 만들므로 관찰자는 새 게임마다 다시 구독한다. 멀티플레이 개별 귀환의
 COMPLETE_ADVENTURE·USE_ITEM(return_seed)는 `tools/test_multiplayer_authority.py` 의 `COMPLETE_ITEM` 단계가 호스트에서 확인한다.
 
+## 배포 세션 활성화 (STEP 5-2)
+
+`--shipped-activation-only`(`tests/integration/test_shipped_activation.gd`): 새 게임·load·같은 dispatcher 재구성·Host Saved Game 복원(권위
+없음)마다 업적 소비자가 정확히 1개, AUTO 가 새 게임과 첫 개인 상태에서만 시작되고 load·재 attach 는 아무것도 시작하지 않음, 실제
+dispatcher 의 live 달성, load 가 업적을 재평가하지 않음. `test_quest_production_isolation` 은 STEP 3 의 "배포 = legacy" 단언 대신 배포
+세션의 확장 규칙(NPC 시작 거절, 보고 전 수령 거절, 해금 flag, 회차 이력, v20·Host 경계)을 단언한다. GameSession dispatcher 에 자체
+업적 시스템을 등록하는 테스트(`test_quest_achievement_dispatch`)는 배포 소비자를 먼저 해제해 한 사실에 쓰는 주체를 하나로 둔다.
+
 ## Save v6 (STEP 4)
 
 실제 `user://` 파일과 `SaveManager` 를 거친다. 모두 기본 runner 에 포함된다.

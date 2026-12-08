@@ -48,11 +48,11 @@ func run(t: Node) -> void:
 	t.assert_true(SaveManager.load_game(path), "recoverable corrupted file loads")
 	t.assert_true(messages[-1].begins_with("Game loaded with warnings"), "load exposes warnings to users")
 	SaveManager.load_finished.disconnect(callback)
-	var before: Dictionary = GameSession.export_state()
+	var before: Dictionary = GameSession.export_persistent_state()
 	broken["player_inventory"] = "fatal container"
 	t._write_envelope(path, {"format_version": 3, "game_state": broken})
 	t.assert_true(not SaveManager.load_game(path), "fatal malformed container rejected")
-	t.assert_equal(GameSession.export_state(), before, "fatal load preserves every existing field")
+	t.assert_equal(GameSession.export_persistent_state(), before, "fatal load preserves every existing field")
 	for property in DifficultyState.OVERRIDABLE_PROPERTIES:
 		for value in ["hello", null, [], {}, INF, NAN, 1e100]:
 			t.assert_true(not GameSession.difficulty.set_override(property, value), "invalid override type/range rejected: %s" % property)

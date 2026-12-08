@@ -55,8 +55,23 @@
 | SURVIVE_DURATION | `GameSession._accumulate_survival`(권위 `_process`): 원정 world·ALIVE·attach 된 플레이어만, `_survival_carry` 에 world revision 과 함께 이월, 10초마다 정수 초 배치, 귀환·사망·detach 직전 flush 후 소수 버림 |
 | COLLECT/KILL/DISCOVER/UPGRADE | 기존 생산자 그대로(STEP 2) |
 
-TALK_TO_NPC 는 대화 승인 intent 와 함께 STEP 5-4 에서 연결한다. 배포 세션은 아직 legacy 퀘스트 규칙이고 업적 소비자가 없으므로
-새 사건은 배포 플레이 결과를 바꾸지 않는다(5-2 에서 활성화).
+TALK_TO_NPC 는 대화 승인 intent 와 함께 STEP 5-4 에서 연결한다.
+
+### 배포 세션 활성화 (STEP 5-2)
+
+- `GameSession._create_quest_system()` 은 **확장 규칙**(`extended_rules = true`)으로 만든다: 시작 정책·NPC 문맥, 보고, expected run, 회차
+  이력, 이력 기반 선행, 수령 시 공유 해금, AUTO 시작, COMPLETE_QUEST/DEFEAT_BOSS 파생. legacy 보호(`is_protected`)는 더 이상 적용되지
+  않으며 v6 에서 읽은 2회차·보고 대기 상태는 정상 재개된다.
+- 같은 함수가 세대마다 하나의 `AchievementSystem`(`get_achievement_system()`)을 **현재 dispatcher 에 직접** 상태 소비자로 등록한다.
+  Host Saved Game 은 권위가 없는 HOSTING_RESTORING 중에 세션을 설치하므로 공개 `register_gameplay_state_consumer()` 의 권위 가드를
+  쓰지 않는다. 같은 dispatcher 에 이전 인스턴스가 남아 있으면 먼저 해제한다(한 사실을 두 번 세지 않음).
+- AUTO 평가는 새 게임(`start_new_game`)과 이 저장 세계에서 처음 생기는 개인 상태(`attach_player`)에서만. load·재접속·재 attach·backup
+  복구는 평가하지 않는다. 업적 재평가도 load 에서 하지 않는다.
+- facade `claim_quest_reward` 는 회차 정보가 없는 호출자(Milo 콜백, protocol v20 수령 요청)를 위해 **현재 회차**를 expected run 으로
+  넘긴다. 명시적 expected run 은 STEP 5-4 intent 가 가져온다.
+- 퀘스트 수령 해금 flag 는 `SharedProgressionSnapshot._known_flags()` 의 출처다.
+- protocol v21(5-3) 전까지 업적은 호스트에만 있고 복제되지 않는다. v20 으로 표현할 수 없는 활성 퀘스트(반복 2회차, 보고 대기)를
+  만드는 콘텐츠는 배포되지 않았으며, 그런 상태가 생기면 STEP 4 의 Host 경계가 호스팅을 거절한다.
 
 `ResidentState`는 주민 ID, `unlocked`, `current_state: StringName`을 가진다.
 ID는 기존 JSON의 바깥 키이며 값은 계속 `{"unlocked": true, "state": "idle"}`이다.

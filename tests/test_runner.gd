@@ -13,6 +13,10 @@ func _ready() -> void:
 		preload("res://tests/unit/test_gameplay_event_transactions.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--shipped-activation-only"):
+		await preload("res://tests/integration/test_shipped_activation.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--event-producers-only"):
 		preload("res://tests/integration/test_gameplay_event_producers.gd").new().run(self)
 		_finish_tests()
@@ -121,6 +125,7 @@ func _ready() -> void:
 func run_all() -> void:
 	preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
 	preload("res://tests/integration/test_gameplay_event_producers.gd").new().run(self)
+	await preload("res://tests/integration/test_shipped_activation.gd").new().run(self)
 	preload("res://tests/unit/test_gameplay_event_transactions.gd").new().run(self)
 	preload("res://tests/unit/test_quest_definition_extended.gd").new().run(self)
 	preload("res://tests/unit/test_achievement_definition.gd").new().run(self)
@@ -622,10 +627,10 @@ func test_legacy_save_compatibility() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	for invalid in [{"format_version": []}, {"format_version": 0}, {"format_version": 4}, {"format_version": 1.5}, {"format_version": 2, "game_state": []}]:
 		assert_true(SaveManager.migrate(invalid).is_empty(), "invalid envelope rejected: %s" % invalid)
-	var before: Dictionary = GameSession.export_state()
+	var before: Dictionary = GameSession.export_persistent_state()
 	_write_envelope(path, {"format_version": 2, "game_state": "wrong"})
 	assert_true(not SaveManager.load_game(path), "invalid game_state fails without mutation")
-	assert_equal(GameSession.export_state(), before, "rejected save preserves current session")
+	assert_equal(GameSession.export_persistent_state(), before, "rejected save preserves current session")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	# Real save -> mutate all domains -> load, with full schema comparison.
 	GameSession.restore_state(fixture["game_state"])
@@ -679,10 +684,10 @@ func test_partial_restore() -> void:
 		"difficulty_id": "missing_difficulty", "difficulty_overrides": {"inventory_loss": 99, "loot_multiplier": {}},
 		"survival_state": {"hunger": {}, "thirst": [], "progression_reduction": false}, "player_health": []
 	}
-	var before: Dictionary = GameSession.export_state()
+	var before: Dictionary = GameSession.export_persistent_state()
 	errors = GameSession.restore_state(malformed)
 	assert_true(not errors.is_empty(), "fatal core type errors reported")
-	assert_equal(GameSession.export_state(), before, "fatal core types preserve the live session")
+	assert_equal(GameSession.export_persistent_state(), before, "fatal core types preserve the live session")
 	malformed["player_inventory"] = []
 	malformed["settlement_storage"] = []
 	malformed["protected_inventory"] = []

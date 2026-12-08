@@ -36,7 +36,14 @@ func _test_save_and_reward(t: Node) -> void:
 	var blocked: Array = []
 	var lifecycle: Array = []
 	var path := "user://event_followup_transaction.json"
+	# Since STEP 5-2 the shipped extended rules derive COMPLETE_QUEST from the
+	# completing fact. It is collected apart; the transaction checks below are
+	# about the original fact.
+	var derived_facts: Array[int] = []
 	var apply := func(event: GameplayEvent) -> void:
+		if event.derived:
+			derived_facts.append(event.type)
+			return
 		blocked.append([GameSession._gameplay_events.phase, GameSession.has_pending_gameplay_events(),
 			state.completed, statistics.count, SaveManager.can_save().success,
 			SaveManager.save_game("user://partial_event.json"), GameSession.export_persistent_state().is_empty()])
@@ -53,7 +60,9 @@ func _test_save_and_reward(t: Node) -> void:
 	var scoped := func(id: StringName, _scope: int, _owner: StringName, _revision: int) -> void:
 		if id == parent.id:
 			inspect.call("quest_state_changed")
-	var observe := func(_event: GameplayEvent) -> void: inspect.call("observer")
+	var observe := func(event: GameplayEvent) -> void:
+		if not event.derived:
+			inspect.call("observer")
 	state.changed.connect(inspect.bind("model"), CONNECT_ONE_SHOT)
 	GameSession.quest_changed.connect(legacy)
 	GameSession.quest_state_changed.connect(scoped)
@@ -67,16 +76,20 @@ func _test_save_and_reward(t: Node) -> void:
 	var publishing := GameplayEventDispatch.Phase.PUBLISHING
 	t.assert_equal(blocked, [[GameplayEventDispatch.Phase.APPLYING, false, true, 0, false, false, true]],
 		"the last fact is in flight and both save and direct export reject partial state")
+	# The original's observers run while its derived COMPLETE_QUEST is still
+	# queued, so saving waits until that fact is applied too (STEP 3-4 contract).
 	t.assert_equal(observations, [
-		["model", publishing, false, true, 1, true],
-		["quest_changed", publishing, false, true, 1, true],
-		["quest_state_changed", publishing, false, true, 1, true],
-		["observer", GameplayEventDispatch.Phase.OBSERVING, false, true, 1, true],
-	], "all quest signals and the observer can save only after both canonical writes")
+		["model", publishing, true, true, 1, false],
+		["quest_changed", publishing, true, true, 1, false],
+		["quest_state_changed", publishing, true, true, 1, false],
+		["observer", GameplayEventDispatch.Phase.OBSERVING, true, true, 1, false],
+	], "quest signals and the observer see both canonical writes; saving waits for the queued derived fact")
 	t.assert_equal(lifecycle, [[false, false], [false, false], [false, false], [false, false], [false, false]],
 		"reset and load reject mutation, both quest signal paths, and observer reentry")
 	t.assert_equal(GameSession.gameplay_event_generation, generation, "reentrant replacement preserves the live generation")
 	t.assert_equal(statistics.last_source, fact.source_id, "state consumer tracks the applied source")
+	t.assert_equal(derived_facts, [QuestObjectiveDefinition.ObjectiveType.COMPLETE_QUEST] as Array[int],
+		"the completion derives exactly one COMPLETE_QUEST behind the original")
 	t.assert_true(SaveManager.save_game("user://committed_event.json"), "normal save works after the event")
 	var storage_results: Array = []
 	var capture := func() -> void:

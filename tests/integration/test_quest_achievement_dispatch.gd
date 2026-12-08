@@ -1,9 +1,10 @@
 extends RefCounted
 ## STEP 3-4: extended QuestSystem and AchievementSystem on the live STEP 2.1
-## dispatcher of an offline GameSession. The test swaps in an extended quest
-## system and registers the achievement consumer itself; the shipped session
-## does neither. Each case ends with start_new_game(), which restores legacy
-## rules and drops every consumer.
+## dispatcher of an offline GameSession. Since STEP 5-2 the shipped session runs
+## extended rules and registers its own achievement consumer; these cases detach
+## that consumer and register a fixture one (with a fixed clock and fixture
+## definitions) so every count below has exactly one writer. Each case ends
+## with start_new_game(), which installs the shipped consumer again.
 
 const F := preload("res://tests/fixtures/quest_achievement_fixtures.gd")
 const T := QuestObjectiveDefinition.ObjectiveType
@@ -23,10 +24,11 @@ func run(t: Node) -> void:
 	_test_no_op_revisions(t)
 	_test_reward_reentry_while_publishing(t)
 	_test_registration_and_reset(t)
-	_test_shipped_path_derives_nothing(t)
+	_test_shipped_path_derives_completion(t)
 
 func _session(definitions: Array[ContentDefinition]) -> AchievementSystem:
 	GameSession.start_new_game()
+	_detach_shipped()
 	for definition in definitions:
 		ContentRegistry._definitions[definition.id] = definition
 		_ids.append(definition.id)
@@ -34,6 +36,9 @@ func _session(definitions: Array[ContentDefinition]) -> AchievementSystem:
 		Callable(GameSession, "get_player_state_by_player_id"), true)
 	return AchievementSystem.new(GameSession.progression, ContentRegistry, Callable(GameSession, "get_player_state_by_player_id"),
 		func() -> int: return 1_800_000_000)
+
+func _detach_shipped() -> void:
+	GameSession.unregister_gameplay_state_consumer(Callable(GameSession.get_achievement_system(), "apply_gameplay_event"))
 
 func _register(system: AchievementSystem) -> bool:
 	return GameSession.register_gameplay_state_consumer(Callable(system, "apply_gameplay_event"), Callable(system, "publish_changes"))
@@ -264,16 +269,20 @@ func _test_registration_and_reset(t: Node) -> void:
 	var old_revision := old_record.revision
 	var stale := GameplayEvent.collect_item(_local(), &"berry", 1)
 	GameSession.start_new_game()
-	t.assert_equal(GameSession._gameplay_events.state_consumer_count(), 0, "a new game drops every consumer")
+	t.assert_equal(GameSession._gameplay_events.state_consumer_count(), 1, "a new game drops every consumer but its own shipped one")
 	GameSession.report_gameplay_event(stale)
 	GameSession.report_gameplay_event(GameplayEvent.collect_item(_local(), &"berry", 1))
 	t.assert_equal(old_record.revision, old_revision, "the previous session's record never sees new or stale events")
-	t.assert_true(GameSession.progression.get_personal_progression(_local()).achievements == null, "the new session has no record")
+	var fresh := GameSession.progression.get_personal_progression(_local()).achievements
+	t.assert_true(fresh != null and fresh != old_record and fresh.stat(AchievementConditionDefinition.make_key(T.COLLECT_ITEM, &"berry")) == 1,
+		"the new session's own record counts only its new event, not the stale one")
 	_end()
 
-func _test_shipped_path_derives_nothing(t: Node) -> void:
+## STEP 5-2: the shipped session derives the completion fact and its own
+## achievement consumer records it, once.
+func _test_shipped_path_derives_completion(t: Node) -> void:
 	GameSession.start_new_game()
-	var quest := _quest(&"test_dispatch_legacy", &"collect_berry", T.COLLECT_ITEM, &"berry")
+	var quest := _quest(&"test_dispatch_shipped", &"collect_berry", T.COLLECT_ITEM, &"berry")
 	ContentRegistry._definitions[quest.id] = quest
 	_ids.append(quest.id)
 	GameSession.start_quest(quest.id)
@@ -282,6 +291,9 @@ func _test_shipped_path_derives_nothing(t: Node) -> void:
 		if event.derived:
 			derived[0] += 1)
 	GameSession.report_gameplay_event(GameplayEvent.collect_item(_local(), &"berry", 1))
-	t.assert_true(GameSession.get_shared_quest_states()[quest.id].completed, "legacy quest completes")
-	t.assert_equal([derived[0], GameSession._gameplay_events.state_consumer_count()], [0, 0], "legacy rules derive no facts and the shipped session has no consumers")
+	t.assert_true(GameSession.get_shared_quest_states()[quest.id].completed, "the quest completes")
+	t.assert_equal([derived[0], GameSession._gameplay_events.state_consumer_count()], [1, 1],
+		"extended rules derive one COMPLETE_QUEST and the shipped session has its one achievement consumer")
+	t.assert_equal([_stat(T.COMPLETE_QUEST, quest.id), _stat(T.COLLECT_ITEM, &"berry")], [1, 1],
+		"the shipped consumer records the collection and the completion once each")
 	_end()

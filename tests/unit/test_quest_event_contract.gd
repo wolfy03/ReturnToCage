@@ -47,7 +47,14 @@ func run(t: Node) -> void:
 	t.assert_equal(counts, [1, 1], "two matching objectives emit one change")
 	t.assert_equal(GameSession.get_local_personal_quest_states()[late.id].progress[0], 0, "a personal quest started from a shared signal misses its triggering fact")
 	var received: Array[int] = []
-	var observe := func(event: GameplayEvent) -> void: received.append(event.source_id)
+	# Originals only: since STEP 5-2 the shipped extended rules also deliver one
+	# derived COMPLETE_QUEST per completed run, checked separately below.
+	var derived: Array[int] = []
+	var observe := func(event: GameplayEvent) -> void:
+		if event.derived:
+			derived.append(event.type)
+		else:
+			received.append(event.source_id)
 	GameSession.subscribe_gameplay_events(observe)
 	var revision := GameSession.progression.quest_revision(quest.id)
 	GameSession.report_gameplay_event(GameplayEvent.collect_item(owner, scrap.target_id, 1))
@@ -68,6 +75,8 @@ func run(t: Node) -> void:
 	t.assert_equal(Array(GameSession.get_shared_quest_states()[quest.id].progress), [0, 0, 0], "next run starts empty")
 	t.assert_true(not GameSession.claim_quest_reward(quest.id), "next run cannot claim before recompletion")
 	t.assert_equal(received.size(), 130, "completed quest still delivers facts and reward creates none")
+	t.assert_true(derived.size() >= 1 and derived.all(func(type: int) -> bool: return type == types.COMPLETE_QUEST),
+		"the only derived facts are completions: %s" % [derived])
 	GameSession.unsubscribe_gameplay_events(observe)
 	ContentRegistry._definitions.erase(quest.id)
 	ContentRegistry._definitions.erase(late.id)

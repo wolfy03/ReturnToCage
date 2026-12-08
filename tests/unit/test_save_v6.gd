@@ -44,6 +44,7 @@ func _register_content() -> void:
 	], QuestDefinition.Scope.PERSONAL)
 	drill.repeatable = true
 	drill.report_required = true
+	drill.report_npc_id = &"milo"
 	var world := F.quest(WORLD, [F.objective(&"collect_scrap", T.COLLECT_ITEM, &"rusty_scrap", 3)], QuestDefinition.Scope.WORLD)
 	world.repeatable = true
 	var achievement := F.achievement(ACHIEVEMENT, [F.condition(&"berries", F.STAT, T.COLLECT_ITEM, &"berry", 3)])
@@ -175,22 +176,37 @@ func _test_load_has_no_side_effects(t: Node, path: String) -> void:
 		bag_before, "the player's items are exactly the saved ones")
 
 func _test_legacy_rules_protect_history(t: Node, path: String) -> void:
+	# The STEP 4 compatibility boundary is a property of the legacy rules; the
+	# shipped session runs the extended rules since STEP 5-2, so a legacy
+	# QuestSystem over the loaded models is checked directly.
 	t.assert_true(SaveManager.load_game(path), "reload for the legacy boundary")
 	var local := GameSession.get_local_player_id()
-	var before := _read(path)
+	var legacy := QuestSystem.new(GameSession.progression, GameSession.settlement, ContentRegistry,
+		Callable(GameSession, "get_player_state_by_player_id"), false)
+	var world := GameSession.get_shared_quest_states()[WORLD] as QuestState
+	var drill := GameSession.get_local_personal_quest_states()[DRILL] as QuestState
+	var before := [QuestSaveCodec.to_v6(world), QuestSaveCodec.to_v6(drill)]
+	legacy.apply_gameplay_event(GameplayEvent.new(T.COLLECT_ITEM, local, &"rusty_scrap", 3))
+	legacy.apply_gameplay_event(GameplayEvent.new(T.KILL_ENEMY, local, &"sewer_beetle", 1))
+	t.assert_true(legacy.is_protected(world) and legacy.is_protected(drill), "legacy rules protect the states they cannot represent")
+	t.assert_true(not legacy.start_quest(WORLD, local).success, "the legacy rules cannot restart a run they cannot represent")
+	t.assert_true(not legacy.claim_reward(DRILL, local).success, "nor pay a run whose report is pending")
+	t.assert_equal([QuestSaveCodec.to_v6(world), QuestSaveCodec.to_v6(drill)], before, "both protected records are untouched")
+	t.assert_equal((GameSession.get_shared_quest_states()[&"sewer_supplies"] as QuestState).objective_progress(&"collect_rusty_scrap"), 3,
+		"a representable quest still progresses under legacy rules")
+
+	# The shipped extended rules resume the same loaded states normally.
+	t.assert_true(SaveManager.load_game(path), "reload for the extended resume")
+	world = GameSession.get_shared_quest_states()[WORLD] as QuestState
+	drill = GameSession.get_local_personal_quest_states()[DRILL] as QuestState
 	GameSession.report_quest_event(T.COLLECT_ITEM, &"rusty_scrap", 3)
-	GameSession.report_quest_event(T.COLLECT_ITEM, &"berry", 2)
-	GameSession.report_quest_event(T.KILL_ENEMY, &"sewer_beetle", 1)
-	t.assert_true(not GameSession.start_quest(WORLD), "the legacy rules cannot restart a run they cannot represent")
-	t.assert_true(not GameSession.claim_quest_reward(DRILL, local), "nor pay a run whose report is pending")
-	var sewer := GameSession.get_shared_quest_states()[&"sewer_supplies"] as QuestState
-	t.assert_equal(sewer.objective_progress(&"collect_rusty_scrap"), 3, "a representable quest still progresses")
-	var after := _path("legacy_boundary")
-	t.assert_true(SaveManager.save_game(after), "the session saves")
-	var saved := _read(after)
-	t.assert_equal(saved.shared.progression.quests[1], before.shared.progression.quests[1], "the WORLD run 3 record is untouched")
-	t.assert_equal(saved.players[String(local)].personal_progression.quests, before.players[String(local)].personal_progression.quests,
-		"the pending-report PERSONAL run is untouched")
+	t.assert_equal([world.run_id, world.completed, world.completion_count, world.claimed_count], [3, true, 3, 2],
+		"the loaded WORLD run 3 completes and keeps its history")
+	t.assert_true(not GameSession.claim_quest_reward(DRILL, local), "the pending-report PERSONAL run still waits for its report")
+	t.assert_true(GameSession._quest_system.report_quest(DRILL, local, QuestInteractionContext.new(&"milo", local), drill.run_id).success,
+		"it is reported to Milo")
+	t.assert_true(GameSession.claim_quest_reward(DRILL, local), "then claimed for its current run")
+	t.assert_equal([drill.run_id, drill.claimed_count, drill.reward_claimed], [2, 2, true], "the resumed run is paid once")
 
 ## A paid quest run and a paid achievement reward stay paid through save and
 ## load: claiming again after any number of reloads adds nothing.

@@ -129,6 +129,8 @@ Save v6 stores PARTY/WORLD quests in shared progression and PERSONAL quests and 
 
 **Save v6 and protocol v20.** Save v6 can hold quest run history, pending reports and achievements; protocol v20 still carries only the current run of each quest and no achievements. Host Saved Game therefore stages the save and, before `begin_host_restore()` opens any transport, refuses it when an active quest state cannot be represented in a v20 quest snapshot (`SaveManager.host_compatibility_error()`). A host that is already serving refuses the same Load. Archived quest records and personal achievements never travel, so they do not block hosting; a returning player reattaches to the progression object that holds them.
 
+**Shipped activation (STEP 5-2).** The host now runs the extended quest rules and records every player's achievements on its own dispatcher. Until protocol v21 (STEP 5-3) achievements stay on the host and in its Save v6; clients receive none. Quest unlock flags granted by a claim are a known source of `SharedProgressionSnapshot`. The v20 reward request has no run, so the host claims the requester's current run; explicit expected runs arrive with the STEP 5-4 intents. Shipped content (`sewer_supplies`: explicit start, no report, not repeatable) produces only states v20 can carry.
+
 Persistent death drops store an optional stable `owner_player_id`; the runtime `owner_peer_id` is never serialized. This preserves per-player recovery ownership across a Save v6 host restart. Migrated legacy drops without an owner retain their historical shared-recovery behavior.
 
 ## 4-C.5 stable baseline
