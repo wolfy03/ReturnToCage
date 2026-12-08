@@ -97,12 +97,6 @@ func load_game(path: String = SAVE_PATH) -> bool:
 		_finish_load(false, prepared.error, prepared)
 		return false
 	var snapshot: SessionSnapshot = prepared.snapshot
-	# A host that is already serving the session (no remote peer yet) replicates
-	# quests through protocol v20; refuse a save it could not replicate.
-	var host_error := host_compatibility_error(snapshot) if NetworkManager.is_multiplayer_active() else ""
-	if not host_error.is_empty():
-		_finish_load(false, host_error, prepared)
-		return false
 	if not GameSession.apply_persistent_snapshot(snapshot):
 		_finish_load(false, "Cannot apply the staged save session", prepared)
 		return false
@@ -115,15 +109,6 @@ func load_game(path: String = SAVE_PATH) -> bool:
 	GameSession.last_message = message
 	_finish_load(true, message, prepared)
 	return true
-
-## Why a staged save cannot be served to clients over protocol v20, or "".
-func host_compatibility_error(snapshot: SessionSnapshot) -> String:
-	if snapshot == null:
-		return "Cannot stage the saved game"
-	var blockers := snapshot.protocol_v20_blockers()
-	if blockers.is_empty():
-		return ""
-	return "This save has quest progress multiplayer protocol v%d cannot share yet: %s" % [NetworkProtocol.VERSION, ", ".join(blockers)]
 
 func _finish_load(success: bool, message: String, prepared: Dictionary = {}) -> void:
 	last_load_result = {

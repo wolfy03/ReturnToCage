@@ -22,7 +22,9 @@ extends RefCounted
 # v18 adds the live loot throw origin. Rosters carry null and skip the throw.
 # v19 adds the approved collector and body position to loot despawn.
 # v20 adds the host->owner gameplay notification RPC (one bounded string).
-const VERSION := 20
+# v21 carries the Save v6 quest record (run history, report, claim) and adds the
+# owner-only achievement snapshot and the ready baseline batch RPCs.
+const VERSION := 21
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

@@ -13,7 +13,7 @@
 | 옵션 | 범위 |
 |---|---|
 | `--quest-content-only` | 확장 퀘스트·도전과제 정의, 이벤트 타입 계약, 콘텐츠 그래프·배치 검증, 등록 ID 를 교체하는 배치의 재검증(`test_content_batch_replacement`) |
-| `--quest-domain-only` | 단계 진행, 회차·누계·보고·수령, 확장/legacy 규칙 격리와 v5 형태 출력·v20 경계 |
+| `--quest-domain-only` | 단계 진행, 회차·누계·보고·수령, 확장/legacy 규칙 격리와 v5 형태 출력 경계 |
 | `--achievement-only` | 도전과제 상태·집계·재평가·보상 거래, 게시 revision 순서(`test_achievement_publish_order`) |
 | `--quest-dispatch-only` | 실제 GameSession dispatcher 위의 파생 사실·거래 경계, 시나리오 1~10 통합 여정 |
 | `--quest-migration-only` | v5 목표 순서 이관표, v5 → v6 이관 fixture 의 자기 일관성과 v5 로더 대조 |
@@ -34,8 +34,16 @@ COMPLETE_ADVENTURE·USE_ITEM(return_seed)는 `tools/test_multiplayer_authority.p
 `--shipped-activation-only`(`tests/integration/test_shipped_activation.gd`): 새 게임·load·같은 dispatcher 재구성·Host Saved Game 복원(권위
 없음)마다 업적 소비자가 정확히 1개, AUTO 가 새 게임과 첫 개인 상태에서만 시작되고 load·재 attach 는 아무것도 시작하지 않음, 실제
 dispatcher 의 live 달성, load 가 업적을 재평가하지 않음. `test_quest_production_isolation` 은 STEP 3 의 "배포 = legacy" 단언 대신 배포
-세션의 확장 규칙(NPC 시작 거절, 보고 전 수령 거절, 해금 flag, 회차 이력, v20·Host 경계)을 단언한다. GameSession dispatcher 에 자체
+세션의 확장 규칙(NPC 시작 거절, 보고 전 수령 거절, 해금 flag, 회차 이력, v21 snapshot 이 보고 대기·회차 이력을 그대로 싣는 것)을 단언한다. GameSession dispatcher 에 자체
 업적 시스템을 등록하는 테스트(`test_quest_achievement_dispatch`)는 배포 소비자를 먼저 해제해 한 사실에 쓰는 주체를 하나로 둔다.
+
+## Protocol v21 (STEP 5-3)
+
+`--protocol-v21-only`(`tests/unit/test_protocol_v21_snapshots.gd` + `test_multiplayer_quest_scope`): 업적 snapshot 의 왕복·빈 기록,
+다른 owner·음수/문자열 revision·추가 필드·record 누락·중복 통계·사실 없는 통계·알 수 없는 원인 거절, owner 별 revision 순서, 업적·퀘스트
+mirror 의 제자리 갱신, ready 기준선 배치(`QuestBaselineBatch`: 0건 완료와 미수신 구분, 끝 없는 배치, 개수 불일치, 다른 세션, 같은 연결의 늦은 배치, 새 연결 세대), v6 레코드 퀘스트 snapshot 의 목표 키·불변식 거절과 이후 회차 수용. ENet 쪽은 `tools/test_multiplayer_local.py`
+가 ready baseline 완료, 처치한 플레이어 자신의 통계, 남의 업적 부재를, `tools/test_multiplayer_restart.py` 가 Save v6·호스트 재시작 뒤
+자기 통계 유지와 남의 업적 부재를, `tools/test_multiplayer_protocol.py` 가 v20 peer 거절을 확인한다.
 
 ## Save v6 (STEP 4)
 
@@ -43,7 +51,7 @@ dispatcher 의 live 달성, load 가 업적을 재평가하지 않음. `test_que
 
 | 옵션 | 범위 |
 |---|---|
-| `--save-v6-only` | `test_save_v6`(PERSONAL·PARTY·WORLD, 다단계·반복 회차, 보고 대기, 복수 owner·detached, 업적 통계·사실·시각·원인·보상 상태, 보존 기록의 write→read→write 와 byte 안정성, load 부작용 0, legacy 규칙 보호, 손상 v6 거절표, 실제 v1–v5 파일의 load→v6 save→reload 와 원본 bytes 의 backup), `test_save_v6_migration_production`(STEP 3 fixture 16사례를 실제 v5 파일로, 배포 목표 순서표, 보존/버림 구분, 재이관 불변), `test_save_v6_recovery`(Host Saved Game 의 v20 경계와 detached 재연결, serving host 의 Load 거절, 원정 중 저장·로드 거절, 실패한 v6 저장의 원본 보존, v6 신원 후보·fingerprint·primary 우선) |
+| `--save-v6-only` | `test_save_v6`(PERSONAL·PARTY·WORLD, 다단계·반복 회차, 보고 대기, 복수 owner·detached, 업적 통계·사실·시각·원인·보상 상태, 보존 기록의 write→read→write 와 byte 안정성, load 부작용 0, legacy 규칙 보호, 손상 v6 거절표, 실제 v1–v5 파일의 load→v6 save→reload 와 원본 bytes 의 backup), `test_save_v6_migration_production`(STEP 3 fixture 16사례를 실제 v5 파일로, 배포 목표 순서표, 보존/버림 구분, 재이관 불변), `test_save_v6_recovery`(회차 이력 save 의 Host Saved Game 과 detached 재연결, serving host 의 Load 거절, 원정 중 저장·로드 거절, 실패한 v6 저장의 원본 보존, v6 신원 후보·fingerprint·primary 우선) |
 | `--save-windows-only` | 신원 복구, backup 복구, 신원 게이트, Host Saved Game, Save v6 테스트를 실제 AppRoot 로. 렌더링 창(`--rendering-method gl_compatibility` 또는 `forward_plus --rendering-driver d3d12`)에서 실행하는 Windows 확인용 |
 
 손상된 v6 파일 거절을 추가할 때는 `test_save_v6._test_rejections()` 표에 한 줄을 더하고, 거절 뒤 live export·파일 bytes·backup 부재가 함께 검사된다.
@@ -523,7 +531,7 @@ The full runner includes tests/unit/test_inventory_slots.gd; --inventory-slots-o
 
 ## Slot persistence and server intents (Stage 3)
 
-The full runner includes `test_inventory_persistence.gd`; `--inventory-persistence-only` runs its Save v5/v17 boundaries. The source/release lifecycle adds real positive and forged slot RPCs, reconnect/world/privacy checks. Restart probes validate expanded sparse bags/storage, and mismatch uses the previous protocol (v19) against v20. See [inventory_persistence.md](inventory_persistence.md).
+The full runner includes `test_inventory_persistence.gd`; `--inventory-persistence-only` runs its Save v5/v17 boundaries. The source/release lifecycle adds real positive and forged slot RPCs, reconnect/world/privacy checks. Restart probes validate expanded sparse bags/storage, and mismatch uses the previous protocol (`VERSION - 1`, now v20) against v21. See [inventory_persistence.md](inventory_persistence.md).
 
 ## Item data stability (Stage 6-A)
 

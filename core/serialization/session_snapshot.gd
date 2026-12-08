@@ -13,13 +13,6 @@ var play_time_seconds: float
 var warnings: PackedStringArray = PackedStringArray()
 var fatal_error: String = ""
 
-## Active quest states the protocol v20 quest snapshot cannot carry (a later
-## run, a pending report, history beyond the current run). A session holding one
-## must not be hosted: replication would refuse those states. Archived records
-## and personal achievements never travel and do not count.
-func protocol_v20_blockers() -> PackedStringArray:
-	return progression.v5_unrepresentable_quests() if progression != null else PackedStringArray()
-
 static func build(data: Dictionary, start: GameStartDefinition, registry: Node) -> SessionSnapshot:
 	# Legacy v1-v3 flat-state builder. Production file loads migrate first and
 	# enter through build_persistent(); this remains for migration regression tests.

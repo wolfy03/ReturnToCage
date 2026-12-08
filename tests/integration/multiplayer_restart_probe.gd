@@ -593,6 +593,12 @@ func _client_state_wait_reason(expected_record: Dictionary) -> String:
 	)
 	if quest == null or not quest.completed or shared_quest == null or not shared_quest.completed:
 		return "personal/shared quest snapshot is not complete"
+	# Protocol v21: the seeded kill survives Save v6 and the host restart in
+	# the owner's own achievement mirror.
+	var own := GameSession.progression.get_personal_progression(GameSession.get_local_player_id())
+	if own == null or own.achievements == null or own.achievements.stat(
+			AchievementConditionDefinition.make_key(QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY, &"")) < 1:
+		return "own achievement snapshot is not complete"
 	if GameSession.settlement.storage.count(&"moss_fiber") != 7 or GameSession.settlement.storage.capacity != 52 or GameSession.settlement.storage.get_slot(51) == null:
 		return "Settlement shared storage snapshot is not complete"
 	if invalid_scenario:
@@ -648,6 +654,9 @@ func _privacy_errors(local_id: StringName) -> PackedStringArray:
 		var private_quest := GameSession.progression.get_quest_state(PERSONAL_QUEST_ID, player_id, ContentRegistry)
 		if private_quest != null:
 			errors.append("remote personal quest leaked for %s" % _fingerprint(player_id))
+		var personal := GameSession.progression.get_personal_progression(player_id)
+		if personal != null and personal.achievements != null:
+			errors.append("remote achievement record leaked for %s" % _fingerprint(player_id))
 	return errors
 
 func _state_summary(player_id: StringName) -> Dictionary:

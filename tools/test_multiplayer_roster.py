@@ -128,7 +128,7 @@ class Probe:
         publish_command(item["folder"], command)
         data = self.wait(role, item["sequence"])
         data["controller_received_unix"] = time.time()
-        if data["profile_id"] != item["player_id"] or (data["protocol"], data["save"], data["profile"]) != (20, 6, 1):
+        if data["profile_id"] != item["player_id"] or (data["protocol"], data["save"], data["profile"]) != (21, 6, 1):
             raise RuntimeError("persistent identity or version contract changed")
         if self.args.rendered and data["display_server"] == "headless":
             raise RuntimeError("rendered GUI verification ran headless")

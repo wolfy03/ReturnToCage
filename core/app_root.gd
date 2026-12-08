@@ -229,11 +229,6 @@ func _host_saved_game(
 	if not prepared.success:
 		_finish_host_restore_failure(prepared.error)
 		return
-	# Checked on the fully staged save, before any transport opens.
-	var compatibility_error := SaveManager.host_compatibility_error(prepared.snapshot)
-	if not compatibility_error.is_empty():
-		_finish_host_restore_failure(compatibility_error)
-		return
 	var transport_error := NetworkManager.begin_host_restore(port, max_players)
 	if transport_error != OK:
 		_finish_host_restore_failure(NetworkManager.last_error)

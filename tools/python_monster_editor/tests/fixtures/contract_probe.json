@@ -1020,7 +1020,7 @@
     "twig_sword",
     "water_drop"
   ],
-  "network_protocol_version": 20,
+  "network_protocol_version": 21,
   "physics_ticks_per_second": 60,
   "protocol": 1,
   "snapshot_states": [

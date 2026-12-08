@@ -18,7 +18,7 @@
 소유한다. 반복 퀘스트의 다음 회차도 같은 객체를 제자리에서 초기화한다(객체를 교체하지 않으므로 mirror·listener 참조가 유지된다).
 
 - 현재 회차: `progress_by_objective_id`(canonical), `completed`, `reported`, `reward_claimed`.
-  `progress` 배열은 정의 순서의 **읽기 전용 view** 이며 v5 형태 export·protocol v20 snapshot·HUD 가 읽는다(Save v6 은 map 을 쓴다). 쓰기는
+  `progress` 배열은 정의 순서의 **읽기 전용 view** 이며 v5 형태 export·HUD 가 읽는다(Save v6 과 protocol v21 snapshot 은 map 을 쓴다). 쓰기는
   `set_index_progress()`/`load_index_progress()` 어댑터를 거쳐 canonical map 에만 한다. 활성 stage 는 진행에서 계산하며 저장하지 않는다.
 - 이력: `run_id`, `completion_count`, `claimed_count`. 불변식은 `QuestState.invariant_errors()`.
 - `QuestSystem` 은 하나이며 생성 시 규칙을 받는다. `GameSession._create_quest_system()` 은 **legacy 규칙**으로 만든다:
@@ -27,9 +27,9 @@
   AUTO 시작 평가)은 STEP 3 에서는 격리 fixture(`tests/fixtures/quest_domain_harness.gd`)에서만 켠다.
 - 영속화(STEP 4): Save v6 이 회차·이력·보고·수령·`progress_by_objective_id` 를 그대로 쓰고 읽는다(`QuestSaveCodec`).
   `QuestState.is_v5_representable()` 은 `adopt_v5_flags()`(v5 레코드가 증명하는 최소 이력)의 역이며, 이제 v6 저장을
-  막지 않고 **v5 형태 출력과 v20 복제**의 경계로만 쓴다: `export_state()` 와 `ProgressionState.to_save_dict()` 계열은 표현할 수
-  없는 상태가 있으면 빈 값을, `make_quest_snapshot()` 은 null 을 낸다. 그런 활성 상태가 있는 save 는 Host Saved Game 과
-  serving 중인 host 의 Load 가 거절한다(`SaveManager.host_compatibility_error()`).
+  막지 않고 **v5 형태 출력**의 경계로만 쓴다: `export_state()` 와 `ProgressionState.to_save_dict()` 계열은 표현할 수
+  없는 상태가 있으면 빈 값을 낸다. protocol v21(STEP 5-3) 의 `make_quest_snapshot()` 은 v6 레코드를 그대로 실으므로 어떤 상태도
+  거절하지 않고, STEP 4 의 Host 경계(`SaveManager.host_compatibility_error()`)는 제거됐다.
 - legacy 규칙의 보호: v6 에서 읽은 상태 중 legacy 규칙이 만들 수 없는 것(2회차 이상, 보고 대기 등)은
   `QuestSystem.is_protected()` 가 참이다. legacy `QuestSystem` 은 그 상태에 진행을 주지 않고 시작·수령을 거절하므로
   회차 이력과 보고·수령 플래그를 덮지 못한다. 새 규칙을 켜서 우회하지 않는다.
@@ -67,11 +67,14 @@ TALK_TO_NPC 는 대화 승인 intent 와 함께 STEP 5-4 에서 연결한다.
   쓰지 않는다. 같은 dispatcher 에 이전 인스턴스가 남아 있으면 먼저 해제한다(한 사실을 두 번 세지 않음).
 - AUTO 평가는 새 게임(`start_new_game`)과 이 저장 세계에서 처음 생기는 개인 상태(`attach_player`)에서만. load·재접속·재 attach·backup
   복구는 평가하지 않는다. 업적 재평가도 load 에서 하지 않는다.
-- facade `claim_quest_reward` 는 회차 정보가 없는 호출자(Milo 콜백, protocol v20 수령 요청)를 위해 **현재 회차**를 expected run 으로
+- facade `claim_quest_reward` 는 회차 정보가 없는 호출자(Milo 콜백, run 이 없는 v21 수령 요청)를 위해 **현재 회차**를 expected run 으로
   넘긴다. 명시적 expected run 은 STEP 5-4 intent 가 가져온다.
 - 퀘스트 수령 해금 flag 는 `SharedProgressionSnapshot._known_flags()` 의 출처다.
-- protocol v21(5-3) 전까지 업적은 호스트에만 있고 복제되지 않는다. v20 으로 표현할 수 없는 활성 퀘스트(반복 2회차, 보고 대기)를
-  만드는 콘텐츠는 배포되지 않았으며, 그런 상태가 생기면 STEP 4 의 Host 경계가 호스팅을 거절한다.
+- protocol v21(STEP 5-3): 업적은 호스트가 소유하고, 각 client 는 **자기** 업적만 읽기 전용 mirror 로 받는다
+  (`AchievementStateSnapshot`, owner peer 전용). mirror 적용은 `AchievementState.mirror_values()` 로 객체를 교체하지 않고 값만
+  바꾸며, owner 별 revision(`ProgressionState.accept_achievement_revision`)이 역행을 막는다. 퀘스트 mirror 도
+  `QuestState.apply_record()` 로 제자리에서 갱신한다. ready baseline 이 끝나면 batch 에 없던 퀘스트 mirror 를 버린다
+  (`GameSession.retain_quest_mirrors`).
 
 `ResidentState`는 주민 ID, `unlocked`, `current_state: StringName`을 가진다.
 ID는 기존 JSON의 바깥 키이며 값은 계속 `{"unlocked": true, "state": "idle"}`이다.

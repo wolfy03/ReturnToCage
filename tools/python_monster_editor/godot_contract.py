@@ -26,7 +26,7 @@ from rtcmonster.project import UNCHANGED, source_states
 from rtcmonster.timing import DEFAULT_TICK_RATE
 from rtcmonster.validation import STATIC_DOMAINS
 
-EXPECTED_NETWORK_PROTOCOL = 20
+EXPECTED_NETWORK_PROTOCOL = 21
 ENVIRONMENT, REGISTRY, LEGACY, DATA_DRIVEN, BEHAVIOR = "environment", "registry", "legacy", "data_driven", "behavior"
 SECTIONS = (ENVIRONMENT, REGISTRY, LEGACY, DATA_DRIVEN, BEHAVIOR)
 PASS, FAILED, NOT_EVALUATED = "PASS", "FAIL", "NOT_EVALUATED"

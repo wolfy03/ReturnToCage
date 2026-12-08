@@ -33,7 +33,7 @@ players
 
 Offline은 동일한 v6 schema에 local profile player 하나를 저장한다. Multiplayer client는 파일을 쓸 수 없다. Host는 모든 active player가 Settlement safe boundary에 있을 때 canonical registry의 attached 및 detached PlayerState를 모두 저장할 수 있다. 어느 한 player라도 Adventure world에 참여 중이면 runtime world state와 unsecured loot가 Save에 포함되지 않으므로 Save를 거부한다. Load는 offline 또는 remote peer가 아직 없는 host에서만 허용하며, ADVENTURE/RESPAWNING 중에는 거부한다.
 
-`Host Save`는 offline `Load Game` 뒤에 fresh Host를 실행하지 않는다. 아래 후보 선정 정책으로 고른 Save(primary 우선, 무효일 때만 검증된 backup)를 read/migrate/full-stage하고, staged 세션이 protocol v20으로 복제할 수 있는지(`SaveManager.host_compatibility_error()`) 확인한 뒤에만 ENet transport를 `HOSTING_RESTORING` 상태로 열며, 이 상태에서는 protocol handshake가 canonical state를 변경할 수 없다. Transport bind가 성공한 뒤 staged snapshot을 적용하여 모든 `players[player_id]`를 복원하고 local profile player만 peer `1`에 attach한다. Network roster와 host world-ready invariant가 확인된 후에만 handshake gate를 열고 `hosting_started`를 emit한다. Saved remote records는 peer ID 없이 detached 상태로 남는다. Staging 실패는 transport를 열지 않고, bind 실패는 live session을 변경하지 않으며, post-open 실패는 transport를 닫고 offline local identity로 복귀한다.
+`Host Save`는 offline `Load Game` 뒤에 fresh Host를 실행하지 않는다. 아래 후보 선정 정책으로 고른 Save(primary 우선, 무효일 때만 검증된 backup)를 read/migrate/full-stage한 뒤에만 ENet transport를 `HOSTING_RESTORING` 상태로 열며, 이 상태에서는 protocol handshake가 canonical state를 변경할 수 없다. Transport bind가 성공한 뒤 staged snapshot을 적용하여 모든 `players[player_id]`를 복원하고 local profile player만 peer `1`에 attach한다. Network roster와 host world-ready invariant가 확인된 후에만 handshake gate를 열고 `hosting_started`를 emit한다. Saved remote records는 peer ID 없이 detached 상태로 남는다. Staging 실패는 transport를 열지 않고, bind 실패는 live session을 변경하지 않으며, post-open 실패는 transport를 닫고 offline local identity로 복귀한다.
 
 Loader는 독립 `SessionSnapshot`에 shared와 모든 player record를 먼저 복원하고 전체 검증이 성공한 경우에만 live `GameSession`을 교체한다. Local profile의 player record가 없거나 player ID가 형식에 맞지 않으면 load를 거부한다. 복원된 remote player는 persistent registry에 detached 상태로 남고 local profile player만 peer 1에 attach한다.
 
@@ -101,9 +101,9 @@ achievements:
 
 ### 호환 경계
 
-- **v5 출력과 v20 복제.** `has_v5_export_blockers()`/`v5_unrepresentable_*`는 v6 writer를 막지 않는다. v5 형태의 flat export(`export_state`)와 protocol v20 퀘스트 snapshot(`QuestStateSnapshot.from_state`)만 이것으로 거절한다.
-- **Host 경계.** v20으로 표현할 수 없는 **활성** 퀘스트 상태(2회차 이상, 보고 대기, 현재 회차를 넘는 이력)가 있는 save는 Host Saved Game이 transport를 열기 전에 거절하고, 이미 serving 중인 host의 Load도 거절한다. 보존 기록과 개인 도전과제는 wire에 실리지 않으므로 막지 않는다. 호환되는 활성 퀘스트와 개인 도전과제가 함께 있는 save는 소유권을 유지한 채 호스팅되고, 재접속한 플레이어는 자기 기록에 다시 연결된다.
-- **legacy 규칙 보호.** 운영 `GameSession`은 여전히 legacy 퀘스트 규칙(`extended_rules = false`)이다. legacy 규칙이 만들 수 없는 상태를 v6 파일에서 읽으면 `QuestSystem.is_protected()`가 그 상태를 보호한다. 진행을 받지 않고 시작·수령을 거절하므로, legacy 규칙이 회차 이력을 초기화하거나 보고·수령 플래그를 덮지 못한다. 오프라인에서 읽고 다시 저장해도 그대로 남는다.
+- **v5 출력.** `has_v5_export_blockers()`/`v5_unrepresentable_*`는 v6 writer를 막지 않는다. v5 형태의 flat export(`export_state`)만 이것으로 거절한다. protocol v21 퀘스트 snapshot은 v6 레코드를 그대로 싣으므로 이 경계를 쓰지 않는다.
+- **Host 경계 제거(STEP 5-3).** STEP 4 에서는 v20 으로 표현할 수 없는 활성 퀘스트 상태가 있는 save 를 Host Saved Game 과 serving host 의 Load 가 거절했다. protocol v21 은 회차·이력·보고 대기를 모두 싣으므로 이 거절은 없어졌다. 보존 기록은 wire 에 실리지 않고, 개인 도전과제는 소유자 peer 에게만 간다. 재접속한 플레이어는 자기 기록에 다시 연결되고 ready baseline 으로 자기 퀘스트·도전과제를 다시 받는다.
+- **legacy 규칙 보호.** 운영 `GameSession`은 STEP 5-2 부터 확장 규칙이다. legacy 규칙(`extended_rules = false`) 인스턴스가 만들 수 없는 상태를 v6 파일에서 읽으면 `QuestSystem.is_protected()`가 그 상태를 보호한다. 진행을 받지 않고 시작·수령을 거절하므로, legacy 규칙이 회차 이력을 초기화하거나 보고·수령 플래그를 덮지 못한다. 오프라인에서 읽고 다시 저장해도 그대로 남는다.
 - **부작용 없음.** 파일 load, 이관, backup 복구, 신원 검사는 달성 재평가, AUTO 시작, 완료 사건, 아이템 지급, 알림을 만들지 않는다.
 
 ### v5 → v6 이관

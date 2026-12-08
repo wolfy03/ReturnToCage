@@ -257,7 +257,7 @@ func _process(_delta: float) -> void:
 					and personal.quest_states.has(PROBE_PERSONAL_QUEST_ID) \
 					and GameSession.progression.shared_quest_states.has(&"sewer_supplies") \
 					and GameSession.progression.shared_quest_states.has(PROBE_PARTY_QUEST_ID) \
-					and personal_state_count == 1:
+					and personal_state_count == 1 and _quest_baseline_complete():
 				quest_sync_confirmation_sent = true
 				_confirm_quest_sync.rpc_id(1, local_player_id)
 		if expected_killer_peer > 0 and not quest_progress_confirmation_sent:
@@ -265,8 +265,14 @@ func _process(_delta: float) -> void:
 			var own_progression := GameSession.progression.get_personal_progression(GameSession.get_local_player_id())
 			var own_state: QuestState = own_progression.quest_states.get(PROBE_PERSONAL_QUEST_ID) if own_progression != null else null
 			var expected_personal_progress := 1 if NetworkManager.local_peer_id() == expected_killer_peer else 0
+			# Protocol v21: the killer's own achievement mirror counts the kill;
+			# no client ever holds another player's achievement record.
+			var own_record := own_progression.achievements if own_progression != null else null
+			var kill_counted := own_record != null and own_record.stat(
+				AchievementConditionDefinition.make_key(QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY, &"")) >= 1
 			if shared_state != null and shared_state.progress[0] == 1 and own_state != null \
-					and own_state.progress[0] == expected_personal_progress:
+					and own_state.progress[0] == expected_personal_progress and _achievements_private() \
+					and (expected_personal_progress == 0 or kill_counted):
 				quest_progress_confirmation_sent = true
 				_confirm_quest_progress.rpc_id(1)
 		if not enemy_roster_confirmation_sent:
@@ -628,6 +634,17 @@ func _parse_arguments() -> void:
 			expected_players = int(argument.trim_prefix("--players="))
 		elif argument == "--disconnect-host":
 			disconnect_host = true
+
+func _quest_baseline_complete() -> bool:
+	var service := get_node_or_null("NetworkServices/QuestReplicationService") as QuestReplicationService
+	return service != null and service.baseline_complete
+
+func _achievements_private() -> bool:
+	var local := GameSession.get_local_player_id()
+	for player_id in GameSession.progression.personal_progression:
+		if player_id != local and GameSession.progression.personal_progression[player_id].achievements != null:
+			return false
+	return true
 
 func _install_probe_personal_quest() -> void:
 	var objective := QuestObjectiveDefinition.new()

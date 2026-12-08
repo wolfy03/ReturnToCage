@@ -1,9 +1,9 @@
 extends RefCounted
 ## STEP 4-3: Save v6 at the file, identity and host boundaries.
-## - Host Saved Game stages the whole v6 save and checks protocol v20 before any
-##   transport opens; a compatible save with personal achievements and a
-##   detached player hosts with every owner intact.
-## - A host that is already serving refuses to Load a save it could not replicate.
+## - Host Saved Game hosts a v6 save with run history (protocol v21 carries it,
+##   STEP 5-3; STEP 4 refused it under v20) and a save with personal
+##   achievements and a detached player, with every owner intact.
+## - A host that is already serving loads a run-history save as well.
 ## - A failed v6 save over a v5 primary keeps the original bytes and the live
 ##   session; the next good save makes the v5 bytes the backup.
 ## - Identity inspection, fingerprints and the primary-first policy hold for v6.
@@ -91,12 +91,18 @@ func _test_saved_host_boundary(t: Node, compatible: String, incompatible: String
 	var app := (load("res://core/boot.tscn") as PackedScene).instantiate() as AppRoot
 	t.add_child(app)
 	await t.get_tree().process_frame
-	var live_before := GameSession.export_persistent_state()
 	app._host_saved_game(incompatible, 27000 + randi_range(0, 400), 3)
-	t.assert_equal(NetworkManager.state, NetworkManager.ConnectionState.OFFLINE, "a save v20 cannot carry opens no transport")
-	t.assert_equal(GameSession.export_persistent_state(), live_before, "the refused Saved Host changes nothing")
-	t.assert_true(app.menu.visible and app.error_label.visible and app.error_label.text.contains("protocol v20"),
-		"the host is told why: %s" % app.error_label.text)
+	t.assert_equal(NetworkManager.state, NetworkManager.ConnectionState.HOSTING, "a run-history save hosts over protocol v21")
+	var hosted := GameSession.make_quest_snapshot(WORLD)
+	t.assert_true(hosted != null and hosted.record.run_id == 2 and hosted.record.claimed_count == 1,
+		"its WORLD run 2 is replicable with its history")
+	NetworkManager.leave_game()
+	app.queue_free()
+	await t.get_tree().process_frame
+	t.assert_true(GameSession.activate_offline_local_identity(), "offline again before the next Saved Host")
+	app = (load("res://core/boot.tscn") as PackedScene).instantiate() as AppRoot
+	t.add_child(app)
+	await t.get_tree().process_frame
 
 	var local := NetworkManager.local_profile_player_id()
 	app._host_saved_game(compatible, 27500 + randi_range(0, 400), 3)
@@ -127,12 +133,9 @@ func _test_load_while_hosting(t: Node, compatible: String, incompatible: String)
 	t.assert_true(GameSession.activate_offline_local_identity(), "offline before the hosting load check")
 	GameSession.start_new_game()
 	t.assert_equal(NetworkManager.host_game(28000 + randi_range(0, 400), 3), OK, "a fresh host is serving")
-	var live := GameSession.export_persistent_state()
-	t.assert_true(not SaveManager.load_game(incompatible), "a serving host refuses a save v20 cannot carry")
-	t.assert_true(String(SaveManager.last_load_result.message).contains("protocol v20"), "the refusal names the protocol")
-	t.assert_equal(GameSession.export_persistent_state(), live, "the refused load changes nothing")
+	t.assert_true(SaveManager.load_game(incompatible), "a serving host loads a run-history save over protocol v21")
 	t.assert_equal(NetworkManager.state, NetworkManager.ConnectionState.HOSTING, "the host keeps serving")
-	t.assert_true(SaveManager.load_game(compatible), "a compatible v6 save loads while hosting")
+	t.assert_true(SaveManager.load_game(compatible), "and a save with achievements")
 	NetworkManager.leave_game()
 	t.assert_true(GameSession.activate_offline_local_identity(), "offline after the hosting load check")
 

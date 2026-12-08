@@ -1,9 +1,9 @@
 extends RefCounted
 ## STEP 5-2 (was the STEP 3-2 isolation check): the shipped session runs the
 ## extended quest rules. Start policy, reports, expected runs, run history and
-## unlock rewards apply on the real GameSession path; Save v6 holds every state
-## they produce, while the v5-shaped export, the protocol v20 snapshot and the
-## Host boundary still refuse what v20 cannot carry until protocol v21.
+## unlock rewards apply on the real GameSession path; Save v6 and protocol v21
+## carry every state they produce, while the v5-shaped flat export still
+## refuses what v5 cannot hold.
 
 const F := preload("res://tests/fixtures/quest_achievement_fixtures.gd")
 const T := QuestObjectiveDefinition.ObjectiveType
@@ -31,8 +31,10 @@ func run(t: Node) -> void:
 	var state: QuestState = GameSession.get_shared_quest_states()[quest.id]
 	t.assert_equal([state.completed, state.reported], [true, false], "completion waits for the report")
 	t.assert_true(not GameSession.claim_quest_reward(quest.id), "an unreported run cannot be claimed")
-	t.assert_true(GameSession.progression.v5_unrepresentable_quests().has(String(quest.id)), "a pending report is beyond v5/v20")
-	t.assert_true(GameSession.make_quest_snapshot(quest.id) == null, "protocol v20 builds no snapshot for it")
+	t.assert_true(GameSession.progression.v5_unrepresentable_quests().has(String(quest.id)), "a pending report is beyond v5")
+	var pending := GameSession.make_quest_snapshot(quest.id)
+	t.assert_true(pending != null and pending.record.completed and not pending.record.reported,
+		"the protocol v21 snapshot carries the pending report")
 	t.assert_true(SaveManager.can_save().success, "Save v6 accepts the pending report")
 	var reported := GameSession._quest_system.report_quest(quest.id, owner, QuestInteractionContext.new(&"milo", owner), state.run_id)
 	t.assert_true(reported.success and state.reported, "the report to Milo is recorded")
@@ -48,11 +50,10 @@ func run(t: Node) -> void:
 	envelope["format_version"] = SaveManager.CURRENT_VERSION
 	var staged := GameSession.prepare_persistent_restore(envelope)
 	t.assert_true(staged.fatal_error.is_empty(), "the run history stages as Save v6")
-	t.assert_true(SaveManager.host_compatibility_error(staged).contains(String(quest.id)),
-		"until protocol v21 the Host boundary refuses to serve it")
 	t.assert_true(GameSession.export_state().is_empty(), "the v5-shaped flat export still refuses")
-	var snapshot := QuestStateSnapshot.from_state(quest, state, &"", 1)
-	t.assert_equal(snapshot.error_message, "Quest state cannot be represented in protocol v20", "snapshot DTO reports why")
+	var snapshot := QuestStateSnapshot.from_payload(QuestStateSnapshot.from_state(quest, state, &"", 1).to_payload(), ContentRegistry)
+	t.assert_true(snapshot.error_message.is_empty() and [snapshot.record.run_id, snapshot.record.completion_count, snapshot.record.claimed_count] == [2, 1, 1],
+		"the protocol v21 snapshot round-trips the run history")
 
 	var personal := F.simple_quest(&"test_shipped_personal", QuestDefinition.Scope.PERSONAL)
 	personal.report_required = true

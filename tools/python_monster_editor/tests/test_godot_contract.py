@@ -180,7 +180,7 @@ def test_an_unclean_engine_log_fails_even_when_every_value_matches(probe, docume
 @pytest.mark.parametrize("change, name", [
     (lambda p: p.update(godot_version="4.8.0-stable (official)"), "Godot is the pinned version"),
     (lambda p: p.update(physics_ticks_per_second=120), "physics tick rate is the validator's default"),
-    (lambda p: p.update(network_protocol_version=21), "network protocol version is unchanged"),
+    (lambda p: p.update(network_protocol_version=22), "network protocol version is unchanged"),
     (lambda p: p.update(snapshot_states=["IDLE", "MOVING"]), "EnemyRuntimeSnapshot.State names"),
     (lambda p: p.update(content_errors=["boom"]), "ContentRegistry validates"),
 ])

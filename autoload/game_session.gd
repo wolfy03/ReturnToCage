@@ -12,6 +12,9 @@ signal settlement_state_changed(revision: int)
 signal shared_progression_changed(revision: int)
 signal quest_changed(quest_id: StringName)
 signal quest_state_changed(quest_id: StringName, scope: int, owner_player_id: StringName, revision: int)
+## The shipped AchievementSystem announced a newer revision for player_id
+## (authority), or a client applied its owner achievement mirror.
+signal achievement_state_changed(player_id: StringName, revision: int)
 signal player_item_state_changed(player_id: StringName, revision: int)
 signal adventure_started(context: AdventureContext)
 signal adventure_finished(result: AdventureSession.Result, summary: String)
@@ -125,8 +128,8 @@ func _create_quest_system() -> void:
 		_quest_system.quest_mutated.disconnect(_on_quest_mutated)
 	# Extended quest rules (STEP 5-2): start policy, reports, expected runs, run
 	# history, unlock rewards and AUTO starts. Save v6 holds everything they can
-	# produce; until protocol v21 the Host boundary refuses to serve a state v20
-	# cannot carry (SaveManager.host_compatibility_error).
+	# produce and protocol v21 replicates it (QuestStateSnapshot, owner-only
+	# AchievementStateSnapshot).
 	_quest_system = QuestSystem.new(progression, settlement, ContentRegistry, Callable(self, "get_player_state_by_player_id"), true)
 	_quest_system.quest_mutated.connect(_on_quest_mutated)
 	_install_achievement_system()
@@ -148,6 +151,8 @@ func _install_achievement_system() -> void:
 	if _achievement_system != null:
 		_gameplay_events.unregister_state_consumer(Callable(_achievement_system, "apply_gameplay_event"))
 	_achievement_system = AchievementSystem.new(progression, ContentRegistry, Callable(self, "get_player_state_by_player_id"))
+	_achievement_system.achievement_state_changed.connect(func(player_id: StringName, revision: int) -> void:
+		achievement_state_changed.emit(player_id, revision))
 	_gameplay_events.register_state_consumer(
 		Callable(_achievement_system, "apply_gameplay_event"), Callable(_achievement_system, "publish_changes"))
 
@@ -721,7 +726,7 @@ func claim_quest_reward_result(quest_id: StringName, player_id: StringName = &""
 	if not can_mutate_authoritative_state():
 		return CommandResult.make(false, "Only the server can change quest state")
 	var actor_id := get_local_player_id() if player_id.is_empty() else player_id
-	# Callers without a run (the Milo callback, the protocol v20 reward request)
+	# Callers without a run (the Milo callback, the reward request, which has no run)
 	# mean the current run. STEP 5-4 intents carry an explicit expected run.
 	var current := progression.get_quest_state(quest_id, actor_id, ContentRegistry)
 	var result := _quest_system.claim_reward(quest_id, actor_id, current.run_id if current != null else -1)
@@ -777,10 +782,54 @@ func apply_quest_network_snapshot(snapshot: QuestStateSnapshot) -> bool:
 		state.initialize(definition)
 		if not progression.set_quest_state(snapshot.quest_id, owner, state, ContentRegistry):
 			return false
-	state.load_index_progress(snapshot.progress)
-	state.adopt_v5_flags(snapshot.completed, snapshot.reward_claimed)
+	# Values only: the mirror object stays the one listeners hold.
+	state.apply_record(snapshot.record)
 	quest_changed.emit(snapshot.quest_id)
 	return true
+
+## Owner-private achievement snapshot of player_id (authority), or null.
+func make_achievement_snapshot(player_id: StringName) -> AchievementStateSnapshot:
+	if not can_mutate_authoritative_state():
+		return null
+	var personal := progression.get_personal_progression(player_id)
+	if personal == null:
+		return null
+	return AchievementStateSnapshot.from_state(player_id, personal.achievements)
+
+## Client mirror of the local player's achievements. Older or repeated
+## revisions are discarded; the mirror object is updated in place.
+func apply_achievement_network_snapshot(snapshot: AchievementStateSnapshot) -> bool:
+	if not NetworkManager.is_session_connected() or NetworkManager.is_server() or snapshot == null 			or not snapshot.error_message.is_empty() or snapshot.owner_player_id != get_local_player_id():
+		return false
+	if not progression.accept_achievement_revision(snapshot.owner_player_id, snapshot.revision):
+		return false
+	var personal := progression.ensure_personal_progression(snapshot.owner_player_id)
+	var incoming := snapshot.to_state()
+	if personal.achievements == null:
+		if incoming == null:
+			achievement_state_changed.emit(snapshot.owner_player_id, snapshot.revision)
+			return true
+		personal.achievements = AchievementState.new(snapshot.owner_player_id)
+	personal.achievements.mirror_values(incoming, snapshot.revision)
+	achievement_state_changed.emit(snapshot.owner_player_id, snapshot.revision)
+	return true
+
+## Drops client quest mirrors a completed baseline batch did not contain.
+## keys: "<owner>/<quest_id>" with owner "" for shared quests.
+func retain_quest_mirrors(keys: Dictionary) -> void:
+	if NetworkManager.is_server():
+		return
+	for quest_id in progression.shared_quest_states.keys():
+		if not keys.has("/%s" % quest_id):
+			progression.shared_quest_states.erase(quest_id)
+			quest_changed.emit(quest_id)
+	var local := get_local_player_id()
+	var personal := progression.get_personal_progression(local)
+	if personal != null:
+		for quest_id in personal.quest_states.keys():
+			if not keys.has("%s/%s" % [local, quest_id]):
+				personal.quest_states.erase(quest_id)
+				quest_changed.emit(quest_id)
 
 func begin_adventure(exit_id: StringName, region_id: StringName, entry_id: StringName) -> AdventureContext:
 	if not can_mutate_authoritative_state():

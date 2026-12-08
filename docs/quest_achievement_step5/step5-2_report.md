@@ -49,4 +49,13 @@
 
 ## 5. 판정
 
-5-2 PASS_WITH_KNOWN_ENGINE_ISSUES. 다음은 5-3(Protocol v21). 원격 CI 는 커밋 뒤 기록한다.
+5-2 PASS_WITH_KNOWN_ENGINE_ISSUES. 다음은 5-3(Protocol v21).
+
+## 6. 원격 CI (`e1e5399`, run 48082782364)
+
+| 시도 | 결과 |
+|---|---|
+| 1 | headless·windows-build·editor-e2e·exe-lifecycle-headless·exe-lifecycle-rendered 성공. **windows-exe-content-enet 실패**: `Content parity and Editor/EXE ENet, rendered` 단계의 `editor-exe-host exit=3221225477`(0xC0000005). windows-demo 는 "모든 검증 통과" 게이트 단계에서 그 실패를 이어받아 실패 |
+| 2 (실패 job 재실행) | 전체 성공 |
+
+최초 실패를 보존한다: content-enet 의 editor 호스트 0xC0000005 는 STEP 4 부터 기록된 known engine crash 와 같은 형태이고 코드 변경 없이 재실행이 통과했다. 재실행 성공을 수정으로 기록하지 않는다.

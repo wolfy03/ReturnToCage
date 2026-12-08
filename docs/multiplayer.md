@@ -127,9 +127,9 @@ Personal quest progression is not erased by a transient peer disconnect inside t
 
 Save v6 stores PARTY/WORLD quests in shared progression and PERSONAL quests and achievements under their owning `player_id`. It never stores peer IDs or runtime replication state. Offline and host saves use the same schema; clients remain read-only.
 
-**Save v6 and protocol v20.** Save v6 can hold quest run history, pending reports and achievements; protocol v20 still carries only the current run of each quest and no achievements. Host Saved Game therefore stages the save and, before `begin_host_restore()` opens any transport, refuses it when an active quest state cannot be represented in a v20 quest snapshot (`SaveManager.host_compatibility_error()`). A host that is already serving refuses the same Load. Archived quest records and personal achievements never travel, so they do not block hosting; a returning player reattaches to the progression object that holds them.
+**Save v6 and protocol v21 (STEP 5-3).** Protocol v21 carries everything Save v6 can hold for a quest — its run, completion and claim counts, report and claim flags, and progress keyed by stable `objective_id` — so Host Saved Game no longer refuses a save for its quest history (the STEP 4 `SaveManager.host_compatibility_error()` boundary is removed). Archived quest records never travel. Personal achievements travel only to their owner; see [Quest and achievement replication](#quest-and-achievement-replication-step-5-3-protocol-v21).
 
-**Shipped activation (STEP 5-2).** The host now runs the extended quest rules and records every player's achievements on its own dispatcher. Until protocol v21 (STEP 5-3) achievements stay on the host and in its Save v6; clients receive none. Quest unlock flags granted by a claim are a known source of `SharedProgressionSnapshot`. The v20 reward request has no run, so the host claims the requester's current run; explicit expected runs arrive with the STEP 5-4 intents. Shipped content (`sewer_supplies`: explicit start, no report, not repeatable) produces only states v20 can carry.
+**Shipped activation (STEP 5-2).** The host runs the extended quest rules and records every player's achievements on its own dispatcher; from protocol v21 each client mirrors its own record (read-only). Quest unlock flags granted by a claim are a known source of `SharedProgressionSnapshot`. The reward request still has no run, so the host claims the requester's current run; explicit expected runs arrive with the STEP 5-4 intents.
 
 Persistent death drops store an optional stable `owner_player_id`; the runtime `owner_peer_id` is never serialized. This preserves per-player recovery ownership across a Save v6 host restart. Migrated legacy drops without an owner retain their historical shared-recovery behavior.
 
@@ -487,6 +487,44 @@ stalled. It is not a delivery guarantee. A guarantee needs a reliable jump inten
 which is a new RPC and therefore Protocol v21; that was not done here because nothing else required a
 version change and the monster editor contract pins v20. `tests/unit/test_network_input_validation.gd`
 covers the resend run, the cancelled press and one edge per press with 0, 1 and 4 leading packets lost.
+
+## Quest and achievement replication (STEP 5-3, Protocol v21)
+
+`QuestReplicationService` (`world/multiplayer/quest_replication_service.gd`, a child of `NetworkServices`)
+is the only sender. Clients never change quest or achievement state; they mirror what the host sends.
+
+- **Quest DTO.** `QuestStateSnapshot` = `{quest_id, scope, owner_player_id, revision, record}`. `record` is
+  the Save v6 quest record (`QuestSaveCodec.to_v6`) and is checked with the same structure rules as the
+  file reader, plus: progress keys exactly equal the current definition's objective IDs, and the rebuilt
+  state passes `QuestState.invariant_errors()`. A PERSONAL snapshot must name the receiving player; a
+  shared one must have no owner. The client applies it in place (`QuestState.apply_record`), so mirror and
+  listener references survive a new run.
+- **Achievement DTO.** `AchievementStateSnapshot` = `{owner_player_id, revision, record}`, `record` being
+  the Save v6 achievement record read by the strict `AchievementSaveCodec.read_v6`. An owner that has no
+  record yet sends an empty one. The client accepts it only for its own `player_id` and only with a
+  revision newer than the last one for that owner (`ProgressionState.accept_achievement_revision`), and
+  copies the values into its existing `AchievementState` (`mirror_values`). The host sends a live update
+  only to the owner's ready peer (`GameSession.achievement_state_changed`); no peer ever receives another
+  player's record, and the host never sends it in shared payloads.
+- **Live quest updates.** A PERSONAL quest goes to its owner's ready peer; a PARTY/WORLD quest goes to every
+  ready remote peer.
+- **Ready baseline.** When a peer becomes world-ready the host sends one batch on the reliable channel:
+  `begin(batch, session_id)`, each shared and own quest, the own achievement record, `end(batch, quest
+  count)`. The client starts a batch only for its current session and ignores a batch number at or below
+  the latest begun one on the same transport generation; a new transport generation (reconnect, a restarted
+  host that reuses its saved session ID) starts over. At a matching `end` it drops quest mirrors the batch
+  did not contain (`GameSession.retain_quest_mirrors`) and sets `baseline_complete`. An empty baseline (no
+  quests) completes; a batch whose `end` never came, or whose count differs from the records accepted
+  (a refused record is not counted), stays incomplete until the next `begin`. These decisions live in the
+  RefCounted `QuestBaselineBatch`, which touches no session state. Because the RPCs
+  share one reliable channel, a live update sent after the batch arrives after it.
+- **Handshake.** The quest DTO shape changed and two RPC families were added, so `NetworkProtocol.VERSION`
+  is 21. A v20 peer is rejected at handshake (`tools/test_multiplayer_protocol.py`); there is no mixed
+  v20/v21 payload acceptance.
+- **Verification.** `--protocol-v21-only` (DTO round trip, refusals, owner check, revision order, in-place
+  mirrors, baseline batch: empty, superseded, interrupted, other session, late, new transport generation) and `test_multiplayer_quest_scope`; the ENet local probe requires `baseline_complete`, the
+  killer's own kill statistic and no foreign achievement record; the restart probe requires the seeded
+  kill statistic to survive Save v6 and the host restart and no foreign record on any client.
 
 ## Application shutdown with an open transport
 

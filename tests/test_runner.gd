@@ -13,6 +13,11 @@ func _ready() -> void:
 		preload("res://tests/unit/test_gameplay_event_transactions.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--protocol-v21-only"):
+		preload("res://tests/unit/test_protocol_v21_snapshots.gd").new().run(self)
+		preload("res://tests/unit/test_multiplayer_quest_scope.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--shipped-activation-only"):
 		await preload("res://tests/integration/test_shipped_activation.gd").new().run(self)
 		_finish_tests()
@@ -126,6 +131,7 @@ func run_all() -> void:
 	preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
 	preload("res://tests/integration/test_gameplay_event_producers.gd").new().run(self)
 	await preload("res://tests/integration/test_shipped_activation.gd").new().run(self)
+	preload("res://tests/unit/test_protocol_v21_snapshots.gd").new().run(self)
 	preload("res://tests/unit/test_gameplay_event_transactions.gd").new().run(self)
 	preload("res://tests/unit/test_quest_definition_extended.gd").new().run(self)
 	preload("res://tests/unit/test_achievement_definition.gd").new().run(self)

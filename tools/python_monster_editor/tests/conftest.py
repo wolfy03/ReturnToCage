@@ -80,7 +80,7 @@ FAKE = textwrap.dedent('''
     result = {"protocol": 1, "request_id": request["request_id"], "operation": operation,
               "project_path": project, "status": "PASS", "error_code": "", "message": "",
               "godot_version": "4.7.2-stable (official)", "physics_ticks_per_second": 60,
-              "network_protocol_version": 20, "gravity": 1100.0, "target_keep_range_scale": 1.35,
+              "network_protocol_version": 21, "gravity": 1100.0, "target_keep_range_scale": 1.35,
               "snapshot_states": ["IDLE", "MOVING", "ATTACKING", "HURT", "DEAD"],
               "data": json.loads(os.environ.get("RTC_FAKE_DATA", '{"monsters": []}'))}
     if render and os.environ.get("RTC_FAKE_RENDER"):

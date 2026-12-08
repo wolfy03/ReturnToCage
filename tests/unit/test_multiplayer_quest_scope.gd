@@ -88,8 +88,9 @@ func _test_snapshot_validation(t: Node, progression: ProgressionState, definitio
 	var parsed := QuestStateSnapshot.from_payload(snapshot.to_payload(), ContentRegistry, &"player_b")
 	t.assert_true(parsed.error_message.is_empty() and parsed.owner_player_id == &"player_b", "personal quest snapshot validates for its local owner")
 	t.assert_true(not QuestStateSnapshot.from_payload(snapshot.to_payload(), ContentRegistry, &"player_a").error_message.is_empty(), "personal snapshot for another local player is rejected")
+	var objective_id: String = String(definition.objectives[0].objective_id)
 	var malformed := snapshot.to_payload()
-	malformed["progress"] = [-1]
+	malformed.record.progress_by_objective_id[objective_id] = -1
 	t.assert_true(not QuestStateSnapshot.from_payload(malformed, ContentRegistry, &"player_b").error_message.is_empty(), "negative quest snapshot progress is rejected")
 	malformed = snapshot.to_payload()
 	malformed["owner_player_id"] = ""
@@ -97,11 +98,31 @@ func _test_snapshot_validation(t: Node, progression: ProgressionState, definitio
 	malformed = snapshot.to_payload()
 	malformed["quest_id"] = "missing_quest"
 	t.assert_true(not QuestStateSnapshot.from_payload(malformed, ContentRegistry, &"player_b").error_message.is_empty(), "unknown quest snapshot is rejected")
-	for patch in [{"scope": 99}, {"progress": []}, {"progress": [2]}, {"completed": false},
-			{"quest_id": "_test_party_kill", "scope": int(QuestDefinition.Scope.PARTY)}]:
+	for patch in [{"scope": 99}, {"quest_id": "_test_party_kill", "scope": int(QuestDefinition.Scope.PARTY)}, {"revision": -1}, {"extra": 1}]:
 		malformed = snapshot.to_payload()
 		malformed.merge(patch, true)
 		t.assert_true(not QuestStateSnapshot.from_payload(malformed, ContentRegistry, &"player_b").error_message.is_empty(), "quest snapshot rejects inconsistent fields %s" % patch)
+	# Protocol v21 record: the v6 record checks, with no content drift allowed.
+	# Patches apply to an explicit fresh run so each one is the only fault.
+	var fresh := snapshot.to_payload()
+	var zero: Dictionary = {}
+	for objective in definition.objectives:
+		zero[String(objective.objective_id)] = 0
+	fresh.record.merge({"run_id": 1, "completion_count": 0, "claimed_count": 0, "completed": false, "reported": false,
+		"reward_claimed": false, "progress_by_objective_id": zero}, true)
+	t.assert_true(QuestStateSnapshot.from_payload(fresh, ContentRegistry, &"player_b").error_message.is_empty(), "a fresh v21 run record validates")
+	for record_patch in [{"progress_by_objective_id": {}}, {"progress_by_objective_id": {objective_id: 0, "ghost": 0}},
+			{"completed": true, "reported": true, "completion_count": 1}, {"reported": true}, {"run_id": 0},
+			{"claimed_count": 1}, {"quest_id": "other_quest"}, {"bonus": 1}, {"completed": 1}]:
+		malformed = fresh.duplicate(true)
+		malformed.record.merge(record_patch, true)
+		t.assert_true(not QuestStateSnapshot.from_payload(malformed, ContentRegistry, &"player_b").error_message.is_empty(),
+			"quest snapshot rejects an inconsistent v21 record %s" % record_patch)
+	var later := fresh.duplicate(true)
+	later.record.merge({"run_id": 3, "completion_count": 2, "claimed_count": 2}, true)
+	var later_parsed := QuestStateSnapshot.from_payload(later, ContentRegistry, &"player_b")
+	t.assert_true(later_parsed.error_message.is_empty() and later_parsed.record.run_id == 3,
+		"protocol v21 carries a later run with its history")
 	var mirror := ProgressionState.new()
 	var start := ContentRegistry.get_definition(GameSession.DEFAULT_START_ID) as GameStartDefinition
 	mirror.reset(start)

@@ -114,7 +114,7 @@ class ReleaseBoundaryTests(unittest.TestCase):
         self.assertEqual(manifest["sha256"], hashlib.sha256(self.output.read_bytes()).hexdigest())
         self.assertFalse(manifest["source_dirty"])
         self.assertFalse(manifest["manual_two_pc_test"])
-        self.assertEqual((manifest["protocol"], manifest["save"], manifest["profile"]), (20, 6, 1))
+        self.assertEqual((manifest["protocol"], manifest["save"], manifest["profile"]), (21, 6, 1))
 
     # --- the same rule when CI splits the work into stages -------------------------------------------------
 
@@ -171,7 +171,7 @@ class ReleaseBoundaryTests(unittest.TestCase):
         self.assertEqual(published["sha256"], manifest["sha256"])
         self.assertEqual(published["git_commit"], manifest["git_commit"])
         self.assertEqual([entry["rendered"] for entry in published["validations"]], [False, True])
-        self.assertEqual((published["protocol"], published["save"], published["profile"]), (20, 6, 1))
+        self.assertEqual((published["protocol"], published["save"], published["profile"]), (21, 6, 1))
 
     def test_staged_publication_refuses_a_failed_or_foreign_validation(self):
         candidate, manifest = self.build_candidate()

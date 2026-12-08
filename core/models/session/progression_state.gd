@@ -14,6 +14,8 @@ var personal_progression: Dictionary[StringName, PersonalProgressionState] = {}
 ## (QuestSaveCodec). Kept and written back unchanged; never played or replicated.
 var archived_shared_quests: Array[Dictionary] = []
 var _quest_revisions: Dictionary[String, int] = {}
+## Client mirror: newest achievement revision accepted per owner.
+var _achievement_revisions: Dictionary[StringName, int] = {}
 var _unlocked_regions: Array[StringName] = []
 var unlocked_regions: Array[StringName]:
 	get: return _unlocked_regions if _can_mutate_shared() else _unlocked_regions.duplicate()
@@ -47,6 +49,7 @@ func reset(start: GameStartDefinition) -> void:
 	personal_progression.clear()
 	archived_shared_quests.clear()
 	_quest_revisions.clear()
+	_achievement_revisions.clear()
 	unlocked_regions = start.unlocked_regions.duplicate()
 	unlocked_exits = start.unlocked_exits.duplicate()
 	unlocked_flags = start.unlocked_flags.duplicate()
@@ -54,7 +57,7 @@ func reset(start: GameStartDefinition) -> void:
 	shared_revision = 0
 	_applying_shared_snapshot = false
 
-## Quest records a Save v5 file or a protocol v20 snapshot cannot hold (a later
+## Quest records a Save v5 file cannot hold (a later
 ## run, a pending report, history beyond the current run). Owner "" is shared.
 ## Saving or exporting must stop while this is not empty: writing the v5 record
 ## anyway would silently drop that state.
@@ -161,6 +164,7 @@ func restore_v6(data: Dictionary, registry: Node) -> Array:
 	personal_progression.clear()
 	archived_shared_quests.clear()
 	_quest_revisions.clear()
+	_achievement_revisions.clear()
 	var error := _read_v6_quests(data, registry, false, "shared", shared_quest_states, archived_shared_quests, warnings)
 	if error.is_empty():
 		unlocked_regions = SaveData.names(data, "unlocked_regions", warnings)
@@ -235,6 +239,7 @@ func restore(data: Dictionary, registry: Node) -> PackedStringArray:
 	personal_progression.clear()
 	archived_shared_quests.clear()
 	_quest_revisions.clear()
+	_achievement_revisions.clear()
 	for raw in SaveData.array(data, "quests", errors):
 		if not raw is Dictionary:
 			errors.append("invalid quest record in save")
@@ -413,6 +418,12 @@ func accept_quest_revision(quest_id: StringName, owner_player_id: StringName, re
 	if revision <= _quest_revisions.get(key, -1):
 		return false
 	_quest_revisions[key] = revision
+	return true
+
+func accept_achievement_revision(owner_player_id: StringName, revision: int) -> bool:
+	if revision <= _achievement_revisions.get(owner_player_id, -1):
+		return false
+	_achievement_revisions[owner_player_id] = revision
 	return true
 
 static func _revision_key(quest_id: StringName, owner_player_id: StringName) -> String:

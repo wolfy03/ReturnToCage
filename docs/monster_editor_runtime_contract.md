@@ -234,7 +234,7 @@ HURT·DEAD), `sequence`. 20 Hz 비신뢰 + 체력·상태 변경 시 신뢰. 스
   `attack_elapsed` 위치에서 시작한다.
 - 지연·역전: `sequence`가 낮은 snapshot은 버린다 **[기존]**. 공격 중 hurt/dead 전환은 신뢰 snapshot으로 가므로
   유실되지 않고, presenter 우선순위(death > hurt > attack)가 늦게 온 공격 표현을 덮는다 **[기존]**.
-- **이번 단계는 프로토콜을 바꾸지 않았다.** VERSION은 20이고 contract probe가 이를 확인한다.
+- **이번 단계는 프로토콜을 바꾸지 않았다.** 당시 VERSION은 20이었다. 이후 퀘스트·업적 STEP 5-3 이 21 로 올렸고 contract probe(`EXPECTED_NETWORK_PROTOCOL`)도 21 을 확인한다.
 
 ## 8. Headless 분리
 

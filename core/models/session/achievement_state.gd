@@ -104,3 +104,16 @@ func commit_reward_claim(achievement_id: StringName) -> void:
 
 func end_reward_claim(achievement_id: StringName) -> void:
 	_claiming.erase(achievement_id)
+
+## Client mirror: replaces the recorded values with source's (null = empty)
+## and adopts the host's revision, keeping this object.
+func mirror_values(source: AchievementState, p_revision: int) -> void:
+	stats.clear()
+	seen.clear()
+	unlocked.clear()
+	if source != null:
+		stats.merge(source.stats)
+		seen.merge(source.seen)
+		unlocked.merge(source.unlocked)
+	revision = p_revision
+	published_revision = p_revision

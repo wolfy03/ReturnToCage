@@ -88,7 +88,7 @@ static func normalized(value: Variant) -> Variant:
 ## personal collection. label names the record in messages.
 static func read_v6(raw: Variant, registry: Node, personal: bool, label: String) -> Read:
 	var result := Read.new()
-	result.error = _structure_error(raw, label)
+	result.error = structure_error(raw, label)
 	if not result.error.is_empty():
 		return result
 	var record: Dictionary = raw
@@ -188,7 +188,9 @@ static func read_archive(raw: Variant, label: String) -> String:
 		return "Invalid Save v6 archived quest: %s" % label
 	return ""
 
-static func _structure_error(raw: Variant, label: String) -> String:
+## Definition-independent checks of one record: fields, types, ranges and the
+## history totals. Shared by the v6 reader and the protocol v21 quest snapshot.
+static func structure_error(raw: Variant, label: String) -> String:
 	if not raw is Dictionary:
 		return "Invalid Save v6 quest record: %s" % label
 	var record: Dictionary = raw

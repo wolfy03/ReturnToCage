@@ -227,7 +227,7 @@ def stage_publish(args, actual: str) -> int:
                                                 "git_commit", "git_branch", "source_dirty", "built_at_utc")}
     published.update({"manual_two_pc_test": False, "validations": validations,
                       "audio_driver_requested": os.environ.get("RTC_VALIDATION_AUDIO_DRIVER", "default"),
-                      "audio_playback_verified": False, "engine": actual, "protocol": 20, "save": 6, "profile": 1,
+                      "audio_playback_verified": False, "engine": actual, "protocol": 21, "save": 6, "profile": 1,
                       "release": True, "validation_artifacts": [str(path) for path in args.validations],
                       "rendered_checked": True})
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -312,7 +312,7 @@ def main() -> int:
                          "audio_driver_requested": os.environ.get("RTC_VALIDATION_AUDIO_DRIVER", "default"),
                          "audio_playback_verified": False})
         pending.replace(output)
-        manifest.update({"engine": actual, "protocol": 20, "save": 6, "profile": 1,
+        manifest.update({"engine": actual, "protocol": 21, "save": 6, "profile": 1,
                          "release": True, "validation_artifacts": str(artifacts),
                          "rendered_checked": args.rendered})
         (output.parent / "build_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

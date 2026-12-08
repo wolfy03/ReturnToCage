@@ -27,8 +27,8 @@ var run_id: int = 1
 var completion_count: int = 0
 var claimed_count: int = 0
 
-## Read-only index view of the current run in definition order. Save v5, the
-## protocol v20 quest snapshot and the HUD read it. Writes go through
+## Read-only index view of the current run in definition order. Save v5 export
+## and the HUD read it (Save v6 and the protocol v21 snapshot use the map). Writes go through
 ## set_index_progress()/load_index_progress(), which address the canonical map.
 var progress: PackedInt32Array:
 	get:
@@ -209,6 +209,21 @@ func invariant_errors(definition: QuestDefinition) -> PackedStringArray:
 			if value < 0 or value > objective.required_amount:
 				errors.append("%s: progress of %s out of range" % [quest_id, objective.objective_id])
 	return errors
+
+## Installs a validated v6 record (QuestSaveCodec / protocol v21) into this
+## object in place, so mirrors and listeners keep their reference. Progress for
+## objectives this definition does not have is ignored.
+func apply_record(record: Dictionary) -> void:
+	var progress: Dictionary = record.get("progress_by_objective_id", {})
+	for objective_id in _objective_ids:
+		progress_by_objective_id[objective_id] = int(progress.get(String(objective_id), 0))
+	run_id = int(record.run_id)
+	completion_count = int(record.completion_count)
+	claimed_count = int(record.claimed_count)
+	completed = record.completed
+	reported = record.reported
+	reward_claimed = record.reward_claimed
+	_reward_claiming = false
 
 ## Save v5 record. Callers check is_v5_representable() first.
 func to_dict() -> Dictionary:
