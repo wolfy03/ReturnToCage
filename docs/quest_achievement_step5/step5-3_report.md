@@ -52,4 +52,11 @@
 
 ## 5. 판정
 
-5-3 PASS_WITH_KNOWN_ENGINE_ISSUES. VERSION 은 5-3 에서 21 로 한 번 올렸고, 5-4 의 원격 의도 RPC 는 master 병합 전 같은 v21 경계 안에 들어간다(지시문 2절: 5-3·5-4 한 릴리스 경계). Windows 실제 창 확인(상대 개인 정보 부재)과 4인 동시 진행 단언은 5-5 최종 검증 범위로 둔다. 원격 CI 는 커밋 뒤 기록한다.
+5-3 PASS_WITH_KNOWN_ENGINE_ISSUES. VERSION 은 5-3 에서 21 로 한 번 올렸고, 5-4 의 원격 의도 RPC 는 master 병합 전 같은 v21 경계 안에 들어간다(지시문 2절: 5-3·5-4 한 릴리스 경계). Windows 실제 창 확인(상대 개인 정보 부재)과 4인 동시 진행 단언은 5-5 최종 검증 범위로 둔다.
+
+## 6. 원격 CI (`9d6dbb4`)
+
+| workflow | 시도 | 결과 |
+|---|---|---|
+| Godot validation (run 48090255320) | 1 | 전체 성공: headless, windows-build, windows-editor-e2e, exe-lifecycle-headless, exe-lifecycle-rendered, exe-content-enet, windows-demo |
+| Python Monster Editor (run 48090255219) | 1 | 전체 성공: core(windows·ubuntu), gui-windows, godot-contract(protocol 21) |
