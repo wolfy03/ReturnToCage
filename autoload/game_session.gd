@@ -137,7 +137,7 @@ func _create_quest_system() -> void:
 		settlement,
 		progression,
 		ContentRegistry,
-		Callable(self, "report_gameplay_event"),
+		Callable(self, "report_gameplay_events"),
 		Callable(self, "publish_after_gameplay_events")
 	)
 	_player_item_command_service = PlayerItemCommandService.new(ContentRegistry)
@@ -706,15 +706,31 @@ func event_attachment_id(player_id: StringName) -> int:
 	return runtime.get_instance_id() if runtime != null else 0
 
 func report_gameplay_event(event: GameplayEvent) -> void:
+	if _accepts_gameplay_event(event):
+		_gameplay_events.submit(event, _quest_system)
+
+## The facts of one committed transaction (a craft's outputs, a return's seed
+## use and completion). Each is validated like report_gameplay_event(); the
+## accepted ones are queued together, so a save requested while the first is
+## being observed is refused until the last has been applied (STEP 5.1).
+func report_gameplay_events(events: Array[GameplayEvent]) -> void:
+	var accepted: Array[GameplayEvent] = []
+	for event in events:
+		if _accepts_gameplay_event(event):
+			accepted.append(event)
+	if not accepted.is_empty():
+		_gameplay_events.submit_all(accepted, _quest_system)
+
+func _accepts_gameplay_event(event: GameplayEvent) -> bool:
 	if not can_mutate_authoritative_state() or _quest_system == null or event == null \
 			or event.generation != gameplay_event_generation or not event.is_valid(ContentRegistry):
-		return
+		return false
 	if not event.actor_player_id.is_empty():
 		var world := get_player_world(event.actor_player_id)
 		if world == null or event.world_revision != world.revision or event.attachment_id == 0 \
 				or event.attachment_id != event_attachment_id(event.actor_player_id):
-			return
-	_gameplay_events.submit(event, _quest_system)
+			return false
+	return true
 
 func claim_quest_reward(quest_id: StringName, player_id: StringName = &"") -> bool:
 	# Compatibility API; detailed callers can inspect the transaction result.
@@ -995,7 +1011,12 @@ func _flush_survival(player_id: StringName, ending: bool = false) -> void:
 		report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION, player_id,
 			QuestObjectiveDefinition.fixed_target(QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION), whole))
 
-func finish_adventure(result: AdventureSession.Result) -> String:
+## consume_return_item: the local player's return channel completed and pays
+## one return_seed. The seed, the return and both facts (COMPLETE_ADVENTURE,
+## USE_ITEM) commit as one transaction (STEP 5.1): every fallible check runs
+## before anything changes, and a save is refused until both facts are applied.
+## A RETURN_ITEM_ESCAPE needs the seed; a NORMAL_ESCAPE never consumes one.
+func finish_adventure(result: AdventureSession.Result, consume_return_item: bool = false) -> String:
 	if not can_mutate_authoritative_state():
 		return "Only the server can finish an adventure"
 	if adventure.active_session == null:
@@ -1012,6 +1033,16 @@ func finish_adventure(result: AdventureSession.Result) -> String:
 	var loot_error := settlement._secure_items_error(loot)
 	if not loot_error.is_empty():
 		last_message = loot_error
+		return last_message
+	if (result == AdventureSession.Result.RETURN_ITEM_ESCAPE) != consume_return_item \
+			or (consume_return_item and player.inventory.count(&"return_seed") < 1):
+		last_message = "Return item unavailable"
+		return last_message
+	var bag := player.inventory
+	bag.begin_update()
+	if consume_return_item and bag.remove_item(&"return_seed", 1).changed != 1:
+		bag.end_update()
+		last_message = "Return item cannot be consumed"
 		return last_message
 	adventure.active_session.result = result
 	var finished_region := adventure.active_session.context.region_id if adventure.active_session.context != null else &""
@@ -1034,17 +1065,24 @@ func finish_adventure(result: AdventureSession.Result) -> String:
 			PlayerWorldState.SETTLEMENT_WORLD_ID
 		)
 	# Reported after the return committed and before the phase change publishes
-	# it; a save cannot run while the phase is still ADVENTURE.
-	_report_adventure_completion(finisher, finished_region)
+	# it; a save cannot run while the phase is still ADVENTURE. The bag signal
+	# follows the facts, so its observers see the seed and its use together.
+	_report_return_facts(finisher, finished_region, consume_return_item)
+	publish_after_gameplay_events(func() -> void: bag.end_update())
 	set_phase(Phase.SETTLEMENT)
 	adventure_finished.emit(result, last_message)
 	return last_message
 
 ## One COMPLETE_ADVENTURE per participant per successful escape (normal or
-## return item); deaths, aborts and disconnects never reach this.
-func _report_adventure_completion(player_id: StringName, region_id: StringName) -> void:
+## return item), with the USE_ITEM of the seed that paid for a return item
+## escape, queued together; deaths, aborts and disconnects never reach this.
+func _report_return_facts(player_id: StringName, region_id: StringName, used_return_item: bool) -> void:
+	var facts: Array[GameplayEvent] = []
 	if not player_id.is_empty() and not region_id.is_empty():
-		report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.COMPLETE_ADVENTURE, player_id, region_id, 1))
+		facts.append(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.COMPLETE_ADVENTURE, player_id, region_id, 1))
+	if used_return_item and not player_id.is_empty():
+		facts.append(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.USE_ITEM, player_id, &"return_seed", 1))
+	report_gameplay_events(facts)
 
 func handle_player_death(peer_id: int, death_position: Vector2, life_id: int = -1) -> RespawnResult:
 	if not can_mutate_authoritative_state():
@@ -1287,9 +1325,7 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 	var summary := "Expedition secured: %d loot stacks" % loot.size() if secured.success else "Storage full: %d loot stacks retained in pending storage" % loot.size()
 	notifications.notify_player(candidate.player_id, summary)
 	# Facts of the committed return, in the Settlement world it now belongs to.
-	_report_adventure_completion(candidate.player_id, finished_region)
-	if consume_return_item:
-		report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.USE_ITEM, candidate.player_id, &"return_seed", 1))
+	_report_return_facts(candidate.player_id, finished_region, consume_return_item)
 	publish_after_gameplay_events(func() -> void:
 		settlement.end_update()
 		state.inventory.end_update()

@@ -992,11 +992,10 @@ func request_return_to_settlement(
 	result: AdventureSession.Result = AdventureSession.Result.NORMAL_ESCAPE
 ) -> CommandResult:
 	if not is_multiplayer_active():
-		var message := GameSession.finish_adventure(result)
-		if GameSession.phase != GameSession.Phase.SETTLEMENT:
-			return CommandResult.make(false, message)
-		return CommandResult.make(true, message) \
-				if SceneRouter.go_to_settlement() else CommandResult.make(false, "Cannot load Settlement")
+		# Offline return items complete through complete_return_item().
+		if result == AdventureSession.Result.RETURN_ITEM_ESCAPE:
+			return CommandResult.make(false, "Return items require a completed channel")
+		return _finish_offline_return(result, false)
 	# Multiplayer callers submit a point intent. A result is never authorization.
 	if result != AdventureSession.Result.NORMAL_ESCAPE:
 		return CommandResult.make(false, "Return items require a server channel")
@@ -1006,6 +1005,18 @@ func request_return_to_settlement(
 			if child is EscapePoint2D and child.is_in_range(actor):
 				return request_escape_at_point(child.interaction_id)
 	return CommandResult.make(false, "No nearby escape point")
+
+## Offline return: the model transition (GameSession.finish_adventure) and the
+## Settlement scene are separate results. A refused transition changes nothing,
+## seed included. Once the transition has committed it stands: a scene that
+## then fails to load is reported as its own failure, and the seed it paid
+## stays consumed with its use recorded, as the saved data says.
+func _finish_offline_return(result: AdventureSession.Result, consume_return_item: bool) -> CommandResult:
+	var message := GameSession.finish_adventure(result, consume_return_item)
+	if GameSession.phase != GameSession.Phase.SETTLEMENT or GameSession.adventure.active_session != null:
+		return CommandResult.make(false, message)
+	return CommandResult.make(true, message) if SceneRouter.go_to_settlement() \
+		else CommandResult.make(false, "Returned to the Settlement, but its scene could not be loaded")
 
 func request_escape_at_point(point_id: StringName) -> CommandResult:
 	if not is_multiplayer_active():
@@ -1300,17 +1311,9 @@ func complete_return_item(actor: PlayerActor) -> CommandResult:
 		var check := _validate_return_item(actor.peer_id, false)
 		if not check.success:
 			return check
-		var inventory := actor.player_state().inventory
-		if inventory.remove_item(&"return_seed", 1).changed != 1:
-			return CommandResult.make(false, "Return item unavailable")
-		var returned := request_return_to_settlement(AdventureSession.Result.RETURN_ITEM_ESCAPE)
-		if not returned.success:
-			inventory.add_item(&"return_seed", 1)
-		else:
-			# The seed counts as used only once the return it paid for succeeded.
-			GameSession.report_gameplay_event(GameplayEvent.new(
-				QuestObjectiveDefinition.ObjectiveType.USE_ITEM, GameSession.get_player_id(actor.peer_id), &"return_seed", 1))
-		return returned
+		# The seed is consumed inside the same transaction as the return and its
+		# facts (GameSession.finish_adventure), never ahead of it.
+		return _finish_offline_return(AdventureSession.Result.RETURN_ITEM_ESCAPE, true)
 	return _return_player_to_settlement(actor.peer_id, AdventureSession.Result.RETURN_ITEM_ESCAPE, &"", actor)
 
 func publish_return_channel(actor: PlayerActor, active: bool, progress: float) -> void:

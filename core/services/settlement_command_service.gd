@@ -4,6 +4,7 @@ extends RefCounted
 var settlement: SettlementState
 var progression: ProgressionState
 var registry: Node
+## Receives the Array[GameplayEvent] of one committed command.
 var quest_event_reporter: Callable
 var publish_after_events: Callable
 
@@ -34,14 +35,18 @@ func try_craft(recipe_id: StringName, actor_player_id: StringName, owner_invento
 		owner_inventory.begin_update()
 	var result := CraftingService.craft(recipe, settlement, progression, owner_inventory)
 	if result.success and quest_event_reporter.is_valid():
-		# One fact per output item ID with its committed quantity.
+		# One fact per output item ID with its committed quantity (a repeated ID
+		# is summed). All of them are reported as one transaction: a save asked
+		# for while the first is observed is refused until the last is applied.
 		var crafted: Dictionary[StringName, int] = {}
 		for index in recipe.output_item_ids.size():
 			var item_id: StringName = recipe.output_item_ids[index]
 			crafted[item_id] = crafted.get(item_id, 0) + recipe.output_amounts[index]
+		var events: Array[GameplayEvent] = []
 		for item_id in crafted:
-			quest_event_reporter.call(GameplayEvent.new(
+			events.append(GameplayEvent.new(
 				QuestObjectiveDefinition.ObjectiveType.CRAFT_ITEM, actor_player_id, item_id, crafted[item_id]))
+		quest_event_reporter.call(events)
 	var publish := func() -> void:
 		if owner_inventory != null:
 			owner_inventory.end_update()
@@ -77,12 +82,13 @@ func try_upgrade_facility(facility_id: StringName, actor_player_id: StringName) 
 			progression.unlocked_flags.append(flag)
 			unlock_changed = true
 	if quest_event_reporter.is_valid():
-		quest_event_reporter.call(GameplayEvent.new(
+		var events: Array[GameplayEvent] = [GameplayEvent.new(
 			QuestObjectiveDefinition.ObjectiveType.UPGRADE_FACILITY,
 			actor_player_id,
 			facility_id,
 			1
-		))
+		)]
+		quest_event_reporter.call(events)
 	var publish := func() -> void:
 		if unlock_changed:
 			progression.mark_shared_changed()

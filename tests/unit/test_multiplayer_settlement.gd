@@ -271,8 +271,8 @@ func _test_adventure_finish_revision(t: Node) -> void:
 	t.assert_equal(GameSession.settlement.pending_loot[0].item_id, &"water_drop", "storage-full adventure finish retains loot in pending")
 	t.assert_equal(GameSession.settlement.revision, revision_before + 1, "adventure finish pending mutation bumps settlement revision")
 
-func _record_event(event: GameplayEvent) -> void:
-	_events.append(event)
+func _record_event(events: Array[GameplayEvent]) -> void:
+	_events.append_array(events)
 
 func _deny_mutation() -> bool:
 	return false

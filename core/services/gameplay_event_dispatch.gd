@@ -11,7 +11,9 @@ extends RefCounted
 ##               with the value its apply returned.
 ##   OBSERVING   ordinary subscribers read the committed event.
 ## While anything is applying or queued, saves, exports and session
-## replacement are refused (callers check can_read_committed_state()).
+## replacement are refused (callers check can_read_committed_state()). The
+## facts of one transaction are queued together (submit_all) so that holds from
+## its first fact to its last.
 
 enum Phase { IDLE, APPLYING, PUBLISHING, OBSERVING }
 
@@ -74,9 +76,20 @@ func publish_after_events(callback: Callable) -> void:
 		_publications.append(callback)
 
 func submit(event: GameplayEvent, quests: QuestSystem) -> void:
-	if not _enqueue(event):
-		return
-	if phase != Phase.IDLE:
+	var events: Array[GameplayEvent] = [event]
+	submit_all(events, quests)
+
+## Submits the facts of one committed transaction together (STEP 5.1). Every
+## event is queued before the first is applied, so no observer of an earlier
+## event (and no synchronous save it makes) can see the transaction without its
+## later facts: has_pending() stays true until the last one has been applied.
+## Each event is still applied, published and observed on its own, in order.
+func submit_all(events: Array[GameplayEvent], quests: QuestSystem) -> void:
+	var queued := false
+	for event in events:
+		if _enqueue(event):
+			queued = true
+	if not queued or phase != Phase.IDLE:
 		return
 	while has_pending() or not _publications.is_empty():
 		if not has_pending():
