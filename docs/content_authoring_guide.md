@@ -57,7 +57,8 @@ RecipeDefinition은 입력/출력 Item ID와 수량, 시설 ID/레벨, unlock_fl
   나머지 이벤트 타입(5~11)은 도전과제 조건 전용이다.
 - **분류·반복**: `category`(MAIN/SIDE)는 표시용이며 `repeatable` 과 독립이다.
 - **시작 정책**: `start_policy` 기본값 EXPLICIT 은 기존 동작이다. NPC 는 `offer_npc_id`(주민 ID)가 필요하고,
-  `offer_npc_id` 는 NPC 정책에서만 쓴다. AUTO 는 반복형과 함께 쓸 수 없다.
+  `offer_npc_id` 는 NPC 정책에서만 쓴다. AUTO 는 반복형과 함께 쓸 수 없다. 플레이어의 수락·보고·수령은 STEP 5-4 부터 주민과의
+  승인된 대화(TALK intent) 안에서만 일어나며, 대화 1회가 TALK_TO_NPC 1회다.
 - **보고**: `report_required = true` 이면 `report_npc_id`(주민 ID)가 필요하고, 그 반대도 마찬가지다.
 - **해금 보상**: `unlock_region_ids`/`unlock_exit_ids`/`unlock_flags` 는 공유 세계 상태이므로 PARTY/WORLD 퀘스트만
   가질 수 있다. 퀘스트가 주는 flag 는 어떤 출구(`required_flags`), 지역 또는 레시피(`unlock_flags`)가 요구해야 한다.

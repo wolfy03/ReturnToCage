@@ -526,6 +526,50 @@ is the only sender. Clients never change quest or achievement state; they mirror
   killer's own kill statistic and no foreign achievement record; the restart probe requires the seeded
   kill statistic to survive Save v6 and the host restart and no foreign record on any client.
 
+## Quest and achievement intents (STEP 5-4, Protocol v21)
+
+A client asks; the host decides. `QuestIntentCommand` carries exactly six fields — `action`
+(TALK, ACCEPT, REPORT, CLAIM, CLAIM_ACHIEVEMENT), `target_id` (resident, quest or achievement ID),
+`expected_run`, `sequence`, `world_id`, `world_revision` — and never progress, an amount or an outcome.
+ACCEPT names the run the requester saw before accepting (0 for a quest never started); REPORT and CLAIM
+name the current run; TALK and CLAIM_ACHIEVEMENT carry 0. Any other shape, type, ID format or range is
+refused, without normalising.
+
+`QuestReplicationService.execute_intent(peer, payload)` is the one validation path for a remote peer
+(`_request_intent`, any_peer, reliable), the host player and offline play. Its order is fixed:
+
+1. sender: a known peer whose authenticated `player_id` is the attached player (an unknown sender gets
+   no answer);
+2. the sequence is **consumed** (per peer, strictly increasing) before anything else, so a malformed or
+   rejected request can never be replayed later;
+3. the payload validator;
+4. world: the request's `(world_id, world_revision)` must be the player's current world, and in
+   multiplayer the peer must be world-ready;
+5. actor: the living authoritative `PlayerActor` of that world — not dead, not HURT, not DODGE (remote
+   presentation actors never answer, HURT and DODGE are not replicated);
+6. TALK: the target is a resident (`QuestObjectiveDefinition.is_resident`, not locked) whose interaction
+   target in the actor's world scene is in reach (`InteractionTarget.is_in_range` on the server's own
+   transforms). An approved TALK opens a conversation for that peer and reports **one** `TALK_TO_NPC`;
+7. ACCEPT/REPORT/CLAIM need that peer's conversation, still on the same attachment, world and revision,
+   with the resident still in reach. It becomes the `QuestInteractionContext` the quest rules check
+   (NPC start policy, report NPC); the rules then check eligibility and the expected run;
+8. CLAIM_ACHIEVEMENT is owner-only by construction — the owner is the requester — and needs no
+   conversation; an unknown, locked, rewardless or already paid achievement and a full bag are refused.
+
+Each result reaches the player once through `GameplayNotificationService.notify_player` (the local HUD
+or the owner's peer); there is no second result RPC. The run-less reward request of STEP 5-3
+(`_request_reward`/`_receive_reward_result`) is removed.
+
+A conversation is one approved TALK: steps inside it (accept, report, claim) report no further talks, and
+talking again opens a new conversation that counts again. The Milo interaction
+(`QuestReplicationService.request_npc_conversation`) sends TALK and then the single step
+`next_quest_step()` reads from the requester's own state — the mirror on a client. The server runtime copy
+of Milo is only the host's reach check; runtime actors take no local input.
+
+Verification: `--quest-intents-only` (`tests/integration/test_quest_intents.gd`) and the quest block of
+`tools/test_multiplayer_authority.py` (out of reach, no conversation, HURT, the accepted quest reaching the
+requester's mirror, replayed sequence, stale world revision, malformed action — each over real ENet).
+
 ## Application shutdown with an open transport
 
 On application exit autoloads leave the tree after the boot scene. `NetworkManager._exit_tree()`

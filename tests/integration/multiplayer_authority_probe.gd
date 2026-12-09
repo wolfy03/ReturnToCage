@@ -5,6 +5,8 @@ var _failures_seen: int = 0
 var _channel_events: Array[bool] = []
 var _drop_events: int = 0
 var _item_service: PlayerItemReplicationService
+var _quest_service: QuestReplicationService
+const MILO_POSITION := Vector2(300, 510)
 var _settlement_roster_id: int
 var _sewer_roster_id: int
 
@@ -15,6 +17,9 @@ func _ready() -> void:
 	_item_service = PlayerItemReplicationService.new()
 	_item_service.name = "PlayerItemReplicationService"
 	add_child(_item_service)
+	_quest_service = QuestReplicationService.new()
+	_quest_service.name = "QuestReplicationService"
+	add_child(_quest_service)
 	NetworkManager.world_transition_failed.connect(func(_message: String) -> void: _failures_seen += 1)
 	NetworkManager.return_channel_received.connect(func(active: bool, _progress: float) -> void: _channel_events.append(active))
 	NetworkManager.death_drop_state_received.connect(func(_world: StringName, _payload: Dictionary) -> void: _drop_events += 1)
@@ -39,6 +44,8 @@ func _run_host_scenario() -> void:
 	_send_command(b, "FAR_ENTRY", 0)
 	if not await _wait_until(func() -> bool: return _confirmed("FAR_ENTRY", b)) or _protected_state(b) != before:
 		_fail("forged distant entry mutated state")
+		return
+	if not await _test_quest_intents(b, c):
 		return
 	if not await _test_settlement_drops(b, c):
 		_fail("Settlement field drops failed Host/Client replication or competing pickup")
@@ -316,6 +323,66 @@ func _run_host_scenario() -> void:
 	print("GAMEPLAY AUTHORITY RPC NEGATIVES + CHANNEL + DEATH + RECONNECT PASS")
 	_finish_success()
 
+## STEP 5-4: quest intents through the real ENet sender boundary and the
+## Settlement server runtime's Milo. Every rejected request leaves the shared
+## quest and the TALK_TO_NPC count unchanged.
+func _test_quest_intents(b: int, c: int) -> bool:
+	var talks: Array[StringName] = []
+	var observe := func(event: GameplayEvent) -> void:
+		if event.type == QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC:
+			talks.append(event.actor_player_id)
+	GameSession.subscribe_gameplay_events(observe)
+	var failure := await _run_quest_intents(b, c, talks)
+	GameSession.unsubscribe_gameplay_events(observe)
+	if not failure.is_empty():
+		_fail("quest intents: %s" % failure)
+		return false
+	print("QUEST INTENTS PASS players=%d" % expected_players)
+	return true
+
+func _run_quest_intents(b: int, c: int, talks: Array[StringName]) -> String:
+	var supplies := func() -> QuestState: return GameSession.progression.get_quest_state(&"sewer_supplies", &"", ContentRegistry)
+	if supplies.call() != null:
+		return "the shipped quest was already started"
+	var actor := NetworkManager.authoritative_actor(b)
+	actor.position = Vector2(620, 510)
+	actor.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	_send_command(b, "QUEST_FAR", 0)
+	if not await _wait_until(func() -> bool: return _confirmed("QUEST_FAR", b)) or not talks.is_empty() or supplies.call() != null:
+		return "a conversation out of reach talked or accepted: %s" % [_confirmation("QUEST_FAR", b)]
+	if c > 0:
+		var other := NetworkManager.authoritative_actor(c)
+		other.position = MILO_POSITION
+		other.velocity = Vector2.ZERO
+		await get_tree().physics_frame
+		_send_command(c, "QUEST_NO_TALK", 0)
+		if not await _wait_until(func() -> bool: return _confirmed("QUEST_NO_TALK", c)) or not talks.is_empty() or supplies.call() != null:
+			return "an accept without a conversation started the quest: %s" % [_confirmation("QUEST_NO_TALK", c)]
+	actor.position = MILO_POSITION
+	actor.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	var hurt_seconds := actor.hurt.duration_seconds
+	actor.hurt.duration_seconds = 30.0
+	actor.hurt.begin_hurt()
+	_send_command(b, "QUEST_TALK_HURT", 0)
+	var hurt_rejected := await _wait_until(func() -> bool: return _confirmed("QUEST_TALK_HURT", b))
+	actor.hurt.reset()
+	actor.hurt.duration_seconds = hurt_seconds
+	if not hurt_rejected or not talks.is_empty() or supplies.call() != null:
+		return "a hurt player talked or accepted: %s" % [_confirmation("QUEST_TALK_HURT", b)]
+	_send_command(b, "QUEST_TALK", 0)
+	var b_identity := GameSession.get_player_id(b)
+	if not await _wait_until(func() -> bool: return _confirmed("QUEST_TALK", b)) or talks != [b_identity] 			or supplies.call() == null or supplies.call().run_id != 1:
+		return "one conversation did not talk once and accept: talks=%d %s" % [talks.size(), _confirmation("QUEST_TALK", b)]
+	_send_command(b, "QUEST_REPLAY", 0)
+	if not await _wait_until(func() -> bool: return _confirmed("QUEST_REPLAY", b)) or talks.size() != 1 or supplies.call().run_id != 1:
+		return "a replayed, stale-world or malformed intent changed state: %s" % [_confirmation("QUEST_REPLAY", b)]
+	var replies: Array = _confirmation("QUEST_REPLAY", b).get("messages", [])
+	if replies.size() != 3 or not String(replies[0]).contains("stale sequence") or not String(replies[1]).contains("another world") 			or not String(replies[2]).contains("Unknown quest intent action"):
+		return "the replay, stale-world and malformed intents were not each refused: %s" % [replies]
+	return ""
+
 func _test_settlement_drops(client: int, other_client: int) -> bool:
 	var manager := _server_root.runtime(SETTLEMENT).loot_manager()
 	if manager == null:
@@ -545,6 +612,36 @@ func _command(command: String, value: int) -> void:
 			if command == "SETTLEMENT_LOOT_ROSTER" and _loot_manager().get_loot(value)._throw_origin.is_finite():
 				_fail("roster replayed an inventory throw on entry")
 				return
+		"QUEST_FAR", "QUEST_TALK_HURT":
+			var messages := await _quest_messages(func() -> void: _quest_service.request_npc_conversation(&"milo", &"sewer_supplies"), 2)
+			_confirm.rpc_id(1, command, {"messages": messages})
+			return
+		"QUEST_NO_TALK":
+			var messages := await _quest_messages(func() -> void:
+				_quest_service.request_quest_action(QuestIntentCommand.Action.ACCEPT, &"sewer_supplies", 0), 1)
+			_confirm.rpc_id(1, command, {"messages": messages})
+			return
+		"QUEST_TALK":
+			_quest_service.request_npc_conversation(&"milo", &"sewer_supplies")
+			if not await _wait_until(func() -> bool:
+				var mirror := GameSession.progression.get_quest_state(&"sewer_supplies", &"", ContentRegistry)
+				return mirror != null and mirror.run_id == 1
+			):
+				_fail("the accepted quest never reached the requester's mirror")
+				return
+		"QUEST_REPLAY":
+			var last := _quest_service._next_intent_sequence
+			var replay := QuestIntentCommand.make(QuestIntentCommand.Action.ACCEPT, &"sewer_supplies", 0, last, world.world_id, world.revision)
+			var stale := QuestIntentCommand.make(QuestIntentCommand.Action.TALK, &"milo", 0, last + 1, world.world_id, world.revision + 1)
+			var broken := QuestIntentCommand.make(QuestIntentCommand.Action.TALK, &"milo", 0, last + 2, world.world_id, world.revision).to_payload()
+			broken.action = 9
+			_quest_service._next_intent_sequence = last + 2
+			var messages := await _quest_messages(func() -> void:
+				_quest_service._request_intent.rpc_id(1, replay.to_payload())
+				_quest_service._request_intent.rpc_id(1, stale.to_payload())
+				_quest_service._request_intent.rpc_id(1, broken), 3)
+			_confirm.rpc_id(1, command, {"messages": messages})
+			return
 		"FAR_ENTRY":
 			NetworkManager._request_enter_region.rpc_id(1, &"sewer_gate", &"sewer_region", world.world_id, world.revision)
 			expected_failures = 1
@@ -621,6 +718,14 @@ func _command(command: String, value: int) -> void:
 		_fail("negative RPC did not receive expected rejection: %s" % command)
 		return
 	_confirm.rpc_id(1, command, {"passed": true})
+
+## Sends through request and returns the host's result notifications, one per intent.
+func _quest_messages(request: Callable, expected: int) -> Array[String]:
+	var start := _message_log.size()
+	request.call()
+	if not await _wait_until(func() -> bool: return _message_log.size() >= start + expected):
+		_fail("quest intents were not answered")
+	return _message_log.slice(start)
 
 func _channel_snapshot(peer: int, actor: PlayerActor, label: String) -> String:
 	if actor == null or not is_instance_valid(actor):

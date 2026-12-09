@@ -86,11 +86,15 @@ func _remove_runtime_duplicate_services() -> void:
 
 func _create_npc() -> void:
 	var target := WorldHelpers.add_interaction(self, &"milo", "Talk to Milo", Vector2(300, 525), Vector2(42, 62), Color("a8b37b"), 3)
+	# A conversation is a request: the host approves TALK and then the one quest
+	# step this player's view allows. Runtime actors take no local input, so the
+	# server runtime copy of Milo is only the host's reach check.
 	target.activated.connect(func(_actor: Node) -> void:
-		if not GameSession.progression.quest_states.has(&"sewer_supplies"):
-			GameSession.start_quest(&"sewer_supplies")
-		else:
-			GameSession.claim_quest_reward(&"sewer_supplies")
+		if server_runtime_mode:
+			return
+		var service := get_tree().get_first_node_in_group(&"quest_replication_service") as QuestReplicationService
+		if service != null:
+			service.request_npc_conversation(&"milo", &"sewer_supplies")
 	)
 	var resident := ResidentAgent.new()
 	resident.position = Vector2(340, 530)

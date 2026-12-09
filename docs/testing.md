@@ -45,6 +45,16 @@ mirror 의 제자리 갱신, ready 기준선 배치(`QuestBaselineBatch`: 0건 �
 가 ready baseline 완료, 처치한 플레이어 자신의 통계, 남의 업적 부재를, `tools/test_multiplayer_restart.py` 가 Save v6·호스트 재시작 뒤
 자기 통계 유지와 남의 업적 부재를, `tools/test_multiplayer_protocol.py` 가 v20 peer 거절을 확인한다.
 
+## 원격 의도 (STEP 5-4)
+
+`--quest-intents-only`(`tests/integration/test_quest_intents.gd`): 실제 GameSession·PlayerActor·주민 target 위에서 intent payload 거절표(추가·누락
+필드, 타입, 알 수 없는 동작, 음수·잘못된 run, ID 형식, 빈 world, 음수 revision, sequence 범위), 잘못된 payload 도 sequence 를 소비, 알 수 없는
+peer, 대화 없는 수락, 먼 주민, 주민이 아닌 대상, 다른 world·revision, HURT·DODGE·사망, 지연된 expected run, 중복 sequence, 미완료 보고, 보고
+전 수령, 다음 회차 보고, 멀어진 대화, 수령 1회, 업적 보상(모르는 업적, 지급 1회, 재수령 거절), 대화 1회 = TALK_TO_NPC 1, 요청자 흐름
+(`request_npc_conversation`, `next_quest_step`). 거절은 퀘스트·가방·사건을 바꾸지 않는다. 실제 ENet 은
+`tools/test_multiplayer_authority.py` 의 `QUEST INTENTS PASS` 단계(먼 대화, 대화 없는 수락(3인), HURT, 승인된 대화와 요청자 mirror, 재전송·이전
+revision·잘못된 동작).
+
 ## Save v6 (STEP 4)
 
 실제 `user://` 파일과 `SaveManager` 를 거친다. 모두 기본 runner 에 포함된다.

@@ -19,6 +19,9 @@ func run(t: Node) -> void:
 	await _interact(t, boot, &"milo")
 	var state: QuestState = GameSession.get_shared_quest_states().get(&"sewer_supplies")
 	t.assert_true(state != null, "Milo starts the shipped quest through interaction")
+	var talks := events.filter(func(e: GameplayEvent) -> bool: return e.type == QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC)
+	t.assert_true(talks.size() == 1 and talks[0].target_id == &"milo" and talks[0].actor_player_id == GameSession.get_local_player_id(),
+		"STEP 5-4: one approved conversation reports one TALK_TO_NPC, not one per step")
 	await _interact(t, boot, &"sewer_gate")
 	t.assert_equal(SceneRouter.current_world_id(), &"adventure:sewer_region", "offline sewer gate enters the authored field")
 	if state != null and GameSession.adventure.active_session != null:
@@ -65,7 +68,10 @@ func run(t: Node) -> void:
 		await _interact(t, boot, &"milo")
 		t.assert_true(state.reward_claimed, "Milo accepts completed report")
 		t.assert_equal(GameSession.settlement.storage.count(&"mushroom_stew"), before + 1, "Milo pays one shared reward after two requests")
-		t.assert_equal(events.size(), sources_before, "two reward requests do not generate loot events")
+		var after_rewards := events.slice(sources_before)
+		t.assert_true(after_rewards.size() == 2 and after_rewards.all(func(e: GameplayEvent) -> bool:
+				return e.type == QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC and e.target_id == &"milo"),
+			"two Milo conversations report two talks and the reward generates no loot events")
 		var path := "user://offline_quest_journey.json"
 		t.assert_true(SaveManager.save_game(path) and SaveManager.load_game(path), "offline quest save round trip")
 		var restored: QuestState = GameSession.get_shared_quest_states()[&"sewer_supplies"]

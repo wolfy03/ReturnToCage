@@ -730,9 +730,50 @@ func claim_quest_reward_result(quest_id: StringName, player_id: StringName = &""
 	# mean the current run. STEP 5-4 intents carry an explicit expected run.
 	var current := progression.get_quest_state(quest_id, actor_id, ContentRegistry)
 	var result := _quest_system.claim_reward(quest_id, actor_id, current.run_id if current != null else -1)
-	# Remote claimants receive this text through the quest reward-result RPC.
+	# Local callers only; remote players claim through QuestReplicationService
+	# intents, which report their own result once.
 	notifications.notify_player(actor_id, result.message, false)
 	return result
+
+## STEP 5-4 intent commands. QuestReplicationService has already validated the
+## sender, attachment, world, living actor and (for NPC actions) the approved
+## conversation and its distance. These apply the quest and achievement rules
+## and do not notify: the caller reports each result exactly once.
+func report_npc_conversation(player_id: StringName, npc_id: StringName) -> CommandResult:
+	var gate := _intent_gate()
+	if not gate.success:
+		return gate
+	report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC, player_id, npc_id, 1))
+	return CommandResult.make(true, "Talking to %s" % npc_id)
+
+func start_quest_command(quest_id: StringName, player_id: StringName, context: QuestInteractionContext,
+		expected_previous_run: int) -> CommandResult:
+	var gate := _intent_gate()
+	return _quest_system.start_quest(quest_id, player_id, context, expected_previous_run) if gate.success else gate
+
+func report_quest_command(quest_id: StringName, player_id: StringName, context: QuestInteractionContext,
+		expected_run: int) -> CommandResult:
+	var gate := _intent_gate()
+	return _quest_system.report_quest(quest_id, player_id, context, expected_run) if gate.success else gate
+
+func claim_quest_reward_command(quest_id: StringName, player_id: StringName, expected_run: int) -> CommandResult:
+	var gate := _intent_gate()
+	return _quest_system.claim_reward(quest_id, player_id, expected_run) if gate.success else gate
+
+func claim_achievement_reward_command(player_id: StringName, achievement_id: StringName) -> CommandResult:
+	var gate := _intent_gate()
+	if not gate.success:
+		return gate
+	if _achievement_system == null:
+		return CommandResult.make(false, "Achievements are unavailable")
+	return _achievement_system.claim_reward(player_id, achievement_id, player_id)
+
+func _intent_gate() -> CommandResult:
+	if _gameplay_events.phase == GameplayEventDispatch.Phase.APPLYING:
+		return CommandResult.make(false, "Quest commands are unavailable during gameplay state application")
+	if not can_mutate_authoritative_state() or _quest_system == null:
+		return CommandResult.make(false, "Only the server can change quest state")
+	return CommandResult.make(true)
 
 func get_shared_quest_states() -> Dictionary[StringName, QuestState]:
 	return progression.shared_quest_states

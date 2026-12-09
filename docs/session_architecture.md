@@ -36,10 +36,11 @@
 - 비활성 보존: 현재 콘텐츠로 활성화할 수 없는 과거 기록은 `ProgressionState.archived_shared_quests` 와
   `PersonalProgressionState.archived_quests` 에 원본 그대로 남는다. 저장할 때 다시 쓰일 뿐 진행·복제·지급에 쓰이지 않는다.
 - 도전과제 상태 `PersonalProgressionState.achievements`(소유자 `player_id`)도 Save v6 이 보존한다(`AchievementSaveCodec`).
-  운영 세션은 아직 도전과제 소비자를 등록하지 않으므로 새로 만들지는 않는다. `revision` 과 `published_revision` 은 런타임 값이며
+  운영 세션은 STEP 5-2 부터 도전과제 소비자를 등록해 live 사건으로 만든다. `revision` 과 `published_revision` 은 런타임 값이며
   load 후 0 에서 다시 시작한다. 게시는 `AchievementSystem._announce()` 하나를 거쳐 revision 이 거꾸로 가지 않는다.
 - STEP 5 활성화 지점: `_create_quest_system()` 의 규칙 인자, Milo 상호작용 어댑터(`QuestInteractionContext`),
   `QuestReplicationService` 의 expected run payload, 새 게임·신규 개인 상태의 `evaluate_auto_starts()`, 도전과제 소비자 등록.
+  5-4 에서 모두 연결됐다(아래 "원격 의도").
 
 ### 실제 결과 생산자 (STEP 5-1)
 
@@ -55,7 +56,7 @@
 | SURVIVE_DURATION | `GameSession._accumulate_survival`(권위 `_process`): 원정 world·ALIVE·attach 된 플레이어만, `_survival_carry` 에 world revision 과 함께 이월, 10초마다 정수 초 배치, 귀환·사망·detach 직전 flush 후 소수 버림 |
 | COLLECT/KILL/DISCOVER/UPGRADE | 기존 생산자 그대로(STEP 2) |
 
-TALK_TO_NPC 는 대화 승인 intent 와 함께 STEP 5-4 에서 연결한다.
+TALK_TO_NPC 는 승인된 대화 1회마다 `GameSession.report_npc_conversation()` 이 보고한다(STEP 5-4, 아래 "원격 의도").
 
 ### 배포 세션 활성화 (STEP 5-2)
 
@@ -67,14 +68,23 @@ TALK_TO_NPC 는 대화 승인 intent 와 함께 STEP 5-4 에서 연결한다.
   쓰지 않는다. 같은 dispatcher 에 이전 인스턴스가 남아 있으면 먼저 해제한다(한 사실을 두 번 세지 않음).
 - AUTO 평가는 새 게임(`start_new_game`)과 이 저장 세계에서 처음 생기는 개인 상태(`attach_player`)에서만. load·재접속·재 attach·backup
   복구는 평가하지 않는다. 업적 재평가도 load 에서 하지 않는다.
-- facade `claim_quest_reward` 는 회차 정보가 없는 호출자(Milo 콜백, run 이 없는 v21 수령 요청)를 위해 **현재 회차**를 expected run 으로
-  넘긴다. 명시적 expected run 은 STEP 5-4 intent 가 가져온다.
+- facade `start_quest`/`claim_quest_reward` 는 신뢰된 로컬 호출자(테스트·도구)용이며 `claim_quest_reward` 는 **현재 회차**를 expected run 으로
+  넘긴다. 플레이어 요청은 STEP 5-4 intent 가 명시적 expected run 을 가져온다.
 - 퀘스트 수령 해금 flag 는 `SharedProgressionSnapshot._known_flags()` 의 출처다.
 - protocol v21(STEP 5-3): 업적은 호스트가 소유하고, 각 client 는 **자기** 업적만 읽기 전용 mirror 로 받는다
   (`AchievementStateSnapshot`, owner peer 전용). mirror 적용은 `AchievementState.mirror_values()` 로 객체를 교체하지 않고 값만
   바꾸며, owner 별 revision(`ProgressionState.accept_achievement_revision`)이 역행을 막는다. 퀘스트 mirror 도
   `QuestState.apply_record()` 로 제자리에서 갱신한다. ready baseline 이 끝나면 batch 에 없던 퀘스트 mirror 를 버린다
   (`GameSession.retain_quest_mirrors`).
+
+### 원격 의도 (STEP 5-4)
+
+- 플레이어의 퀘스트·업적 요청은 `QuestReplicationService.execute_intent()` 한 경로로 들어온다(원격 peer, 호스트 플레이어, 오프라인 공통).
+  순서: 전송자·attachment → sequence 소비 → payload → world/revision → 살아 있는 권위 actor(HURT·DODGE 아님) → 주민 거리·승인된 대화 → 규칙.
+- 규칙 적용은 `GameSession` 의 알림 없는 명령(`report_npc_conversation`, `start_quest_command`, `report_quest_command`,
+  `claim_quest_reward_command`, `claim_achievement_reward_command`)이 하고, 결과 알림은 서비스가 `GameplayNotificationService` 로 한 번 보낸다.
+- 승인된 대화는 peer 별 런타임 값(npc, player, world, revision, attachment)이며 저장·복제하지 않는다. 같은 attachment·world·revision 에서
+  주민이 닿는 동안만 `QuestInteractionContext` 가 되고, 새 TALK 가 이전 대화를 대신한다. peer 이탈 시 sequence 와 함께 버린다.
 
 `ResidentState`는 주민 ID, `unlocked`, `current_state: StringName`을 가진다.
 ID는 기존 JSON의 바깥 키이며 값은 계속 `{"unlocked": true, "state": "idle"}`이다.
