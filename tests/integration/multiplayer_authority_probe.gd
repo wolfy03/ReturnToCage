@@ -8,6 +8,9 @@ var _item_service: PlayerItemReplicationService
 var _quest_service: QuestReplicationService
 const MILO_POSITION := Vector2(300, 510)
 var _settlement_roster_id: int
+## Client side of the STEP 5.1 duplicate-baseline check.
+var _baseline_changes := 0
+var _baseline_completions := 0
 var _sewer_roster_id: int
 
 func _ready() -> void:
@@ -381,6 +384,38 @@ func _run_quest_intents(b: int, c: int, talks: Array[StringName]) -> String:
 	var replies: Array = _confirmation("QUEST_REPLAY", b).get("messages", [])
 	if replies.size() != 3 or not String(replies[0]).contains("stale sequence") or not String(replies[1]).contains("another world") 			or not String(replies[2]).contains("Unknown quest intent action"):
 		return "the replay, stale-world and malformed intents were not each refused: %s" % [replies]
+	return await _run_quest_baseline(b)
+
+## STEP 5.1 (S5.1-06): a baseline that repeats one quest record instead of
+## sending two, received through the real ENet RPC path. The repeated record is
+## applied once, the batch does not complete, the mirror is kept, and the next
+## normal baseline completes.
+func _run_quest_baseline(b: int) -> String:
+	_send_command(b, "QUEST_BASELINE_ARM", 0)
+	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_ARM", b)):
+		return "the duplicate-baseline client was not armed"
+	# A newer revision, so the first copy is a real change the client applies.
+	GameSession.progression.bump_quest_revision(&"sewer_supplies", &"")
+	var payload := GameSession.make_quest_snapshot(&"sewer_supplies", &"").to_payload()
+	_quest_service._baseline_serial += 1
+	var batch := _quest_service._baseline_serial
+	_quest_service._receive_baseline_begin.rpc_id(b, batch, GameSession.session_id)
+	_quest_service._receive_baseline_quest.rpc_id(b, batch, payload)
+	_quest_service._receive_baseline_quest.rpc_id(b, batch, payload)
+	_quest_service._receive_baseline_end.rpc_id(b, batch, 2)
+	_send_command(b, "QUEST_BASELINE_DUPLICATE", 0)
+	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_DUPLICATE", b)):
+		return "the duplicate baseline was not inspected"
+	var duplicate := _confirmation("QUEST_BASELINE_DUPLICATE", b)
+	if duplicate != {"complete": false, "changes": 1, "completions": 0, "run": 1}:
+		return "a duplicate record completed the baseline or changed the mirror twice: %s" % [duplicate]
+	_quest_service._on_peer_world_ready(b)
+	_send_command(b, "QUEST_BASELINE_NORMAL", 0)
+	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_NORMAL", b)):
+		return "the following normal baseline did not complete"
+	var normal := _confirmation("QUEST_BASELINE_NORMAL", b)
+	if normal != {"complete": true, "changes": 1, "completions": 1, "run": 1}:
+		return "the following normal baseline did not complete over the kept mirror: %s" % [normal]
 	return ""
 
 func _test_settlement_drops(client: int, other_client: int) -> bool:
@@ -629,6 +664,25 @@ func _command(command: String, value: int) -> void:
 			):
 				_fail("the accepted quest never reached the requester's mirror")
 				return
+		"QUEST_BASELINE_ARM":
+			_baseline_changes = 0
+			_baseline_completions = 0
+			if not GameSession.quest_changed.is_connected(_count_baseline_change):
+				GameSession.quest_changed.connect(_count_baseline_change)
+			if not _quest_service.baseline_completed.is_connected(_count_baseline_completion):
+				_quest_service.baseline_completed.connect(_count_baseline_completion)
+		"QUEST_BASELINE_DUPLICATE":
+			_confirm.rpc_id(1, command, _baseline_report())
+			return
+		"QUEST_BASELINE_NORMAL":
+			if not await _wait_until(func() -> bool: return _quest_service.baseline_complete):
+				_fail("the normal baseline after a duplicate did not complete")
+				return
+			var report := _baseline_report()
+			GameSession.quest_changed.disconnect(_count_baseline_change)
+			_quest_service.baseline_completed.disconnect(_count_baseline_completion)
+			_confirm.rpc_id(1, command, report)
+			return
 		"QUEST_REPLAY":
 			var last := _quest_service._next_intent_sequence
 			var replay := QuestIntentCommand.make(QuestIntentCommand.Action.ACCEPT, &"sewer_supplies", 0, last, world.world_id, world.revision)
@@ -718,6 +772,18 @@ func _command(command: String, value: int) -> void:
 		_fail("negative RPC did not receive expected rejection: %s" % command)
 		return
 	_confirm.rpc_id(1, command, {"passed": true})
+
+func _count_baseline_change(quest_id: StringName) -> void:
+	if quest_id == &"sewer_supplies":
+		_baseline_changes += 1
+
+func _count_baseline_completion(_batch: int) -> void:
+	_baseline_completions += 1
+
+func _baseline_report() -> Dictionary:
+	var mirror := GameSession.progression.get_quest_state(&"sewer_supplies", &"", ContentRegistry)
+	return {"complete": _quest_service.baseline_complete, "changes": _baseline_changes,
+		"completions": _baseline_completions, "run": mirror.run_id if mirror != null else 0}
 
 ## Sends through request and returns the host's result notifications, one per intent.
 func _quest_messages(request: Callable, expected: int) -> Array[String]:

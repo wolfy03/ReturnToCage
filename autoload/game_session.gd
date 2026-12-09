@@ -150,9 +150,16 @@ func _create_quest_system() -> void:
 func _install_achievement_system() -> void:
 	if _achievement_system != null:
 		_gameplay_events.unregister_state_consumer(Callable(_achievement_system, "apply_gameplay_event"))
+		# An announcement the old instance still has queued must not reach this
+		# generation's subscribers.
+		_achievement_system.retire()
 	_achievement_system = AchievementSystem.new(progression, ContentRegistry, Callable(self, "get_player_state_by_player_id"))
+	# The id, not the object: a captured reference would cycle through the
+	# system's own signal and leak it.
+	var system_id := _achievement_system.get_instance_id()
 	_achievement_system.achievement_state_changed.connect(func(player_id: StringName, revision: int) -> void:
-		achievement_state_changed.emit(player_id, revision))
+		if _achievement_system != null and _achievement_system.get_instance_id() == system_id:
+			achievement_state_changed.emit(player_id, revision))
 	_gameplay_events.register_state_consumer(
 		Callable(_achievement_system, "apply_gameplay_event"), Callable(_achievement_system, "publish_changes"))
 

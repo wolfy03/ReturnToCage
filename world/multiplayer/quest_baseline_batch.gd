@@ -14,6 +14,7 @@ extends RefCounted
 var batch := 0
 var generation := -1
 var complete := false
+## Unique validated quest records accepted for this batch.
 var quest_count := 0
 ## "owner/quest" keys ("/quest" for shared) the batch contained.
 var keys: Dictionary = {}
@@ -35,14 +36,21 @@ func begin(p_batch: int, session_matches: bool, p_generation: int) -> bool:
 func accepts(p_batch: int) -> bool:
 	return p_batch == batch and batch > 0 and not complete
 
+## Records one validated quest record of p_batch. Only a key not seen in this
+## batch counts (STEP 5.1): a repeated (owner, quest) record returns false, is
+## not applied by the caller and never stands in for a missing record, so a
+## batch of one unique record sent twice cannot finish as two.
 func record_quest(p_batch: int, owner_player_id: StringName, quest_id: StringName) -> bool:
-	if not accepts(p_batch):
+	var key := "%s/%s" % [owner_player_id, quest_id]
+	if not accepts(p_batch) or keys.has(key):
 		return false
 	quest_count += 1
-	keys["%s/%s" % [owner_player_id, quest_id]] = true
+	keys[key] = true
 	return true
 
-## Returns true when p_batch ends here with the expected number of records.
+## Returns true when p_batch ends here with the expected number of unique
+## records. Otherwise the batch stays incomplete: the caller neither prunes
+## mirrors nor reports the baseline as complete, and the next begin replaces it.
 func finish(p_batch: int, expected_quests: int) -> bool:
 	if not accepts(p_batch) or expected_quests != quest_count:
 		return false

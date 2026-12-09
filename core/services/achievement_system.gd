@@ -40,6 +40,13 @@ var _definitions: Array[AchievementDefinition] = []
 ## condition -> its stat key, computed once per index build (formatting the key
 ## for every evaluation dominated the cost with hundreds of achievements).
 var _condition_keys: Dictionary = {}
+## [owner, state] pairs whose newer revision waits for the announcement in
+## progress.
+var _announce_queue: Array[Array] = []
+var _announcing := false
+## Set when the session replaces this system: nothing it still has queued is
+## announced afterwards.
+var _retired := false
 
 func _init(p_progression: ProgressionState, p_registry: Node, p_player_state_resolver: Callable,
 		p_clock: Callable = Callable()) -> void:
@@ -127,20 +134,40 @@ func reevaluate_owner(player_id: StringName) -> Changes:
 ## announcement then carries the state's current revision or is skipped, so
 ## observers never see the revision go backwards.
 func publish_changes(changes: Changes) -> void:
-	if changes == null or not changes.has_changes():
+	if changes == null or not changes.has_changes() or _retired:
 		return
 	for achievement_id in changes.unlocked:
 		achievement_unlocked.emit(changes.player_id, achievement_id, changes.cause)
 	_announce(changes.player_id, state_for(changes.player_id))
 
+## Stops this instance from announcing anything more (session replacement).
+func retire() -> void:
+	_retired = true
+	_announce_queue.clear()
+
 ## Emits achievement_state_changed only for a revision newer than the last one
-## announced for this state. The mark is set before emitting so a re-entrant
-## announcement from an observer is ordered after this one.
+## announced for this state. One revision reaches every subscriber before the
+## next is emitted (STEP 5.1): an announcement requested while one is being
+## delivered (a subscriber claiming a reward) is queued, and the queue then
+## emits the state's latest revision once. So each subscriber sees strictly
+## increasing revisions per owner and the last one it sees is the current one.
 func _announce(player_id: StringName, state: AchievementState) -> void:
-	if state == null or state.revision <= state.published_revision:
+	if _retired or state == null or state.revision <= state.published_revision:
 		return
-	state.published_revision = state.revision
-	achievement_state_changed.emit(player_id, state.revision)
+	var entry: Array = [player_id, state]
+	if not _announce_queue.has(entry):
+		_announce_queue.append(entry)
+	if _announcing:
+		return
+	_announcing = true
+	while not _announce_queue.is_empty() and not _retired:
+		var next: Array = _announce_queue.pop_front()
+		var queued: AchievementState = next[1]
+		if queued.revision <= queued.published_revision:
+			continue
+		queued.published_revision = queued.revision
+		achievement_state_changed.emit(next[0], queued.revision)
+	_announcing = false
 
 func is_satisfied(state: AchievementState, definition: AchievementDefinition) -> bool:
 	if definition.conditions.is_empty():
