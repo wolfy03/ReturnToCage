@@ -2,6 +2,8 @@ extends Node
 ## Opt-in shared Editor/Export validation. Normal gameplay never instantiates it.
 
 var app: AppRoot
+## Every notification this process received from the host (STEP 5-5 privacy).
+var _remote_messages: Array[String] = []
 var role: String
 var port: int
 var command_path: String
@@ -107,6 +109,7 @@ func _ready() -> void:
 		elif argument == "--real-mouse":
 			_real_mouse = true
 	_watchdog = CommandWatchdog.new(COMMAND_TIMEOUT_MSEC, IDLE_TIMEOUT_MSEC, Time.get_ticks_msec())
+	GameSession.notifications.remote_message_received.connect(_on_probe_remote_message)
 	if app == null:
 		app = (load("res://core/boot.tscn") as PackedScene).instantiate() as AppRoot
 		add_child(app)
@@ -146,10 +149,14 @@ func _exit_tree() -> void:
 		[NetworkManager.peer_left, _on_probe_peer_left], [NetworkManager.peer_joined, _on_probe_peer_joined],
 		[NetworkManager.multiplayer_session_ended, _on_probe_session_ended],
 		[NetworkManager.server_disconnected, _on_probe_server_disconnected],
+		[GameSession.notifications.remote_message_received, _on_probe_remote_message],
 	]:
 		var source: Signal = binding[0]
 		if source.is_connected(binding[1]):
 			source.disconnect(binding[1])
+
+func _on_probe_remote_message(message: String) -> void:
+	_remote_messages.append(message)
 
 func _notification(what: int) -> void:
 	# The engine releases every pressed key and action when the application loses focus.
@@ -586,6 +593,49 @@ func _execute(command: Dictionary) -> void:
 			if not NetworkManager.is_server() or stack == null or stack.instance_id != "slot-vest-" + String(target) or stack.durability != 31:
 				_fail("canonical inventory did not commit the moved equipment instance")
 				return
+		"quest_talk":
+			# STEP 5-5: a real client conversation with Milo, seen in its own window.
+			if NetworkManager.is_server():
+				_fail("quest talk fixture needs a requesting client")
+				return
+			var service := get_tree().get_first_node_in_group(&"quest_replication_service") as QuestReplicationService
+			var own := GameSession.progression.get_personal_progression(_player_id)
+			var talks_before := own.achievements.stat(_talk_key()) if own != null and own.achievements != null else 0
+			var start := _remote_messages.size()
+			service.request_npc_conversation(&"milo", &"sewer_supplies")
+			var hud := app.get_node("UILayer/GameHUD")
+			if not await _wait(func() -> bool:
+				var record := GameSession.progression.get_personal_progression(_player_id)
+				return record != null and record.achievements != null and record.achievements.stat(_talk_key()) == talks_before + 1 					and GameSession.progression.shared_quest_states.has(&"sewer_supplies") 					and _remote_messages.slice(start).any(func(m: String) -> bool: return m.contains("Talking to milo"))
+			):
+				_fail("the conversation did not reach this player's own record and status line: %s" % [_remote_messages.slice(start)])
+				return
+			await get_tree().process_frame
+			if not (hud.status_label.text as String).contains(GameSession.last_message):
+				_fail("the HUD status line does not show this player's own quest result")
+				return
+		"quest_privacy":
+			# Nobody else's conversation result or private record reaches this window.
+			if not await _wait(func() -> bool: return GameSession.progression.shared_quest_states.has(&"sewer_supplies")):
+				_fail("the shared quest never reached this window")
+				return
+			await get_tree().process_frame
+			var hud := app.get_node("UILayer/GameHUD")
+			var leaked := _remote_messages.filter(func(m: String) -> bool: return m.contains("Talking to milo") or m.contains("Quest started"))
+			var status := hud.status_label.text as String
+			if not leaked.is_empty() or status.contains("Talking to milo") or status.contains("Quest started"):
+				_fail("another player's quest result reached this window: %s | %s" % [leaked, status])
+				return
+			if not NetworkManager.is_server():
+				var own := GameSession.progression.get_personal_progression(_player_id)
+				if own != null and own.achievements != null and own.achievements.stat(_talk_key()) != 0:
+					_fail("another player's conversation was counted for this player")
+					return
+				for player_id in GameSession.progression.personal_progression:
+					var other: PersonalProgressionState = GameSession.progression.personal_progression[player_id]
+					if player_id != _player_id and (other.achievements != null or not other.quest_states.is_empty()):
+						_fail("another player's private quest or achievement record reached this client")
+						return
 		"slot_privacy":
 			if NetworkManager.is_server():
 				_fail("privacy check needs an observing client")
@@ -959,6 +1009,9 @@ func _roster_issue(command: Dictionary) -> String:
 
 func _manager() -> PlayerSpawnManager:
 	return app.world_layer.get_child(0).get_node("PlayerSpawnManager") as PlayerSpawnManager if app != null and app.world_layer.get_child_count() == 1 else null
+
+func _talk_key() -> StringName:
+	return AchievementConditionDefinition.make_key(QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC, &"")
 
 func _actor(id: StringName) -> PlayerActor:
 	var manager := _manager()

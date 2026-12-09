@@ -123,6 +123,12 @@ const PROBE_PARTY_QUEST_ID: StringName = &"_probe_party_kill"
 const PROBE_PERSONAL_UPGRADE_QUEST_ID: StringName = &"_probe_personal_upgrade"
 const PROBE_PARTY_UPGRADE_QUEST_ID: StringName = &"_probe_party_upgrade"
 const PROBE_PERSONAL_COLLECT_QUEST_ID: StringName = &"_probe_personal_collect"
+# STEP 5-5: every player progresses in the same host frame.
+const PROBE_PERSONAL_TALK_QUEST_ID: StringName = &"_probe_personal_talk"
+const PROBE_PARTY_TALK_QUEST_ID: StringName = &"_probe_party_talk"
+var concurrent_expected: bool = false
+var concurrent_confirmation_sent: bool = false
+var concurrent_confirmations: Dictionary[int, bool] = {}
 # Every item the Sewer beetle loot table can roll, so collect credit for the
 # randomly rolled pickup is observable without depending on the roll.
 const PROBE_COLLECT_ITEM_IDS: Array[StringName] = [&"moss_fiber", &"clean_pebble"]
@@ -157,6 +163,8 @@ func _ready() -> void:
 		GameSession.start_quest(PROBE_PERSONAL_UPGRADE_QUEST_ID, GameSession.get_local_player_id())
 		GameSession.start_quest(PROBE_PARTY_UPGRADE_QUEST_ID, GameSession.get_local_player_id())
 		GameSession.start_quest(PROBE_PERSONAL_COLLECT_QUEST_ID, GameSession.get_local_player_id())
+		GameSession.start_quest(PROBE_PERSONAL_TALK_QUEST_ID, GameSession.get_local_player_id())
+		GameSession.start_quest(PROBE_PARTY_TALK_QUEST_ID, GameSession.get_local_player_id())
 		GameSession.settlement.storage.add_item(&"rusty_scrap", 3)
 		GameSession.settlement.storage.add_item(&"berry", 2)
 		GameSession.settlement.storage.add_item(&"moss_fiber", 1)
@@ -260,6 +268,9 @@ func _process(_delta: float) -> void:
 					and personal_state_count == 1 and _quest_baseline_complete():
 				quest_sync_confirmation_sent = true
 				_confirm_quest_sync.rpc_id(1, local_player_id)
+		if concurrent_expected and not concurrent_confirmation_sent and _concurrent_progress_mirrored():
+			concurrent_confirmation_sent = true
+			_confirm_concurrent_progress.rpc_id(1)
 		if expected_killer_peer > 0 and not quest_progress_confirmation_sent:
 			var shared_state: QuestState = GameSession.progression.shared_quest_states.get(PROBE_PARTY_QUEST_ID)
 			var own_progression := GameSession.progression.get_personal_progression(GameSession.get_local_player_id())
@@ -316,6 +327,8 @@ func _process(_delta: float) -> void:
 				var ids: Array[int] = []
 				ids.assign(GameSession.players.keys())
 				ids.sort()
+				if not _report_concurrent_progress(ids):
+					return
 				selected_peer = ids[1]
 				var actor := _actor(selected_peer)
 				start_position = actor.global_position
@@ -324,6 +337,7 @@ func _process(_delta: float) -> void:
 
 		ProbeState.SETTLEMENT_UPGRADE:
 			if settlement_upgrade_confirmations.size() == expected_players - 1 \
+					and concurrent_confirmations.size() == expected_players - 1 \
 					and GameSession.settlement.facility_levels.get(&"workbench", 0) == 1 \
 					and GameSession.progression.unlocked_flags.has(&"basic_crafting"):
 				print("PROBE SETTLEMENT UPGRADE AUTHORITY OK")
@@ -639,6 +653,58 @@ func _quest_baseline_complete() -> bool:
 	var service := get_node_or_null("NetworkServices/QuestReplicationService") as QuestReplicationService
 	return service != null and service.baseline_complete
 
+## Host: one talk fact for every attached player in the same frame. Each
+## personal quest completes for its owner only, the party quest counts all of
+## them, and each player's achievement statistic counts exactly its own fact.
+func _report_concurrent_progress(peers: Array[int]) -> bool:
+	for peer in peers:
+		GameSession.report_quest_event(QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC, &"milo", 1, GameSession.get_player_id(peer))
+	var party: QuestState = GameSession.progression.shared_quest_states.get(PROBE_PARTY_TALK_QUEST_ID)
+	if party == null or party.progress[0] != peers.size() or not party.completed:
+		_fail("concurrent progress did not count every player in the party quest")
+		return false
+	for peer in peers:
+		var personal := GameSession.progression.get_personal_progression(GameSession.get_player_id(peer))
+		var own: QuestState = personal.quest_states.get(PROBE_PERSONAL_TALK_QUEST_ID) if personal != null else null
+		if own == null or own.progress[0] != 1 or personal.achievements == null \
+				or personal.achievements.stat(_talk_key()) != 1:
+			_fail("concurrent progress crossed between players")
+			return false
+	print("PROBE CONCURRENT PROGRESS %d PLAYERS" % peers.size())
+	_expect_concurrent_progress.rpc()
+	return true
+
+func _talk_key() -> StringName:
+	return AchievementConditionDefinition.make_key(QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC, &"")
+
+## Client: its own personal run and statistic, the whole party count, and
+## nothing private of any other player.
+func _concurrent_progress_mirrored() -> bool:
+	var local := GameSession.get_local_player_id()
+	var party: QuestState = GameSession.progression.shared_quest_states.get(PROBE_PARTY_TALK_QUEST_ID)
+	var personal := GameSession.progression.get_personal_progression(local)
+	var own: QuestState = personal.quest_states.get(PROBE_PERSONAL_TALK_QUEST_ID) if personal != null else null
+	if party == null or party.progress[0] != expected_players or own == null or not own.completed \
+			or personal.achievements == null or personal.achievements.stat(_talk_key()) != 1:
+		return false
+	for player_id in GameSession.progression.personal_progression:
+		var other: PersonalProgressionState = GameSession.progression.personal_progression[player_id]
+		if player_id != local and (other.quest_states.has(PROBE_PERSONAL_TALK_QUEST_ID) or other.achievements != null):
+			return false
+	return true
+
+@rpc("authority", "call_remote", "reliable")
+func _expect_concurrent_progress() -> void:
+	concurrent_expected = true
+
+@rpc("any_peer", "call_remote", "reliable")
+func _confirm_concurrent_progress() -> void:
+	if not NetworkManager.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if NetworkManager.has_peer(sender):
+		concurrent_confirmations[sender] = true
+
 func _achievements_private() -> bool:
 	var local := GameSession.get_local_player_id()
 	for player_id in GameSession.progression.personal_progression:
@@ -674,6 +740,25 @@ func _install_probe_personal_quest() -> void:
 	personal_upgrade.scope = QuestDefinition.Scope.PERSONAL
 	personal_upgrade.objectives = [upgrade_objective]
 	ContentRegistry._definitions[personal_upgrade.id] = personal_upgrade
+	var talk_objective := QuestObjectiveDefinition.new()
+	talk_objective.objective_id = &"talk_milo"
+	talk_objective.type = QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC
+	talk_objective.target_id = &"milo"
+	talk_objective.required_amount = 1
+	var personal_talk := QuestDefinition.new()
+	personal_talk.id = PROBE_PERSONAL_TALK_QUEST_ID
+	personal_talk.title = "Probe Personal Talk"
+	personal_talk.scope = QuestDefinition.Scope.PERSONAL
+	personal_talk.objectives = [talk_objective]
+	ContentRegistry._definitions[personal_talk.id] = personal_talk
+	var party_objective := talk_objective.duplicate() as QuestObjectiveDefinition
+	party_objective.required_amount = expected_players
+	var party_talk := QuestDefinition.new()
+	party_talk.id = PROBE_PARTY_TALK_QUEST_ID
+	party_talk.title = "Probe Party Talk"
+	party_talk.scope = QuestDefinition.Scope.PARTY
+	party_talk.objectives = [party_objective]
+	ContentRegistry._definitions[party_talk.id] = party_talk
 	var party_upgrade := personal_upgrade.duplicate() as QuestDefinition
 	party_upgrade.id = PROBE_PARTY_UPGRADE_QUEST_ID
 	party_upgrade.title = "Probe Party Upgrade"
@@ -731,6 +816,7 @@ func _on_probe_peer_joined(peer_id: int) -> void:
 		GameSession.start_quest(PROBE_PERSONAL_QUEST_ID, player_id)
 		GameSession.start_quest(PROBE_PERSONAL_UPGRADE_QUEST_ID, player_id)
 		GameSession.start_quest(PROBE_PERSONAL_COLLECT_QUEST_ID, player_id)
+		GameSession.start_quest(PROBE_PERSONAL_TALK_QUEST_ID, player_id)
 
 func _on_probe_peer_left(peer_id: int) -> void:
 	for player_id in reconnect_old_peers:

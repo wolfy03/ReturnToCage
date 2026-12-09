@@ -400,6 +400,14 @@ class LifecycleChecks(RosterController):
         self.input_windows("A", bag=True, gear=True)
         self.input_windows("B", bag=True, gear=True)
 
+    def verify_quest_privacy(self) -> None:
+        """STEP 5-5: B talks to Milo; only B's window shows the result and B's records."""
+        self.call("A", "input_place", player=self.roles["B"]["player_id"], x=300)
+        self.call("B", "quest_talk")
+        self.call("D", "quest_privacy")
+        self.call("A", "quest_privacy")
+        self.check("quest conversation privacy")
+
     def travel(self, role: str, action: str, **values) -> None:
         self.call("A", "place", player=self.roles[role]["player_id"], destination=action)
         self.call(role, action, **values)
@@ -718,6 +726,7 @@ class LifecycleChecks(RosterController):
         self.worlds["D"] = "settlement"
         self.check("three-player late join")
         self.verify_input_isolation(third=True)
+        self.verify_quest_privacy()
         self.call("A", "field_gear_materials")
         if self.race_field_gear() != "B":
             self.call("A", "field_gear_materials")

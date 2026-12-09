@@ -55,6 +55,15 @@ peer, 대화 없는 수락, 먼 주민, 주민이 아닌 대상, 다른 world·r
 `tools/test_multiplayer_authority.py` 의 `QUEST INTENTS PASS` 단계(먼 대화, 대화 없는 수락(3인), HURT, 승인된 대화와 요청자 mirror, 재전송·이전
 revision·잘못된 동작).
 
+## 최종 검증 보강 (STEP 5-5)
+
+- `tools/test_multiplayer_local.py`(2·3·4인): 호스트가 한 프레임에 모든 플레이어의 TALK_TO_NPC 사실을 보고(`PROBE CONCURRENT PROGRESS N PLAYERS`).
+  각 PERSONAL 퀘스트는 owner 만 완료, PARTY 퀘스트는 N, 각 업적 통계는 자기 사실 1. client 는 자기 run·통계·PARTY N 과 남의 PERSONAL
+  퀘스트·업적 부재를 확인한 뒤에야 확인을 보낸다.
+- `tools/test_session_recovery.py`(headless 와 `--rendered`): 3인 입력 격리 뒤 `quest conversation privacy` — B 가 Milo 와 대화하면 B 의
+  업적 통계·상태줄이 갱신되고, D 와 호스트 창에는 B 의 결과 알림("Talking to milo"/"Quest started")이 상태줄·수신 로그 어디에도 없으며 D 의
+  통계는 0, D 에는 남의 PERSONAL 퀘스트·업적 기록이 없다.
+
 ## Save v6 (STEP 4)
 
 실제 `user://` 파일과 `SaveManager` 를 거친다. 모두 기본 runner 에 포함된다.
