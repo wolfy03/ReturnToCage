@@ -48,4 +48,10 @@
 
 ## 5. 판정
 
-5-4 PASS_WITH_KNOWN_ENGINE_ISSUES. 다음은 5-5 최종 검증(Windows 실제 창의 상대 개인 정보·toast 부재, 4인 동시 진행, 통합 보고서). 원격 CI 는 커밋 뒤 기록한다.
+5-4 PASS_WITH_KNOWN_ENGINE_ISSUES. 다음은 5-5 최종 검증(Windows 실제 창의 상대 개인 정보·toast 부재, 4인 동시 진행, 통합 보고서).
+
+## 6. 원격 CI (`a92c35f`, run 48299881444)
+
+| 시도 | 결과 |
+|---|---|
+| 1 | 전체 성공: headless, windows-build, windows-editor-e2e, exe-lifecycle-headless, exe-lifecycle-rendered, exe-content-enet, windows-demo. Python Monster Editor 는 경로 해당 없음 |
