@@ -10,6 +10,6 @@
 | 5-2 | 배포 세션 확장 규칙·업적 소비자·AUTO·해금 flag·보호 상태 재개 | v20 | 완료 — [step5-2_report.md](step5-2_report.md) |
 | 5-3 | Protocol v21: 회차 DTO, owner 업적 DTO, ready 기준선 배치 | **v21** | 완료 — [step5-3_report.md](step5-3_report.md) |
 | 5-4 | 원격 의도: Milo 대화(TALK_TO_NPC)·수락·보고·수령, 업적 보상 재시도 | v21 | 완료 — [step5-4_report.md](step5-4_report.md) |
-| 5-5 | 최종 검증(ENet 1–4인, Windows, CI)과 통합 보고 | v21 | 대기 |
+| 5-5 | 최종 검증(ENet 1–4인, Windows, CI)과 통합 보고 | v21 | 완료 — [통합 보고서](../quest_achievement_step5_report.md) |
 
 5-3 과 5-4 는 한 릴리스 경계로 VERSION 을 한 번만 올린다. 각 단계는 Project Check 와 해당 ENet 하네스를 통과한 뒤 다음으로 넘어간다.
