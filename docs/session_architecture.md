@@ -35,9 +35,20 @@
   회차 이력과 보고·수령 플래그를 덮지 못한다. 새 규칙을 켜서 우회하지 않는다.
 - 비활성 보존: 현재 콘텐츠로 활성화할 수 없는 과거 기록은 `ProgressionState.archived_shared_quests` 와
   `PersonalProgressionState.archived_quests` 에 원본 그대로 남는다. 저장할 때 다시 쓰일 뿐 진행·복제·지급에 쓰이지 않는다.
+  단 하나의 예외는 **지급 증거**다(STEP 5.1): 같은 퀘스트 ID·같은 소유 도메인(PERSONAL 은 그 `player_id`, PARTY/WORLD 는
+  공유)의 보존 기록이 지급을 증명하면(`QuestSaveCodec.archive_shows_payment`: v6 는 구조가 유효하고 `reward_claimed` 또는
+  `claimed_count > 0`, v5 는 `reward_claimed == true`) 활성 상태가 없는 **비반복** 퀘스트의 새 수락을
+  `ProgressionService.check_quest_start()` 가 거절한다("Quest reward already claimed"). 수동·AUTO·후속 시작과 읽기 전용
+  `can_start_quest()` 가 모두 이 검사를 거친다. 활성 회차가 있으면 보존 사본은 그 회차의 진행·수령을 막지 않는다. 반복 퀘스트는
+  기존 정책대로 1회차부터 다시 시작하며 보존된 회차를 추정하지 않는다. 보존 기록 자동 활성화, 다른 ID·도메인으로의 이력 이동,
+  이미 중복 지급된 아이템 회수는 하지 않는다. 보존 기록은 복제되지 않으므로 클라이언트 mirror 의 수락 가능 표시는 서버 거절과
+  다를 수 있다(서버가 최종 판정).
 - 도전과제 상태 `PersonalProgressionState.achievements`(소유자 `player_id`)도 Save v6 이 보존한다(`AchievementSaveCodec`).
   운영 세션은 STEP 5-2 부터 도전과제 소비자를 등록해 live 사건으로 만든다. `revision` 과 `published_revision` 은 런타임 값이며
   load 후 0 에서 다시 시작한다. 게시는 `AchievementSystem._announce()` 하나를 거쳐 revision 이 거꾸로 가지 않는다.
+  STEP 5.1 부터 한 revision 은 모든 구독자에게 전달된 뒤에야 다음 revision 이 나간다: 전달 중에 구독자가 보상을 수령해
+  생긴 새 revision 은 대기열에 들어가 현재 전달이 끝난 뒤 최신 값으로 한 번 게시된다. 세션 교체 때 이전 시스템은
+  `retire()` 되어 대기 게시를 버리고, `GameSession` 의 relay 는 현재 시스템의 신호만 전달한다.
 - STEP 5 활성화 지점: `_create_quest_system()` 의 규칙 인자, Milo 상호작용 어댑터(`QuestInteractionContext`),
   `QuestReplicationService` 의 expected run payload, 새 게임·신규 개인 상태의 `evaluate_auto_starts()`, 도전과제 소비자 등록.
   5-4 에서 모두 연결됐다(아래 "원격 의도").
@@ -47,10 +58,23 @@
 권위 결과는 `GameSession.report_gameplay_event()` 한 곳으로 들어온다. 각 생산자는 결과가 확정된 실행 안에서, 관련 모델 batch 가
 열려 있는 동안 보고하고 batch 종료는 `publish_after_gameplay_events()` 로 사건 적용 뒤로 미룬다(저장 관찰자가 결과와 통계를 함께 본다).
 
+**한 거래의 여러 사실은 함께 보고한다(STEP 5.1).** 한 명령이 사실을 둘 이상 만들면 `GameSession.report_gameplay_events(events)`
+로 한 번에 넘긴다. dispatcher(`GameplayEventDispatch.submit_all`)는 첫 사실을 적용하기 전에 전부 대기열에 넣으므로, 첫 사실의
+관찰자가 요청한 저장·export 는 `has_pending()` 때문에 "Gameplay results are still being applied" 로 거절되고 마지막 사실의
+관찰자부터 같은 호출 스택에서 저장할 수 있다. 각 사실은 여전히 하나씩 적용·게시·관찰되며 검증도 사실마다 한다. 다음 프레임으로
+미루지 않는다. 현재 묶음 보고자: 제작의 출력별 `CRAFT_ITEM`(같은 ID 는 합산), 귀환의 `COMPLETE_ADVENTURE` + 귀환 씨앗
+`USE_ITEM`(`_report_return_facts`).
+
+**오프라인 귀환 씨앗.** 씨앗 소비는 `GameSession.finish_adventure(RETURN_ITEM_ESCAPE, consume_return_item = true)` 안에서
+모든 실패 가능한 검사 뒤에 일어나고, 두 사실과 함께 커밋된다. `RETURN_ITEM_ESCAPE` 는 씨앗 소비 없이 끝나지 않고, 정상 탈출은
+씨앗을 쓰지 않는다. 가방 신호는 사실 뒤에(원정 phase 라 저장은 거절), `phase_changed`·`adventure_finished` 는 그 뒤에 나가며 거기서
+한 저장은 씨앗과 두 통계를 함께 담는다. 모델 전환이 거절되면 아무것도 바뀌지 않는다. 모델 전환 뒤 Settlement 장면만 실패하면
+(`NetworkManager._finish_offline_return`) 그 실패를 따로 보고하고 씨앗은 환불하지 않는다 — 저장 데이터가 말하는 것과 같게 둔다.
+
 | 종류 | 생산 지점 |
 |---|---|
 | CRAFT_ITEM | `SettlementCommandService.try_craft` — 출력 item ID 별 수량, 창고·owner 가방 batch |
-| USE_ITEM | `GameSession.execute_use_item_command`(명령 서비스 경로), `PlayerActor.consume_item`(서비스 없는 fallback), 귀환 씨앗은 성공한 귀환에서만(`finish_player_adventure`, 오프라인 `NetworkManager.complete_return_item`) |
+| USE_ITEM | `GameSession.execute_use_item_command`(명령 서비스 경로), `PlayerActor.consume_item`(서비스 없는 fallback), 귀환 씨앗은 성공한 귀환에서만 COMPLETE_ADVENTURE 와 함께(`finish_player_adventure`, 오프라인 `finish_adventure`) |
 | COMPLETE_ADVENTURE | `finish_adventure`(오프라인), `finish_player_adventure`(멀티 개별) — 정상·귀환 아이템 탈출만, 정착지 world 로 커밋한 뒤 |
 | PLAYER_DEATH | `handle_player_death` 의 최초 해석. 캐시된 결과 재반환·은퇴한 생명은 도달하지 않음 |
 | SURVIVE_DURATION | `GameSession._accumulate_survival`(권위 `_process`): 원정 world·ALIVE·attach 된 플레이어만, `_survival_carry` 에 world revision 과 함께 이월, 10초마다 정수 초 배치, 귀환·사망·detach 직전 flush 후 소수 버림 |

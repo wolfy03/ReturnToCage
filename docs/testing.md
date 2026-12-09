@@ -37,6 +37,20 @@ dispatcher 의 live 달성, load 가 업적을 재평가하지 않음. `test_que
 세션의 확장 규칙(NPC 시작 거절, 보고 전 수령 거절, 해금 flag, 회차 이력, v21 snapshot 이 보고 대기·회차 이력을 그대로 싣는 것)을 단언한다. GameSession dispatcher 에 자체
 업적 시스템을 등록하는 테스트(`test_quest_achievement_dispatch`)는 배포 소비자를 먼저 해제해 한 사실에 쓰는 주체를 하나로 둔다.
 
+## STEP 5.1 안정화 회귀
+
+`--step5-stabilization-only`(`tests/integration/test_step5_stabilization.gd`, 전체 runner 포함): 리뷰에서 재현한 6건을 운영 경로로
+다시 재현하고 경계 사례를 확인한다.
+
+| ID | 검사 |
+|---|---|
+| S5.1-01 | 실제 `field_gear_recipe` 제작: 첫 출력 관찰자의 저장은 "Gameplay results are still being applied" 로 거절되고 파일을 쓰지 않음, 마지막 출력 관찰자와 가방 신호에서 같은 호출 스택 저장 → 재로드 시 아이템·통계 `[1,1,1]`, 출력별 사실 1개, 실패 제작 0건, 단일 출력, 반복 ID 합산, 관찰자 안의 재진입 제작(FIFO, 내부 저장 거절, 마지막에 `[2,2,2]`) |
+| S5.1-02 | 실제 Save 파일: 지급 → 정의 없이 load·save → 정의 복원 → 재수락 거절·수량 불변·보존 기록 왕복 불변. 도메인: 다른 개인 소유자, 미지급 보존, 보존만 있는 반복(1회차), AUTO·후속 시작, 활성 회차 + 보존 사본, v5 증거 표, 모순된 v6 원본 |
+| S5.1-03 | 실제 오프라인 귀환 채널: 사실 관찰자 저장 거절, 가방 신호에서 씨앗·통계 동시 관찰(원정 phase 라 저장 거절), `phase_changed`·`adventure_finished` 저장 → 씨앗 −1·USE_ITEM 1·COMPLETE_ADVENTURE 1, 중복 완료·채널 없는 결과·소모 실패·취소 0건, 장면 실패 시 모델 유지·씨앗과 통계 일치, 정상 탈출 |
+| S5.1-04 | 도메인과 `GameSession` 신호에서 두 구독자가 `[2, 3]` 같은 증가 순서, 1회 지급, 마지막 revision = 현재, 여러 owner·여러 게시, `retire()` 후 대기 게시 없음, 교체된 시스템의 신호 비전달 |
+| S5.1-05 | 보고 요건만 제거한 정의로 load: 경고, 보고 충족, 1회 수령, 원본 파일 bytes 불변, 사실 재보고 없음, save→reload·v21 snapshot 왕복, 여전히 필요한 보고·미완료 회차 유지 |
+| S5.1-06 | `QuestBaselineBatch` 중복 키 거절·고유 개수, 0건·누락·다른 세션·늦은 배치·새 세대·후속 정상 배치. 실제 ENet 수신 경로는 `tools/test_multiplayer_authority.py`(중복 기준선은 1회 적용·미완료·mirror 유지, 다음 정상 기준선 완료) |
+
 ## Protocol v21 (STEP 5-3)
 
 `--protocol-v21-only`(`tests/unit/test_protocol_v21_snapshots.gd` + `test_multiplayer_quest_scope`): 업적 snapshot 의 왕복·빈 기록,

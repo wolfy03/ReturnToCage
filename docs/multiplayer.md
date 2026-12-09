@@ -515,14 +515,20 @@ is the only sender. Clients never change quest or achievement state; they mirror
   host that reuses its saved session ID) starts over. At a matching `end` it drops quest mirrors the batch
   did not contain (`GameSession.retain_quest_mirrors`) and sets `baseline_complete`. An empty baseline (no
   quests) completes; a batch whose `end` never came, or whose count differs from the records accepted
-  (a refused record is not counted), stays incomplete until the next `begin`. These decisions live in the
+  (a refused record is not counted), stays incomplete until the next `begin`. Only unique `(owner, quest)`
+  records count (STEP 5.1): a repeated record is neither applied a second time nor counted, so one record sent
+  twice can never complete a batch that announced two, and an incomplete batch never prunes mirrors or emits
+  `baseline_completed`. These decisions live in the
   RefCounted `QuestBaselineBatch`, which touches no session state. Because the RPCs
   share one reliable channel, a live update sent after the batch arrives after it.
 - **Handshake.** The quest DTO shape changed and two RPC families were added, so `NetworkProtocol.VERSION`
   is 21. A v20 peer is rejected at handshake (`tools/test_multiplayer_protocol.py`); there is no mixed
   v20/v21 payload acceptance.
 - **Verification.** `--protocol-v21-only` (DTO round trip, refusals, owner check, revision order, in-place
-  mirrors, baseline batch: empty, superseded, interrupted, other session, late, new transport generation) and `test_multiplayer_quest_scope`; the ENet local probe requires `baseline_complete`, the
+  mirrors, baseline batch: empty, superseded, interrupted, other session, late, new transport generation) and `test_multiplayer_quest_scope`;
+  `--step5-stabilization-only` adds the duplicate-record cases, and the ENet authority probe sends a real
+  duplicated baseline to a client (applied once, incomplete, mirror kept, next normal baseline completes);
+  the ENet local probe requires `baseline_complete`, the
   killer's own kill statistic and no foreign achievement record; the restart probe requires the seeded
   kill statistic to survive Save v6 and the host restart and no foreign record on any client.
 

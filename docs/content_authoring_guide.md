@@ -60,6 +60,10 @@ RecipeDefinition은 입력/출력 Item ID와 수량, 시설 ID/레벨, unlock_fl
   `offer_npc_id` 는 NPC 정책에서만 쓴다. AUTO 는 반복형과 함께 쓸 수 없다. 플레이어의 수락·보고·수령은 STEP 5-4 부터 주민과의
   승인된 대화(TALK intent) 안에서만 일어나며, 대화 1회가 TALK_TO_NPC 1회다.
 - **보고**: `report_required = true` 이면 `report_npc_id`(주민 ID)가 필요하고, 그 반대도 마찬가지다.
+  출시 후 보고 요건을 없애면 완료·미보고로 저장된 회차는 load 때 보고 충족으로 읽힌다(STEP 5.1, 경고만 남고 보상은 플레이어가
+  수령해야 한다). 요건을 새로 켜면 저장된 완료 회차는 보고를 기다린다.
+- **삭제·복원**: 정의를 지우면 저장된 기록은 보존 영역으로 간다. 같은 ID 를 되살린 비반복 퀘스트는 보존 기록이 지급을
+  증명하면 같은 소유자가 다시 수락할 수 없다(보상 중복 방지). 반복 퀘스트는 1회차부터 다시 시작한다.
 - **해금 보상**: `unlock_region_ids`/`unlock_exit_ids`/`unlock_flags` 는 공유 세계 상태이므로 PARTY/WORLD 퀘스트만
   가질 수 있다. 퀘스트가 주는 flag 는 어떤 출구(`required_flags`), 지역 또는 레시피(`unlock_flags`)가 요구해야 한다.
 - **시설 선행**: `FacilityDefinition.prerequisite_quest_ids` 에 PERSONAL 퀘스트를 넣지 않는다(시설은 공유 진행만 읽는다).

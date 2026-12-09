@@ -395,6 +395,8 @@ func run(t: Node) -> void:            # 비동기가 필요하면 -> void 유지
   업적 소비자를 쓴다(`_create_quest_system()` 이 dispatcher 에 직접 등록). legacy 규칙 인스턴스는 v6 에서 읽은
   표현 불가 상태를 `QuestSystem.is_protected()` 로 건드리지 않는다. protocol v21(STEP 5-3)은 퀘스트 v6 레코드를
   그대로 싣고 업적은 소유자 peer 에게만 보낸다 — 다른 플레이어의 업적을 shared payload 나 다른 peer 로 보내지 않는다.
+  한 명령이 사실을 둘 이상 만들면 `GameSession.report_gameplay_events()` 로 함께 보고한다(STEP 5.1) — 하나씩 보고하면 첫 사실의
+  관찰자가 저장한 파일에 뒤 사실이 빠진다. 보존 기록(`archived_quests`)의 지급 증거는 비반복 퀘스트의 재수락을 막는다.
 
 ## 8. 문서 갱신 의무
 
