@@ -3,6 +3,9 @@
 작성 2026-12-09 KST. 지시문: [STEP 5 지시문(초안)](quest_achievement_step5_instructions.md). 단계 보고서: [docs/quest_achievement_step5/](quest_achievement_step5/README.md).
 브랜치 `feature/quest-achievement-step5-results-network`(STEP 4 HEAD `4585b2f` 에서 분기). master 미병합.
 
+> **STEP 5.1 (후속).** 이 보고서 뒤의 리뷰가 6건(S5.1-01~06)을 재현해 STEP 5 를 FAIL / STEP 6 NOT_READY 로 판정했다. 수정과 재검증은
+> [STEP 5.1 안정화 보고서](quest_achievement_step5_stabilization_report.md)에 있다(최종 코드 `56555b8`, STEP 6 READY). 아래 기록은 당시 사실 그대로 둔다.
+
 ## 1. 결과 요약
 
 실제 게임 결과 12종이 하나의 권위 입력(`GameSession.report_gameplay_event()`)으로 들어오고, 배포 세션이 확장 퀘스트 규칙과 업적을 쓰며,
