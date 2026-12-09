@@ -14,6 +14,13 @@ static func check_quest_start(id: StringName, progression: ProgressionState, reg
 	var previous: QuestState = progression.get_quest_state(id, player_id, registry)
 	if previous != null and not (definition.repeatable and previous.completed and previous.reward_claimed):
 		return CommandResult.make(false, "Quest already started")
+	# A one-time quest whose payment survives only in the archive (its record was
+	# kept inactive while its definition was missing) is not offered again: a
+	# fresh run would pay it twice (STEP 5.1). An active run is never blocked by
+	# an archived copy, and a repeatable quest keeps the existing start policy.
+	if previous == null and not definition.repeatable and progression.archived_reward_paid(
+			id, player_id, definition.scope == QuestDefinition.Scope.PERSONAL):
+		return CommandResult.make(false, "Quest reward already claimed")
 	for required in definition.prerequisite_quest_ids:
 		var state: QuestState = progression.get_quest_state(required, player_id, registry)
 		if state == null or not (state.ever_completed() if history else state.completed):

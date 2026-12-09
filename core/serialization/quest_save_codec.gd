@@ -141,6 +141,15 @@ static func read_v6(raw: Variant, registry: Node, personal: bool, label: String)
 			return result
 		reconcile_completion(state, definition, met)
 		result.warnings.append("quest completion reconciled with the current objectives: %s" % label)
+	# Content drift in the report rule (STEP 5.1): a completed run saved while its
+	# definition required a report, read under a definition that requires none,
+	# meets its report at completion, as a run completed under that definition
+	# would have. Run, totals and payment are unchanged; no fact is replayed. An
+	# incomplete run is never marked reported, and a run that still needs its
+	# report keeps needing it.
+	if state.completed and not state.reported and not definition.report_required:
+		state.reported = true
+		result.warnings.append("quest report requirement removed; the completed run counts as reported: %s" % label)
 	var errors := state.invariant_errors(definition)
 	if not errors.is_empty():
 		result.error = "Save v6 quest state is inconsistent: %s: %s" % [label, "; ".join(errors)]
@@ -169,6 +178,20 @@ static func reconcile_completion(state: QuestState, definition: QuestDefinition,
 		state.reported = not definition.report_required
 	state.completion_count = earlier + (1 if met else 0)
 	state.claimed_count = earlier
+
+## Whether a well-formed archive entry proves its record's reward was paid
+## (STEP 5.1). Presence alone proves nothing. A v6 record must be structurally
+## valid and show a claim (reward_claimed or claimed_count > 0); an earlier
+## record (v5, run 1 only) must carry reward_claimed == true, the flag the v5
+## migration itself reads as payment.
+static func archive_shows_payment(raw: Variant) -> bool:
+	if not read_archive(raw, "payment").is_empty():
+		return false
+	var record: Dictionary = raw.record
+	if int(raw.source_format_version) >= 6:
+		return structure_error(record, "payment").is_empty() \
+			and (record.reward_claimed or int(record.claimed_count) > 0)
+	return record.get("reward_claimed", false) is bool and record.reward_claimed == true
 
 static func read_archive(raw: Variant, label: String) -> String:
 	if not raw is Dictionary:

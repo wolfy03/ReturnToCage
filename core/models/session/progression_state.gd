@@ -376,6 +376,22 @@ func ensure_personal_progression(player_id: StringName) -> PersonalProgressionSt
 func get_personal_progression(player_id: StringName) -> PersonalProgressionState:
 	return personal_progression.get(player_id)
 
+## Whether the archive of quest_id's owner domain proves an earlier payment of
+## it: player_id's personal archive for a PERSONAL quest, the shared archive for
+## PARTY/WORLD. Archives never move between domains or quest ids.
+func archived_reward_paid(quest_id: StringName, player_id: StringName, personal: bool) -> bool:
+	var archive: Array[Dictionary] = archived_shared_quests
+	if personal:
+		var owner := get_personal_progression(player_id) if not player_id.is_empty() else null
+		if owner == null:
+			return false
+		archive = owner.archived_quests
+	for entry in archive:
+		if entry.get("quest_id") is String and entry.quest_id == String(quest_id) \
+				and QuestSaveCodec.archive_shows_payment(entry):
+			return true
+	return false
+
 func get_quest_state(quest_id: StringName, player_id: StringName, registry: Node) -> QuestState:
 	var definition := registry.get_definition(quest_id) as QuestDefinition
 	if definition == null:
