@@ -37,6 +37,11 @@ func validate_definition(registry: Node) -> PackedStringArray:
 		if seen.has(condition.condition_id):
 			errors.append("%s: duplicate condition_id %s" % [id, condition.condition_id])
 		seen[condition.condition_id] = true
+	errors.append_array(validate_reward(registry))
+	return errors
+
+func validate_reward(registry: Node) -> PackedStringArray:
+	var errors := PackedStringArray()
 	if reward_item_ids.size() != reward_amounts.size():
 		errors.append("%s: achievement reward arrays differ" % id)
 	for item_id in reward_item_ids:

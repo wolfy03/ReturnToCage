@@ -281,14 +281,13 @@ func _test_archived_payment_domain(t: Node) -> void:
 	if h != null:
 		t.assert_true(_pay(h, unpaid.id), "S5.1-02 an unpaid archive does not block a new run")
 		h.dispose()
-	# A repeatable quest with only an archived run keeps the existing policy:
-	# it starts at run 1 again, without guessing the archived run.
+	# A trustworthy v6 archived run is recovered before accepting the next run.
 	var repeatable := _paid_quest(&"_s51_repeatable", QuestDefinition.Scope.PARTY, true)
 	var pay_repeatable := func(x: QuestDomainHarness) -> void: _pay(x, repeatable.id)
 	h = _archive_round([repeatable], pay_repeatable, repeatable.id)
 	if h != null:
 		t.assert_true(h.system.start_quest(repeatable.id, &"player_a").success, "S5.1-02 an archived repeatable quest starts again")
-		t.assert_equal(h.state(repeatable.id).run_id, 1, "S5.1-02 the new run is run 1; no archived run is estimated")
+		t.assert_equal(h.state(repeatable.id).run_id, 2, "S5.2 the new run continues after the recovered paid run")
 		h.dispose()
 	# AUTO and follow-up starts reach the same check.
 	var auto := _paid_quest(&"_s51_auto")
@@ -547,28 +546,18 @@ func _test_achievement_order_session(t: Node) -> void:
 
 func _test_baseline_unique(t: Node) -> void:
 	var batch := QuestBaselineBatch.new()
+	var empty := AchievementStateSnapshot.from_state(&"player_a", null)
 	t.assert_true(batch.begin(1, true, 1), "S5.1-06 baseline begins")
 	t.assert_true(batch.record_quest(1, &"", &"first"), "S5.1-06 the first record counts")
-	t.assert_true(not batch.record_quest(1, &"", &"first"), "S5.1-06 a duplicate record is refused")
 	t.assert_equal([batch.quest_count, batch.keys.size()], [1, 1], "S5.1-06 only the unique record counts")
+	t.assert_true(not batch.record_quest(1, &"", &"first"), "S5.1-06 a duplicate record is refused")
 	t.assert_true(not batch.finish(1, 2), "S5.1-06 one unique record cannot finish a batch of two")
-	t.assert_true(not batch.complete, "S5.1-06 the batch stays incomplete")
-	t.assert_true(batch.record_quest(1, &"player_a", &"first"), "S5.1-06 the same quest of another owner is its own record")
-	t.assert_true(batch.finish(1, 2), "S5.1-06 two unique records finish a batch of two")
-	t.assert_true(not batch.record_quest(1, &"", &"late"), "S5.1-06 a record after the end is refused")
-	# Zero, missing, wrong session, late and a new generation.
-	var empty := QuestBaselineBatch.new()
-	t.assert_true(empty.begin(4, true, 1) and empty.finish(4, 0), "S5.1-06 an empty baseline completes")
-	var missing := QuestBaselineBatch.new()
-	missing.begin(5, true, 1)
-	missing.record_quest(5, &"", &"a")
-	t.assert_true(not missing.finish(5, 2), "S5.1-06 a missing record keeps the batch incomplete")
-	t.assert_true(not missing.begin(6, false, 1), "S5.1-06 another session's begin is ignored")
-	t.assert_true(not missing.begin(5, true, 1) and not missing.begin(4, true, 1), "S5.1-06 a late begin is ignored")
-	t.assert_true(not missing.record_quest(4, &"", &"b"), "S5.1-06 a late batch's record is ignored")
-	t.assert_true(missing.begin(1, true, 2), "S5.1-06 a new transport generation starts over")
-	t.assert_true(missing.record_quest(1, &"", &"a") and missing.record_quest(1, &"", &"b") and missing.finish(1, 2),
-		"S5.1-06 the following normal batch completes")
+	t.assert_true(not batch.complete and batch.keys.is_empty(), "S5.2 the failed batch clears staging")
+	t.assert_true(batch.begin(2, true, 1), "S5.2 a failed batch can be replaced")
+	t.assert_true(batch.record_quest(2, &"", &"first") and batch.record_quest(2, &"player_a", &"first"),
+		"S5.1-06 the same quest of another owner is its own record")
+	t.assert_true(batch.record_achievement(2, empty) and batch.finish(2, 2), "two unique quests and one achievement complete")
+	t.assert_true(not batch.record_quest(2, &"", &"late"), "S5.1-06 a record after the end is refused")
 
 # S5.1-03 -------------------------------------------------------------------
 

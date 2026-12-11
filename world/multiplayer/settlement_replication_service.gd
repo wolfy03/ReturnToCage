@@ -5,6 +5,18 @@ signal craft_result(success: bool, message: String)
 signal facility_upgrade_result(success: bool, message: String)
 
 enum CommandType { CRAFT, UPGRADE_FACILITY }
+# v21 receivers prior to STEP 5.2 discard types outside the settlement enum.
+# These owner-only extension messages use the existing reliable RPC signature.
+const QUEST_INTENT_RESULT := 2
+const QUEST_INTENT_CAPABILITY := 3
+
+func send_quest_intent_reply(peer_id: int, result: QuestIntentResult = null) -> void:
+	if not NetworkManager.is_server() or not NetworkManager.can_send_to_peer(peer_id):
+		return
+	if result == null:
+		_receive_command_result.rpc_id(peer_id, QUEST_INTENT_CAPABILITY, true, "")
+	else:
+		_receive_command_result.rpc_id(peer_id, QUEST_INTENT_RESULT, result.success, result.encode())
 
 static var _next_local_sequence: int = 0
 static var _last_command_sequences: Dictionary[int, int] = {}
@@ -201,6 +213,16 @@ func _receive_progression_snapshot(payload: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_command_result(command_type: int, success: bool, message: String) -> void:
+	if command_type in [QUEST_INTENT_RESULT, QUEST_INTENT_CAPABILITY]:
+		if NetworkManager.is_server() or not NetworkManager.is_session_connected():
+			return
+		var quests := get_tree().get_first_node_in_group(&"quest_replication_service") as QuestReplicationService
+		if quests != null:
+			if command_type == QUEST_INTENT_CAPABILITY and success and message.is_empty():
+				quests.mark_intent_results_supported()
+			elif command_type == QUEST_INTENT_RESULT:
+				quests.accept_intent_reply(success, message)
+		return
 	if command_type < CommandType.CRAFT or command_type > CommandType.UPGRADE_FACILITY:
 		return
 	_emit_result(command_type as CommandType, success, message)

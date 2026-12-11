@@ -25,12 +25,34 @@ extends Node
 
 ## Local requester only (host or offline): the result of its own intent.
 signal intent_result(action: int, success: bool, message: String)
+signal command_completed(result: QuestIntentResult)
+const INTENT_TIMEOUT_MSEC := 10_000
+
+class PendingIntent:
+	extends RefCounted
+	var command: QuestIntentCommand
+	var session: String
+	var transport: int
+	var deadline: int
+	var follow_up: StringName
 ## Client: a baseline batch completed (QuestBaselineBatch decides which
 ## messages belong to it).
 signal baseline_completed(batch: int)
+signal sync_state_changed(state: SyncState, reason: String)
+enum SyncState { NOT_STARTED, SYNCHRONIZING, READY, FAILED }
+const BASELINE_TIMEOUT_MSEC := 10_000
+
+var _sync_state := SyncState.NOT_STARTED
+var _sync_reason := ""
+var _sync_deadline := 0
+var _baseline_session := ""
 
 var _baseline_serial := 0
+var _baselined_worlds: Dictionary[int, int] = {}
 var _next_intent_sequence := 0
+var _intent_capability_generation := -1
+var _local_npc: StringName = &""
+var _pending_intents: Dictionary[int, PendingIntent] = {}
 # Host: last consumed intent sequence and approved conversation per peer.
 var _intent_sequences: Dictionary[int, int] = {}
 var _conversations: Dictionary[int, Dictionary] = {}
@@ -38,24 +60,91 @@ var _conversations: Dictionary[int, Dictionary] = {}
 var _baseline := QuestBaselineBatch.new()
 var baseline_complete: bool:
 	get:
-		return _baseline.complete
+		return sync_state() == SyncState.READY
+
+func sync_state() -> SyncState:
+	if NetworkManager.is_authoritative_simulation():
+		return SyncState.READY if GameSession.phase != GameSession.Phase.MENU \
+				and not GameSession.session_id.is_empty() else SyncState.NOT_STARTED
+	return _sync_state if NetworkManager.is_session_connected() else SyncState.NOT_STARTED
+
+func sync_failure_reason() -> String:
+	return _sync_reason if sync_state() == SyncState.FAILED else ""
+
+func _bindings() -> Array[Array]:
+	return [
+		[GameSession.quest_state_changed, _on_quest_state_changed],
+		[GameSession.achievement_state_changed, _on_achievement_state_changed],
+		[NetworkManager.peer_world_ready, _on_peer_world_ready],
+		[NetworkManager.peer_left, _on_peer_left],
+		[NetworkManager.session_synchronized, _await_baseline],
+		[NetworkManager.server_disconnected, _cancel_pending_intents],
+		[NetworkManager.connection_failed, _cancel_pending_intents],
+		[GameSession.player_world_changed, _on_local_world_changed],
+		[GameSession.session_reset, _on_session_reset],
+	]
 
 func _ready() -> void:
 	add_to_group(&"quest_replication_service")
-	GameSession.quest_state_changed.connect(_on_quest_state_changed)
-	GameSession.achievement_state_changed.connect(_on_achievement_state_changed)
-	NetworkManager.peer_world_ready.connect(_on_peer_world_ready)
-	NetworkManager.peer_left.connect(_on_peer_left)
+	for binding in _bindings():
+		var event: Signal = binding[0]
+		event.connect(binding[1])
 
 func _exit_tree() -> void:
-	if GameSession.quest_state_changed.is_connected(_on_quest_state_changed):
-		GameSession.quest_state_changed.disconnect(_on_quest_state_changed)
-	if GameSession.achievement_state_changed.is_connected(_on_achievement_state_changed):
-		GameSession.achievement_state_changed.disconnect(_on_achievement_state_changed)
-	if NetworkManager.peer_world_ready.is_connected(_on_peer_world_ready):
-		NetworkManager.peer_world_ready.disconnect(_on_peer_world_ready)
-	if NetworkManager.peer_left.is_connected(_on_peer_left):
-		NetworkManager.peer_left.disconnect(_on_peer_left)
+	for binding in _bindings():
+		var event: Signal = binding[0]
+		if event.is_connected(binding[1]):
+			event.disconnect(binding[1])
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if _sync_state == SyncState.SYNCHRONIZING and now >= _sync_deadline:
+		_fail_baseline("Quest and achievement synchronization did not complete")
+	if _pending_intents.is_empty():
+		return
+	for sequence in _pending_intents.keys():
+		var pending: PendingIntent = _pending_intents.get(sequence)
+		if pending == null:
+			continue
+		if not _matches_context(pending):
+			cancel_intent(sequence)
+		elif pending.deadline <= now:
+			_pending_intents.erase(sequence)
+			command_completed.emit(QuestIntentResult.make(pending.command, false, &"timed_out", "Quest request outcome is unknown"))
+
+func _on_local_world_changed(player_id: StringName, _world: PlayerWorldState) -> void:
+	if player_id == GameSession.get_local_player_id():
+		_cancel_pending_intents()
+		_await_baseline()
+
+func _on_session_reset() -> void:
+	_cancel_pending_intents()
+	_intent_capability_generation = -1
+	_conversations.clear()
+	_baselined_worlds.clear()
+	_baseline = QuestBaselineBatch.new()
+	_baseline_session = ""
+	_set_sync_state(SyncState.NOT_STARTED)
+	_await_baseline()
+
+func _await_baseline() -> void:
+	if NetworkManager.is_authoritative_simulation() or not NetworkManager.is_session_connected():
+		return
+	_baseline.fail("")
+	_baseline_session = ""
+	_sync_deadline = Time.get_ticks_msec() + BASELINE_TIMEOUT_MSEC
+	_set_sync_state(SyncState.SYNCHRONIZING)
+
+func _set_sync_state(state: SyncState, reason: String = "") -> void:
+	if _sync_state == state and _sync_reason == reason:
+		return
+	_sync_state = state
+	_sync_reason = reason
+	sync_state_changed.emit(state, reason)
+
+func _fail_baseline(reason: String) -> void:
+	_baseline.fail(reason)
+	_set_sync_state(SyncState.FAILED, reason)
 
 ## Opens a conversation with npc_id and then asks for the one step this
 ## player's view of quest_id allows: accept a quest never started (or a claimed
@@ -63,16 +152,77 @@ func _exit_tree() -> void:
 ## conversation is approved once per call, so TALK_TO_NPC counts once however
 ## many steps follow.
 func request_npc_conversation(npc_id: StringName, quest_id: StringName) -> void:
-	_send_intent(QuestIntentCommand.Action.TALK, npc_id, 0)
+	if supports_intent_results():
+		_send_intent(QuestIntentCommand.Action.TALK, npc_id, 0, quest_id)
+	elif _send_intent(QuestIntentCommand.Action.TALK, npc_id, 0) > 0:
+		# A v21 host predating structured results still supports the Milo shortcut.
+		_request_next_step(quest_id)
+
+func request_talk(npc_id: StringName) -> int:
+	return _send_intent(QuestIntentCommand.Action.TALK, npc_id, 0) if supports_intent_results() else 0
+
+func request_quest_action(action: QuestIntentCommand.Action, quest_id: StringName, expected_run: int) -> int:
+	if not QuestIntentCommand.uses_run(action):
+		return 0
+	return _send_intent(action, quest_id, expected_run) if supports_intent_results() else 0
+
+func request_achievement_reward(achievement_id: StringName) -> int:
+	return _send_intent(QuestIntentCommand.Action.CLAIM_ACHIEVEMENT, achievement_id, 0) if supports_intent_results() else 0
+
+func _request_next_step(quest_id: StringName) -> void:
 	var step := next_quest_step(quest_id, GameSession.get_local_player_id())
 	if not step.is_empty():
 		_send_intent(step.action, quest_id, step.run)
 
-func request_quest_action(action: QuestIntentCommand.Action, quest_id: StringName, expected_run: int) -> void:
-	_send_intent(action, quest_id, expected_run)
+func supports_intent_results() -> bool:
+	return NetworkManager.is_authoritative_simulation() or (NetworkManager.is_session_connected() \
+		and _intent_capability_generation == NetworkManager._transport_generation)
 
-func request_achievement_reward(achievement_id: StringName) -> void:
-	_send_intent(QuestIntentCommand.Action.CLAIM_ACHIEVEMENT, achievement_id, 0)
+func mark_intent_results_supported() -> void:
+	if baseline_complete:
+		_intent_capability_generation = NetworkManager._transport_generation
+
+func is_intent_pending(sequence: int) -> bool:
+	return _pending_intents.has(sequence)
+
+func cancel_intent(sequence: int) -> void:
+	var pending: PendingIntent = _pending_intents.get(sequence)
+	if pending != null:
+		_pending_intents.erase(sequence)
+		command_completed.emit(QuestIntentResult.make(pending.command, false, &"cancelled", "Quest request tracking ended"))
+
+func _cancel_pending_intents() -> void:
+	_local_npc = &""
+	for sequence in _pending_intents.keys():
+		cancel_intent(sequence)
+
+func _matches_context(pending: PendingIntent) -> bool:
+	var world := GameSession.get_local_player_world()
+	return (NetworkManager.is_authoritative_simulation() or NetworkManager.is_session_connected()) \
+		and GameSession.session_id == pending.session and NetworkManager._transport_generation == pending.transport \
+		and world != null and world.world_id == pending.command.world_id and world.revision == pending.command.world_revision
+
+func accept_intent_reply(success: bool, envelope: String) -> void:
+	if not supports_intent_results() or envelope.length() > 2048:
+		return
+	var raw: Variant = JSON.parse_string(envelope)
+	if not raw is Dictionary or not SaveData.is_integer(raw.get("sequence")):
+		return
+	var pending: PendingIntent = _pending_intents.get(int(raw.sequence))
+	if pending == null or not _matches_context(pending):
+		return
+	var result := QuestIntentResult.decode(success, raw, pending.command)
+	if result != null:
+		_pending_intents.erase(result.sequence)
+		_finish_request(pending, result)
+
+func _finish_request(pending: PendingIntent, result: QuestIntentResult) -> void:
+	if result.action == QuestIntentCommand.Action.TALK and _matches_context(pending):
+		_local_npc = result.target_id if result.success else &""
+	command_completed.emit(result)
+	if result.success and not pending.follow_up.is_empty() and _matches_context(pending):
+		_request_next_step(pending.follow_up)
+
 
 ## {action, run} for the step a conversation offers, read from the requester's
 ## own state (the mirror on a client). Empty while the run is in progress.
@@ -91,24 +241,87 @@ static func next_quest_step(quest_id: StringName, player_id: StringName) -> Dict
 		return {"action": QuestIntentCommand.Action.REPORT, "run": state.run_id}
 	return {"action": QuestIntentCommand.Action.CLAIM, "run": state.run_id}
 
-func _send_intent(action: QuestIntentCommand.Action, target_id: StringName, run: int) -> void:
+## Local display data only. The authority still validates every command.
+func quest_view(quest_id: StringName) -> Dictionary:
+	if sync_state() != SyncState.READY:
+		return {}
+	var definition := ContentRegistry.get_definition(quest_id) as QuestDefinition
+	if definition == null:
+		return {}
+	var owner := GameSession.get_local_player_id()
+	var state := GameSession.progression.get_quest_state(quest_id, owner, ContentRegistry)
+	var context := QuestInteractionContext.new(_local_npc, owner) if not _local_npc.is_empty() else null
+	var objectives: Array[Dictionary] = []
+	for objective in definition.objectives:
+		if objective == null:
+			continue
+		objectives.append({"id": objective.objective_id, "stage": objective.stage, "type": objective.type,
+			"target_id": objective.target_id, "required": objective.required_amount,
+			"progress": state.objective_progress(objective.objective_id) if state != null else 0})
+	return {"id": quest_id, "scope": definition.scope, "title": definition.title, "description": definition.description,
+		"run": state.run_id if state != null else 0, "stage": state.active_stage(definition) if state != null else -1,
+		"repeatable": definition.repeatable, "objectives": objectives, "offer_npc": definition.offer_npc_id,
+		"report_npc": definition.report_npc_id, "requires_report": definition.report_required,
+		"claim_available": state != null and state.completed and state.reported and not state.reward_claimed,
+		"report_available": state != null and state.completed and not state.reported \
+			and definition.report_required and _local_npc == definition.report_npc_id,
+		"reported": state != null and state.reported, "reward_claimed": state != null and state.reward_claimed,
+		"can_accept": GameSession.can_start_quest(quest_id, context).success}
+
+func achievement_view(achievement_id: StringName) -> Dictionary:
+	var system := GameSession.get_achievement_system()
+	if sync_state() != SyncState.READY or system == null:
+		return {}
+	return system.presentation_for(GameSession.get_local_player_id(), achievement_id)
+
+## Closing the local UI discards its dialogue selection. The server rechecks
+## reach for every subsequent command; a new GUI conversation starts via TALK.
+func clear_conversation_view() -> void:
+	_local_npc = &""
+
+func _send_intent(action: QuestIntentCommand.Action, target_id: StringName, run: int, follow_up: StringName = &"") -> int:
+	if not NetworkManager.is_authoritative_simulation() and sync_state() != SyncState.READY:
+		return 0
 	var world := GameSession.get_local_player_world()
-	_next_intent_sequence = _next_intent_sequence + 1 if _next_intent_sequence < QuestIntentCommand.MAX_SEQUENCE else 1
-	var command := QuestIntentCommand.make(action, target_id, run, _next_intent_sequence,
-		world.world_id if world != null else &"", world.revision if world != null else -1)
+	if world == null or _pending_intents.size() >= 32 or _next_intent_sequence >= QuestIntentCommand.MAX_SEQUENCE:
+		return 0
+	for pending in _pending_intents.values():
+		if pending.command.action == action and pending.command.target_id == target_id and pending.command.expected_run == run:
+			return 0
+	_next_intent_sequence += 1
+	var command := QuestIntentCommand.make(action, target_id, run, _next_intent_sequence, world.world_id, world.revision)
+	var request := PendingIntent.new()
+	request.command = command
+	request.follow_up = follow_up
+	request.session = GameSession.session_id
+	request.transport = NetworkManager._transport_generation
+	request.deadline = Time.get_ticks_msec() + INTENT_TIMEOUT_MSEC
 	if NetworkManager.is_authoritative_simulation():
 		var result := execute_intent(NetworkManager.local_peer_id(), command.to_payload())
 		intent_result.emit(int(action), result.success, result.message)
+		_finish_request(request, QuestIntentResult.make(command, result.success, result.code, result.message))
 	elif NetworkManager.is_session_connected():
+		if supports_intent_results():
+			_pending_intents[command.sequence] = request
 		_request_intent.rpc_id(1, command.to_payload())
+	return command.sequence
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_intent(payload: Dictionary) -> void:
 	if not NetworkManager.is_server():
 		return
 	var sender := multiplayer.get_remote_sender_id()
-	if sender > 1:
-		execute_intent(sender, payload)
+	if sender <= 1 or NetworkManager.player_id_for_peer(sender).is_empty() \
+			or NetworkManager.player_id_for_peer(sender) != GameSession.get_player_id(sender):
+		return
+	var result := execute_intent(sender, payload)
+	var command := QuestIntentCommand.from_payload(payload)
+	var transport := _result_transport()
+	if transport != null and command.error_message.is_empty():
+		transport.send_quest_intent_reply(sender, QuestIntentResult.make(command, result.success, result.code, result.message))
+
+func _result_transport() -> SettlementReplicationService:
+	return get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
 
 ## The single authoritative validation path (see the class comment). Returns
 ## the result and notifies the requesting player once; an unknown sender gets
@@ -125,7 +338,7 @@ func execute_intent(peer_id: int, payload: Variant) -> CommandResult:
 	var command := QuestIntentCommand.from_payload(payload)
 	var result: CommandResult
 	if not _accept_intent_sequence(peer_id, command.sequence):
-		result = CommandResult.make(false, "Quest request rejected: stale sequence")
+		result = CommandResult.make(false, "Quest request rejected: stale sequence", [], &"stale_sequence")
 	elif not command.error_message.is_empty():
 		result = CommandResult.make(false, "Quest request rejected: %s" % command.error_message)
 	else:
@@ -136,7 +349,7 @@ func execute_intent(peer_id: int, payload: Variant) -> CommandResult:
 func _execute_valid_intent(peer_id: int, player_id: StringName, command: QuestIntentCommand) -> CommandResult:
 	var world := GameSession.get_peer_world(peer_id)
 	if world == null or world.world_id != command.world_id or world.revision != command.world_revision:
-		return CommandResult.make(false, "Quest request was made in another world")
+		return CommandResult.make(false, "Quest request was made in another world", [], &"stale_world")
 	var actor_check := _actor_check(peer_id, world)
 	if not actor_check.success:
 		return actor_check
@@ -148,7 +361,7 @@ func _execute_valid_intent(peer_id: int, player_id: StringName, command: QuestIn
 			return GameSession.claim_achievement_reward_command(player_id, command.target_id)
 	var conversation := _current_conversation(peer_id, player_id, actor, world)
 	if conversation == null:
-		return CommandResult.make(false, "Talk to a resident first")
+		return CommandResult.make(false, "Talk to a resident first", [], &"conversation_required")
 	match command.action:
 		QuestIntentCommand.Action.ACCEPT:
 			return GameSession.start_quest_command(command.target_id, player_id, conversation, command.expected_run)
@@ -160,18 +373,18 @@ func _execute_valid_intent(peer_id: int, player_id: StringName, command: QuestIn
 ## presentation actors never answer this: HURT and DODGE are not replicated.
 func _actor_check(peer_id: int, world: PlayerWorldState) -> CommandResult:
 	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_peer_world_ready(peer_id):
-		return CommandResult.make(false, "Player world is not ready")
+		return CommandResult.make(false, "Player world is not ready", [], &"world_not_ready")
 	var runtime := GameSession.get_player_runtime(peer_id)
 	if runtime == null or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE:
-		return CommandResult.make(false, "Only a living player can do that")
+		return CommandResult.make(false, "Only a living player can do that", [], &"actor_unavailable")
 	var actor := NetworkManager.authoritative_actor(peer_id)
 	if actor == null or not actor.is_simulation_authority() or actor.is_death_handled() \
 			or (NetworkManager.is_multiplayer_active() and actor.world_id != world.world_id):
-		return CommandResult.make(false, "Authoritative player actor is unavailable")
+		return CommandResult.make(false, "Authoritative player actor is unavailable", [], &"actor_unavailable")
 	if actor.hurt.is_active():
-		return CommandResult.make(false, "Cannot do that while hurt")
+		return CommandResult.make(false, "Cannot do that while hurt", [], &"actor_busy")
 	if actor.dodge.is_active():
-		return CommandResult.make(false, "Cannot do that while dodging")
+		return CommandResult.make(false, "Cannot do that while dodging", [], &"actor_busy")
 	return CommandResult.make(true)
 
 func _open_conversation(peer_id: int, player_id: StringName, actor: PlayerActor, world: PlayerWorldState,
@@ -179,9 +392,9 @@ func _open_conversation(peer_id: int, player_id: StringName, actor: PlayerActor,
 	_conversations.erase(peer_id)
 	var resident := GameSession.settlement.resident_states.get(npc_id) as ResidentState
 	if not QuestObjectiveDefinition.is_resident(npc_id, ContentRegistry) or (resident != null and not resident.unlocked):
-		return CommandResult.make(false, "Nobody to talk to")
+		return CommandResult.make(false, "Nobody to talk to", [], &"npc_unavailable")
 	if not _in_reach(actor, npc_id):
-		return CommandResult.make(false, "Too far away to talk")
+		return CommandResult.make(false, "Too far away to talk", [], &"npc_out_of_range")
 	var result := GameSession.report_npc_conversation(player_id, npc_id)
 	if result.success:
 		_conversations[peer_id] = {
@@ -227,6 +440,7 @@ func _accept_intent_sequence(peer_id: int, sequence: int) -> bool:
 	return true
 
 func _on_peer_left(peer_id: int) -> void:
+	_baselined_worlds.erase(peer_id)
 	_intent_sequences.erase(peer_id)
 	_conversations.erase(peer_id)
 
@@ -244,6 +458,17 @@ func _on_peer_world_ready(peer_id: int) -> void:
 	if achievements != null:
 		_receive_baseline_achievement.rpc_id(peer_id, batch, achievements.to_payload())
 	_receive_baseline_end.rpc_id(peer_id, batch, quests.size())
+	var world := GameSession.get_peer_world(peer_id)
+	if achievements != null and world != null:
+		_baselined_worlds[peer_id] = world.revision
+		var transport := _result_transport()
+		if transport != null:
+			transport.send_quest_intent_reply(peer_id)
+
+func _can_publish_live(peer_id: int) -> bool:
+	var world := GameSession.get_peer_world(peer_id)
+	return world != null and _baselined_worlds.get(peer_id, -1) == world.revision \
+		and NetworkManager.can_send_to_peer(peer_id) and NetworkManager.is_peer_world_ready(peer_id)
 
 func _on_quest_state_changed(quest_id: StringName, scope: int, owner_player_id: StringName, _revision: int) -> void:
 	if not NetworkManager.is_server():
@@ -253,11 +478,11 @@ func _on_quest_state_changed(quest_id: StringName, scope: int, owner_player_id: 
 		return
 	if scope == QuestDefinition.Scope.PERSONAL:
 		var peer_id := NetworkManager.peer_id_for_player(owner_player_id)
-		if peer_id > 1 and NetworkManager.can_send_to_peer(peer_id) and NetworkManager.is_peer_world_ready(peer_id):
+		if peer_id > 1 and _can_publish_live(peer_id):
 			_receive_snapshot.rpc_id(peer_id, snapshot.to_payload())
 		return
 	for peer_id in NetworkManager.all_ready_remote_peer_ids():
-		if NetworkManager.can_send_to_peer(peer_id):
+		if _can_publish_live(peer_id):
 			_receive_snapshot.rpc_id(peer_id, snapshot.to_payload())
 
 ## Owner-private: only the owner's ready peer ever receives its record.
@@ -265,7 +490,7 @@ func _on_achievement_state_changed(player_id: StringName, _revision: int) -> voi
 	if not NetworkManager.is_server():
 		return
 	var peer_id := NetworkManager.peer_id_for_player(player_id)
-	if peer_id <= 1 or not NetworkManager.can_send_to_peer(peer_id) or not NetworkManager.is_peer_world_ready(peer_id):
+	if peer_id <= 1 or not _can_publish_live(peer_id):
 		return
 	var snapshot := GameSession.make_achievement_snapshot(player_id)
 	if snapshot != null:
@@ -273,7 +498,7 @@ func _on_achievement_state_changed(player_id: StringName, _revision: int) -> voi
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_snapshot(payload: Dictionary) -> void:
-	if NetworkManager.is_server():
+	if NetworkManager.is_server() or not baseline_complete:
 		return
 	var snapshot := QuestStateSnapshot.from_payload(payload, ContentRegistry, GameSession.get_local_player_id())
 	if snapshot.error_message.is_empty():
@@ -281,7 +506,7 @@ func _receive_snapshot(payload: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_achievement(payload: Dictionary) -> void:
-	if NetworkManager.is_server():
+	if NetworkManager.is_server() or not baseline_complete:
 		return
 	GameSession.apply_achievement_network_snapshot(AchievementStateSnapshot.from_payload(payload, GameSession.get_local_player_id()))
 
@@ -289,25 +514,81 @@ func _receive_achievement(payload: Dictionary) -> void:
 func _receive_baseline_begin(batch: int, session_id: String) -> void:
 	if NetworkManager.is_server():
 		return
-	_baseline.begin(batch, session_id == GameSession.session_id, NetworkManager._transport_generation)
+	if not NetworkManager.is_session_connected() or not _baseline.begin(batch,
+			session_id == GameSession.session_id, NetworkManager._transport_generation):
+		return
+	_baseline_session = session_id
+	_sync_deadline = Time.get_ticks_msec() + BASELINE_TIMEOUT_MSEC
+	_set_sync_state(SyncState.SYNCHRONIZING)
+
+func _accepts_baseline(batch: int) -> bool:
+	return not NetworkManager.is_server() and NetworkManager.is_session_connected() \
+		and _baseline_session == GameSession.session_id and _baseline.generation == NetworkManager._transport_generation \
+		and _baseline.accepts(batch)
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_baseline_quest(batch: int, payload: Dictionary) -> void:
-	if NetworkManager.is_server() or not _baseline.accepts(batch):
+	if not _accepts_baseline(batch):
 		return
 	var snapshot := QuestStateSnapshot.from_payload(payload, ContentRegistry, GameSession.get_local_player_id())
-	if snapshot.error_message.is_empty() and _baseline.record_quest(batch, snapshot.owner_player_id, snapshot.quest_id):
-		GameSession.apply_quest_network_snapshot(snapshot)
+	if not snapshot.error_message.is_empty():
+		_fail_baseline(snapshot.error_message)
+	elif not _baseline.record_quest(batch, snapshot.owner_player_id, snapshot.quest_id):
+		_fail_baseline(_baseline.failure)
+	else:
+		_baseline.quests.append(snapshot)
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_baseline_achievement(batch: int, payload: Dictionary) -> void:
-	if NetworkManager.is_server() or not _baseline.accepts(batch):
+	if not _accepts_baseline(batch):
 		return
-	GameSession.apply_achievement_network_snapshot(AchievementStateSnapshot.from_payload(payload, GameSession.get_local_player_id()))
+	var snapshot := AchievementStateSnapshot.from_payload(payload, GameSession.get_local_player_id())
+	if not _baseline.record_achievement(batch, snapshot):
+		_fail_baseline(_baseline.failure)
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_baseline_end(batch: int, quest_count: int) -> void:
-	if NetworkManager.is_server() or not _baseline.finish(batch, quest_count):
+	if not _accepts_baseline(batch):
 		return
-	GameSession.retain_quest_mirrors(_baseline.keys)
-	baseline_completed.emit(batch)
+	if not _baseline.finish(batch, quest_count):
+		_fail_baseline(_baseline.failure)
+		return
+	if _baseline_has_conflicting_revisions():
+		_fail_baseline("Conflicting content at the same quest or achievement revision")
+		return
+	# VALIDATION ENDS HERE. All calls below operate on validated, owner-filtered
+	# detached records without publication until the entire mirror is committed.
+	var changed: Array[StringName] = []
+	for snapshot in _baseline.quests:
+		if GameSession.apply_quest_network_snapshot(snapshot, false):
+			changed.append(snapshot.quest_id)
+	var achievement := _baseline.achievement
+	var achievement_changed := GameSession.apply_achievement_network_snapshot(achievement, false)
+	changed.append_array(GameSession.retain_quest_mirrors(_baseline.keys))
+	_baseline.keys.clear()
+	_baseline.clear_staged_records()
+	var generation := GameSession.gameplay_event_generation
+	_set_sync_state(SyncState.READY)
+	for quest_id in changed:
+		if generation != GameSession.gameplay_event_generation or not baseline_complete:
+			return
+		GameSession.quest_changed.emit(quest_id)
+	if generation != GameSession.gameplay_event_generation or not baseline_complete:
+		return
+	if achievement_changed:
+		GameSession.achievement_state_changed.emit(achievement.owner_player_id, achievement.revision)
+	if generation == GameSession.gameplay_event_generation and baseline_complete:
+		baseline_completed.emit(batch)
+
+func _baseline_has_conflicting_revisions() -> bool:
+	var progression := GameSession.progression
+	for snapshot in _baseline.quests:
+		var state := progression.get_quest_state(snapshot.quest_id, snapshot.owner_player_id, ContentRegistry)
+		if state != null and snapshot.revision == progression.quest_revision(snapshot.quest_id, snapshot.owner_player_id) \
+				and snapshot.record != QuestSaveCodec.to_v6(state):
+			return true
+	var snapshot := _baseline.achievement
+	if snapshot.revision == progression.achievement_revision(snapshot.owner_player_id):
+		var owner := progression.get_personal_progression(snapshot.owner_player_id)
+		return snapshot.record != AchievementSaveCodec.to_v6(owner.achievements if owner != null else null)
+	return false

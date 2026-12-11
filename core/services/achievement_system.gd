@@ -222,6 +222,8 @@ func claim_reward(owner_player_id: StringName, achievement_id: StringName, reque
 	var bag := player_state.inventory if player_state != null else null
 	if bag == null:
 		return CommandResult.make(false, "Achievement reward owner is unavailable")
+	if not definition.has_reward() or not definition.validate_reward(registry).is_empty():
+		return CommandResult.make(false, "Achievement reward content is unavailable", [], &"reward_content_unavailable")
 	if not state.begin_reward_claim(achievement_id):
 		return CommandResult.make(false, "Achievement reward is being claimed")
 	bag.begin_update()
@@ -234,6 +236,7 @@ func claim_reward(owner_player_id: StringName, achievement_id: StringName, reque
 	bag.end_update()
 	state.end_reward_claim(achievement_id)
 	if not reward.success:
+		reward.code = &"reward_inventory_rejected"
 		return reward
 	_announce(owner_player_id, state)
 	return CommandResult.make(true, "Achievement reward claimed")

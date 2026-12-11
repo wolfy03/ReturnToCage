@@ -23,6 +23,9 @@ func _ready() -> void:
 	_quest_service = QuestReplicationService.new()
 	_quest_service.name = "QuestReplicationService"
 	add_child(_quest_service)
+	var settlement_service := SettlementReplicationService.new()
+	settlement_service.name = "SettlementReplicationService"
+	add_child(settlement_service)
 	NetworkManager.world_transition_failed.connect(func(_message: String) -> void: _failures_seen += 1)
 	NetworkManager.return_channel_received.connect(func(active: bool, _progress: float) -> void: _channel_events.append(active))
 	NetworkManager.death_drop_state_received.connect(func(_world: StringName, _payload: Dictionary) -> void: _drop_events += 1)
@@ -135,6 +138,13 @@ func _run_host_scenario() -> void:
 	await get_tree().create_timer(0.2).timeout
 	var inventory := GameSession.get_player(b).inventory
 	var seed_count := inventory.count(&"return_seed")
+	var return_before := _protected_state(b)
+	if GameSession.finish_player_adventure(b, AdventureSession.Result.RETURN_ITEM_ESCAPE, false).success \
+			or GameSession.finish_player_adventure(b, AdventureSession.Result.NORMAL_ESCAPE, true).success \
+			or GameSession.finish_player_adventure(b, AdventureSession.Result.DEATH).success \
+			or _protected_state(b) != return_before or inventory.count(&"return_seed") != seed_count:
+		_fail("return method and cost must agree before any state changes")
+		return
 	_send_command(b, "START_ITEM", 0)
 	if not await _wait_until(func() -> bool: return _confirmed("START_ITEM", b) and actor.return_channel > 0.0):
 		_fail("remote quick item did not start server channel")
@@ -168,9 +178,57 @@ func _run_host_scenario() -> void:
 		if event.type != QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION:
 			return_facts.append([event.type, event.actor_player_id, event.target_id, event.amount])
 	GameSession.subscribe_gameplay_events(observe_return)
+	var saves: Array = []
+	var save_path := "user://s52_return_%d.json" % Time.get_ticks_usec()
+	var mid_path := "user://s52_mid_return_%d.json" % Time.get_ticks_usec()
+	var at_world := func(player_id: StringName, world: PlayerWorldState) -> void:
+		if player_id == b_identity and world.world_id == SETTLEMENT:
+			saves.append([SaveManager.can_save().success, GameSession.export_persistent_state().is_empty(),
+				SaveManager.save_game(mid_path), SaveManager.can_load().success])
+	var at_survival := func(event: GameplayEvent) -> void:
+		if event.actor_player_id == b_identity and event.type == QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION:
+			saves.append([SaveManager.can_save().success, GameSession.export_persistent_state().is_empty(),
+				GameSession.finish_player_adventure(b, AdventureSession.Result.RETURN_ITEM_ESCAPE, true).success])
+	var after_commit := func(result: AdventureSession.Result, _message: String) -> void:
+		if result == AdventureSession.Result.RETURN_ITEM_ESCAPE and c == 0:
+			saves.append(SaveManager.save_game(save_path))
+	GameSession.player_world_changed.connect(at_world)
+	GameSession.subscribe_gameplay_events(at_survival)
+	GameSession.adventure_finished.connect(after_commit)
+	GameSession._survival_carry[b_identity] = [GameSession.get_peer_world(b).revision, 2.0]
+	var before_return_storage := GameSession.settlement.storage.count(&"water_drop")
+	GameSession.adventure_session_for_peer(b).get_player_adventure(b).unsecured_loot.add_granted_item(&"water_drop", 1)
+	var prior_completions := GameSession.get_achievement_system().state_for(b_identity).stat(
+		AchievementConditionDefinition.make_key(QuestObjectiveDefinition.ObjectiveType.COMPLETE_ADVENTURE, &"sewer_region"))
 	_send_command(b, "COMPLETE_ITEM", 0)
 	var completed := await _wait_until(func() -> bool: return _confirmed("COMPLETE_ITEM", b))
+	GameSession.adventure_finished.disconnect(after_commit)
+	GameSession.player_world_changed.disconnect(at_world)
+	GameSession.unsubscribe_gameplay_events(at_survival)
 	GameSession.unsubscribe_gameplay_events(observe_return)
+	var expected_boundaries: Array = [[false, true, false, false], [false, true, false]]
+	if c == 0:
+		expected_boundaries.append(true)
+	if saves != expected_boundaries or FileAccess.file_exists(mid_path) \
+			or GameSession.settlement.storage.count(&"water_drop") != before_return_storage + 1:
+		_fail("return commit boundary/loot mismatch: %s (expected %s)" % [saves, expected_boundaries])
+		return
+	if c == 0:
+		var prepared := SaveManager.prepare_load(save_path)
+		if not prepared.success:
+			_fail("committed return save could not be staged: %s" % prepared.error)
+			return
+		var snapshot: SessionSnapshot = prepared.snapshot
+		var achievements := snapshot.progression.get_personal_progression(b_identity).achievements
+		var type := QuestObjectiveDefinition.ObjectiveType
+		if snapshot.players_by_id[b_identity].inventory.count(&"return_seed") != seed_count - 1 \
+				or snapshot.settlement.storage.count(&"water_drop") != before_return_storage + 1 \
+				or achievements.stat(AchievementConditionDefinition.make_key(type.USE_ITEM, &"return_seed")) != 1 \
+				or achievements.stat(AchievementConditionDefinition.make_key(type.COMPLETE_ADVENTURE, &"sewer_region")) != prior_completions + 1:
+			_fail("the return save did not contain the seed, loot and both facts")
+			return
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	print("STEP 5.2 RETURN TRANSACTION PASS players=%d" % expected_players)
 	if is_instance_valid(actor) and actor.return_channel_changed.is_connected(tracer):
 		actor.return_channel_changed.disconnect(tracer)
 	if completed and return_facts != [
@@ -388,13 +446,13 @@ func _run_quest_intents(b: int, c: int, talks: Array[StringName]) -> String:
 
 ## STEP 5.1 (S5.1-06): a baseline that repeats one quest record instead of
 ## sending two, received through the real ENet RPC path. The repeated record is
-## applied once, the batch does not complete, the mirror is kept, and the next
+## staged once, the invalid batch never publishes changes, and the next
 ## normal baseline completes.
 func _run_quest_baseline(b: int) -> String:
 	_send_command(b, "QUEST_BASELINE_ARM", 0)
 	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_ARM", b)):
 		return "the duplicate-baseline client was not armed"
-	# A newer revision, so the first copy is a real change the client applies.
+	# A newer revision makes any premature mirror application observable.
 	GameSession.progression.bump_quest_revision(&"sewer_supplies", &"")
 	var payload := GameSession.make_quest_snapshot(&"sewer_supplies", &"").to_payload()
 	_quest_service._baseline_serial += 1
@@ -407,8 +465,17 @@ func _run_quest_baseline(b: int) -> String:
 	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_DUPLICATE", b)):
 		return "the duplicate baseline was not inspected"
 	var duplicate := _confirmation("QUEST_BASELINE_DUPLICATE", b)
-	if duplicate != {"complete": false, "changes": 1, "completions": 0, "run": 1}:
+	if duplicate != {"complete": false, "changes": 0, "completions": 0, "run": 1}:
 		return "a duplicate record completed the baseline or changed the mirror twice: %s" % [duplicate]
+	_quest_service._baseline_serial += 1
+	batch = _quest_service._baseline_serial
+	_quest_service._receive_baseline_begin.rpc_id(b, batch, GameSession.session_id)
+	_quest_service._receive_baseline_quest.rpc_id(b, batch, payload)
+	_quest_service._receive_baseline_end.rpc_id(b, batch, 1)
+	_send_command(b, "QUEST_BASELINE_MISSING", 0)
+	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_MISSING", b)) \
+			or _confirmation("QUEST_BASELINE_MISSING", b) != duplicate:
+		return "a missing achievement committed an otherwise complete quest baseline"
 	_quest_service._on_peer_world_ready(b)
 	_send_command(b, "QUEST_BASELINE_NORMAL", 0)
 	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_NORMAL", b)):
@@ -648,21 +715,44 @@ func _command(command: String, value: int) -> void:
 				_fail("roster replayed an inventory throw on entry")
 				return
 		"QUEST_FAR", "QUEST_TALK_HURT":
-			var messages := await _quest_messages(func() -> void: _quest_service.request_npc_conversation(&"milo", &"sewer_supplies"), 2)
-			_confirm.rpc_id(1, command, {"messages": messages})
+			if not await _wait_until(_quest_service.supports_intent_results):
+				_fail("the v21 result capability did not arrive")
+				return
+			var results: Array[QuestIntentResult] = []
+			var observe := func(result: QuestIntentResult) -> void: results.append(result)
+			_quest_service.command_completed.connect(observe)
+			var sequence := _quest_service.request_talk(&"milo")
+			var duplicate := _quest_service.request_talk(&"milo")
+			var got_reply := await _wait_until(func() -> bool: return not results.is_empty())
+			_quest_service.command_completed.disconnect(observe)
+			var expected := &"npc_out_of_range" if command == "QUEST_FAR" else &"actor_busy"
+			if not got_reply or duplicate != 0 or results.size() != 1 or results[0].sequence != sequence \
+					or results[0].target_id != &"milo" or results[0].success or results[0].code != expected \
+					or _quest_service.is_intent_pending(sequence):
+				_fail("remote TALK rejection did not correlate to its one request")
+				return
+			_confirm.rpc_id(1, command, {"sequence": sequence, "code": String(results[0].code)})
 			return
 		"QUEST_NO_TALK":
+			if not await _wait_until(_quest_service.supports_intent_results):
+				_fail("the v21 result capability did not arrive")
+				return
 			var messages := await _quest_messages(func() -> void:
 				_quest_service.request_quest_action(QuestIntentCommand.Action.ACCEPT, &"sewer_supplies", 0), 1)
 			_confirm.rpc_id(1, command, {"messages": messages})
 			return
 		"QUEST_TALK":
+			var results: Array[QuestIntentResult] = []
+			var observe := func(result: QuestIntentResult) -> void: results.append(result)
+			_quest_service.command_completed.connect(observe)
 			_quest_service.request_npc_conversation(&"milo", &"sewer_supplies")
-			if not await _wait_until(func() -> bool:
-				var mirror := GameSession.progression.get_quest_state(&"sewer_supplies", &"", ContentRegistry)
-				return mirror != null and mirror.run_id == 1
-			):
-				_fail("the accepted quest never reached the requester's mirror")
+			var received := await _wait_until(func() -> bool: return results.size() == 2)
+			_quest_service.command_completed.disconnect(observe)
+			var mirror := _quest_service.quest_view(&"sewer_supplies")
+			if not received or mirror.get("run") != 1 or not results[0].success or not results[1].success \
+					or results[0].action != QuestIntentCommand.Action.TALK or results[1].action != QuestIntentCommand.Action.ACCEPT \
+					or results[0].sequence >= results[1].sequence:
+				_fail("the approved conversation, accepted quest mirror and correlated results did not arrive in order")
 				return
 		"QUEST_BASELINE_ARM":
 			_baseline_changes = 0
@@ -671,7 +761,7 @@ func _command(command: String, value: int) -> void:
 				GameSession.quest_changed.connect(_count_baseline_change)
 			if not _quest_service.baseline_completed.is_connected(_count_baseline_completion):
 				_quest_service.baseline_completed.connect(_count_baseline_completion)
-		"QUEST_BASELINE_DUPLICATE":
+		"QUEST_BASELINE_DUPLICATE", "QUEST_BASELINE_MISSING":
 			_confirm.rpc_id(1, command, _baseline_report())
 			return
 		"QUEST_BASELINE_NORMAL":

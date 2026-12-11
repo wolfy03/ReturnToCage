@@ -71,7 +71,7 @@ func _start_check(quest_id: StringName, actor_player_id: StringName, context: Qu
 	if is_protected(previous):
 		return CommandResult.make(false, PROTECTED_MESSAGE)
 	if expected_previous_run >= 0 and expected_previous_run != (previous.run_id if previous != null else 0):
-		return CommandResult.make(false, "Quest run changed")
+		return CommandResult.make(false, "Quest run changed", [], &"run_changed")
 	if extended_rules:
 		match definition.start_policy:
 			QuestDefinition.StartPolicy.NPC:
@@ -91,7 +91,8 @@ func _start_quest(quest_id: StringName, actor_player_id: StringName, context: Qu
 	var state := progression.get_quest_state(quest_id, actor_player_id, registry)
 	if state != null:
 		# A claimed repeatable run: the same object starts its next run.
-		state.begin_next_run(definition, extended_rules)
+		if not state.begin_next_run(definition, extended_rules):
+			return CommandResult.make(false, "Quest has reached its run limit")
 	else:
 		state = QuestState.new(quest_id)
 		state.initialize(definition)
@@ -222,7 +223,7 @@ func report_quest(quest_id: StringName, actor_player_id: StringName,
 	if state == null:
 		return CommandResult.make(false, "Quest not started")
 	if state.run_id != expected_run:
-		return CommandResult.make(false, "Quest run changed")
+		return CommandResult.make(false, "Quest run changed", [], &"run_changed")
 	if not definition.report_required:
 		return CommandResult.make(false, "Quest needs no report")
 	if not state.completed:
@@ -246,9 +247,9 @@ func claim_reward(quest_id: StringName, actor_player_id: StringName, expected_ru
 	if is_protected(state):
 		return CommandResult.make(false, PROTECTED_MESSAGE)
 	if state != null and (expected_run >= 0 or extended_rules) and state.run_id != expected_run:
-		return CommandResult.make(false, "Quest run changed")
+		return CommandResult.make(false, "Quest run changed", [], &"run_changed")
 	if state == null or not state.begin_reward_claim():
-		return CommandResult.make(false, "Quest reward is unavailable")
+		return CommandResult.make(false, "Quest reward is unavailable", [], &"reward_unavailable")
 	var destination: InventoryModel
 	if definition.scope == QuestDefinition.Scope.PERSONAL:
 		var player_state := player_state_resolver.call(actor_player_id) as PlayerState
@@ -264,6 +265,7 @@ func claim_reward(quest_id: StringName, actor_player_id: StringName, expected_ru
 	state.finish_reward_claim(reward.success)
 	if not reward.success:
 		destination.end_update()
+		reward.code = &"reward_inventory_rejected"
 		return reward
 	# Everything below is deterministic and happens before any observer runs:
 	# claim flags, shared unlocks and follow-up runs commit together with the

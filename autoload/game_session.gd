@@ -79,6 +79,8 @@ var _quest_system: QuestSystem
 var _achievement_system: AchievementSystem
 var gameplay_event_generation := 1
 var _gameplay_events := GameplayEventDispatch.new()
+enum ReturnCommit { IDLE, APPLYING, PUBLISHING }
+var _return_commit := ReturnCommit.IDLE
 ## Survival seconds of each player on an expedition, carried between frames:
 ## player_id -> [world revision, seconds]. Whole seconds are reported as one
 ## SURVIVE_DURATION fact per batch; the fraction left when participation ends
@@ -285,6 +287,8 @@ func move_player_to_world(
 ) -> CommandResult:
 	if not can_mutate_authoritative_state():
 		return CommandResult.make(false, "Only the server can move a player between worlds")
+	if _return_commit != ReturnCommit.IDLE:
+		return CommandResult.make(false, "An expedition return is already committing")
 	var player_id := get_player_id(peer_id)
 	var current: PlayerWorldState = _player_world_states.get(player_id)
 	if player_id.is_empty() or current == null or not players.has(peer_id):
@@ -297,9 +301,12 @@ func move_player_to_world(
 	if current.world_kind == candidate.world_kind and current.world_id == candidate.world_id \
 			and current.region_id == candidate.region_id and current.entry_point_id == candidate.entry_point_id:
 		return CommandResult.make(false, "Player is already in that world")
-	_player_world_states[player_id] = candidate
-	player_world_changed.emit(player_id, candidate.copy())
+	_publish_player_world(candidate)
 	return CommandResult.make(true, "Player world changed")
+
+func _publish_player_world(candidate: PlayerWorldState) -> void:
+	_player_world_states[candidate.player_id] = candidate
+	player_world_changed.emit(candidate.player_id, candidate.copy())
 
 # Client-side mirror application. Equal revisions are an idempotent no-op; older
 # revisions can never overwrite the currently accepted assignment.
@@ -663,6 +670,11 @@ func clear_difficulty_override(property_name: StringName) -> void:
 	difficulty.overrides.erase(property_name)
 	difficulty_changed.emit(difficulty.id)
 
+func can_start_quest(quest_id: StringName, context: QuestInteractionContext = null) -> CommandResult:
+	if _quest_system == null:
+		return CommandResult.make(false, "Quests are unavailable")
+	return _quest_system.can_start_quest(quest_id, get_local_player_id(), context)
+
 func start_quest(quest_id: StringName, player_id: StringName = &"") -> bool:
 	if _gameplay_events.phase == GameplayEventDispatch.Phase.APPLYING:
 		last_message = "Quest commands are unavailable during gameplay state application"
@@ -699,10 +711,10 @@ func has_pending_gameplay_events() -> bool:
 	return _gameplay_events.has_pending()
 
 func can_read_committed_gameplay_state() -> bool:
-	return _gameplay_events.can_read_committed_state()
+	return _return_commit != ReturnCommit.APPLYING and _gameplay_events.can_read_committed_state()
 
 func can_replace_gameplay_state() -> bool:
-	return _gameplay_events.phase == GameplayEventDispatch.Phase.IDLE
+	return _return_commit == ReturnCommit.IDLE and _gameplay_events.phase == GameplayEventDispatch.Phase.IDLE
 
 func publish_after_gameplay_events(callback: Callable) -> void:
 	_gameplay_events.publish_after_events(callback)
@@ -830,7 +842,7 @@ func quest_snapshots_for_player(player_id: StringName) -> Array[QuestStateSnapsh
 				result.append(snapshot)
 	return result
 
-func apply_quest_network_snapshot(snapshot: QuestStateSnapshot) -> bool:
+func apply_quest_network_snapshot(snapshot: QuestStateSnapshot, publish: bool = true) -> bool:
 	if not NetworkManager.is_session_connected() or NetworkManager.is_server() \
 			or snapshot == null or not snapshot.error_message.is_empty():
 		return false
@@ -848,7 +860,8 @@ func apply_quest_network_snapshot(snapshot: QuestStateSnapshot) -> bool:
 			return false
 	# Values only: the mirror object stays the one listeners hold.
 	state.apply_record(snapshot.record)
-	quest_changed.emit(snapshot.quest_id)
+	if publish:
+		quest_changed.emit(snapshot.quest_id)
 	return true
 
 ## Owner-private achievement snapshot of player_id (authority), or null.
@@ -862,38 +875,41 @@ func make_achievement_snapshot(player_id: StringName) -> AchievementStateSnapsho
 
 ## Client mirror of the local player's achievements. Older or repeated
 ## revisions are discarded; the mirror object is updated in place.
-func apply_achievement_network_snapshot(snapshot: AchievementStateSnapshot) -> bool:
+func apply_achievement_network_snapshot(snapshot: AchievementStateSnapshot, publish: bool = true) -> bool:
 	if not NetworkManager.is_session_connected() or NetworkManager.is_server() or snapshot == null 			or not snapshot.error_message.is_empty() or snapshot.owner_player_id != get_local_player_id():
 		return false
 	if not progression.accept_achievement_revision(snapshot.owner_player_id, snapshot.revision):
 		return false
 	var personal := progression.ensure_personal_progression(snapshot.owner_player_id)
 	var incoming := snapshot.to_state()
-	if personal.achievements == null:
-		if incoming == null:
-			achievement_state_changed.emit(snapshot.owner_player_id, snapshot.revision)
-			return true
+	if personal.achievements == null and incoming != null:
 		personal.achievements = AchievementState.new(snapshot.owner_player_id)
-	personal.achievements.mirror_values(incoming, snapshot.revision)
-	achievement_state_changed.emit(snapshot.owner_player_id, snapshot.revision)
+	if personal.achievements != null:
+		personal.achievements.mirror_values(incoming, snapshot.revision)
+	if publish:
+		achievement_state_changed.emit(snapshot.owner_player_id, snapshot.revision)
 	return true
 
 ## Drops client quest mirrors a completed baseline batch did not contain.
 ## keys: "<owner>/<quest_id>" with owner "" for shared quests.
-func retain_quest_mirrors(keys: Dictionary) -> void:
+func retain_quest_mirrors(keys: Dictionary) -> Array[StringName]:
+	var removed: Array[StringName] = []
 	if NetworkManager.is_server():
-		return
+		return removed
 	for quest_id in progression.shared_quest_states.keys():
 		if not keys.has("/%s" % quest_id):
 			progression.shared_quest_states.erase(quest_id)
-			quest_changed.emit(quest_id)
+			removed.append(quest_id)
 	var local := get_local_player_id()
 	var personal := progression.get_personal_progression(local)
 	if personal != null:
 		for quest_id in personal.quest_states.keys():
 			if not keys.has("%s/%s" % [local, quest_id]):
 				personal.quest_states.erase(quest_id)
-				quest_changed.emit(quest_id)
+				removed.append(quest_id)
+	# Keep revision tombstones until the transport resets this progression.
+	# A delayed update must not resurrect a quest absent from the baseline.
+	return removed
 
 func begin_adventure(exit_id: StringName, region_id: StringName, entry_id: StringName) -> AdventureContext:
 	if not can_mutate_authoritative_state():
@@ -1005,18 +1021,25 @@ func _accumulate_survival(delta: float) -> void:
 ## expedition world the time was spent in. ending: participation ends here, so
 ## the remaining fraction is dropped.
 func _flush_survival(player_id: StringName, ending: bool = false) -> void:
+	var seconds := _take_survival_seconds(player_id, ending)
+	if seconds > 0:
+		report_gameplay_event(_survival_fact(player_id, seconds))
+
+func _take_survival_seconds(player_id: StringName, ending: bool) -> int:
 	var carry: Array = _survival_carry.get(player_id, [])
 	if carry.is_empty():
-		return
+		return 0
 	var world: PlayerWorldState = _player_world_states.get(player_id)
 	var whole := int(floorf(float(carry[1])))
 	if ending:
 		_survival_carry.erase(player_id)
 	else:
 		carry[1] = float(carry[1]) - whole
-	if whole > 0 and world != null and world.revision == carry[0]:
-		report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION, player_id,
-			QuestObjectiveDefinition.fixed_target(QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION), whole))
+	return whole if world != null and world.revision == carry[0] else 0
+
+func _survival_fact(player_id: StringName, seconds: int) -> GameplayEvent:
+	var type := QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION
+	return GameplayEvent.new(type, player_id, QuestObjectiveDefinition.fixed_target(type), seconds)
 
 ## consume_return_item: the local player's return channel completed and pays
 ## one return_seed. The seed, the return and both facts (COMPLETE_ADVENTURE,
@@ -1026,6 +1049,8 @@ func _flush_survival(player_id: StringName, ending: bool = false) -> void:
 func finish_adventure(result: AdventureSession.Result, consume_return_item: bool = false) -> String:
 	if not can_mutate_authoritative_state():
 		return "Only the server can finish an adventure"
+	if not can_replace_gameplay_state():
+		return "An expedition return or gameplay event is already committing"
 	if adventure.active_session == null:
 		return "No active adventure"
 	if result == AdventureSession.Result.DEATH:
@@ -1046,15 +1071,19 @@ func finish_adventure(result: AdventureSession.Result, consume_return_item: bool
 		last_message = "Return item unavailable"
 		return last_message
 	var bag := player.inventory
+	_return_commit = ReturnCommit.APPLYING
 	bag.begin_update()
+	settlement.begin_update()
 	if consume_return_item and bag.remove_item(&"return_seed", 1).changed != 1:
+		settlement.end_update()
 		bag.end_update()
+		_return_commit = ReturnCommit.IDLE
 		last_message = "Return item cannot be consumed"
 		return last_message
 	adventure.active_session.result = result
 	var finished_region := adventure.active_session.context.region_id if adventure.active_session.context != null else &""
 	var finisher := get_local_player_id()
-	_flush_survival(finisher, true)
+	var survival_seconds := _take_survival_seconds(finisher, true)
 	var secured: CommandResult = settlement.secure_loot(loot)
 	var discoveries_changed := false
 	for point in adventure.active_session.discovered_escape_points:
@@ -1064,27 +1093,29 @@ func finish_adventure(result: AdventureSession.Result, consume_return_item: bool
 	if discoveries_changed:
 		progression.mark_shared_changed()
 	last_message = "Expedition secured: %d loot stacks" % loot.size() if secured.success else "Storage full: %d loot stacks retained in pending storage" % loot.size()
+	var summary := last_message
 	adventure.active_session = null
 	var local_world := get_local_player_world()
 	if local_world != null and local_world.world_kind == PlayerWorldState.WorldKind.ADVENTURE:
-		move_player_to_world(
-			get_local_peer_id(), PlayerWorldState.WorldKind.SETTLEMENT,
-			PlayerWorldState.SETTLEMENT_WORLD_ID
-		)
-	# Reported after the return committed and before the phase change publishes
-	# it; a save cannot run while the phase is still ADVENTURE. The bag signal
-	# follows the facts, so its observers see the seed and its use together.
-	_report_return_facts(finisher, finished_region, consume_return_item)
-	publish_after_gameplay_events(func() -> void: bag.end_update())
+		_publish_player_world(PlayerWorldState.settlement(finisher, local_world.revision + 1))
+	_report_return_facts(finisher, finished_region, consume_return_item, survival_seconds)
+	_return_commit = ReturnCommit.PUBLISHING
+	settlement.end_update()
+	bag.end_update()
 	set_phase(Phase.SETTLEMENT)
-	adventure_finished.emit(result, last_message)
-	return last_message
+	adventure_finished.emit(result, summary)
+	_return_commit = ReturnCommit.IDLE
+	return summary
 
 ## One COMPLETE_ADVENTURE per participant per successful escape (normal or
 ## return item), with the USE_ITEM of the seed that paid for a return item
 ## escape, queued together; deaths, aborts and disconnects never reach this.
-func _report_return_facts(player_id: StringName, region_id: StringName, used_return_item: bool) -> void:
+func _report_return_facts(player_id: StringName, region_id: StringName, used_return_item: bool, survival_seconds: int) -> void:
 	var facts: Array[GameplayEvent] = []
+	# The time was verified in the old world before it was retired. Publish it
+	# with this return's facts using the committed attachment and destination.
+	if survival_seconds > 0:
+		facts.append(_survival_fact(player_id, survival_seconds))
 	if not player_id.is_empty() and not region_id.is_empty():
 		facts.append(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.COMPLETE_ADVENTURE, player_id, region_id, 1))
 	if used_return_item and not player_id.is_empty():
@@ -1286,6 +1317,8 @@ func begin_player_adventure(peer_id: int, exit_id: StringName, region_id: String
 func finish_player_adventure(peer_id: int, result: AdventureSession.Result, consume_return_item: bool = false, return_position: Vector2 = Vector2.INF) -> CommandResult:
 	if not can_mutate_authoritative_state():
 		return CommandResult.make(false, "Only the server can finish a player adventure")
+	if not can_replace_gameplay_state():
+		return CommandResult.make(false, "An expedition return or gameplay event is already committing")
 	var world_state: PlayerWorldState = _player_world_states.get(get_player_id(peer_id))
 	if world_state == null or world_state.world_kind != PlayerWorldState.WorldKind.ADVENTURE:
 		return CommandResult.make(false, "Player is not in an adventure")
@@ -1304,11 +1337,11 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 	if not loot_error.is_empty():
 		return CommandResult.make(false, loot_error)
 	var state := get_player(peer_id)
-	if consume_return_item and (result != AdventureSession.Result.RETURN_ITEM_ESCAPE or state.inventory.count(&"return_seed") < 1):
+	if consume_return_item != (result == AdventureSession.Result.RETURN_ITEM_ESCAPE) \
+			or (consume_return_item and state.inventory.count(&"return_seed") < 1):
 		return CommandResult.make(false, "Return item unavailable")
 	var finished_region := session.context.region_id if session.context != null else &""
-	_flush_survival(get_player_id(peer_id), true)
-	# Observers (including synchronous saves) only see the complete transaction.
+	_return_commit = ReturnCommit.APPLYING
 	state.begin_item_update()
 	state.inventory.begin_update()
 	settlement.begin_update()
@@ -1317,27 +1350,29 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 			settlement.end_update()
 			state.inventory.end_update()
 			state.end_item_update()
+			_return_commit = ReturnCommit.IDLE
 			return CommandResult.make(false, "Return item cannot be consumed")
+	var survival_seconds := _take_survival_seconds(world_state.player_id, true)
 	var secured := settlement.secure_loot(loot)
 	session.discard_player_adventure(peer_id)
 	if peer_id == get_local_peer_id() and adventure.active_session == session:
 		adventure.active_session = null
 	if session.player_adventures.is_empty():
 		_adventure_sessions_by_world.erase(world_state.world_id)
-	_player_world_states[candidate.player_id] = candidate
 	if return_position.is_finite():
 		state.last_safe_position = return_position
-	# The destination and loot are valid; the remaining commit cannot fail.
-	player_world_changed.emit(candidate.player_id, candidate.copy())
+	# Runtime and spawn listeners still receive the world assignment here. Save
+	# and export remain closed until the whole result has reached every consumer.
+	_publish_player_world(candidate)
+	_report_return_facts(candidate.player_id, finished_region, consume_return_item, survival_seconds)
+	_return_commit = ReturnCommit.PUBLISHING
 	var summary := "Expedition secured: %d loot stacks" % loot.size() if secured.success else "Storage full: %d loot stacks retained in pending storage" % loot.size()
 	notifications.notify_player(candidate.player_id, summary)
-	# Facts of the committed return, in the Settlement world it now belongs to.
-	_report_return_facts(candidate.player_id, finished_region, consume_return_item)
-	publish_after_gameplay_events(func() -> void:
-		settlement.end_update()
-		state.inventory.end_update()
-		state.end_item_update())
+	settlement.end_update()
+	state.inventory.end_update()
+	state.end_item_update()
 	adventure_finished.emit(result, summary)
+	_return_commit = ReturnCommit.IDLE
 	return CommandResult.make(true, summary)
 
 func request_adventure_from_exit(exit_id: StringName, region_id: StringName) -> AdventureContext:

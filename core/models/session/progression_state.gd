@@ -11,7 +11,7 @@ var quest_states: Dictionary[StringName, QuestState]:
 		return shared_quest_states
 var personal_progression: Dictionary[StringName, PersonalProgressionState] = {}
 ## Save v6 archive entries of shared quests the current content cannot activate
-## (QuestSaveCodec). Kept and written back unchanged; never played or replicated.
+## (QuestSaveCodec). Original entries remain in Save v6 as historical evidence.
 var archived_shared_quests: Array[Dictionary] = []
 var _quest_revisions: Dictionary[String, int] = {}
 ## Client mirror: newest achievement revision accepted per owner.
@@ -230,7 +230,54 @@ func _read_v6_quests(data: Dictionary, registry: Node, personal: bool, owner_lab
 		if not error.is_empty():
 			return error
 		archive.append(QuestSaveCodec.normalized(data.archived_quests[index]))
+	_restore_archived_repeats(registry, personal, states, archive, warnings)
 	return ""
+
+## Only a definition-removed v6 entry represents a formerly active run.
+## Preserve the archive as evidence. An active record always takes precedence.
+func _restore_archived_repeats(registry: Node, personal: bool, states: Dictionary[StringName, QuestState],
+		archive: Array[Dictionary], warnings: PackedStringArray) -> void:
+	var candidates: Dictionary[StringName, Dictionary] = {}
+	var conflicts: Dictionary[StringName, bool] = {}
+	for entry in archive:
+		var id := StringName(entry.quest_id)
+		if states.has(id) or int(entry.source_format_version) != 6 \
+				or entry.reason != QuestSaveCodec.ARCHIVE_DEFINITION_REMOVED:
+			continue
+		var definition := registry.get_definition(id) as QuestDefinition
+		if definition == null or not definition.repeatable or personal != (definition.scope == QuestDefinition.Scope.PERSONAL):
+			continue
+		var record: Dictionary = entry.record
+		if record.get("quest_id") != entry.quest_id or not QuestSaveCodec.structure_error(record, entry.quest_id).is_empty():
+			conflicts[id] = true
+			continue
+		var prior: Dictionary = candidates.get(id, {})
+		# An archive can contain older copies; select the highest known run once.
+		if prior.is_empty() or int(prior.run_id) < int(record.run_id):
+			candidates[id] = record
+	for entry in archive:
+		var id := StringName(entry.quest_id)
+		if not candidates.has(id) or int(entry.source_format_version) != 6 \
+				or entry.reason != QuestSaveCodec.ARCHIVE_DEFINITION_REMOVED:
+			continue
+		var record: Dictionary = entry.record
+		var candidate: Dictionary = candidates[id]
+		if SaveData.is_integer(record.get("run_id")) and int(record.run_id) == int(candidate.run_id) and record != candidate:
+			conflicts[id] = true
+	for id in candidates:
+		if conflicts.has(id):
+			warnings.append("Conflicting archived quest history: %s" % id)
+			continue
+		var record := candidates[id]
+		var read := QuestSaveCodec.read_v6(record, registry, personal, String(id))
+		# Paid runs may be reconciled against current goals without losing a
+		# right. Unpaid runs require exact objective compatibility to resume.
+		if read.state == null or (not record.reward_claimed \
+				and QuestSaveCodec.to_v6(read.state).progress_by_objective_id != record.progress_by_objective_id):
+			warnings.append("Archived quest history cannot safely resume: %s" % id)
+			continue
+		states[id] = read.state
+		warnings.append("Archived repeatable quest resumed: %s, run %d" % [id, read.state.run_id])
 
 func restore(data: Dictionary, registry: Node) -> PackedStringArray:
 	var errors := PackedStringArray()
@@ -380,17 +427,23 @@ func get_personal_progression(player_id: StringName) -> PersonalProgressionState
 ## it: player_id's personal archive for a PERSONAL quest, the shared archive for
 ## PARTY/WORLD. Archives never move between domains or quest ids.
 func archived_reward_paid(quest_id: StringName, player_id: StringName, personal: bool) -> bool:
-	var archive: Array[Dictionary] = archived_shared_quests
-	if personal:
-		var owner := get_personal_progression(player_id) if not player_id.is_empty() else null
-		if owner == null:
-			return false
-		archive = owner.archived_quests
-	for entry in archive:
+	for entry in _quest_archive(player_id, personal):
 		if entry.get("quest_id") is String and entry.quest_id == String(quest_id) \
 				and QuestSaveCodec.archive_shows_payment(entry):
 			return true
 	return false
+
+func has_archived_quest(quest_id: StringName, player_id: StringName, personal: bool) -> bool:
+	for entry in _quest_archive(player_id, personal):
+		if entry.get("quest_id") == String(quest_id):
+			return true
+	return false
+
+func _quest_archive(player_id: StringName, personal: bool) -> Array[Dictionary]:
+	if not personal:
+		return archived_shared_quests
+	var owner := get_personal_progression(player_id)
+	return owner.archived_quests if owner != null else []
 
 func get_quest_state(quest_id: StringName, player_id: StringName, registry: Node) -> QuestState:
 	var definition := registry.get_definition(quest_id) as QuestDefinition
@@ -436,8 +489,11 @@ func accept_quest_revision(quest_id: StringName, owner_player_id: StringName, re
 	_quest_revisions[key] = revision
 	return true
 
+func achievement_revision(owner_player_id: StringName) -> int:
+	return _achievement_revisions.get(owner_player_id, -1)
+
 func accept_achievement_revision(owner_player_id: StringName, revision: int) -> bool:
-	if revision <= _achievement_revisions.get(owner_player_id, -1):
+	if revision <= achievement_revision(owner_player_id):
 		return false
 	_achievement_revisions[owner_player_id] = revision
 	return true

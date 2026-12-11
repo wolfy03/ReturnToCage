@@ -160,15 +160,18 @@ func is_reward_claim_pending() -> bool:
 ## Resets the current run for a new acceptance. keep_history (extended rules)
 ## advances run_id and keeps the totals; legacy rules start over at run 1 so the
 ## state stays exactly what a v5 save can hold.
-func begin_next_run(definition: QuestDefinition, keep_history: bool) -> void:
+func begin_next_run(definition: QuestDefinition, keep_history: bool) -> bool:
+	if keep_history and run_id >= QuestObjectiveDefinition.MAX_AMOUNT:
+		return false
 	var next_run := run_id + 1
 	var completions := completion_count
 	var claims := claimed_count
 	initialize(definition)
 	if keep_history:
-		run_id = mini(next_run, QuestObjectiveDefinition.MAX_AMOUNT)
+		run_id = next_run
 		completion_count = completions
 		claimed_count = claims
+	return true
 
 func ever_completed() -> bool:
 	return completion_count > 0

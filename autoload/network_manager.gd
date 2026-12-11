@@ -1153,6 +1153,8 @@ func _begin_player_world_transition(
 	return _dispatch_world_assignment(peer_id, old_world)
 
 func _return_player_to_settlement(peer_id: int, result: AdventureSession.Result, point_id: StringName = &"", channel_actor: PlayerActor = null) -> CommandResult:
+	if not GameSession.can_replace_gameplay_state():
+		return CommandResult.make(false, "An expedition return or gameplay event is already committing")
 	var interaction_check := _validate_authoritative_world_interaction(peer_id)
 	if not interaction_check.success:
 		return interaction_check

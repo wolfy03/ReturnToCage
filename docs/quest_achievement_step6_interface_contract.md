@@ -1,0 +1,39 @@
+# ReturnToCage — STEP 6 퀘스트·도전과제 GUI 연동 계약
+
+## 준비 상태와 데이터 조회
+
+`QuestReplicationService`는 `Boot/NetworkServices`에 있으며 `quest_replication_service` 그룹에서 찾을 수 있다. `sync_state()`는 `NOT_STARTED`, `SYNCHRONIZING`, `READY`, `FAILED` 중 하나를 반환한다. 실패 상세는 `sync_failure_reason()`으로 읽는다. 원격의 world-ready는 월드 입력을 위한 상태다. 저널과 NPC 선택 화면은 별도의 퀘스트 baseline-ready를 사용한다. 오프라인과 호스트는 유효한 권위 세션에서 바로 읽을 수 있다.
+
+`ContentRegistry.all_definitions()`에서 정적 퀘스트·도전과제 ID를 열거하고 다음 표시 데이터를 읽는다.
+
+| 대상 | 읽기 API와 의미 |
+|---|---|
+| 퀘스트 행과 세부 정보 | `quest_view(quest_id)`는 로컬 본인 기준으로 ID·제목·설명·scope·repeatable·run·stage·목표 배열을 반환한다. 아직 시작하지 않은 run은 0, stage는 -1이다. 완료 상태의 stage는 정의의 단계 개수다. 목표에는 `id`, `stage`, `type`, `target_id`, `required`, `progress`가 있다. |
+| 퀘스트 동작 | `can_accept`, `report_available`, `claim_available`, `requires_report`, `reported`, `reward_claimed`, `offer_npc`, `report_npc`를 읽는다. `claim_available`은 진행 상태와 보고 요건을 반영하며 가방·창고 용량이나 NPC 거리의 권위 승인은 요청 결과에서 확인한다. `next_quest_step()`은 기존 Milo 단축 동작이 사용할 다음 단계 후보다. |
+| 업적 | `achievement_view(achievement_id)`는 `AchievementSystem.presentation_for()`를 로컬 소유자로 호출한다. `unlocked`, `unlocked_at_utc`, `reward_status`, 조건 표시값을 사용한다. `concealed`인 숨김 업적에는 제목·설명·조건을 표시하지 않는다. 조건이 이벤트 발생형이면 해당 조건의 표시를 단발 여부로 해석한다. |
+| 소유권 | PERSONAL은 자신의 영속 `player_id`로만 조회한다. PARTY·WORLD는 공용 QuestState다. 서버가 가진 다른 플레이어의 canonical 상태를 로컬 GUI가 조회하거나 표시하지 않는다. |
+
+조회 결과는 표시용이다. `QuestState`, `AchievementState`, 인벤토리, shared progression을 GUI에서 직접 수정하지 않는다. 읽기 뷰를 캐시한다면 세션 및 로컬 월드 변경 때 폐기한다.
+
+## 요청과 응답
+
+| 동작 | 호출 |
+|---|---|
+| NPC와 대화 열기 | `request_talk(npc_id)` |
+| 수락·보고·수령 | `request_quest_action(action, quest_id, expected_run)` |
+| 도전과제 보상 | `request_achievement_reward(achievement_id)` |
+
+호출이 보낸 요청의 sequence를 반환한다. 0은 보내지 못한 경우다. 대화 화면은 TALK의 `command_completed(result)` 성공 이후에만 NPC 선택을 활성화한다. 수락에는 이전 회차 번호를, 보고·수령에는 화면이 읽은 현재 회차 번호를 사용한다. `QuestIntentResult`는 `sequence`, `action`, `target_id`, `expected_run`, `success`, `code`, `message`를 제공한다. 동기 완료도 가능하므로 먼저 구독하고, 호출 후 `is_intent_pending(sequence)`로 상태를 확인한다.
+
+- 구조화된 결과의 지원 여부는 `supports_intent_results()`로 확인한다. 기본 v21 요청·baseline RPC는 동일하다. 새 호스트는 기존 settlement 결과 RPC의 예약된 타입으로 기능을 알린다. 구버전 v21 클라이언트는 타입 범위 밖 결과를 무시하고 기존 텍스트 알림을 받는다. 구버전 호스트는 기능을 알리지 않으므로 새 GUI의 구조화된 요청은 비활성화한다. 기존 Milo 단축 요청은 텍스트 알림으로 사용할 수 있다.
+- 결과는 같은 세션·transport·월드의 pending 요청에만 적용된다. `is_intent_pending()`으로 같은 버튼의 중복 요청을 차단하고, `cancel_intent(sequence)`로 로컬 추적을 닫는다. 취소나 타임아웃은 서버에서 요청 또는 지급이 취소됐다는 의미가 아니다.
+- `ok`는 성공이다. `run_changed` 또는 `stale_world`는 최신 화면 상태를 읽은 다음 새 요청을 만든다. `reward_inventory_rejected`는 공간이나 거래 제약을 해결한 뒤 플레이어가 명시적으로 재시도한다. `reward_content_unavailable`은 콘텐츠 복구까지 업적 보상 대기를 보여준다. `cancelled`와 `timed_out`은 처리 결과 미확정이다. 텍스트 `message`는 화면에 표시하며 문자열을 분류에 사용하지 않는다. 기타 거절은 최신 상태와 서버의 오류 표시를 확인한다.
+- NPC 문맥은 권위 서버의 승인과 현재 attachment·월드·거리로 판정한다. 기존 서버 문맥은 이탈 후 복귀만으로 만료되지는 않으며 각 명령이 현재 거리를 다시 검사한다. 창을 닫으면 pending 추적과 `clear_conversation_view()`로 로컬 문맥을 비운다. 다음 창은 새 TALK부터 시작한다. 별도 닫기 RPC나 자동 재지급은 없다.
+- 정상 호스트는 상태 snapshot을 해당 변경의 결과 이전에 같은 reliable 채널로 보낸다. GUI는 결과와 표시 상태를 따로 처리하고, 결과를 받았다는 이유만으로 진행·보상을 직접 변경하지 않는다.
+
+## 갱신과 수명주기
+
+- `QuestReplicationService.sync_state_changed`와 `baseline_completed`로 원격 준비·실패를 표현한다. 정상 baseline은 공유+본인 퀘스트와 빈 경우를 포함한 본인 업적 1건을 단일 경계에서 적용한다. 실패하면 마지막 미러가 유지된다. 다음 world-ready나 재접속에서 새 기준선을 받으며 자동 재요청을 반복하지 않는다.
+- `GameSession.quest_changed`, `GameSession.achievement_state_changed`로 표시 데이터를 다시 읽는다. 초기 baseline은 모든 모델이 반영된 뒤 변경 신호를 게시한다. 호스트와 오프라인 새 게임·로드 직후에는 `GameSession.session_reset`에서 다시 읽는다.
+- 로컬 `GameSession.player_world_changed`, `GameSession.session_reset`와 연결 종료에서 UI를 닫고 선택·대기·이전 결과를 버린다. revision은 같은 transport의 같은 소유 영역에서만 비교한다. 새 호스트가 같은 저장 session ID를 쓸 때에도 새 transport에서 미러가 시작된다.
+- 기존 `LocalInputContext`와 인벤토리의 입력 차단 정책을 따른다. 로컬 창은 공유 게임을 정지시키지 않는다. 화면 구독을 닫을 때 해제하고, canonical 상태 관리를 위해 UI 전용 autoload를 추가하지 않는다.
