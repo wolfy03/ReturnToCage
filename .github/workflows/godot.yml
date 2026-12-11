@@ -16,73 +16,64 @@ permissions:
   contents: read
   actions: read
 jobs:
-  headless:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  windows-source:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RTC_VALIDATION_AUDIO_DRIVER: Dummy
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install pinned Godot
-        shell: bash
-        run: |
-          version=$(cat .godot-version)
-          archive="Godot_v${version}-stable_linux.x86_64.zip"
-          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/${version}-stable/${archive}" -o "$RUNNER_TEMP/godot.zip"
-          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
-          chmod +x "$RUNNER_TEMP/godot/Godot_v${version}-stable_linux.x86_64"
-          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${version}-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/windows-godot
       - name: Import, validate, test and restart
-        run: python tools/check_project.py --godot "$GODOT"
+        run: python tools/check_project.py --godot "$env:GODOT"
       - name: Release publication boundary tests
         run: python -m unittest discover -s tools/tests -p "test_*.py"
       - name: Normal ENet and Host disconnect E2E
         run: |
-          python tools/test_multiplayer_local.py --godot "$GODOT" --players 2
-          python tools/test_multiplayer_local.py --godot "$GODOT" --players 3
-          python tools/test_multiplayer_local.py --godot "$GODOT" --players 2 --host-disconnect
+          python tools/test_multiplayer_local.py --godot "$env:GODOT" --players 2
+          python tools/test_multiplayer_local.py --godot "$env:GODOT" --players 3
+          python tools/test_multiplayer_local.py --godot "$env:GODOT" --players 2 --host-disconnect
       - name: Process-restart multiplayer E2E
         run: |
-          python tools/test_multiplayer_restart.py --godot "$GODOT" --players 2 --scenario valid
-          python tools/test_multiplayer_restart.py --godot "$GODOT" --players 2 --scenario invalid
-          python tools/test_multiplayer_restart.py --godot "$GODOT" --players 3 --scenario valid
+          python tools/test_multiplayer_restart.py --godot "$env:GODOT" --players 2 --scenario valid
+          python tools/test_multiplayer_restart.py --godot "$env:GODOT" --players 2 --scenario invalid
+          python tools/test_multiplayer_restart.py --godot "$env:GODOT" --players 3 --scenario valid
       - name: Individual-world multiplayer E2E
         run: |
-          python tools/test_multiplayer_worlds.py --godot "$GODOT" --players 2
-          python tools/test_multiplayer_worlds.py --godot "$GODOT" --players 3
+          python tools/test_multiplayer_worlds.py --godot "$env:GODOT" --players 2
+          python tools/test_multiplayer_worlds.py --godot "$env:GODOT" --players 3
       - name: World-scoped runtime multiplayer E2E
         run: |
-          python tools/test_multiplayer_world_runtime.py --godot "$GODOT" --players 2
-          python tools/test_multiplayer_world_runtime.py --godot "$GODOT" --players 3
+          python tools/test_multiplayer_world_runtime.py --godot "$env:GODOT" --players 2
+          python tools/test_multiplayer_world_runtime.py --godot "$env:GODOT" --players 3
       - name: Forest Trail enemy multiplayer E2E
         run: |
-          python tools/test_multiplayer_forest.py --godot "$GODOT" --players 2
-          python tools/test_multiplayer_forest.py --godot "$GODOT" --players 3
+          python tools/test_multiplayer_forest.py --godot "$env:GODOT" --players 2
+          python tools/test_multiplayer_forest.py --godot "$env:GODOT" --players 3
       - name: Gameplay authority and lifecycle ENet E2E
         run: |
-          python tools/test_multiplayer_authority.py --godot "$GODOT" --players 2
-          python tools/test_multiplayer_authority.py --godot "$GODOT" --players 3
-          python tools/test_multiplayer_protocol.py --godot "$GODOT" --players 2
+          python tools/test_multiplayer_authority.py --godot "$env:GODOT" --players 2
+          python tools/test_multiplayer_authority.py --godot "$env:GODOT" --players 3
+          python tools/test_multiplayer_protocol.py --godot "$env:GODOT" --players 2
       - name: Disconnect menu input and session recovery E2E
-        run: python tools/test_multiplayer_disconnect.py --godot "$GODOT" --artifacts build/validation/disconnect-ui --ipv6 require
+        run: python tools/test_multiplayer_disconnect.py --godot "$env:GODOT" --artifacts build/validation/disconnect-ui --ipv6 require
       - name: Host and Client presentation roster ENet E2E
         run: |
-          python tools/test_multiplayer_roster.py --godot "$GODOT" --players 2 --artifacts build/validation/roster2
-          python tools/test_multiplayer_roster.py --godot "$GODOT" --players 3 --artifacts build/validation/roster3
+          python tools/test_multiplayer_roster.py --godot "$env:GODOT" --players 2 --artifacts build/validation/roster2
+          python tools/test_multiplayer_roster.py --godot "$env:GODOT" --players 3 --artifacts build/validation/roster3
       - name: Same-process single/multiplayer lifecycle E2E
-        run: python tools/test_session_recovery.py --godot "$GODOT" --artifacts build/validation/lifecycle --ipv6 require
+        run: python tools/test_session_recovery.py --godot "$env:GODOT" --artifacts build/validation/lifecycle --ipv6 require
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Linux-Session-Lifecycle-Logs
+          name: Windows-Source-Session-Lifecycle-Logs
           path: build/validation/lifecycle
           if-no-files-found: warn
           retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Linux-Player-Roster-Logs
+          name: Windows-Source-Player-Roster-Logs
           path: |
             build/validation/roster2
             build/validation/roster3
@@ -91,7 +82,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Linux-Disconnect-Recovery-Logs
+          name: Windows-Source-Disconnect-Recovery-Logs
           path: build/validation/disconnect-ui
           if-no-files-found: warn
           retention-days: 14
@@ -101,7 +92,7 @@ jobs:
   # Every validation command runs under tools/run_validation_step.py with a limit shorter than its job's,
   # so a check that runs out of time fails as a step and its logs are still uploaded.
   windows-build:
-    needs: headless
+    needs: windows-source
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -223,7 +214,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   windows-editor-e2e:
-    needs: headless
+    needs: windows-source
     runs-on: windows-latest
     timeout-minutes: 25
     steps:

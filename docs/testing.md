@@ -1,5 +1,7 @@
 # 테스트와 실행 검증
 
+게임의 공식 검증 대상은 Windows x86-64의 공식 Godot Windows 엔진, Compatibility와 Forward+, 오프라인 및 호스트 포함 2~4인 ENet, Windows 배포 EXE다. Linux와 WSL 게임 실행은 지원 범위 밖이다. 과거 Linux 검증 실패의 기록과 독립 Python 편집 도구 테스트는 유지한다. Godot CI는 Windows 소스 검증을 출시 체인의 선행 조건으로 사용한다.
+
 ## 퀘스트 이벤트 회귀
 
 `--event-transactions-only`는 현재 처리 중인 마지막 사건의 저장 차단, 상태 소비자와 관찰자 순서, 재진입 FIFO, 모델 교체, 보상·후속 퀘스트 저장을 검증한다. `--event-benchmark-only`는 선택 실행이며 사건별 처리 시간, 최대 대기 깊이, WeakRef 해제 및 Godot 메모리·객체 지표를 출력한다.
