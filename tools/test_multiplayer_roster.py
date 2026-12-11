@@ -165,7 +165,17 @@ class Probe:
                 self.call(observer, "watch", player=self.roles[role]["player_id"])
             self.call(role, "move")
             for observer in observers:
-                self.call(observer, "assert_motion")
+                try:
+                    self.call(observer, "assert_motion")
+                except RuntimeError:
+                    # Preserve the failed assertion. The authority is still
+                    # alive when a remote observer misses the run snapshots.
+                    if observer != "A":
+                        try:
+                            self.call("A", "net_stats")
+                        except (RuntimeError, OSError) as diagnostic_error:
+                            print(f"Could not capture authority diagnostics: {diagnostic_error}", flush=True)
+                    raise
 
         check("initial join")
         movement("A")
