@@ -269,15 +269,23 @@ func _restore_archived_repeats(registry: Node, personal: bool, states: Dictionar
 			warnings.append("Conflicting archived quest history: %s" % id)
 			continue
 		var record := candidates[id]
-		var read := QuestSaveCodec.read_v6(record, registry, personal, String(id))
-		# Paid runs may be reconciled against current goals without losing a
-		# right. Unpaid runs require exact objective compatibility to resume.
-		if read.state == null or (not record.reward_claimed \
-				and QuestSaveCodec.to_v6(read.state).progress_by_objective_id != record.progress_by_objective_id):
-			warnings.append("Archived quest history cannot safely resume: %s" % id)
-			continue
-		states[id] = read.state
-		warnings.append("Archived repeatable quest resumed: %s, run %d" % [id, read.state.run_id])
+		var state: QuestState
+		if record.reward_claimed:
+			# Closed history contains no unfinished objective or unclaimed right.
+			# Keep its verified counters even when objective requirements changed.
+			var definition := registry.get_definition(id) as QuestDefinition
+			state = QuestState.new(id)
+			state.initialize(definition)
+			state.apply_record(record)
+			QuestSaveCodec.reconcile_completion(state, definition, true)
+		else:
+			var read := QuestSaveCodec.read_v6(record, registry, personal, String(id))
+			if read.state == null or QuestSaveCodec.to_v6(read.state).progress_by_objective_id != record.progress_by_objective_id:
+				warnings.append("Archived quest history cannot safely resume: %s" % id)
+				continue
+			state = read.state
+		states[id] = state
+		warnings.append("Archived repeatable quest resumed: %s, run %d" % [id, state.run_id])
 
 func restore(data: Dictionary, registry: Node) -> PackedStringArray:
 	var errors := PackedStringArray()

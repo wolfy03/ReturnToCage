@@ -50,6 +50,7 @@ func run(t: Node) -> void:
 	_test_conversation_flow(t, offered)
 	_test_achievement_claim(t)
 	_test_requester_flow(t, offered)
+	_test_pending_lifecycle(t)
 
 	GameSession.unsubscribe_gameplay_events(_observe)
 	_service.queue_free()
@@ -209,3 +210,36 @@ func _test_requester_flow(t: Node, offered: QuestDefinition) -> void:
 	t.assert_true(_quest().reward_claimed and _talks() == 3, "each conversation counts once")
 	t.assert_equal(QuestReplicationService.next_quest_step(offered.id, local), {}, "a claimed one-off quest offers nothing")
 	_service.intent_result.disconnect(on_result)
+
+
+func _test_pending_lifecycle(t: Node) -> void:
+	var world := GameSession.get_local_player_world()
+	var results: Array[QuestIntentResult] = []
+	var on_result := func(result: QuestIntentResult) -> void: results.append(result)
+	_service.command_completed.connect(on_result)
+	for index in 4:
+		var request := QuestReplicationService.PendingIntent.new()
+		request.command = QuestIntentCommand.make(A.CLAIM_ACHIEVEMENT, &"test_intent_talker", 0, 9000 + index,
+			world.world_id, world.revision)
+		request.session = GameSession.session_id
+		request.transport = NetworkManager._transport_generation
+		request.deadline = Time.get_ticks_msec() + 1000
+		_service._pending_intents[request.command.sequence] = request
+	var first: QuestIntentCommand = _service._pending_intents[9000].command
+	var payload := QuestIntentResult.make(first, true, &"ok", "Received").encode()
+	_service.accept_intent_reply(true, payload)
+	_service.accept_intent_reply(true, payload)
+	t.assert_equal(results.size(), 1, "duplicate result arrives at the requester once")
+	t.assert_true(not _service.is_intent_pending(9000), "matching reply completes pending state")
+	_service.cancel_intent(9001)
+	t.assert_equal(results.back().code, &"cancelled", "closing tracking distinguishes cancellation")
+	_service._pending_intents[9002].deadline = 0
+	_service._pending_intents[9003].transport -= 1
+	var stale: QuestIntentCommand = _service._pending_intents[9003].command
+	_service.accept_intent_reply(true, QuestIntentResult.make(stale, true, &"ok", "Late").encode())
+	t.assert_equal(results.size(), 2, "old transport result is discarded")
+	_service._process(0.0)
+	t.assert_equal(results.map(func(result: QuestIntentResult) -> StringName: return result.code),
+		[&"ok", &"cancelled", &"timed_out", &"cancelled"], "deadline and retired context end separately")
+	t.assert_true(_service._pending_intents.is_empty(), "results, cancellation and timeout release every request")
+	_service.command_completed.disconnect(on_result)

@@ -7,6 +7,9 @@ var _drop_events: int = 0
 var _item_service: PlayerItemReplicationService
 var _quest_service: QuestReplicationService
 const MILO_POSITION := Vector2(300, 510)
+const BASELINE_SECOND := &"s52_baseline_second"
+const BASELINE_BERRY := &"berry"
+var _baseline_whole := false
 var _settlement_roster_id: int
 ## Client side of the STEP 5.1 duplicate-baseline check.
 var _baseline_changes := 0
@@ -14,6 +17,8 @@ var _baseline_completions := 0
 var _sewer_roster_id: int
 
 func _ready() -> void:
+	var fixture := QuestAchievementFixtures.simple_quest(BASELINE_SECOND)
+	ContentRegistry._definitions[fixture.id] = fixture
 	var gear := ContentRegistry.get_item(&"leaf_vest").duplicate() as ItemDefinition
 	gear.icon = ItemSlotView.PLACEHOLDER
 	ContentRegistry._definitions[gear.id] = gear
@@ -465,7 +470,7 @@ func _run_quest_baseline(b: int) -> String:
 	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_DUPLICATE", b)):
 		return "the duplicate baseline was not inspected"
 	var duplicate := _confirmation("QUEST_BASELINE_DUPLICATE", b)
-	if duplicate != {"complete": false, "changes": 0, "completions": 0, "run": 1}:
+	if duplicate != {"complete": false, "changes": 0, "completions": 0, "run": 1, "whole": false}:
 		return "a duplicate record completed the baseline or changed the mirror twice: %s" % [duplicate]
 	_quest_service._baseline_serial += 1
 	batch = _quest_service._baseline_serial
@@ -476,13 +481,26 @@ func _run_quest_baseline(b: int) -> String:
 	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_MISSING", b)) \
 			or _confirmation("QUEST_BASELINE_MISSING", b) != duplicate:
 		return "a missing achievement committed an otherwise complete quest baseline"
+	# Live messages sent while the client is recovering cannot publish half of
+	# the upcoming replacement. The first valid quest signal must see all of it.
+	var owner := GameSession.get_player_id(b)
+	GameSession.start_quest(BASELINE_SECOND, owner)
+	GameSession.report_quest_event(QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM, BASELINE_BERRY, 1, owner)
 	_quest_service._on_peer_world_ready(b)
 	_send_command(b, "QUEST_BASELINE_NORMAL", 0)
 	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_NORMAL", b)):
 		return "the following normal baseline did not complete"
 	var normal := _confirmation("QUEST_BASELINE_NORMAL", b)
-	if normal != {"complete": true, "changes": 1, "completions": 1, "run": 1}:
+	if normal != {"complete": true, "changes": 1, "completions": 1, "run": 1, "whole": true}:
 		return "the following normal baseline did not complete over the kept mirror: %s" % [normal]
+	var retired := GameSession.make_quest_snapshot(BASELINE_SECOND).to_payload()
+	GameSession.progression.shared_quest_states.erase(BASELINE_SECOND)
+	_quest_service._on_peer_world_ready(b)
+	_quest_service._receive_snapshot.rpc_id(b, retired)
+	_send_command(b, "QUEST_BASELINE_PRUNE", 0)
+	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_PRUNE", b)) \
+			or _confirmation("QUEST_BASELINE_PRUNE", b).get("run") != 0:
+		return "an absent quest survived the baseline or was resurrected by a retired revision"
 	return ""
 
 func _test_settlement_drops(client: int, other_client: int) -> bool:
@@ -757,6 +775,7 @@ func _command(command: String, value: int) -> void:
 		"QUEST_BASELINE_ARM":
 			_baseline_changes = 0
 			_baseline_completions = 0
+			_baseline_whole = false
 			if not GameSession.quest_changed.is_connected(_count_baseline_change):
 				GameSession.quest_changed.connect(_count_baseline_change)
 			if not _quest_service.baseline_completed.is_connected(_count_baseline_completion):
@@ -772,6 +791,10 @@ func _command(command: String, value: int) -> void:
 			GameSession.quest_changed.disconnect(_count_baseline_change)
 			_quest_service.baseline_completed.disconnect(_count_baseline_completion)
 			_confirm.rpc_id(1, command, report)
+			return
+		"QUEST_BASELINE_PRUNE":
+			var view := _quest_service.quest_view(BASELINE_SECOND)
+			_confirm.rpc_id(1, command, {"run": view.get("run", -1)})
 			return
 		"QUEST_REPLAY":
 			var last := _quest_service._next_intent_sequence
@@ -866,6 +889,12 @@ func _command(command: String, value: int) -> void:
 func _count_baseline_change(quest_id: StringName) -> void:
 	if quest_id == &"sewer_supplies":
 		_baseline_changes += 1
+		var local := GameSession.get_local_player_id()
+		var quest := GameSession.progression.get_quest_state(BASELINE_SECOND, local, ContentRegistry)
+		var achievement := GameSession.progression.get_personal_progression(local).achievements
+		var key := AchievementConditionDefinition.make_key(QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM, BASELINE_BERRY)
+		_baseline_whole = _quest_service.baseline_complete and quest != null and quest.completed \
+			and achievement != null and achievement.stat(key) == 1
 
 func _count_baseline_completion(_batch: int) -> void:
 	_baseline_completions += 1
@@ -873,7 +902,7 @@ func _count_baseline_completion(_batch: int) -> void:
 func _baseline_report() -> Dictionary:
 	var mirror := GameSession.progression.get_quest_state(&"sewer_supplies", &"", ContentRegistry)
 	return {"complete": _quest_service.baseline_complete, "changes": _baseline_changes,
-		"completions": _baseline_completions, "run": mirror.run_id if mirror != null else 0}
+		"completions": _baseline_completions, "run": mirror.run_id if mirror != null else 0, "whole": _baseline_whole}
 
 ## Sends through request and returns the host's result notifications, one per intent.
 func _quest_messages(request: Callable, expected: int) -> Array[String]:

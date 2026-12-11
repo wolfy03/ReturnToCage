@@ -558,6 +558,20 @@ func _test_baseline_unique(t: Node) -> void:
 		"S5.1-06 the same quest of another owner is its own record")
 	t.assert_true(batch.record_achievement(2, empty) and batch.finish(2, 2), "two unique quests and one achievement complete")
 	t.assert_true(not batch.record_quest(2, &"", &"late"), "S5.1-06 a record after the end is refused")
+	var zero := QuestBaselineBatch.new()
+	t.assert_true(zero.begin(4, true, 1) and zero.record_achievement(4, empty) and zero.finish(4, 0),
+		"S5.1-06 an empty baseline with an explicit empty achievement completes")
+	var missing := QuestBaselineBatch.new()
+	missing.begin(5, true, 1)
+	missing.record_quest(5, &"", &"a")
+	missing.record_achievement(5, empty)
+	t.assert_true(not missing.finish(5, 2), "S5.1-06 a missing quest keeps the batch incomplete")
+	t.assert_true(not missing.begin(6, false, 1), "S5.1-06 another session's begin is ignored")
+	t.assert_true(not missing.begin(5, true, 1) and not missing.begin(4, true, 1), "S5.1-06 a late begin is ignored")
+	t.assert_true(not missing.record_quest(4, &"", &"b"), "S5.1-06 a late batch's record is ignored")
+	t.assert_true(missing.begin(1, true, 2), "S5.1-06 a new transport generation starts over")
+	t.assert_true(missing.record_quest(1, &"", &"a") and missing.record_quest(1, &"", &"b")
+		and missing.record_achievement(1, empty) and missing.finish(1, 2), "S5.1-06 the following normal batch completes")
 
 # S5.1-03 -------------------------------------------------------------------
 

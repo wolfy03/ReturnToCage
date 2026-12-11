@@ -25,7 +25,7 @@
 
 호출이 보낸 요청의 sequence를 반환한다. 0은 보내지 못한 경우다. 대화 화면은 TALK의 `command_completed(result)` 성공 이후에만 NPC 선택을 활성화한다. 수락에는 이전 회차 번호를, 보고·수령에는 화면이 읽은 현재 회차 번호를 사용한다. `QuestIntentResult`는 `sequence`, `action`, `target_id`, `expected_run`, `success`, `code`, `message`를 제공한다. 동기 완료도 가능하므로 먼저 구독하고, 호출 후 `is_intent_pending(sequence)`로 상태를 확인한다.
 
-- 구조화된 결과의 지원 여부는 `supports_intent_results()`로 확인한다. 기본 v21 요청·baseline RPC는 동일하다. 새 호스트는 기존 settlement 결과 RPC의 예약된 타입으로 기능을 알린다. 구버전 v21 클라이언트는 타입 범위 밖 결과를 무시하고 기존 텍스트 알림을 받는다. 구버전 호스트는 기능을 알리지 않으므로 새 GUI의 구조화된 요청은 비활성화한다. 기존 Milo 단축 요청은 텍스트 알림으로 사용할 수 있다.
+- 구조화된 결과의 지원 여부는 `supports_intent_results()`로 읽고 `intent_support_changed(supported)`를 구독해 갱신한다. 이 지원 표시는 baseline 완료 직후에 도착할 수 있다. 기본 v21 요청·baseline RPC는 동일하다. 새 호스트는 기존 settlement 결과 RPC의 예약된 타입으로 기능을 알린다. 구버전 v21 클라이언트는 타입 범위 밖 결과를 무시하고 기존 텍스트 알림을 받는다. 구버전 호스트는 기능을 알리지 않으므로 새 GUI의 구조화된 요청은 비활성화한다. 기존 Milo 단축 요청은 텍스트 알림으로 사용할 수 있다.
 - 결과는 같은 세션·transport·월드의 pending 요청에만 적용된다. `is_intent_pending()`으로 같은 버튼의 중복 요청을 차단하고, `cancel_intent(sequence)`로 로컬 추적을 닫는다. 취소나 타임아웃은 서버에서 요청 또는 지급이 취소됐다는 의미가 아니다.
 - `ok`는 성공이다. `run_changed` 또는 `stale_world`는 최신 화면 상태를 읽은 다음 새 요청을 만든다. `reward_inventory_rejected`는 공간이나 거래 제약을 해결한 뒤 플레이어가 명시적으로 재시도한다. `reward_content_unavailable`은 콘텐츠 복구까지 업적 보상 대기를 보여준다. `cancelled`와 `timed_out`은 처리 결과 미확정이다. 텍스트 `message`는 화면에 표시하며 문자열을 분류에 사용하지 않는다. 기타 거절은 최신 상태와 서버의 오류 표시를 확인한다.
 - NPC 문맥은 권위 서버의 승인과 현재 attachment·월드·거리로 판정한다. 기존 서버 문맥은 이탈 후 복귀만으로 만료되지는 않으며 각 명령이 현재 거리를 다시 검사한다. 창을 닫으면 pending 추적과 `clear_conversation_view()`로 로컬 문맥을 비운다. 다음 창은 새 TALK부터 시작한다. 별도 닫기 RPC나 자동 재지급은 없다.

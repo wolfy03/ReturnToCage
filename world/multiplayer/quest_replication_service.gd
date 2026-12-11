@@ -26,6 +26,7 @@ extends Node
 ## Local requester only (host or offline): the result of its own intent.
 signal intent_result(action: int, success: bool, message: String)
 signal command_completed(result: QuestIntentResult)
+signal intent_support_changed(supported: bool)
 const INTENT_TIMEOUT_MSEC := 10_000
 
 class PendingIntent:
@@ -119,7 +120,9 @@ func _on_local_world_changed(player_id: StringName, _world: PlayerWorldState) ->
 
 func _on_session_reset() -> void:
 	_cancel_pending_intents()
-	_intent_capability_generation = -1
+	if _intent_capability_generation != -1:
+		_intent_capability_generation = -1
+		intent_support_changed.emit(false)
 	_conversations.clear()
 	_baselined_worlds.clear()
 	_baseline = QuestBaselineBatch.new()
@@ -179,8 +182,10 @@ func supports_intent_results() -> bool:
 		and _intent_capability_generation == NetworkManager._transport_generation)
 
 func mark_intent_results_supported() -> void:
-	if baseline_complete:
-		_intent_capability_generation = NetworkManager._transport_generation
+	var generation := NetworkManager._transport_generation
+	if baseline_complete and _intent_capability_generation != generation:
+		_intent_capability_generation = generation
+		intent_support_changed.emit(true)
 
 func is_intent_pending(sequence: int) -> bool:
 	return _pending_intents.has(sequence)

@@ -70,6 +70,12 @@ func _test_archived_repeats(t: Node) -> void:
 			"choose the highest trustworthy run and do not sum duplicate copies")
 	t.assert_true(h.system.start_quest(quest.id, &"player_b", null, 0).success, "another owner has their own run")
 	t.assert_equal(h.state(quest.id, &"player_b").run_id, 1, "personal history is never shared")
+	quest.objectives[0].required_amount = 2
+	h.progression.restore_personal_v6(OWNER, data, h.registry)
+	var changed := h.state(quest.id, OWNER)
+	t.assert_true(changed != null and changed.reward_claimed and changed.run_id == 12
+		and changed.objective_progress(&"collect_berry") == 2, "closed paid history survives a changed objective amount")
+	quest.objectives[0].required_amount = 1
 	var pending := paid.duplicate(true)
 	pending.merge({"claimed_count": 11, "reward_claimed": false}, true)
 	h.progression.restore_personal_v6(OWNER, _archived_data(quest.id, [pending]), h.registry)
