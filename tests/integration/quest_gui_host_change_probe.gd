@@ -6,6 +6,19 @@ extends "res://tests/integration/quest_gui_enet_probe.gd"
 
 const PRIVATE := &"gui_probe_private"
 
+## Longest pause between rendered frames: tells a stalled window from a late packet.
+class FrameMeter extends RefCounted:
+	var last := Time.get_ticks_usec()
+	var count := 0
+	var longest := 0.0
+	func tick() -> void:
+		var now := Time.get_ticks_usec()
+		longest = maxf(longest, (now - last) / 1000.0)
+		last = now
+		count += 1
+	func _to_string() -> String:
+		return "frames=%d longest_ms=%.0f" % [count, longest]
+
 var _phase := 0
 var _port := 0
 var _old_command: QuestIntentCommand
@@ -158,6 +171,8 @@ func _second_session() -> bool:
 		return false
 	if _index > 0 and not _check_late_reply():
 		return false
+	if not await _load_spike():
+		return false
 	# Role 2 keeps its journal open while the others play on.
 	if _index == 2:
 		await InputProbe.key(self, KEY_K)
@@ -213,6 +228,25 @@ func _check_late_reply() -> bool:
 	return _check([_results.size(), _ui._approved, _ui._notice, _ui._commands.busy, _ui._service.quest_view(PRIVATE)] == before,
 		"a late reply from the old session changes nothing")
 
+## A peer that answers late (a world load) must not lose the movement packets
+## sent after it: ENet's congestion control lets 1 of 32 through for seconds.
+func _load_spike() -> bool:
+	if not await _together("spike"):
+		return false
+	if _index == 2:
+		OS.delay_msec(900)
+	elif _index == 1:
+		for frame in 45:
+			GameSession.notifications.notify_player(_identity(2), "world data %d" % frame)
+			await get_tree().process_frame
+	if not await _together("spiked"):
+		return false
+	if _index != 1:
+		return true
+	var link := _throttle(2)
+	print("QUEST GUI THROTTLE after a late peer: [share of 32, rtt] = ", link)
+	return _check(link[0] == 32.0, "a late peer keeps every unreliable update: %s" % [link])
+
 func _display_actor(peer: int) -> PlayerActor:
 	var manager := _boot.world_layer.get_child(0).get_node_or_null("PlayerSpawnManager") as PlayerSpawnManager
 	return manager.get_actor(peer) if manager != null else null
@@ -222,12 +256,17 @@ func _move() -> bool:
 		return false
 	var key := (InputMap.action_get_events(&"move_left").filter(func(event: InputEvent) -> bool: return event is InputEventKey)[0] as InputEventKey).physical_keycode
 	var started := NetworkManager.authoritative_actor(1).global_position.x
+	var throttle := _throttle(2)
 	InputProbe._parse_key(key, true)
-	var seen := await _wait(func() -> bool: return FileAccess.file_exists(_path("observed")), "the observer sees the movement")
+	var frames := FrameMeter.new()
+	var seen := await _wait(func() -> bool:
+		frames.tick()
+		return FileAccess.file_exists(_path("observed")), "the observer sees the movement")
+	print("QUEST GUI MOVER ", frames, " throttle_start=", throttle, " throttle_end=", _throttle(2))
 	InputProbe._parse_key(key, false)
 	_place(NetworkManager.peer_id_for_player(_identity(0)), Vector2(865, 510))
 	_mark("gate")
-	return seen and _check(absf(NetworkManager.authoritative_actor(1).global_position.x - started) > 60.0, "the moving host really moved")
+	return seen and _check(absf(NetworkManager.authoritative_actor(1).global_position.x - started) > 120.0, "the moving host really moved")
 
 func _watch_movement() -> bool:
 	if not _check(_ui._page == QuestInterface.Page.QUESTS and LocalInputContext.is_gameplay_blocked(), "the observer's journal is open"):
@@ -235,17 +274,30 @@ func _watch_movement() -> bool:
 	var actor := _display_actor(1)
 	if not _check(actor != null, "the observer displays the host"):
 		return false
+	# A freshly entered world still shows the spawn landing. Observe from rest, or
+	# a first-frame render stall can hide the whole run.
+	var shown := func() -> StringName:
+		var presenter := actor.find_children("*", "PlayerAnimationPresenter", true, false)
+		return presenter[0].current_animation() if not presenter.is_empty() else &""
+	if not await _wait(func() -> bool: return shown.call() == &"idle", "the displayed host is at rest"):
+		return false
 	var start := actor.global_position.x
 	_mark("observing")
 	var clips: Dictionary = {}
+	var trail: Array[String] = []
+	var began := Time.get_ticks_msec()
+	var frames := FrameMeter.new()
 	var moved := await _wait(func() -> bool:
-		var presenter := actor.find_children("*", "PlayerAnimationPresenter", true, false)
-		if not presenter.is_empty():
-			clips[presenter[0].current_animation()] = true
-		return absf(actor.global_position.x - start) > 60.0, "another player moves under an open journal")
+		frames.tick()
+		var clip: StringName = shown.call()
+		if trail.is_empty() or not trail[-1].begins_with(clip + "@"):
+			trail.append("%s@%d %s" % [clip, Time.get_ticks_msec() - began, actor.global_position.round()])
+		clips[clip] = true
+		return absf(actor.global_position.x - start) > 120.0, "another player moves under an open journal")
 	await _shot("journal-while-others-move")
+	print("QUEST GUI OBSERVED ", trail, " end=", actor.global_position.round(), " ", frames)
 	_mark("observed")
-	return moved and _check(clips.has(&"run"), "the moving player is animated under an open journal: %s" % [clips.keys()]) \
+	return moved and _check(clips.has(&"run"), "the moving player is animated under an open journal: %s" % [trail]) \
 		and _check(not get_tree().paused and _ui._page == QuestInterface.Page.QUESTS, "the journal stays open and nothing pauses")
 
 func _expedition() -> bool:
@@ -291,3 +343,8 @@ func _restored_session() -> bool:
 	if not await _together("restored"):
 		return false
 	return await _leave(0)
+
+## ENet's share (of 32) of unreliable packets it currently lets through, and RTT.
+func _throttle(index: int) -> Array:
+	var peer := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(NetworkManager.peer_id_for_player(_identity(index)))
+	return [peer.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE), peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)]

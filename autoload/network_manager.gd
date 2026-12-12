@@ -1622,8 +1622,24 @@ func validate_runtime_invariants() -> PackedStringArray:
 	return errors
 
 func _on_transport_peer_connected(peer_id: int) -> void:
+	_keep_unreliable_delivery(peer_id)
 	if is_server():
 		print("[NET] Transport connected peer %d; awaiting protocol handshake" % peer_id)
+
+## ENet answers a late acknowledgement by dropping unreliable packets, down to 1
+## of 32, and recovers over many seconds. Here a late answer means the peer was
+## loading a world, not a congested link: afterwards it saw everyone else move
+## about once a second. Traffic is a few small packets per tick for at most four
+## players, so the share never decreases. ENet sends this setting to the other
+## end as well, which covers both directions and older v21 peers.
+func _keep_unreliable_delivery(peer_id: int) -> void:
+	# A client also hears about the other clients, but only links to the host.
+	if _peer == null or not is_server() and peer_id != 1:
+		return
+	var link := _peer.get_peer(peer_id)
+	if link != null:
+		link.throttle_configure(int(link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_INTERVAL)),
+			int(link.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE_ACCELERATION)), 0)
 
 func _on_transport_peer_disconnected(peer_id: int) -> void:
 	# Clear quarantine even when a late disconnect signal arrives after the

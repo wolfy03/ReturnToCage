@@ -580,6 +580,18 @@ Verification: `--quest-intents-only` (`tests/integration/test_quest_intents.gd`)
 `tools/test_multiplayer_authority.py` (out of reach, no conversation, HURT, the accepted quest reaching the
 requester's mirror, replayed sequence, stale world revision, malformed action — each over real ENet).
 
+## Unreliable delivery after a late peer (STEP 6.1)
+
+Godot's ENet lowers a peer's *packet throttle* when acknowledgements arrive late and then drops unreliable
+packets, down to 1 of 32, recovering over many seconds. A peer that loads a world answers late once, so it
+could afterwards receive about one movement snapshot per second: other players teleported and never showed
+`run`. `NetworkManager._keep_unreliable_delivery()` sets the throttle deceleration to 0 on every direct link
+when it connects. ENet passes the setting to the other end, so an older v21 peer gets it from either side. The
+protocol, channels and payloads are unchanged.
+
+Verification: `tools/test_quest_gui_enet.py --players 3 --host-change` makes one peer answer 900 ms late while
+reliable messages arrive and requires a share of 32/32 (`QUEST GUI THROTTLE`); before the change it is 0/32.
+
 ## Application shutdown with an open transport
 
 On application exit autoloads leave the tree after the boot scene. `NetworkManager._exit_tree()`
