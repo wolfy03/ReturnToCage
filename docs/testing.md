@@ -91,6 +91,20 @@ revision·잘못된 동작).
   live 복제가 없고, Settlement baseline 뒤 귀환 업적 Toast가 정확히 1회인지 검사한다. 이어지는 재접속 baseline은 Toast와 Tracker를
   재생하지 않아야 한다.
 
+## 퀘스트·도전과제 GUI 안정화 (STEP 6.1)
+
+- `--quest-ui-stabilization-only`(`tests/integration/test_quest_ui_stabilization.gd`, 기본 runner 포함): 시작 정책별 수락 버튼과 권위 결과,
+  단계 순서, archive 표시와 권위 일치, 재평가 달성, 공백 중 반복 회차, 인벤토리·저널·수량 입력·포커스, 실제 원정 왕복 중 Toast 유지,
+  화면·월드·세션 반복. 렌더링 실행에서 `--quest-ui-evidence=<폴더>`를 주면 화면을 저장한다.
+- `--quest-ui-layout-only`(`tests/integration/test_quest_ui_layout.gd`, **렌더링 창 전용**, 기본 runner 제외): 연결된 모든 화면에서 지원 해상도,
+  전체화면 전환, Control 위치·스크롤·클릭·HUD 겹침. 결과 줄의 `OFFSCREEN`은 실제 크기로 배치를 검사했지만 모니터에 다 보이지 않은 경우,
+  `NOT_RUN`은 Windows가 그 크기를 거부한 경우다. `--layout-evidence=<폴더>`로 화면을 저장한다.
+- `tools/test_quest_gui_enet.py`: 모든 원격 참가자가 barrier에서 같은 수락·수령 명령을 보내고, 보낸 sequence의 구조화 결과로 성공 1건과
+  나머지 거절을 센다(`QUEST GUI RACE` 줄). `--host-change --players 3`은 호스트를 두 번 바꾼다(새 세션, 저장 복원 세션). `--artifacts`로
+  증거 폴더를, `--rendering-method`로 렌더러를 정한다.
+- `tools/test_quest_v21_compat.py`: 구조화 결과 이전(`8c458c9`)과 STEP 5.2(`06bfb8e`) 소스를 임시 worktree에 내려받아 현재 코드와 다섯
+  조합을 실행한다. 전체 git 이력이 필요하므로 CI에는 넣지 않았다. 배포 EXE 조합은 별도 릴리스 검증이다.
+
 ## Save v6 (STEP 4)
 
 실제 `user://` 파일과 `SaveManager` 를 거친다. 모두 기본 runner 에 포함된다.

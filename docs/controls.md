@@ -64,4 +64,5 @@ Save/Load/난이도 UI는 원정·부활 중 잠기며 툴팁에 이유를 표�
 - Pick an active quest and select **Track quest** to show its active objectives on the HUD. The first newly accepted quest is tracked when the tracker is empty.
 - Interact with Milo to open his conversation. Select an available quest action to accept, report, or claim. A resident conversation is required for a quest reward. The authority has no separate reward NPC field.
 - Claim an achievement reward in Achievements. A failed inventory transaction leaves the reward pending.
-- **Esc** closes the active journal or dialogue. Journals and dialogue suppress local gameplay input while open and leave the simulation running.
+- Opening a journal or a conversation closes the inventory, equipment and tooltip. **I** and **P** do nothing until it is closed; **K** and **L** switch between the journals but never replace a conversation. Typing in a text field keeps every shortcut off.
+- **Esc** closes only the front screen: the split amount, the inventory, the active journal or the dialogue. Journals and dialogue suppress local gameplay input while open and leave the simulation running.

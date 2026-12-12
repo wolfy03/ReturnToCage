@@ -62,3 +62,21 @@ Toast는 권위 상태 변경과 정상 적용된 live 복제로 새 전이만 �
 되면 이전 이력과 비교한 새 전이만 Toast로 만든다. 호스트는 귀환의 COMPLETE_ADVENTURE·USE_ITEM
 사실을 월드 변경 뒤에 게시하므로, 원격 클라이언트에서는 이 전이가 baseline에만 나타난다.
 추적 선택과 Toast 큐는 해당 사용자 화면의 런타임 상태다.
+
+## STEP 6.1에서 정한 표시 규칙
+
+- **수락 버튼**: EXPLICIT는 승인된 모든 거주민 대화, NPC는 `offer_npc`, AUTO는 없음. 보고 NPC는 수락 위치를 제한하지
+  않는다. 버튼은 이 위치 규칙과 `can_accept`를 모두 만족할 때만 나오고, 권위가 다시 판정한다.
+- **Toast 수명**: 표시 중인 Toast와 대기열은 세션에 속한다. 월드 변경·동기화·콘텐츠 재적재에서는 유지하고, 새 세션이나 이력
+  소유자가 바뀔 때만 비운다. 대기 8건을 넘는 새 알림은 의도적으로 버린다(진행·보상 기록과 무관).
+- **공백 뒤 요약**: 이력은 회차·단계·완료 누계·수령 누계를 비교한다. 한 공백에 여러 회차가 끝났으면 `×2`처럼 누계 증가만
+  알리고 회차별 과정을 추정하지 않는다.
+- **재평가 달성**: `REEVALUATION` 달성은 모든 peer에서 기록만 하고 Toast를 만들지 않는다.
+- **목표 순서**: `quest_view().objectives`는 단계 오름차순, 같은 단계는 작성 순서다. 정의·저장·복제의 순서는 그대로다.
+- **PROTECTED_HISTORY**: 활성 상태가 없고 권위 판정이 `archived_history_protected` 또는 `reward_already_claimed`일 때만
+  표시한다. 원격 mirror에는 archive가 없으므로 원격의 `can_accept`는 예측이며, 호스트의 거절 사유를 대화 상태줄에 보여 준다.
+- **수락 거절 code**: `quest_already_started`, `run_limit_reached`, `reward_already_claimed`, `archived_history_protected`,
+  `prerequisite_incomplete`, `parent_reward_unclaimed`, `run_changed`. 기존 결과 형식의 `code` 값이므로 Protocol은 v21 그대로다.
+- **모달**: 저널·대화를 열면 `item_windows` 그룹의 `close_all()`로 인벤토리·장비 창과 Tooltip을 닫는다. 이미 보낸 아이템 요청은
+  취소하지 않는다. 새 화면이 입력을 점유한 뒤 이전 화면을 정리하므로 전환 중 조작이 풀리지 않는다. 아래 화면으로 가는 키보드
+  포커스는 모달의 닫기 버튼으로 옮긴다.
