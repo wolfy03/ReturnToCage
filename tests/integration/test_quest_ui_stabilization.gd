@@ -34,6 +34,7 @@ func run(t: Node) -> void:
 	_test_repeat_history()
 	await _test_modal_input()
 	await _test_toast_worlds()
+	await _test_lifecycle()
 	_boot.queue_free()
 	await _frame()
 	for id in _registered:
@@ -409,3 +410,37 @@ func _test_toast_worlds() -> void:
 		_ui._feed.notify("Cycle", str(cycle))
 		_ui._feed.reset()
 	_t.assert_true(_ui._feed._animation == null and _toasts().is_empty(), "repeated resets leave no animation behind")
+
+## Screens, worlds and sessions again and again: nothing may pile up.
+func _test_lifecycle() -> void:
+	var items := _boot.get_node("UILayer/GameHUD").inventory_presenter as InventoryPresenter
+	await _frame()
+	await _frame()
+	var connections := func() -> Array:
+		return [GameSession.quest_state_changed, GameSession.player_world_changed, GameSession.session_reset, _service.command_completed,
+			_t.get_viewport().gui_focus_changed].map(func(event: Signal) -> int: return event.get_connections().size())
+	var before: Array = connections.call()
+	var nodes := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	for cycle in 100:
+		items._toggle(items.inventory_window)
+		_ui._toggle(QuestInterface.Page.QUESTS if cycle % 2 == 0 else QuestInterface.Page.ACHIEVEMENTS)
+		_ui.close()
+		if cycle % 10 == 0:
+			await _frame()
+	for cycle in 5:
+		NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region")
+		await _frame()
+		NetworkManager.request_return_to_settlement()
+		await _frame()
+	for cycle in 20:
+		_ui._feed.notify("Cycle", str(cycle))
+		GameSession.start_new_game()
+		SceneRouter.go_to_settlement()
+		await _frame()
+	await _frame()
+	await _frame()
+	_t.assert_equal(connections.call(), before, "repeated screens, worlds and sessions leave no extra connections")
+	_t.assert_true(Performance.get_monitor(Performance.OBJECT_NODE_COUNT) <= nodes + 12, "and no extra nodes: %d -> %d" % [
+		nodes, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	_t.assert_true(not LocalInputContext.is_gameplay_blocked() and not _ui._commands.busy and _service._pending_intents.is_empty() \
+		and _toasts().is_empty() and _ui._feed._animation == null, "and no input owner, request or toast")

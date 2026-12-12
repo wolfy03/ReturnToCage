@@ -1,5 +1,8 @@
 name: Godot validation
 on:
+  # A manual run validates the selected branch's head commit. Evidence is still
+  # chosen by run ID, attempt and head SHA (tools/select_windows_ci_evidence.py).
+  workflow_dispatch:
   push:
     branches-ignore: ['feature/field-editor', 'feature/field-editor-**', 'feature/python-map-editor', 'upgrade/godot-4.8', 'upgrade/godot-4.8-**', 'stability/**']
     paths-ignore:
@@ -37,9 +40,10 @@ jobs:
       - name: Quest and achievement GUI over ENet
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 2
-          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 3
-          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 4
+          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 2 --artifacts build/validation/quest-gui
+          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 3 --artifacts build/validation/quest-gui
+          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 4 --artifacts build/validation/quest-gui
+          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 3 --host-change --artifacts build/validation/quest-gui
       - name: Process-restart multiplayer E2E
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -76,6 +80,13 @@ jobs:
           python tools/test_multiplayer_roster.py --godot "$env:GODOT" --players 3 --artifacts build/validation/roster3
       - name: Same-process single/multiplayer lifecycle E2E
         run: python tools/test_session_recovery.py --godot "$env:GODOT" --artifacts build/validation/lifecycle --ipv6 require
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-Source-Quest-GUI-Logs
+          path: build/validation/quest-gui
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
