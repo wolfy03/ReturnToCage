@@ -6,6 +6,7 @@ const InputProbe := preload("res://tests/integration/test_inventory_windows.gd")
 const T := QuestObjectiveDefinition.ObjectiveType
 const QUEST := &"gui_probe_shared"
 const ACHIEVEMENT := &"gui_probe_personal"
+const RETURNED := &"gui_probe_returned"
 const LIMIT := 12000
 
 var _directory: String
@@ -35,8 +36,11 @@ func _run() -> void:
 	achievement.hidden = true
 	achievement.reward_item_ids = [&"berry"]
 	achievement.reward_amounts = [2]
+	var returned := F.achievement(RETURNED, [F.condition(&"return", F.OCCURRED, T.COMPLETE_ADVENTURE, &"sewer_region")])
+	returned.title = "Back from the sewer"
 	ContentRegistry._definitions[QUEST] = quest
 	ContentRegistry._definitions[ACHIEVEMENT] = achievement
+	ContentRegistry._definitions[RETURNED] = returned
 	_boot = preload("res://core/boot.tscn").instantiate() as AppRoot
 	add_child(_boot)
 	await get_tree().process_frame
@@ -144,6 +148,8 @@ func _run() -> void:
 	if _index == 0:
 		if not await _wait(func() -> bool: return _everyone("done"), "all participants finish"):
 			return
+		if not await _host_return_trip():
+			return
 		_mark("reconnect-start")
 		if not await _wait(func() -> bool: return multiplayer.get_peers().size() == _players - 2,
 				"host observes the reconnecting peer depart"):
@@ -159,9 +165,14 @@ func _run() -> void:
 				"host observes completed disconnect before the next peer leaves"):
 				return
 	else:
-		if _index == 1 and not await _check_reconnect(port):
-			return
-		if not await _wait(func() -> bool: return FileAccess.file_exists(_path("leave-%d" % _index)), "host confirms transaction"):
+		if _index == 1:
+			if not await _client_return_trip():
+				return
+			if not await _check_reconnect(port):
+				return
+		# Role 1's expedition and reconnect run first; the other peers idle meanwhile.
+		if not await _wait(func() -> bool: return FileAccess.file_exists(_path("leave-%d" % _index)), "host confirms transaction",
+				LIMIT * 4):
 			return
 	NetworkManager.leave_game()
 	_ui.close()
@@ -178,6 +189,64 @@ func _run() -> void:
 		return
 	print("QUEST GUI ENET PASS role=", _index)
 	get_tree().quit()
+
+## Host side of role 1's expedition: only authoritative fixture geometry is
+## arranged; the production transition RPCs still decide access.
+func _host_return_trip() -> bool:
+	var peer := NetworkManager.peer_id_for_player(StringName(FileAccess.get_file_as_string(_path("ready-1"))))
+	var sewer := PlayerWorldState.adventure_world_id(&"sewer_region")
+	_place(peer, Vector2(865, 510))
+	_mark("travel-out")
+	if not await _wait(func() -> bool: return GameSession.get_peer_world_id(peer) == sewer \
+			and NetworkManager.is_peer_world_ready(peer) and FileAccess.file_exists(_path("travel-entered")),
+			"remote peer enters the Sewer"):
+		return false
+	_place(peer, Vector2(70, 510))
+	_mark("travel-back")
+	return await _wait(func() -> bool: return FileAccess.file_exists(_path("travel-returned")),
+		"remote peer validates its return toast")
+
+func _place(peer: int, position: Vector2) -> void:
+	var actor := NetworkManager.authoritative_actor(peer)
+	if actor != null:
+		actor.position = position
+		actor.velocity = Vector2.ZERO
+
+## The host publishes a return's COMPLETE_ADVENTURE fact after the world change,
+## so the client never receives it live: the Settlement baseline is the only
+## place the unlock appears, and its toast must still show exactly once.
+func _client_return_trip() -> bool:
+	if not _check(not _ui._service.achievement_view(RETURNED).get("unlocked", true), "return achievement starts locked"):
+		return false
+	if not await _wait(func() -> bool: return FileAccess.file_exists(_path("travel-out")), "host arranges the exit"):
+		return false
+	var entered := NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region")
+	if not _check(entered.success, "remote peer requests the Sewer: " + entered.message):
+		return false
+	var sewer := PlayerWorldState.adventure_world_id(&"sewer_region")
+	if not await _wait(func() -> bool: return GameSession.get_local_player_world().world_id == sewer \
+			and NetworkManager.is_local_world_ready() and _ui._service.baseline_complete, "Sewer baseline is ready"):
+		return false
+	_mark("travel-entered")
+	if not await _wait(func() -> bool: return FileAccess.file_exists(_path("travel-back")), "host arranges the escape"):
+		return false
+	var escaped := NetworkManager.request_escape_at_point(&"sewer_entrance")
+	if not _check(escaped.success, "remote peer requests the return: " + escaped.message):
+		return false
+	if not await _wait(func() -> bool: return GameSession.get_local_player_world().world_id == PlayerWorldState.SETTLEMENT_WORLD_ID \
+			and _ui._service.baseline_complete, "Settlement baseline after return is ready"):
+		return false
+	var toasts: Array[String] = []
+	if _ui._feed._toast.visible:
+		toasts.append(_ui._feed._toast_text.text)
+	toasts.append_array(_ui._feed._queue)
+	var unlocked := toasts.filter(func(message: String) -> bool:
+		return message.begins_with("Achievement unlocked\nBack from the sewer"))
+	if not _check(_ui._service.achievement_view(RETURNED).get("unlocked", false) and unlocked.size() == 1,
+			"return unlock reaches the remote journal and toasts once: %s" % [toasts]):
+		return false
+	_mark("travel-returned")
+	return true
 
 func _check_reconnect(port: int) -> bool:
 	if not await _wait(func() -> bool: return FileAccess.file_exists(_path("reconnect-start")), "host authorizes reconnect"):
@@ -271,8 +340,8 @@ func _everyone(prefix: String, first := 0) -> bool:
 			return false
 	return true
 
-func _wait(condition: Callable, label: String) -> bool:
-	var deadline := Time.get_ticks_msec() + LIMIT
+func _wait(condition: Callable, label: String, limit := LIMIT) -> bool:
+	var deadline := Time.get_ticks_msec() + limit
 	while not condition.call() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	return _check(condition.call(), label)

@@ -55,6 +55,10 @@
 대화 문맥이 필요하고, 도메인에는 별도의 수령 NPC 필드가 없다.
 
 초기 baseline을 가져오는 동안 목록을 감추고 동기화 상태 또는 실패 사유를 표시한다.
-Toast는 baseline 전체 적용과 로드에서 현재 이력을 초기값으로 읽는다. 권위 상태 변경과
-정상 적용된 live 복제로 새 전이만 큐에 넣는다. 추적 선택과 Toast 큐는 해당 사용자 화면의
-런타임 상태다.
+Toast는 권위 상태 변경과 정상 적용된 live 복제로 새 전이만 큐에 넣는다. 이력의 소유자는
+(session ID, transport generation, 로컬 player_id, gameplay event generation)이다. 새 게임·
+참가·재접속·로드·세션 종료·콘텐츠 재적재에서는 이력을 버리고 다음 READY 상태를 Toast 없이
+초기값으로 읽는다. 같은 소유자의 월드 변경과 이어지는 baseline에서는 이력을 유지하고, READY가
+되면 이전 이력과 비교한 새 전이만 Toast로 만든다. 호스트는 귀환의 COMPLETE_ADVENTURE·USE_ITEM
+사실을 월드 변경 뒤에 게시하므로, 원격 클라이언트에서는 이 전이가 baseline에만 나타난다.
+추적 선택과 Toast 큐는 해당 사용자 화면의 런타임 상태다.

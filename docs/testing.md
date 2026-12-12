@@ -80,6 +80,17 @@ revision·잘못된 동작).
   업적 통계·상태줄이 갱신되고, D 와 호스트 창에는 B 의 결과 알림("Talking to milo"/"Quest started")이 상태줄·수신 로그 어디에도 없으며 D 의
   통계는 0, D 에는 남의 PERSONAL 퀘스트·업적 기록이 없다.
 
+## 퀘스트·도전과제 GUI (STEP 6)
+
+- `--quest-achievement-ui-only`(`tests/integration/test_quest_achievement_ui.gd`, 기본 runner 포함): 비동기 명령 controller 계약,
+  저널·대화 입력, 숨김 업적 가림, 동기 완료 중복 방지와 함께 Toast 이력 경계를 확인한다. 같은 소유자의 월드 변경 뒤
+  SYNCHRONIZING 동안 일어난 수락·목표 완료·업적 달성은 READY baseline에서 각각 정확히 1회 Toast가 되고, 같은 baseline이 다시 와도
+  재생되지 않으며, 새 세션은 Toast 없이 이력을 다시 읽는다. `--quest-ui-benchmark`는 행 생성 비용 측정용 flag다.
+- `tools/test_quest_gui_enet.py --players 2|3|4`(`--rendered` 선택): AppRoot와 실제 ENet 위에서 원격 대화·수락·보고·수령, 개인 업적
+  보상 격리, 공유 보상 1회 지급을 확인한다. 역할 1은 실제 Sewer 원정을 다녀온다. 호스트가 귀환 사실을 월드 변경 뒤에 게시하므로
+  live 복제가 없고, Settlement baseline 뒤 귀환 업적 Toast가 정확히 1회인지 검사한다. 이어지는 재접속 baseline은 Toast와 Tracker를
+  재생하지 않아야 한다.
+
 ## Save v6 (STEP 4)
 
 실제 `user://` 파일과 `SaveManager` 를 거친다. 모두 기본 runner 에 포함된다.

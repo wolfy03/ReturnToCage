@@ -24,6 +24,10 @@ var _refresh_queued := false
 var _notice := ""
 var _quest_history: Dictionary[StringName, Vector4i] = {}
 var _known_unlocks: Dictionary[StringName, bool] = {}
+# Whose history this is: [session, transport, player, event generation]. A
+# baseline for the same owner is compared with it, so changes a world change
+# hid from the live feed still toast once; any other owner starts over.
+var _history_owner: Array = []
 var _generation := -1
 var _range_elapsed := 0.0
 
@@ -320,7 +324,7 @@ func _registry_changed(_errors: PackedStringArray) -> void:
 
 func _sync_changed(state: int, _reason: String) -> void:
 	if state == QuestReplicationService.SyncState.READY:
-		_seed_history()
+		_seed_history(true)
 	else:
 		_generation = -1
 		_feed.reset()
@@ -335,21 +339,40 @@ func _reset(new_session: bool) -> void:
 	_achievements.reset_selection()
 	if new_session:
 		_feed.tracked = &""
-	_seed_history()
+	_seed_history(not new_session)
 	_schedule_refresh()
 
-func _seed_history() -> void:
+## Starts the toast history over from the current rows without toasts, or with
+## carry compares a READY state of the same owner with the kept history and
+## toasts only what changed. A client receives no live update between its world
+## change and the next baseline (the host publishes a return's facts after the
+## world change), so the baseline is the only place those transitions appear.
+func _seed_history(carry := false) -> void:
+	_generation = -1
+	var ready := _service.sync_state() == QuestReplicationService.SyncState.READY
+	if carry and not _history_owner.is_empty() and _history_owner == _current_history_owner():
+		if ready:
+			_generation = GameSession.gameplay_event_generation
+			for id in _service.definition_ids(false):
+				_live_quest(id)
+			_live_achievements()
+		return
 	_quest_history.clear()
 	_known_unlocks.clear()
-	_generation = -1
-	if _service.sync_state() != QuestReplicationService.SyncState.READY:
+	_history_owner = []
+	if not ready:
 		return
 	for row in _rows(false):
 		_quest_history[row.id] = _quest_stamp(row)
 	for row in _rows(true):
 		if row.unlocked:
 			_known_unlocks[row.id] = true
+	_history_owner = _current_history_owner()
 	_generation = GameSession.gameplay_event_generation
+
+static func _current_history_owner() -> Array:
+	return [GameSession.session_id, NetworkManager._transport_generation, GameSession.get_local_player_id(),
+		GameSession.gameplay_event_generation]
 
 static func _quest_stamp(row: Dictionary) -> Vector4i:
 	return Vector4i(row.run, row.stage, int(row.completed), row.claimed_count)

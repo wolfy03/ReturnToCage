@@ -50,7 +50,8 @@ def main() -> int:
             return 1
         for index in range(1, args.players):
             start(index)
-        deadline = time.monotonic() + 65
+        # Includes one remote expedition round trip (two world loads) before reconnect.
+        deadline = time.monotonic() + 120
         while any(process.poll() is None for _, process, _ in processes) and time.monotonic() < deadline:
             time.sleep(0.05)
         failed = False

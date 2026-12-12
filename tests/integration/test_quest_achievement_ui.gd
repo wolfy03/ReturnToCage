@@ -43,7 +43,11 @@ func run(t: Node) -> void:
 	achievement.hidden = true
 	achievement.reward_item_ids = [&"berry"]
 	achievement.reward_amounts = [2]
-	for definition: ContentDefinition in [offered, achievement]:
+	var gap_quest := F.quest(&"step6_gap_quest", [F.objective(&"scrap", T.COLLECT_ITEM, &"rusty_scrap", 1)],
+		QuestDefinition.Scope.PERSONAL)
+	var gap_achievement := F.achievement(&"step6_gap_finder", [F.condition(&"scrap", F.OCCURRED, T.COLLECT_ITEM, &"rusty_scrap")])
+	var definitions: Array[ContentDefinition] = [offered, achievement, gap_quest, gap_achievement]
+	for definition in definitions:
 		ContentRegistry._definitions[definition.id] = definition
 	var boot := preload("res://core/boot.tscn").instantiate() as AppRoot
 	t.add_child(boot)
@@ -55,10 +59,11 @@ func run(t: Node) -> void:
 	t.assert_true(actor != null, "Quest UI fixture has a living local actor")
 	if actor != null:
 		await _journey(t, boot, ui, service, actor, offered.id, achievement.id)
+		_baseline_gap(t, ui, service, gap_quest.id, gap_achievement.id)
 	boot.queue_free()
 	await t.get_tree().process_frame
-	for id in [offered.id, achievement.id]:
-		ContentRegistry._definitions.erase(id)
+	for definition in definitions:
+		ContentRegistry._definitions.erase(definition.id)
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
 
@@ -204,6 +209,41 @@ func _journey(t: Node, boot: AppRoot, ui: QuestInterface, service: QuestReplicat
 	t.assert_true(closed_results.size() == 1 and closed_results[0].code == &"cancelled",
 		"retired TALK publishes cancellation without a late success or follow-up")
 	await _capture(t, ui)
+
+## A remote client hears nothing live between its world change and the next
+## baseline: the host publishes a return's facts after the world change. The
+## same owner's baseline must toast those transitions once; a new session's
+## baseline only seeds. The client sync states are driven directly because an
+## offline session is always READY.
+func _baseline_gap(t: Node, ui: QuestInterface, service: QuestReplicationService,
+		quest_id: StringName, achievement_id: StringName) -> void:
+	ui._feed.reset()
+	ui._reset(false)
+	t.assert_true(_toasts(ui).is_empty(), "same-owner world change with no new transition makes no toast")
+	ui._sync_changed(QuestReplicationService.SyncState.SYNCHRONIZING, "")
+	t.assert_true(GameSession.start_quest(quest_id), "gap quest starts while the journal awaits a baseline")
+	GameSession.report_quest_event(T.COLLECT_ITEM, &"rusty_scrap", 1)
+	t.assert_true(service.quest_view(quest_id).completed and service.achievement_view(achievement_id).unlocked,
+		"gap fixture completes the quest and unlocks the achievement")
+	t.assert_true(_toasts(ui).is_empty(), "updates before the baseline make no toast")
+	ui._sync_changed(QuestReplicationService.SyncState.READY, "")
+	var toasts := _toasts(ui)
+	for prefix in ["Quest accepted\n", "Quest goals completed\n", "Achievement unlocked\n"]:
+		t.assert_equal(toasts.filter(func(message: String) -> bool: return message.begins_with(prefix)).size(), 1,
+			"same-owner baseline toasts the hidden transition once: " + prefix.strip_edges())
+	t.assert_equal(ui._feed.tracked, quest_id, "baseline acceptance is tracked like a live one")
+	ui._sync_changed(QuestReplicationService.SyncState.READY, "")
+	t.assert_equal(_toasts(ui).size(), toasts.size(), "a repeated baseline does not replay toasts")
+	ui._reset(true)
+	t.assert_true(_toasts(ui).is_empty() and ui._history_owner == QuestInterface._current_history_owner(),
+		"a new session seeds its history silently")
+
+static func _toasts(ui: QuestInterface) -> Array[String]:
+	var result: Array[String] = []
+	if ui._feed._toast.visible:
+		result.append(ui._feed._toast_text.text)
+	result.append_array(ui._feed._queue)
+	return result
 
 func _capture_page(t: Node, name: String) -> void:
 	if DisplayServer.get_name() == "headless":
