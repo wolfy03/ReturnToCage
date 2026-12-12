@@ -62,7 +62,7 @@ GitHub Actions에서 Field Editor 브랜치의 push와 이 브랜치를 대상�
 - 엔진 업그레이드는 전체 게이트의 승인과 master에서의 smoke test를 요구한다. beta 4는 현재 `BLOCKED`다. RC나 Stable은 `upgrade/godot-4.8-rc…` 같은 단기 검증 브랜치와 독립 worktree에서 공식 바이너리·템플릿·pin을 갱신하고 이전 로그를 보존한다.
 - Field Editor 변경이 master에 병합된 후에는 업그레이드 worktree에서 `git fetch origin`과 `git merge origin/master`로 동기화한다. 최신 게임 동작과 필요한 호환 코드 양쪽을 검토하고 Scene/Resource 충돌을 개별 확인한다. 충돌 해결 뒤 관련 회귀를 다시 실행한다.
 - 복구 조사는 작업 중인 디렉터리를 건드리지 않고 별도 worktree에서 `git worktree add --detach ../return-to-cage-rollback godot-4.7.2-rollback`으로 연다. 이전 공식 4.7.2 실행 파일을 지정한다. 복구 태그와 공유 브랜치 이력은 그대로 둔다.
-- `export_presets.cfg`, `world/adventure/test_region.tscn`, `data/content/regions/test_region.tres`의 원본 로컬 버전을 보호한다. 파일을 정리나 커밋 경로에 포함하지 않고 작업 전후 SHA-256을 비교한다. 새 worktree에는 Git에 기록된 기준 파일만 들어간다.
+- `export_presets.cfg`, `world/adventure/test_region.tscn`, `data/content/regions/test_region.tres`는 2026-12-12부터 Git에 기록된 파일이다. 그 전의 보고서는 이들을 커밋하지 않는 로컬 파일로 다룬다. `test_region`은 정착지 출구가 연결되지 않은 시험용 지역이며 등록 콘텐츠 수(38개)에 포함된다.
 
 ## 로그와 알려진 실패
 

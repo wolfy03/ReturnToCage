@@ -1,0 +1,66 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://go4xmgep7aab" path="res://world/adventure/adventure_region.gd" id="1_wgcb5"]
+[ext_resource type="Script" uid="uid://bhg3wcbpgbpu0" path="res://world/multiplayer/network_entity_registry.gd" id="2_55hsv"]
+[ext_resource type="Script" uid="uid://d3ummrwpvxnkr" path="res://world/multiplayer/loot_spawn_manager.gd" id="3_ourfu"]
+[ext_resource type="Script" uid="uid://le610ktie6h7" path="res://world/multiplayer/enemy_spawn_manager.gd" id="4_xaq7k"]
+[ext_resource type="Script" uid="uid://b78ucctys1gbh" path="res://world/multiplayer/player_spawn_manager.gd" id="5_rid00"]
+[ext_resource type="Script" uid="uid://c5uq1bu1ncvms" path="res://world/region_point.gd" id="6_m66ef"]
+[ext_resource type="Script" uid="uid://cxq0dpec1skht" path="res://world/multiplayer/player_spawn_point.gd" id="7_prhcb"]
+
+[node name="TestRegion" type="Node2D" unique_id=503390100]
+script = ExtResource("1_wgcb5")
+
+[node name="NetworkEntityRegistry" type="Node" parent="." unique_id=1292872339]
+script = ExtResource("2_55hsv")
+
+[node name="LootSpawnManager" type="Node" parent="." unique_id=912595015]
+script = ExtResource("3_ourfu")
+
+[node name="EnemySpawnManager" type="Node" parent="." unique_id=64831657]
+script = ExtResource("4_xaq7k")
+
+[node name="PlayerSpawnManager" type="Node" parent="." unique_id=1417989903]
+script = ExtResource("5_rid00")
+
+[node name="Terrain" type="Node2D" parent="." unique_id=989684062]
+
+[node name="Decorations" type="Node2D" parent="." unique_id=1321727616]
+
+[node name="SpawnPoints" type="Node2D" parent="." unique_id=1013205933]
+
+[node name="GatherPoints" type="Node2D" parent="." unique_id=2035916079]
+
+[node name="RegionPoints" type="Node2D" parent="." unique_id=869281647]
+
+[node name="Entry" type="Marker2D" parent="RegionPoints" unique_id=246106200]
+position = Vector2(150, 520)
+script = ExtResource("6_m66ef")
+point_id = &"test_region_entry"
+
+[node name="Escape" type="Marker2D" parent="RegionPoints" unique_id=308209692]
+position = Vector2(1050, 520)
+script = ExtResource("6_m66ef")
+point_id = &"test_region_exit"
+kind = 1
+
+[node name="Climbables" type="Node2D" parent="." unique_id=66702562]
+
+[node name="PlayerSpawnPoint0" type="Marker2D" parent="." unique_id=203519301]
+position = Vector2(150, 520)
+script = ExtResource("7_prhcb")
+
+[node name="PlayerSpawnPoint1" type="Marker2D" parent="." unique_id=1995950970]
+position = Vector2(198, 520)
+script = ExtResource("7_prhcb")
+spawn_index = 1
+
+[node name="PlayerSpawnPoint2" type="Marker2D" parent="." unique_id=1706337020]
+position = Vector2(246, 520)
+script = ExtResource("7_prhcb")
+spawn_index = 2
+
+[node name="PlayerSpawnPoint3" type="Marker2D" parent="." unique_id=206058183]
+position = Vector2(294, 520)
+script = ExtResource("7_prhcb")
+spawn_index = 3

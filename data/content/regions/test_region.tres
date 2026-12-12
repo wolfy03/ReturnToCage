@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RegionDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://cpeltv2gv00ao" path="res://data/definitions/region_definition.gd" id="1_25esv"]
+
+[resource]
+script = ExtResource("1_25esv")
+display_name = "test!"
+scene_path = "res://world/adventure/test_region.tscn"
+entry_point_ids = Array[StringName]([&"test_region_entry"])
+escape_point_ids = Array[StringName]([&"test_region_exit"])
+id = &"test_region"
