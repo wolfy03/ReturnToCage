@@ -98,6 +98,11 @@ func _check_clean(label: String) -> bool:
 		"tooltip": presenter.tooltip.visible, "input": LocalInputContext.is_gameplay_blocked()}
 	return _check(not left.values().has(true), "%s leaves no GUI state: %s" % [label, left])
 
+func _shot(name: String) -> void:
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_path(name + ".png"))
+
 func _accept(id: StringName) -> bool:
 	_ui._submit(A.ACCEPT, id, 0)
 	return await _wait(func() -> bool: return _ui._service.quest_view(id).run == 1 and not _ui._commands.busy, "%s accepted in phase %d" % [id, _phase])
@@ -238,6 +243,7 @@ func _watch_movement() -> bool:
 		if not presenter.is_empty():
 			clips[presenter[0].current_animation()] = true
 		return absf(actor.global_position.x - start) > 60.0, "another player moves under an open journal")
+	await _shot("journal-while-others-move")
 	_mark("observed")
 	return moved and _check(clips.has(&"run"), "the moving player is animated under an open journal: %s" % [clips.keys()]) \
 		and _check(not get_tree().paused and _ui._page == QuestInterface.Page.QUESTS, "the journal stays open and nothing pauses")
@@ -272,6 +278,9 @@ func _restored_session() -> bool:
 		return false
 	if not _check(UIProbe.toasts(_ui).is_empty() and _ui._feed.tracked == &"", "restored progress is not announced again"):
 		return false
+	await InputProbe.key(self, KEY_K)
+	await _shot("restored-host-%d" % _index)
+	await InputProbe.key(self, KEY_ESCAPE)
 	if mine and not _check_late_reply():
 		return false
 	if _index == 1:

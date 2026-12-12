@@ -223,7 +223,11 @@ func _focus_changed(control: Control) -> void:
 	var below := control.get_canvas_layer_node()
 	if below == null or below.layer < layer:
 		get_viewport().gui_release_focus()
-		_close_button.grab_focus.call_deferred()
+		_focus_modal.call_deferred()
+
+func _focus_modal() -> void:
+	if _page != Page.CLOSED:
+		_close_button.grab_focus()
 
 func _text_focused() -> bool:
 	var focus := get_viewport().gui_get_focus_owner()

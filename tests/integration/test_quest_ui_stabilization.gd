@@ -81,6 +81,14 @@ func _register_content() -> void:
 	_quest(&"s61_archive_shared", P.EXPLICIT).scope = QuestDefinition.Scope.PARTY
 	_register(F.achievement(&"s61_returned", [F.condition(&"return", F.OCCURRED, T.COMPLETE_ADVENTURE, &"sewer_region")]))
 
+## Real engine screens for the report; nothing in a headless or default run.
+func _shot(name: String) -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--quest-ui-evidence=") and DisplayServer.get_name() != "headless":
+			await _frame()
+			await RenderingServer.frame_post_draw
+			_t.get_viewport().get_texture().get_image().save_png(argument.trim_prefix("--quest-ui-evidence=").path_join(name + ".png"))
+
 func _toasts(prefix := "") -> Array:
 	return UIProbe.toasts(_ui).filter(func(text: String) -> bool: return text.begins_with(prefix))
 
@@ -120,6 +128,8 @@ func _test_accept_policy() -> void:
 	_t.assert_true(_ui._approved, "S6.1 accept fixture opens an approved conversation")
 	for id in [&"s61_plain", &"s61_report", &"s61_npc", &"s61_npc_split"]:
 		_t.assert_true(_choice(id, "Accept quest") != null, "Milo offers %s" % id)
+	_ui._dialogue.ensure_control_visible(_choice(&"s61_report", "Accept quest"))
+	await _shot("explicit-report-accept")
 	for id in [&"s61_npc_other", &"s61_auto", &"s61_locked", &"s61_child"]:
 		_t.assert_true(_choice(id, "Accept quest") == null, "Milo does not offer %s" % id)
 	for id in [&"s61_plain", &"s61_npc", &"s61_npc_split"]:
@@ -240,6 +250,14 @@ func _test_archive_status() -> void:
 	_ui._command_completed(QuestIntentResult.make(command, false, refusal.code, refusal.message))
 	await _frame()
 	_t.assert_true(_ui._status.visible and _ui._status.text.contains("history"), "a host refusal shows its archive reason")
+	_ui.close()
+	await InputProbe.key(_t, KEY_K)
+	_ui._quests._selection = &"s61_archive_paid"
+	await InputProbe.click(_t, _ui._quests.get_child(1).get_child(2))
+	_t.assert_true(_ui._quests._selection == &"s61_archive_paid" and _details().any(func(line: String) -> bool: return line.begins_with("Protected history")),
+		"the Completed tab lists the protected quest")
+	await _shot("archive-protected")
+	await InputProbe.click(_t, _ui._quests.get_child(1).get_child(0))
 	_t.assert_true(progression.get_quest_state(&"s61_archive_repeat_lost", local, ContentRegistry) == null, "the refusal changes no canonical state")
 	_ui.close()
 	var path := "user://s61_archive_%d.json" % Time.get_ticks_usec()
@@ -308,6 +326,7 @@ func _test_modal_input() -> void:
 	await InputProbe.key(_t, KEY_K)
 	_t.assert_true(_ui._page == QuestInterface.Page.QUESTS and not items.inventory_window.visible and not items.equipment_window.visible \
 		and not items.tooltip.visible, "a journal replaces the item windows and their tooltip")
+	await _shot("journal-replaced-inventory")
 	await InputProbe.key(_t, KEY_L)
 	_t.assert_equal(_ui._page, QuestInterface.Page.ACHIEVEMENTS, "L switches journals")
 	await InputProbe.key(_t, KEY_I)
@@ -392,6 +411,9 @@ func _test_toast_worlds() -> void:
 	NetworkManager.request_return_to_settlement()
 	_t.assert_equal(SceneRouter.current_world_id(), &"settlement", "toast fixture returns by an escape")
 	_t.assert_equal([_toasts("Earlier").size(), _toasts("Achievement unlocked").size()], [3, 1], "the return adds its unlock behind the waiting toasts")
+	for index in 30:
+		await _frame()
+	await _shot("toast-after-return")
 	GameSession.get_local_player().inventory.add_item(&"return_seed", 1)
 	NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region")
 	_t.assert_true(NetworkManager._finish_offline_return(AdventureSession.Result.RETURN_ITEM_ESCAPE, true).success, "toast fixture returns by a seed")
