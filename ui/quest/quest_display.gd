@@ -14,6 +14,10 @@ const EVENT_LABELS := [
 	"Complete an expedition", "Complete quest", "Defeat boss", "Deaths", "Survive", "Use",
 ]
 
+## Player statistics that never name a target.
+const UNTARGETED := [QuestObjectiveDefinition.ObjectiveType.PLAYER_DEATH,
+	QuestObjectiveDefinition.ObjectiveType.SURVIVE_DURATION]
+
 static func name_for(id: StringName) -> String:
 	if id.is_empty():
 		return ""
@@ -56,7 +60,7 @@ static func goal(row: Dictionary) -> String:
 		return description
 	var label := String(EVENT_LABELS[row.type])
 	var target: String = row.get("target_display_name", name_for(row.get("target_id", &"")))
-	if not target.is_empty() and row.type not in [9, 10]:
+	if not target.is_empty() and row.type not in UNTARGETED:
 		label += " · " + target
 	return label
 

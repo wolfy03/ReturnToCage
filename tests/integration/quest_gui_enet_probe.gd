@@ -3,6 +3,7 @@ extends Node
 
 const F := preload("res://tests/fixtures/quest_achievement_fixtures.gd")
 const InputProbe := preload("res://tests/integration/test_inventory_windows.gd")
+const UIProbe := preload("res://tests/integration/test_quest_achievement_ui.gd")
 const T := QuestObjectiveDefinition.ObjectiveType
 const QUEST := &"gui_probe_shared"
 const ACHIEVEMENT := &"gui_probe_personal"
@@ -236,10 +237,7 @@ func _client_return_trip() -> bool:
 	if not await _wait(func() -> bool: return GameSession.get_local_player_world().world_id == PlayerWorldState.SETTLEMENT_WORLD_ID \
 			and _ui._service.baseline_complete, "Settlement baseline after return is ready"):
 		return false
-	var toasts: Array[String] = []
-	if _ui._feed._toast.visible:
-		toasts.append(_ui._feed._toast_text.text)
-	toasts.append_array(_ui._feed._queue)
+	var toasts := UIProbe.toasts(_ui)
 	var unlocked := toasts.filter(func(message: String) -> bool:
 		return message.begins_with("Achievement unlocked\nBack from the sewer"))
 	if not _check(_ui._service.achievement_view(RETURNED).get("unlocked", false) and unlocked.size() == 1,

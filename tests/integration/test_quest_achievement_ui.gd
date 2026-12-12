@@ -219,26 +219,27 @@ func _baseline_gap(t: Node, ui: QuestInterface, service: QuestReplicationService
 		quest_id: StringName, achievement_id: StringName) -> void:
 	ui._feed.reset()
 	ui._reset(false)
-	t.assert_true(_toasts(ui).is_empty(), "same-owner world change with no new transition makes no toast")
+	t.assert_true(toasts(ui).is_empty(), "same-owner world change with no new transition makes no toast")
 	ui._sync_changed(QuestReplicationService.SyncState.SYNCHRONIZING, "")
 	t.assert_true(GameSession.start_quest(quest_id), "gap quest starts while the journal awaits a baseline")
 	GameSession.report_quest_event(T.COLLECT_ITEM, &"rusty_scrap", 1)
 	t.assert_true(service.quest_view(quest_id).completed and service.achievement_view(achievement_id).unlocked,
 		"gap fixture completes the quest and unlocks the achievement")
-	t.assert_true(_toasts(ui).is_empty(), "updates before the baseline make no toast")
+	t.assert_true(toasts(ui).is_empty(), "updates before the baseline make no toast")
 	ui._sync_changed(QuestReplicationService.SyncState.READY, "")
-	var toasts := _toasts(ui)
+	var shown := toasts(ui)
 	for prefix in ["Quest accepted\n", "Quest goals completed\n", "Achievement unlocked\n"]:
-		t.assert_equal(toasts.filter(func(message: String) -> bool: return message.begins_with(prefix)).size(), 1,
+		t.assert_equal(shown.filter(func(message: String) -> bool: return message.begins_with(prefix)).size(), 1,
 			"same-owner baseline toasts the hidden transition once: " + prefix.strip_edges())
 	t.assert_equal(ui._feed.tracked, quest_id, "baseline acceptance is tracked like a live one")
 	ui._sync_changed(QuestReplicationService.SyncState.READY, "")
-	t.assert_equal(_toasts(ui).size(), toasts.size(), "a repeated baseline does not replay toasts")
+	t.assert_equal(toasts(ui).size(), shown.size(), "a repeated baseline does not replay toasts")
 	ui._reset(true)
-	t.assert_true(_toasts(ui).is_empty() and ui._history_owner == QuestInterface._current_history_owner(),
+	t.assert_true(toasts(ui).is_empty() and ui._history_owner == QuestInterface._current_history_owner(),
 		"a new session seeds its history silently")
 
-static func _toasts(ui: QuestInterface) -> Array[String]:
+## Every message the feed shows or still holds, in display order.
+static func toasts(ui: QuestInterface) -> Array[String]:
 	var result: Array[String] = []
 	if ui._feed._toast.visible:
 		result.append(ui._feed._toast_text.text)

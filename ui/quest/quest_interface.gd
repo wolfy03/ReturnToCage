@@ -132,6 +132,12 @@ func _key_text(action: StringName) -> String:
 func _active() -> bool:
 	return GameSession.phase != GameSession.Phase.MENU and not GameSession.session_id.is_empty()
 
+## The journal this key event asks for, or CLOSED when it asks for none.
+static func _requested_journal(event: InputEvent) -> Page:
+	if event.is_action_pressed(&"open_quest_journal"):
+		return Page.QUESTS
+	return Page.ACHIEVEMENTS if event.is_action_pressed(&"open_achievement_journal") else Page.CLOSED
+
 func _input(event: InputEvent) -> void:
 	if _page == Page.CLOSED or event.is_echo():
 		return
@@ -139,18 +145,18 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
 		close()
-	elif event.is_action_pressed(&"open_quest_journal") or event.is_action_pressed(&"open_achievement_journal"):
+	elif _requested_journal(event) != Page.CLOSED:
 		get_viewport().set_input_as_handled()
-		_toggle(Page.QUESTS if event.is_action_pressed(&"open_quest_journal") else Page.ACHIEVEMENTS)
+		_toggle(_requested_journal(event))
 	elif event.is_action_pressed(&"open_inventory") or event.is_action_pressed(&"open_equipment"):
 		get_viewport().set_input_as_handled()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _service == null or not _active() or event.is_echo() or _page != Page.CLOSED or get_tree().paused:
 		return
-	if event.is_action_pressed(&"open_quest_journal") or event.is_action_pressed(&"open_achievement_journal"):
+	if _requested_journal(event) != Page.CLOSED:
 		get_viewport().set_input_as_handled()
-		_toggle(Page.QUESTS if event.is_action_pressed(&"open_quest_journal") else Page.ACHIEVEMENTS)
+		_toggle(_requested_journal(event))
 
 func _background_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:

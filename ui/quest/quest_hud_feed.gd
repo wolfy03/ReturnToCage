@@ -50,14 +50,12 @@ func display(row: Dictionary) -> void:
 			if objective.active:
 				lines.append("%s %s   %s" % ["✓" if objective.completed else "○",
 					QuestDisplay.goal(objective), QuestDisplay.progress(objective, objective.required)])
-	_tracker_text.text = "
-".join(lines)
+	_tracker_text.text = "\n".join(lines)
 
 func notify(title: String, description: String) -> void:
 	if _queue.size() >= MAX_QUEUED:
 		return
-	_queue.append(title + "
-" + description)
+	_queue.append(title + "\n" + description)
 	if _animation == null:
 		_show_next()
 

@@ -32,9 +32,10 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 		var offered: bool = row.offer_npc == npc
 		var reported_here: bool = row.report_npc == npc
 		var unassigned: bool = row.offer_npc == &"" and row.report_npc == &""
+		var open_to_all: bool = unassigned and row.start_policy == QuestDefinition.StartPolicy.EXPLICIT
 		# The authority requires a current resident conversation for claim,
 		# but has no separate claim NPC. Include unassigned and claimable quests.
-		if not (offered or reported_here or row.claim_available or unassigned and row.start_policy == QuestDefinition.StartPolicy.EXPLICIT):
+		if not (offered or reported_here or row.claim_available or open_to_all):
 			continue
 		related += 1
 		var card := PanelContainer.new()

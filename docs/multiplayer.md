@@ -563,13 +563,17 @@ refused, without normalising.
    conversation; an unknown, locked, rewardless or already paid achievement and a full bag are refused.
 
 Each result reaches the player once through `GameplayNotificationService.notify_player` (the local HUD
-or the owner's peer); there is no second result RPC. The run-less reward request of STEP 5-3
+or the owner's peer). Since STEP 6 the requesting client also gets a structured result for its own request:
+`SettlementReplicationService._receive_command_result` carries it as type 2 (`QUEST_INTENT_RESULT`, matched by
+sequence), and type 3 (`QUEST_INTENT_CAPABILITY`), sent after each baseline, tells the client that this host answers
+that way. The protocol stays v21: a host that never sends type 3 leaves the journal read-only. The run-less reward request of STEP 5-3
 (`_request_reward`/`_receive_reward_result`) is removed.
 
 A conversation is one approved TALK: steps inside it (accept, report, claim) report no further talks, and
-talking again opens a new conversation that counts again. The Milo interaction
-(`QuestReplicationService.request_npc_conversation`) sends TALK and then the single step
-`next_quest_step()` reads from the requester's own state — the mirror on a client. The server runtime copy
+talking again opens a new conversation that counts again. The Milo interaction opens the dialogue GUI
+(`QuestInterface.open_resident`), which sends only TALK; accept, report and claim are the player's own buttons. On a
+host without the capability it falls back to `QuestReplicationService.request_npc_conversation`, which sends TALK and
+then the single step `next_quest_step()` reads from the requester's own state — the mirror on a client. The server runtime copy
 of Milo is only the host's reach check; runtime actors take no local input.
 
 Verification: `--quest-intents-only` (`tests/integration/test_quest_intents.gd`) and the quest block of
