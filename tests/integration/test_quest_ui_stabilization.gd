@@ -24,7 +24,10 @@ func run(t: Node) -> void:
 	_boot = preload("res://core/boot.tscn").instantiate() as AppRoot
 	t.add_child(_boot)
 	await _frame()
-	await InputProbe.click(t, _boot.new_game_button)
+	# The menu is not under test, and a real cursor over a rendered window can
+	# take this first click.
+	_boot.new_game_button.pressed.emit()
+	await _frame()
 	_ui = _boot.get_node("UILayer/QuestInterface") as QuestInterface
 	_service = _ui._service
 	await _test_accept_policy()
@@ -113,12 +116,23 @@ func _choice(quest_id: StringName, caption: String) -> Button:
 					return button
 	return null
 
+## A scroll is laid out a frame later. A click sent before that lands outside the
+## list, or outside the dialogue and closes it.
+func _scroll_to(button: Button) -> bool:
+	for attempt in 10:
+		if _ui._dialogue.get_global_rect().encloses(button.get_global_rect()):
+			return true
+		_ui._dialogue.ensure_control_visible(button)
+		await _frame()
+		await _frame()
+	return false
+
 func _press(quest_id: StringName, caption: String) -> bool:
 	var button := _choice(quest_id, caption)
 	if button == null:
 		return false
-	_ui._dialogue.ensure_control_visible(button)
-	await _frame()
+	if not await _scroll_to(button):
+		return false
 	await InputProbe.click(_t, button)
 	await _frame()
 	return true
@@ -128,7 +142,7 @@ func _test_accept_policy() -> void:
 	_t.assert_true(_ui._approved, "S6.1 accept fixture opens an approved conversation")
 	for id in [&"s61_plain", &"s61_report", &"s61_npc", &"s61_npc_split"]:
 		_t.assert_true(_choice(id, "Accept quest") != null, "Milo offers %s" % id)
-	_ui._dialogue.ensure_control_visible(_choice(&"s61_report", "Accept quest"))
+	_t.assert_true(await _scroll_to(_choice(&"s61_report", "Accept quest")), "the reported quest's button can be scrolled into view")
 	await _shot("explicit-report-accept")
 	for id in [&"s61_npc_other", &"s61_auto", &"s61_locked", &"s61_child"]:
 		_t.assert_true(_choice(id, "Accept quest") == null, "Milo does not offer %s" % id)

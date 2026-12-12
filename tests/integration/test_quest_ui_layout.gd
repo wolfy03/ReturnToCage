@@ -31,7 +31,8 @@ func run(t: Node) -> void:
 	_boot = preload("res://core/boot.tscn").instantiate() as AppRoot
 	t.add_child(_boot)
 	await _frames(1)
-	await InputProbe.click(t, _boot.new_game_button)
+	_boot.new_game_button.pressed.emit()
+	await _frames(2)
 	_ui = _boot.get_node("UILayer/QuestInterface") as QuestInterface
 	_hud = _boot.get_node("UILayer/GameHUD")
 	for id in ids:
