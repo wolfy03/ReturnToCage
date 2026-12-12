@@ -1,6 +1,9 @@
 class_name ProgressionService
 extends RefCounted
 
+## An archived repeatable quest whose history could not be resumed.
+const ARCHIVE_PROTECTED := &"archived_history_protected"
+
 ## history = false is the shipped rule: prerequisites and parents are read from
 ## the current run. history = true (extended quest rules) reads the all-time
 ## totals, so re-accepting a repeatable quest never takes back what its earlier
@@ -15,23 +18,23 @@ static func check_quest_start(id: StringName, progression: ProgressionState, reg
 	if previous != null and not (definition.repeatable and previous.completed and previous.reward_claimed):
 		return CommandResult.make(false, "Quest already started")
 	if history and previous != null and previous.run_id >= QuestObjectiveDefinition.MAX_AMOUNT:
-		return CommandResult.make(false, "Quest has reached its run limit")
+		return CommandResult.make(false, "Quest has reached its run limit", [], &"run_limit_reached")
 	if previous == null:
 		var personal := definition.scope == QuestDefinition.Scope.PERSONAL
 		if not definition.repeatable and progression.archived_reward_paid(id, player_id, personal):
-			return CommandResult.make(false, "Quest reward already claimed")
+			return CommandResult.make(false, "Quest reward already claimed", [], &"reward_already_claimed")
 		if history and definition.repeatable and progression.has_archived_quest(id, player_id, personal):
-			return CommandResult.make(false, "Archived quest history cannot safely resume")
+			return CommandResult.make(false, "Archived quest history cannot safely resume", [], ARCHIVE_PROTECTED)
 	for required in definition.prerequisite_quest_ids:
 		var state: QuestState = progression.get_quest_state(required, player_id, registry)
 		if state == null or not (state.ever_completed() if history else state.completed):
-			return CommandResult.make(false, "Prerequisite quest incomplete")
+			return CommandResult.make(false, "Prerequisite quest incomplete", [], &"prerequisite_incomplete")
 	# Follow-up-only quests are also gated by their parent reward claim.
 	for content in registry.all_definitions():
 		if content is QuestDefinition and content.follow_up_quest_ids.has(id):
 			var parent: QuestState = progression.get_quest_state(content.id, player_id, registry)
 			if parent == null or not (parent.ever_claimed() if history else parent.reward_claimed):
-				return CommandResult.make(false, "Parent quest reward not claimed")
+				return CommandResult.make(false, "Parent quest reward not claimed", [], &"parent_reward_unclaimed")
 	return CommandResult.make(true)
 
 static func facility_check(id: StringName, settlement: SettlementState, progression: ProgressionState, registry: Node, history: bool = false) -> CommandResult:

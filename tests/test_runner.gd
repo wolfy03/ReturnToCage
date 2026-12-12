@@ -29,6 +29,10 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_quest_achievement_ui.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--quest-ui-stabilization-only"):
+		await preload("res://tests/integration/test_quest_ui_stabilization.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--quest-intents-only"):
 		await preload("res://tests/integration/test_quest_intents.gd").new().run(self)
 		_finish_tests()
@@ -149,6 +153,7 @@ func _ready() -> void:
 
 func run_all() -> void:
 	await preload("res://tests/integration/test_quest_achievement_ui.gd").new().run(self)
+	await preload("res://tests/integration/test_quest_ui_stabilization.gd").new().run(self)
 	preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
 	preload("res://tests/integration/test_gameplay_event_producers.gd").new().run(self)
 	await preload("res://tests/integration/test_shipped_activation.gd").new().run(self)

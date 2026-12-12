@@ -1,7 +1,12 @@
 class_name QuestHUDFeed
 extends Control
-## One local tracker and one bounded, non-interactive toast queue.
+## One local tracker and one bounded, non-interactive toast queue. The queue
+## belongs to the session: QuestInterface resets it when the session, transport
+## or player changes, never for a world change. A long world load does not eat a
+## toast's time either: the engine caps the delta of the frame after it.
 
+## Waiting toasts beyond the shown one. A full queue drops the newest message on
+## purpose; the journal still records what it announced.
 const MAX_QUEUED := 8
 
 var tracked: StringName

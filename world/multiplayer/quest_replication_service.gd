@@ -269,9 +269,7 @@ func quest_view(quest_id: StringName) -> Dictionary:
 	var context := QuestInteractionContext.new(_local_npc, owner) if not _local_npc.is_empty() else null
 	var stage := state.active_stage(definition) if state != null else -1
 	var objectives: Array[Dictionary] = []
-	for objective in definition.objectives:
-		if objective == null:
-			continue
+	for objective in _objectives_by_stage(definition):
 		var progress := state.objective_progress(objective.objective_id) if state != null else 0
 		objectives.append({"id": objective.objective_id, "stage": objective.stage, "type": objective.type,
 			"target_id": objective.target_id, "target_display_name": QuestDisplay.name_for(objective.target_id),
@@ -281,10 +279,12 @@ func quest_view(quest_id: StringName) -> Dictionary:
 	var claimed := state != null and state.reward_claimed
 	var reported := state != null and state.reported
 	var personal := definition.scope == QuestDefinition.Scope.PERSONAL
-	var protected := state == null and GameSession.progression.has_archived_quest(quest_id, owner, personal)
 	var offer_context := QuestInteractionContext.new(definition.offer_npc_id, owner)
 	var journal_check := GameSession.can_start_quest(quest_id, offer_context)
 	var can_accept := GameSession.can_start_quest(quest_id, context).success
+	# An archive alone protects nothing: an unpaid one-time quest may start
+	# again. Without an active state only an archive answers these two codes.
+	var protected := state == null and journal_check.code in [ProgressionService.ARCHIVE_PROTECTED, &"reward_already_claimed"]
 	var status := &"LOCKED"
 	if protected:
 		status = &"PROTECTED_HISTORY"
@@ -311,6 +311,16 @@ func quest_view(quest_id: StringName) -> Dictionary:
 		"rewards": QuestDisplay.rewards(definition.reward_item_ids, definition.reward_amounts, personal),
 		"unlock_rewards": QuestDisplay.unlocks(definition)}
 
+## Display order: stages ascending, the authored order inside a stage. The
+## definition itself keeps its order (Save v5 migration reads it).
+static func _objectives_by_stage(definition: QuestDefinition) -> Array[QuestObjectiveDefinition]:
+	var ordered: Array[QuestObjectiveDefinition] = []
+	for stage in definition.stage_count():
+		for objective in definition.objectives:
+			if objective != null and objective.stage == stage:
+				ordered.append(objective)
+	return ordered
+
 func definition_ids(achievements: bool) -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for definition in ContentRegistry.all_definitions():
@@ -334,6 +344,16 @@ func achievement_view(achievement_id: StringName) -> Dictionary:
 		total += clampf(float(condition.progress) / maxf(1, condition.threshold), 0.0, 1.0)
 	view["progress_ratio"] = 0.0 if view.conditions.is_empty() else total / view.conditions.size()
 	return view
+
+## achievement id -> AchievementState.Cause of everything the local player has
+## unlocked. Cheap enough for every statistics change; rows are for the journal.
+func unlock_causes() -> Dictionary[StringName, int]:
+	var causes: Dictionary[StringName, int] = {}
+	var personal := GameSession.progression.get_personal_progression(GameSession.get_local_player_id())
+	if sync_state() == SyncState.READY and personal != null and personal.achievements != null:
+		for id in personal.achievements.unlocked:
+			causes[id] = personal.achievements.unlocked[id].cause
+	return causes
 
 ## Closing the local UI discards its dialogue selection. The server rechecks
 ## reach for every subsequent command; a new GUI conversation starts via TALK.

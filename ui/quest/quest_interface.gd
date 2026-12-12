@@ -3,6 +3,8 @@ extends CanvasLayer
 
 enum Page { CLOSED, QUESTS, ACHIEVEMENTS, DIALOGUE }
 
+const NO_RUN := {"run": 0, "stage": -1, "completions": 0, "claims": 0, "closed": true}
+
 var _page := Page.CLOSED
 var _service: QuestReplicationService
 var _commands := QuestUICommandController.new()
@@ -11,6 +13,7 @@ var _root: Control
 var _launcher: HBoxContainer
 var _modal: ColorRect
 var _heading: Label
+var _close_button: Button
 var _status: Label
 var _feed: QuestHUDFeed
 var _quests: QuestJournalPanel
@@ -22,7 +25,7 @@ var _npc: StringName
 var _approved := false
 var _refresh_queued := false
 var _notice := ""
-var _quest_history: Dictionary[StringName, Vector4i] = {}
+var _quest_history: Dictionary[StringName, Dictionary] = {}
 var _known_unlocks: Dictionary[StringName, bool] = {}
 # Whose history this is: [session, transport, player, event generation]. A
 # baseline for the same owner is compared with it, so changes a world change
@@ -57,6 +60,7 @@ func _ready() -> void:
 	_bindings.add(_service.live_quest_applied, _live_quest)
 	_bindings.add(_service.live_achievement_applied, _live_achievements)
 	_bindings.connect_all()
+	get_viewport().gui_focus_changed.connect(_focus_changed)
 	_reset(true)
 
 func _build() -> void:
@@ -108,7 +112,7 @@ func _build() -> void:
 	_heading = QuestUIWidgets.label(header, "", true)
 	_heading.add_theme_font_size_override("font_size", 26)
 	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	QuestUIWidgets.button(header, "Close", close)
+	_close_button = QuestUIWidgets.button(header, "Close", close)
 	_status = QuestUIWidgets.label(content, "")
 	_status.add_theme_color_override("font_color", ItemUIStyle.ACCENT)
 	_quests = QuestJournalPanel.new()
@@ -145,6 +149,8 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
 		close()
+	elif _text_focused():
+		return
 	elif _requested_journal(event) != Page.CLOSED:
 		get_viewport().set_input_as_handled()
 		_toggle(_requested_journal(event))
@@ -152,7 +158,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if _service == null or not _active() or event.is_echo() or _page != Page.CLOSED or get_tree().paused:
+	if _service == null or not _active() or event.is_echo() or _page != Page.CLOSED or get_tree().paused \
+			or _text_focused():
 		return
 	if _requested_journal(event) != Page.CLOSED:
 		get_viewport().set_input_as_handled()
@@ -171,17 +178,29 @@ func _toggle(page: Page) -> void:
 	if _page == page:
 		close()
 	else:
-		close()
+		_leave_page()
 		_show(page)
 
+## Takes input before the replaced screen gives it up, so gameplay input never
+## reopens between two screens.
 func _show(page: Page, refresh := true) -> void:
 	_page = page
 	_modal.show()
 	LocalInputContext.acquire(self)
+	get_tree().call_group(&"item_windows", &"close_all")
+	if get_viewport().gui_is_dragging():
+		get_viewport().gui_cancel_drag()
+	get_viewport().gui_release_focus()
 	if refresh:
 		_refresh()
 
 func close() -> void:
+	_leave_page()
+	if is_instance_valid(_modal):
+		_modal.hide()
+	LocalInputContext.release(self)
+
+func _leave_page() -> void:
 	var was_dialogue := _page == Page.DIALOGUE
 	_page = Page.CLOSED
 	_npc = &""
@@ -195,16 +214,27 @@ func close() -> void:
 		if is_instance_valid(_service):
 			_service.clear_conversation_view()
 		_dialogue.discard()
-	if is_instance_valid(_modal):
-		_modal.hide()
-	LocalInputContext.release(self)
+
+## The modal covers the HUD and the item windows. Keyboard focus that reaches a
+## control below it (Tab from no focus does) moves into the modal instead.
+func _focus_changed(control: Control) -> void:
+	if _page == Page.CLOSED or _root.is_ancestor_of(control):
+		return
+	var below := control.get_canvas_layer_node()
+	if below == null or below.layer < layer:
+		get_viewport().gui_release_focus()
+		_close_button.grab_focus.call_deferred()
+
+func _text_focused() -> bool:
+	var focus := get_viewport().gui_get_focus_owner()
+	return focus is LineEdit or focus is TextEdit
 
 func open_resident(target: InteractionTarget, actor: PlayerActor) -> bool:
 	if _service == null or not _service.supports_intent_results():
 		return false  # Older v21 hosts use the original shortcut.
 	if _page == Page.DIALOGUE and _target == target:
 		return true
-	close()
+	_leave_page()
 	_target = target
 	_actor = actor
 	_npc = target.interaction_id
@@ -333,17 +363,16 @@ func _sync_changed(state: int, _reason: String) -> void:
 		_seed_history(true)
 	else:
 		_generation = -1
-		_feed.reset()
 		if _page == Page.DIALOGUE:
 			close()
 	_schedule_refresh()
 
 func _reset(new_session: bool) -> void:
 	close()
-	_feed.reset()
 	_quests.reset_selection()
 	_achievements.reset_selection()
 	if new_session:
+		_feed.reset()
 		_feed.tracked = &""
 	_seed_history(not new_session)
 	_schedule_refresh()
@@ -363,16 +392,17 @@ func _seed_history(carry := false) -> void:
 				_live_quest(id)
 			_live_achievements()
 		return
+	if not _history_owner.is_empty() and _history_owner != _current_history_owner():
+		_feed.reset()  # Toasts outlive a world, never their session or player.
 	_quest_history.clear()
 	_known_unlocks.clear()
 	_history_owner = []
 	if not ready:
 		return
-	for row in _rows(false):
-		_quest_history[row.id] = _quest_stamp(row)
-	for row in _rows(true):
-		if row.unlocked:
-			_known_unlocks[row.id] = true
+	for id in _service.definition_ids(false):
+		_quest_history[id] = _quest_stamp(id)
+	for id in _service.unlock_causes():
+		_known_unlocks[id] = true
 	_history_owner = _current_history_owner()
 	_generation = GameSession.gameplay_event_generation
 
@@ -380,33 +410,46 @@ static func _current_history_owner() -> Array:
 	return [GameSession.session_id, NetworkManager._transport_generation, GameSession.get_local_player_id(),
 		GameSession.gameplay_event_generation]
 
-static func _quest_stamp(row: Dictionary) -> Vector4i:
-	return Vector4i(row.run, row.stage, int(row.completed), row.claimed_count)
+## The run counters a toast is derived from, without building a journal row.
+static func _quest_stamp(id: StringName) -> Dictionary:
+	var definition := ContentRegistry.get_definition(id) as QuestDefinition
+	var state := GameSession.progression.get_quest_state(id, GameSession.get_local_player_id(), ContentRegistry)
+	if definition == null or state == null:
+		return NO_RUN
+	return {"run": state.run_id, "stage": state.active_stage(definition), "completions": state.completion_count,
+		"claims": state.claimed_count, "closed": state.reward_claimed}
 
 func _authoritative_quest(id: StringName, scope: int, owner: StringName, _revision: int) -> void:
 	if scope != QuestDefinition.Scope.PERSONAL or owner == GameSession.get_local_player_id():
 		_live_quest(id)
 
+## Toasts what changed since the last known stamp. After a baseline several
+## runs may lie between the two: the totals say how many were completed and
+## claimed, and nothing finer is guessed.
 func _live_quest(id: StringName) -> void:
-	if _generation != GameSession.gameplay_event_generation:
+	var definition := ContentRegistry.get_definition(id) as QuestDefinition
+	if _generation != GameSession.gameplay_event_generation or definition == null:
 		return
-	var row := _service.quest_view(id)
-	if row.is_empty():
-		return
-	var before: Vector4i = _quest_history.get(id, Vector4i.ZERO)
-	var after := _quest_stamp(row)
+	var before: Dictionary = _quest_history.get(id, NO_RUN)
+	var after := _quest_stamp(id)
 	_quest_history[id] = after
-	if after.x > before.x:
-		if _feed.tracked == &"" and QuestJournalPanel.quest_tab(row) == 0:
-			_feed.tracked = id
-		_feed.notify("Quest accepted", row.title)
-	if after.z > before.z or (after.x > before.x and row.completed):
-		_feed.notify("Quest goals completed", row.title)
-	elif after.x == before.x and after.y > before.y:
-		_feed.notify("Quest stage completed", row.title)
-	if after.w > before.w:
-		_feed.notify("Quest reward claimed", row.title)
+	var accepted: bool = after.run > before.run
+	if accepted and _feed.tracked == &"" and not after.closed:
+		_feed.tracked = id
+	# The accepted run comes first unless an earlier, still open run ended first.
+	if accepted and before.closed:
+		_feed.notify("Quest accepted", definition.title)
+	_notify_count("Quest goals completed", after.completions - before.completions, definition.title)
+	if not accepted and after.completions == before.completions and after.stage > before.stage:
+		_feed.notify("Quest stage completed", definition.title)
+	_notify_count("Quest reward claimed", after.claims - before.claims, definition.title)
+	if accepted and not before.closed:
+		_feed.notify("Quest accepted", definition.title)
 	_schedule_refresh()
+
+func _notify_count(caption: String, count: int, title: String) -> void:
+	if count > 0:
+		_feed.notify(caption if count == 1 else "%s ×%d" % [caption, count], title)
 
 func _achievement_changed(owner: StringName, _revision: int) -> void:
 	if owner != GameSession.get_local_player_id():
@@ -415,17 +458,23 @@ func _achievement_changed(owner: StringName, _revision: int) -> void:
 		_live_achievements()
 	_schedule_refresh()
 
+## A re-evaluated unlock (new content met by stored statistics) is recorded as
+## known without a toast, on every peer: no gameplay just earned it.
 func _live_achievements() -> void:
 	if _generation != GameSession.gameplay_event_generation:
 		return
-	for row in _rows(true):
-		if row.unlocked and not _known_unlocks.has(row.id):
-			_known_unlocks[row.id] = true
-			if NetworkManager.is_authoritative_simulation() and not row.live_unlock:
-				continue
-			_feed.notify("Achievement unlocked", row.title + "\n" + row.description)
+	var causes := _service.unlock_causes()
+	for id in causes:
+		if _known_unlocks.has(id):
+			continue
+		_known_unlocks[id] = true
+		var definition := ContentRegistry.get_definition(id) as AchievementDefinition
+		if causes[id] == AchievementState.Cause.LIVE_EVENT and definition != null:
+			_feed.notify("Achievement unlocked", definition.title + "\n" + definition.description)
 	_schedule_refresh()
 
 func _exit_tree() -> void:
 	_bindings.disconnect_all()
+	if get_viewport().gui_focus_changed.is_connected(_focus_changed):
+		get_viewport().gui_focus_changed.disconnect(_focus_changed)
 	close()

@@ -29,13 +29,13 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 	QuestUIWidgets.label(_body, "What can I help you with?", true)
 	var related := 0
 	for row in rows:
-		var offered: bool = row.offer_npc == npc
-		var reported_here: bool = row.report_npc == npc
-		var unassigned: bool = row.offer_npc == &"" and row.report_npc == &""
-		var open_to_all: bool = unassigned and row.start_policy == QuestDefinition.StartPolicy.EXPLICIT
-		# The authority requires a current resident conversation for claim,
-		# but has no separate claim NPC. Include unassigned and claimable quests.
-		if not (offered or reported_here or row.claim_available or open_to_all):
+		var offers_here := _offers_here(row, npc)
+		var can_accept: bool = offers_here and row.can_accept
+		# A quest names this resident, can be accepted or claimed here, or names no
+		# resident at all. Claims have no resident of their own: the authority asks
+		# only for a current conversation.
+		if not (can_accept or row.claim_available or npc in [row.offer_npc, row.report_npc] \
+				or offers_here and row.report_npc == &""):
 			continue
 		related += 1
 		var card := PanelContainer.new()
@@ -45,7 +45,7 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 		QuestUIWidgets.label(content, row.title, true)
 		QuestUIWidgets.label(content, QuestDisplay.QUEST_STATUS[row.status])
 		QuestUIWidgets.label(content, row.description)
-		if row.can_accept and (offered or unassigned):
+		if can_accept:
 			_action(content, "Accept again" if row.run > 0 else "Accept quest", QuestIntentCommand.Action.ACCEPT, row, busy)
 		if row.report_available:
 			_action(content, "Report completion", QuestIntentCommand.Action.REPORT, row, busy)
@@ -53,6 +53,16 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 			_action(content, "Claim quest reward", QuestIntentCommand.Action.CLAIM, row, busy)
 	if related == 0:
 		QuestUIWidgets.label(_body, "No quests to discuss here.")
+
+## Where the start policy lets a resident offer this quest. row.can_accept is
+## the eligibility answer; the authority decides both again.
+static func _offers_here(row: Dictionary, npc: StringName) -> bool:
+	match row.start_policy:
+		QuestDefinition.StartPolicy.EXPLICIT:
+			return true
+		QuestDefinition.StartPolicy.NPC:
+			return row.offer_npc == npc
+	return false
 
 func _action(parent: Control, caption: String, action: QuestIntentCommand.Action, row: Dictionary, busy: bool) -> void:
 	var button := QuestUIWidgets.button(parent, caption, func() -> void: action_requested.emit(action, row.id, row.run))
