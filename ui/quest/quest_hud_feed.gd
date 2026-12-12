@@ -22,7 +22,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_tracker = _panel(1.0, 0.0, Rect2(-334, 168, 316, 0))
 	_tracker_text = QuestUIWidgets.label(_tracker, "")
-	_toast = _panel(0.5, 0.0, Rect2(-180, 64, 360, 0))
+	# Below GameHUD's return bar and interaction prompt, which share this column.
+	_toast = _panel(0.5, 0.0, Rect2(-180, 140, 360, 0))
 	_toast_text = QuestUIWidgets.label(_toast, "")
 	_toast_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 

@@ -67,7 +67,7 @@ func _build_ui() -> void:
 	root.add_child(top)
 	vitals_label = Label.new(); vitals_label.custom_minimum_size = Vector2(420, 0); top.add_child(vitals_label)
 	status_label = Label.new(); status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL; status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; top.add_child(status_label)
-	return_bar = ProgressBar.new(); return_bar.visible = false; return_bar.max_value = 1.0; return_bar.custom_minimum_size = Vector2(300, 18); root.add_child(return_bar)
+	return_bar = ProgressBar.new(); return_bar.visible = false; return_bar.max_value = 1.0; return_bar.custom_minimum_size = Vector2(300, 18); return_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; root.add_child(return_bar)
 	prompt_label = Label.new(); prompt_label.add_theme_font_size_override("font_size", 22); prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; root.add_child(prompt_label)
 	var spacer := Control.new()
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE

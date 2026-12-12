@@ -29,6 +29,11 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_quest_achievement_ui.gd").new().run(self)
 		_finish_tests()
 		return
+	# Needs a rendered window; the default run is headless and leaves it out.
+	if arguments.has("--quest-ui-layout-only"):
+		await preload("res://tests/integration/test_quest_ui_layout.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--quest-ui-stabilization-only"):
 		await preload("res://tests/integration/test_quest_ui_stabilization.gd").new().run(self)
 		_finish_tests()
