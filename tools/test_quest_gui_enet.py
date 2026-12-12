@@ -12,6 +12,7 @@ from traversal_process import ProcessScope
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENE = "res://tests/integration/quest_gui_enet_probe.tscn"
+HOST_CHANGE_SCENE = "res://tests/integration/quest_gui_host_change_probe.tscn"
 
 
 def main() -> int:
@@ -19,8 +20,16 @@ def main() -> int:
     parser.add_argument("--godot", required=True)
     parser.add_argument("--players", type=int, choices=(2, 3, 4), required=True)
     parser.add_argument("--rendered", action="store_true")
+    parser.add_argument("--rendering-method", choices=("gl_compatibility", "forward_plus"), default="gl_compatibility")
+    parser.add_argument("--host-change", action="store_true",
+                        help="replace the host twice instead (a new session, then a restored save); needs 3 players")
+    parser.add_argument("--artifacts", type=Path, help="keep the peer logs and sentinels here")
     args = parser.parse_args()
-    directory = Path(tempfile.mkdtemp(prefix="rtc-quest-gui-enet-"))
+    if args.host_change and args.players != 3:
+        parser.error("--host-change runs with --players 3")
+    if args.artifacts:
+        args.artifacts.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix="rtc-quest-gui-enet-", dir=args.artifacts and args.artifacts.resolve()))
     print(f"EVIDENCE {directory}", flush=True)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind(("127.0.0.1", 0))
@@ -29,8 +38,8 @@ def main() -> int:
     scope = ProcessScope()
 
     def start(index: int) -> None:
-        mode = ["--rendering-method", "gl_compatibility", "--audio-driver", "Dummy"] if args.rendered else ["--headless"]
-        command = [args.godot, "--path", str(ROOT), *mode, SCENE, "--",
+        mode = ["--rendering-method", args.rendering_method, "--audio-driver", "Dummy"] if args.rendered else ["--headless"]
+        command = [args.godot, "--path", str(ROOT), *mode, HOST_CHANGE_SCENE if args.host_change else SCENE, "--",
                    str(directory), str(index), str(args.players), str(port)]
         log = directory / f"peer-{index}.log"
         with log.open("wb") as stream:
@@ -43,9 +52,11 @@ def main() -> int:
     try:
         start(0)
         deadline = time.monotonic() + 25
-        while not (directory / "host").exists() and processes[0][1].poll() is None and time.monotonic() < deadline:
+        ready = directory / ("p1-host" if args.host_change else "host")
+        while not ready.exists() and processes[0][1].poll() is None and time.monotonic() < deadline:
             time.sleep(0.05)
-        if not (directory / "host").exists():
+        if not ready.exists():
+            print(processes[0][2].read_text(encoding="utf-8", errors="replace"))
             print("Host did not publish readiness", flush=True)
             return 1
         for index in range(1, args.players):
