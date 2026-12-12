@@ -8,6 +8,9 @@ const T := QuestObjectiveDefinition.ObjectiveType
 const QUEST := &"gui_probe_shared"
 const ACHIEVEMENT := &"gui_probe_personal"
 const RETURNED := &"gui_probe_returned"
+const LATE := &"gui_probe_late"
+const RACE := &"gui_probe_race"
+const A := QuestIntentCommand.Action
 const LIMIT := 12000
 
 var _directory: String
@@ -16,6 +19,9 @@ var _players: int
 var _boot: AppRoot
 var _ui: QuestInterface
 var _failed := false
+## Every structured result this participant received, in order.
+var _results: Array[QuestIntentResult] = []
+var _race_changes := 0
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -42,10 +48,17 @@ func _run() -> void:
 	ContentRegistry._definitions[QUEST] = quest
 	ContentRegistry._definitions[ACHIEVEMENT] = achievement
 	ContentRegistry._definitions[RETURNED] = returned
+	var race := F.quest(RACE, [F.objective(&"fiber", T.COLLECT_ITEM, &"moss_fiber")], QuestDefinition.Scope.PARTY)
+	race.reward_item_ids = [&"mushroom_stew"]
+	race.reward_amounts = [1]
+	ContentRegistry._definitions[RACE] = race
 	_boot = preload("res://core/boot.tscn").instantiate() as AppRoot
 	add_child(_boot)
 	await get_tree().process_frame
 	_ui = _boot.get_node("UILayer/QuestInterface") as QuestInterface
+	_ui._service.command_completed.connect(func(result: QuestIntentResult) -> void: _results.append(result))
+	GameSession.quest_state_changed.connect(func(id: StringName, _scope: int, _owner: StringName, _revision: int) -> void:
+		_race_changes += int(id == RACE))
 	if _index == 0:
 		_boot._host_game(port)
 		if not _check(NetworkManager.is_server(), "host starts through AppRoot"):
@@ -73,20 +86,24 @@ func _run() -> void:
 	_mark("ready-%d" % _index, String(GameSession.get_local_player_id()))
 	if not await _wait(func() -> bool: return _everyone("ready"), "all journals open and close"):
 		return
+	var clicked := false
 	if _index > 0:
 		if not await _open_dialogue():
 			return
 		_mark("offer-%d" % _index)
 		if not await _wait(func() -> bool: return _everyone("offer", 1), "all remote dialogue offers approved"):
 			return
-		if _ui._service.quest_view(QUEST).run == 0 and not await _click_choice("Accept quest"):
-			return
+		# The first accept a peer sees removes its button, so not every peer clicks.
+		clicked = await _click_if_offered("Accept quest")
 	if not await _wait(func() -> bool: return _ui._service.quest_view(QUEST).get("run", 0) == 1, "shared run visible to all"):
 		return
 	if _index > 0:
-		if not await _wait(func() -> bool: return not _ui._commands.busy and not _ui._notice.is_empty(), "correlated remote accept response"):
+		if clicked:
+			if not await _wait(func() -> bool: return _result(A.ACCEPT, QUEST) != null, "the sent accept gets its own result"):
+				return
+		elif not await _wait(func() -> bool: return _quest_button("Accept quest") == null, "a shared accept removes the other peers' button"):
 			return
-		_mark("accept-%d" % _index, _ui._notice)
+		_mark("accept-%d" % _index, JSON.stringify(_evidence(_result(A.ACCEPT, QUEST))))
 		await InputProbe.key(self, KEY_ESCAPE)
 	if _index == 0:
 		if not await _wait(func() -> bool: return _everyone("accept", 1), "every remote acceptance gets a response"):
@@ -143,6 +160,14 @@ func _run() -> void:
 	if _index == 0:
 		if not _check(GameSession.settlement.storage.count(&"mushroom_stew") == 1, "shared storage pays exactly once"):
 			return
+		var accepts := _collect("accept").filter(func(entry: Dictionary) -> bool: return not entry.is_empty())
+		if not _check(accepts.filter(func(entry: Dictionary) -> bool: return entry.success).size() == 1, "one clicked accept succeeds: %s" % [accepts]):
+			return
+	if not await _race():
+		return
+	if not await _late_unlock():
+		return
+	if _index == 0:
 		if not _check(SaveManager.save_game("user://quest_gui_probe.json"), "host can save the completed transaction"):
 			return
 	_mark("done-%d" % _index)
@@ -181,8 +206,12 @@ func _run() -> void:
 		if not _check(SaveManager.load_game("user://quest_gui_probe.json"), "host restores shared transaction from Save v6"):
 			return
 		var restored := GameSession.get_shared_quest_states().get(QUEST) as QuestState
-		if not _check(restored != null and restored.reward_claimed and GameSession.settlement.storage.count(&"mushroom_stew") == 1,
+		if not _check(restored != null and restored.reward_claimed and GameSession.settlement.storage.count(&"mushroom_stew") == 2,
 				"saved report and unique shared reward survive restoration"):
+			return
+		var raced := GameSession.get_shared_quest_states().get(RACE) as QuestState
+		if not _check(raced.claimed_count == 1 and not GameSession.claim_quest_reward_command(RACE, GameSession.get_local_player_id(), 1).success \
+				and GameSession.settlement.storage.count(&"mushroom_stew") == 2, "a restored raced reward cannot be paid again"):
 			return
 	_boot.queue_free()
 	await get_tree().process_frame
@@ -190,6 +219,95 @@ func _run() -> void:
 		return
 	print("QUEST GUI ENET PASS role=", _index)
 	get_tree().quit()
+
+## Every remote peer submits the same command for the same known run at one
+## barrier, whatever snapshot it has meanwhile. The GUI controller, ENet and the
+## host's intent path are the shipped ones; only the moment is arranged.
+func _race() -> bool:
+	if _index > 0 and (_ui._page != QuestInterface.Page.DIALOGUE or not _ui._approved) and not await _open_dialogue():
+		return false
+	var bag := GameSession.get_local_player().inventory.count(&"mushroom_stew")
+	var storage := GameSession.settlement.storage.count(&"mushroom_stew")
+	if not await _submit_together("race-accept", A.ACCEPT, 0):
+		return false
+	if _index == 0:
+		if not _check_race("race-accept", &"quest_already_started") \
+				or not _check(_race_changes == 1 and GameSession.get_shared_quest_states()[RACE].run_id == 1, "the race created one run"):
+			return false
+		GameSession.report_quest_event(T.COLLECT_ITEM, &"moss_fiber", 1, StringName(FileAccess.get_file_as_string(_path("ready-1"))))
+	if not await _wait(func() -> bool: return _ui._service.quest_view(RACE).get("claim_available", false), "the raced quest is claimable"):
+		return false
+	for attempt in ["race-claim", "race-claim-again"]:
+		if not await _submit_together(attempt, A.CLAIM, 1):
+			return false
+		if _index == 0 and not _check_race(attempt, &"reward_unavailable", 1 if attempt == "race-claim" else 0):
+			return false
+	if not await _wait(func() -> bool: return _ui._service.quest_view(RACE).get("claimed_count", 0) == 1, "every peer sees one claim"):
+		return false
+	if _index == 0 and not _check(GameSession.settlement.storage.count(&"mushroom_stew") == storage + 1, "the raced reward is paid once into shared storage"):
+		return false
+	return _check(GameSession.get_local_player().inventory.count(&"mushroom_stew") == bag, "a shared reward never enters a personal bag")
+
+func _submit_together(name: String, action: QuestIntentCommand.Action, run: int) -> bool:
+	_mark("%s-ready-%d" % [name, _index])
+	if _index == 0:
+		if not await _wait(func() -> bool: return _everyone(name + "-ready"), name + ": all peers are ready"):
+			return false
+		_mark(name + "-go")
+		return await _wait(func() -> bool: return _everyone(name, 1), name + ": every submission gets its result")
+	if not await _wait(func() -> bool: return FileAccess.file_exists(_path(name + "-go")), name + ": barrier opens"):
+		return false
+	_ui._submit(action, RACE, run)
+	if not _check(_ui._commands.busy, name + ": the command is sent"):
+		return false
+	var sequence := _ui._commands._request.sequence
+	if not await _wait(func() -> bool: return _result(action, RACE, sequence) != null, name + ": the result names this sequence"):
+		return false
+	_mark("%s-%d" % [name, _index], JSON.stringify(_evidence(_result(action, RACE, sequence))))
+	return true
+
+func _check_race(name: String, refusal: StringName, winners := 1) -> bool:
+	var entries := _collect(name)
+	print("QUEST GUI RACE ", name, " ", JSON.stringify(entries))
+	var won := entries.filter(func(entry: Dictionary) -> bool: return entry.success).size()
+	var refused := entries.filter(func(entry: Dictionary) -> bool: return entry.code == String(refusal)).size()
+	return _check(entries.size() == _players - 1 and won == winners and refused == _players - 1 - winners,
+		"%s: %d of %d commands win" % [name, winners, _players - 1])
+
+func _result(action: QuestIntentCommand.Action, target: StringName, sequence := 0) -> QuestIntentResult:
+	for result in _results:
+		if result.action == action and result.target_id == target and (sequence == 0 or result.sequence == sequence):
+			return result
+	return null
+
+func _evidence(result: QuestIntentResult) -> Dictionary:
+	return {} if result == null else {"player_id": String(GameSession.get_local_player_id()), "sequence": result.sequence, "action": int(result.action),
+		"target_id": String(result.target_id), "expected_run": result.expected_run, "success": result.success, "code": String(result.code),
+		"run_now": _ui._service.quest_view(result.target_id).get("run", -1)}
+
+func _collect(name: String) -> Array:
+	return range(1, _players).map(func(index: int) -> Dictionary:
+		return JSON.parse_string(FileAccess.get_file_as_string(_path("%s-%d" % [name, index]))))
+
+## Content that stored statistics already satisfy, over the real achievement
+## snapshot: recorded on the owner's client, but nobody just earned it.
+func _late_unlock() -> bool:
+	var late := F.achievement(LATE, [F.condition(&"pickup", F.OCCURRED, T.COLLECT_ITEM, &"berry")])
+	late.title = "Earned long ago"
+	ContentRegistry._definitions[LATE] = late
+	_mark("late-%d" % _index)
+	if not await _wait(func() -> bool: return _everyone("late"), "late content reaches every peer"):
+		return false
+	if _index == 0:
+		var system := GameSession.get_achievement_system()
+		system.rebuild_index()
+		system.publish_changes(system.reevaluate_owner(StringName(FileAccess.get_file_as_string(_path("ready-1")))))
+	elif _index == 1:
+		if not await _wait(func() -> bool: return _ui._service.achievement_view(LATE).get("unlocked", false), "the re-evaluated unlock is replicated"):
+			return false
+		return _check(not UIProbe.toasts(_ui).any(func(text: String) -> bool: return text.contains("Earned long ago")),
+			"a re-evaluated unlock makes no toast on a client")
+	return true
 
 ## Host side of role 1's expedition: only authoritative fixture geometry is
 ## arranged; the production transition RPCs still decide access.
@@ -221,6 +339,9 @@ func _client_return_trip() -> bool:
 		return false
 	if not await _wait(func() -> bool: return FileAccess.file_exists(_path("travel-out")), "host arranges the exit"):
 		return false
+	_ui._feed.reset()
+	for index in 3:
+		_ui._feed.notify("Earlier", str(index))
 	var entered := NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region")
 	if not _check(entered.success, "remote peer requests the Sewer: " + entered.message):
 		return false
@@ -242,6 +363,8 @@ func _client_return_trip() -> bool:
 		return message.begins_with("Achievement unlocked\nBack from the sewer"))
 	if not _check(_ui._service.achievement_view(RETURNED).get("unlocked", false) and unlocked.size() == 1,
 			"return unlock reaches the remote journal and toasts once: %s" % [toasts]):
+		return false
+	if not _check(toasts.has("Earlier\n2"), "toasts queued before the expedition survive both world changes: %s" % [toasts]):
 		return false
 	_mark("travel-returned")
 	return true
@@ -305,6 +428,19 @@ func _quest_button(caption: String) -> Button:
 			if label.text == QuestDisplay.name_for(QUEST):
 				return button
 	return null
+
+## A snapshot can remove the button between looking and clicking.
+func _click_if_offered(caption: String) -> bool:
+	var button := _quest_button(caption)
+	if button == null:
+		return false
+	_ui._dialogue.ensure_control_visible(button)
+	await get_tree().process_frame
+	if not is_instance_valid(button) or not button.is_visible_in_tree():
+		return false
+	await InputProbe.click(self, button)
+	# A button that disappeared under the cursor sent nothing.
+	return _ui._commands.busy or _result(A.ACCEPT, QUEST) != null
 
 func _click_choice(caption: String) -> bool:
 	var button := _quest_button(caption)

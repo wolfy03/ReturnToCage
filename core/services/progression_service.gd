@@ -16,7 +16,7 @@ static func check_quest_start(id: StringName, progression: ProgressionState, reg
 		return CommandResult.make(false, "Personal quest requires a player")
 	var previous: QuestState = progression.get_quest_state(id, player_id, registry)
 	if previous != null and not (definition.repeatable and previous.completed and previous.reward_claimed):
-		return CommandResult.make(false, "Quest already started")
+		return CommandResult.make(false, "Quest already started", [], &"quest_already_started")
 	if history and previous != null and previous.run_id >= QuestObjectiveDefinition.MAX_AMOUNT:
 		return CommandResult.make(false, "Quest has reached its run limit", [], &"run_limit_reached")
 	if previous == null:
