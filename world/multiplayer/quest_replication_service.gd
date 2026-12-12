@@ -36,9 +36,12 @@ class PendingIntent:
 	var transport: int
 	var deadline: int
 	var follow_up: StringName
+	var dialogue_generation: int
 ## Client: a baseline batch completed (QuestBaselineBatch decides which
 ## messages belong to it).
 signal baseline_completed(batch: int)
+signal live_quest_applied(quest_id: StringName)
+signal live_achievement_applied
 signal sync_state_changed(state: SyncState, reason: String)
 enum SyncState { NOT_STARTED, SYNCHRONIZING, READY, FAILED }
 const BASELINE_TIMEOUT_MSEC := 10_000
@@ -52,6 +55,8 @@ var _baseline_serial := 0
 var _baselined_worlds: Dictionary[int, int] = {}
 var _next_intent_sequence := 0
 var _intent_capability_generation := -1
+var _dialogue_generation := 0
+var _executing_intents: Array[PendingIntent] = []
 var _local_npc: StringName = &""
 var _pending_intents: Dictionary[int, PendingIntent] = {}
 # Host: last consumed intent sequence and approved conversation per peer.
@@ -81,6 +86,7 @@ func _bindings() -> Array[Array]:
 		[NetworkManager.session_synchronized, _await_baseline],
 		[NetworkManager.server_disconnected, _cancel_pending_intents],
 		[NetworkManager.connection_failed, _cancel_pending_intents],
+		[NetworkManager.multiplayer_session_ended, _cancel_pending_intents.unbind(1)],
 		[GameSession.player_world_changed, _on_local_world_changed],
 		[GameSession.session_reset, _on_session_reset],
 	]
@@ -197,6 +203,7 @@ func cancel_intent(sequence: int) -> void:
 		command_completed.emit(QuestIntentResult.make(pending.command, false, &"cancelled", "Quest request tracking ended"))
 
 func _cancel_pending_intents() -> void:
+	_dialogue_generation += 1
 	_local_npc = &""
 	for sequence in _pending_intents.keys():
 		cancel_intent(sequence)
@@ -222,10 +229,14 @@ func accept_intent_reply(success: bool, envelope: String) -> void:
 		_finish_request(pending, result)
 
 func _finish_request(pending: PendingIntent, result: QuestIntentResult) -> void:
-	if result.action == QuestIntentCommand.Action.TALK and _matches_context(pending):
+	if not _matches_context(pending):
+		return
+	if result.action != QuestIntentCommand.Action.CLAIM_ACHIEVEMENT and pending.dialogue_generation != _dialogue_generation:
+		return
+	if result.action == QuestIntentCommand.Action.TALK:
 		_local_npc = result.target_id if result.success else &""
 	command_completed.emit(result)
-	if result.success and not pending.follow_up.is_empty() and _matches_context(pending):
+	if result.success and not pending.follow_up.is_empty() and pending.dialogue_generation == _dialogue_generation and _matches_context(pending):
 		_request_next_step(pending.follow_up)
 
 
@@ -256,33 +267,87 @@ func quest_view(quest_id: StringName) -> Dictionary:
 	var owner := GameSession.get_local_player_id()
 	var state := GameSession.progression.get_quest_state(quest_id, owner, ContentRegistry)
 	var context := QuestInteractionContext.new(_local_npc, owner) if not _local_npc.is_empty() else null
+	var stage := state.active_stage(definition) if state != null else -1
 	var objectives: Array[Dictionary] = []
 	for objective in definition.objectives:
 		if objective == null:
 			continue
+		var progress := state.objective_progress(objective.objective_id) if state != null else 0
 		objectives.append({"id": objective.objective_id, "stage": objective.stage, "type": objective.type,
-			"target_id": objective.target_id, "required": objective.required_amount,
-			"progress": state.objective_progress(objective.objective_id) if state != null else 0})
+			"target_id": objective.target_id, "target_display_name": QuestDisplay.name_for(objective.target_id),
+			"required": objective.required_amount, "progress": progress, "completed": progress >= objective.required_amount,
+			"active": stage == objective.stage, "description": objective.description})
+	var completed := state != null and state.completed
+	var claimed := state != null and state.reward_claimed
+	var reported := state != null and state.reported
+	var personal := definition.scope == QuestDefinition.Scope.PERSONAL
+	var protected := state == null and GameSession.progression.has_archived_quest(quest_id, owner, personal)
+	var offer_context := QuestInteractionContext.new(definition.offer_npc_id, owner)
+	var journal_check := GameSession.can_start_quest(quest_id, offer_context)
+	var can_accept := GameSession.can_start_quest(quest_id, context).success
+	var status := &"LOCKED"
+	if protected:
+		status = &"PROTECTED_HISTORY"
+	elif claimed:
+		status = &"REPEATABLE_AVAILABLE" if definition.repeatable and journal_check.success else &"REWARD_CLAIMED"
+	elif completed:
+		status = &"REPORT_REQUIRED" if definition.report_required and not reported else &"REWARD_AVAILABLE"
+	elif state != null:
+		status = &"IN_PROGRESS"
+	elif journal_check.success:
+		status = &"AVAILABLE"
 	return {"id": quest_id, "scope": definition.scope, "title": definition.title, "description": definition.description,
-		"run": state.run_id if state != null else 0, "stage": state.active_stage(definition) if state != null else -1,
+		"run": state.run_id if state != null else 0, "stage": stage, "stage_count": definition.stage_count(), "status": status, "completed": completed,
+		"category": definition.category, "start_policy": definition.start_policy,
+		"completion_count": state.completion_count if state != null else 0,
+		"claimed_count": state.claimed_count if state != null else 0,
 		"repeatable": definition.repeatable, "objectives": objectives, "offer_npc": definition.offer_npc_id,
 		"report_npc": definition.report_npc_id, "requires_report": definition.report_required,
-		"claim_available": state != null and state.completed and state.reported and not state.reward_claimed,
-		"report_available": state != null and state.completed and not state.reported \
-			and definition.report_required and _local_npc == definition.report_npc_id,
-		"reported": state != null and state.reported, "reward_claimed": state != null and state.reward_claimed,
-		"can_accept": GameSession.can_start_quest(quest_id, context).success}
+		"claim_available": completed and reported and not claimed,
+		"report_available": completed and not reported and definition.report_required and _local_npc == definition.report_npc_id,
+		"reported": reported, "reward_claimed": claimed, "can_accept": can_accept,
+		"accept_reason": journal_check.message,
+		"prerequisites": definition.prerequisite_quest_ids.map(QuestDisplay.name_for),
+		"rewards": QuestDisplay.rewards(definition.reward_item_ids, definition.reward_amounts, personal),
+		"unlock_rewards": QuestDisplay.unlocks(definition)}
+
+func definition_ids(achievements: bool) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for definition in ContentRegistry.all_definitions():
+		if (achievements and definition is AchievementDefinition) or (not achievements and definition is QuestDefinition):
+			ids.append(definition.id)
+	ids.sort()
+	return ids
 
 func achievement_view(achievement_id: StringName) -> Dictionary:
 	var system := GameSession.get_achievement_system()
 	if sync_state() != SyncState.READY or system == null:
 		return {}
-	return system.presentation_for(GameSession.get_local_player_id(), achievement_id)
+	var view := system.presentation_for(GameSession.get_local_player_id(), achievement_id)
+	if view.is_empty():
+		return view
+	var definition := ContentRegistry.get_definition(achievement_id) as AchievementDefinition
+	view["rewards"] = [] if view.concealed else QuestDisplay.rewards(definition.reward_item_ids, definition.reward_amounts, true)
+	view["reward_available"] = not view.concealed and view.reward_status == AchievementState.RewardStatus.PENDING
+	var total := 0.0
+	for condition in view.conditions:
+		total += clampf(float(condition.progress) / maxf(1, condition.threshold), 0.0, 1.0)
+	view["progress_ratio"] = 0.0 if view.conditions.is_empty() else total / view.conditions.size()
+	return view
 
 ## Closing the local UI discards its dialogue selection. The server rechecks
 ## reach for every subsequent command; a new GUI conversation starts via TALK.
 func clear_conversation_view() -> void:
+	_dialogue_generation += 1
 	_local_npc = &""
+	_cancel_previous_dialogue(_dialogue_generation)
+
+func _cancel_previous_dialogue(generation: int) -> void:
+	for sequence in _pending_intents.keys():
+		var pending: PendingIntent = _pending_intents.get(sequence)
+		if pending != null and pending.dialogue_generation < generation \
+				and pending.command.action != QuestIntentCommand.Action.CLAIM_ACHIEVEMENT:
+			cancel_intent(sequence)
 
 func _send_intent(action: QuestIntentCommand.Action, target_id: StringName, run: int, follow_up: StringName = &"") -> int:
 	if not NetworkManager.is_authoritative_simulation() and sync_state() != SyncState.READY:
@@ -290,24 +355,41 @@ func _send_intent(action: QuestIntentCommand.Action, target_id: StringName, run:
 	var world := GameSession.get_local_player_world()
 	if world == null or _pending_intents.size() >= 32 or _next_intent_sequence >= QuestIntentCommand.MAX_SEQUENCE:
 		return 0
-	for pending in _pending_intents.values():
+	for pending: PendingIntent in _pending_intents.values() + _executing_intents:
 		if pending.command.action == action and pending.command.target_id == target_id and pending.command.expected_run == run:
 			return 0
+	if action == QuestIntentCommand.Action.TALK:
+		_dialogue_generation += 1
+		_local_npc = &""
 	_next_intent_sequence += 1
 	var command := QuestIntentCommand.make(action, target_id, run, _next_intent_sequence, world.world_id, world.revision)
 	var request := PendingIntent.new()
 	request.command = command
 	request.follow_up = follow_up
+	request.dialogue_generation = _dialogue_generation
 	request.session = GameSession.session_id
 	request.transport = NetworkManager._transport_generation
 	request.deadline = Time.get_ticks_msec() + INTENT_TIMEOUT_MSEC
+	# Reserve before cancellation signals too. A listener can attempt the same
+	# TALK or retire this entire scene while the old request is being cancelled.
+	_pending_intents[command.sequence] = request
+	if action == QuestIntentCommand.Action.TALK:
+		_cancel_previous_dialogue(request.dialogue_generation)
+	if not _pending_intents.has(command.sequence):
+		return command.sequence
+	if not _matches_context(request):
+		cancel_intent(command.sequence)
+		return command.sequence
 	if NetworkManager.is_authoritative_simulation():
+		_executing_intents.append(request)
 		var result := execute_intent(NetworkManager.local_peer_id(), command.to_payload())
 		intent_result.emit(int(action), result.success, result.message)
-		_finish_request(request, QuestIntentResult.make(command, result.success, result.code, result.message))
+		_executing_intents.erase(request)
+		if _pending_intents.erase(command.sequence):
+			_finish_request(request, QuestIntentResult.make(command, result.success, result.code, result.message))
 	elif NetworkManager.is_session_connected():
-		if supports_intent_results():
-			_pending_intents[command.sequence] = request
+		if not supports_intent_results():
+			_pending_intents.erase(command.sequence)
 		_request_intent.rpc_id(1, command.to_payload())
 	return command.sequence
 
@@ -400,14 +482,23 @@ func _open_conversation(peer_id: int, player_id: StringName, actor: PlayerActor,
 		return CommandResult.make(false, "Nobody to talk to", [], &"npc_unavailable")
 	if not _in_reach(actor, npc_id):
 		return CommandResult.make(false, "Too far away to talk", [], &"npc_out_of_range")
+	var generation := GameSession.gameplay_event_generation
+	var attachment := GameSession.event_attachment_id(player_id)
+	var world_id := world.world_id
+	var world_revision := world.revision
 	var result := GameSession.report_npc_conversation(player_id, npc_id)
 	if result.success:
+		var current_world := GameSession.get_peer_world(peer_id)
+		if generation != GameSession.gameplay_event_generation or GameSession.event_attachment_id(player_id) != attachment \
+				or current_world == null or current_world.world_id != world_id or current_world.revision != world_revision \
+				or not is_instance_valid(actor) or NetworkManager.authoritative_actor(peer_id) != actor:
+			return CommandResult.make(false, "The conversation changed while opening", [], &"stale_world")
 		_conversations[peer_id] = {
 			"npc_id": npc_id,
 			"player_id": player_id,
-			"world_id": world.world_id,
-			"world_revision": world.revision,
-			"attachment_id": GameSession.event_attachment_id(player_id),
+			"world_id": world_id,
+			"world_revision": world_revision,
+			"attachment_id": attachment,
 		}
 	return result
 
@@ -506,14 +597,15 @@ func _receive_snapshot(payload: Dictionary) -> void:
 	if NetworkManager.is_server() or not baseline_complete:
 		return
 	var snapshot := QuestStateSnapshot.from_payload(payload, ContentRegistry, GameSession.get_local_player_id())
-	if snapshot.error_message.is_empty():
-		GameSession.apply_quest_network_snapshot(snapshot)
+	if snapshot.error_message.is_empty() and GameSession.apply_quest_network_snapshot(snapshot):
+		live_quest_applied.emit(snapshot.quest_id)
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_achievement(payload: Dictionary) -> void:
 	if NetworkManager.is_server() or not baseline_complete:
 		return
-	GameSession.apply_achievement_network_snapshot(AchievementStateSnapshot.from_payload(payload, GameSession.get_local_player_id()))
+	if GameSession.apply_achievement_network_snapshot(AchievementStateSnapshot.from_payload(payload, GameSession.get_local_player_id())):
+		live_achievement_applied.emit()
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_baseline_begin(batch: int, session_id: String) -> void:

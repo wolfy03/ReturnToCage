@@ -37,3 +37,24 @@
 - `GameSession.quest_changed`, `GameSession.achievement_state_changed`로 표시 데이터를 다시 읽는다. 초기 baseline은 모든 모델이 반영된 뒤 변경 신호를 게시한다. 호스트와 오프라인 새 게임·로드 직후에는 `GameSession.session_reset`에서 다시 읽는다.
 - 로컬 `GameSession.player_world_changed`, `GameSession.session_reset`와 연결 종료에서 UI를 닫고 선택·대기·이전 결과를 버린다. revision은 같은 transport의 같은 소유 영역에서만 비교한다. 새 호스트가 같은 저장 session ID를 쓸 때에도 새 transport에서 미러가 시작된다.
 - 기존 `LocalInputContext`와 인벤토리의 입력 차단 정책을 따른다. 로컬 창은 공유 게임을 정지시키지 않는다. 화면 구독을 닫을 때 해제하고, canonical 상태 관리를 위해 UI 전용 autoload를 추가하지 않는다.
+
+## STEP 6 화면과 신호
+
+`Boot/UILayer/QuestInterface`가 저널과 대화의 표시 상태를 소유한다. K는 퀘스트 일지, L은
+도전과제 일지다. NPC 상호작용은 구조화된 결과를 지원하면 TALK만 요청한다. 승인 후
+플레이어가 행동을 고른다. 구 v21 호스트에서는 기존 Milo 단축 경로가 실행된다.
+
+`QuestUICommandController`는 호출 전에 대기 상태를 등록한다. 호출 중 받은 동기 결과는
+반환된 sequence로 고르고, 후속 결과는 현재 sequence에만 전달한다. 대화 종료에서 서비스의
+로컬 generation을 갱신하고 tracking을 취소한다. 게임 권위 거래의 결과는 서버 모델과
+복제로 확인한다. 호스트 및 오프라인도 동일한 action/target/run의 실행 중 재진입을 막는다.
+
+`quest_view()`는 상태 이름, 단계 수, 완료·수령 누계, 선행 조건과 보상 표시값을 추가한다.
+`achievement_view()`의 concealed 행은 자세한 표시 정보와 보상을 비워 반환한다.
+보상 Texture2D를 제외한 화면 DTO는 값으로 구성한다. Quest reward CLAIM에는 현 거주민
+대화 문맥이 필요하고, 도메인에는 별도의 수령 NPC 필드가 없다.
+
+초기 baseline을 가져오는 동안 목록을 감추고 동기화 상태 또는 실패 사유를 표시한다.
+Toast는 baseline 전체 적용과 로드에서 현재 이력을 초기값으로 읽는다. 권위 상태 변경과
+정상 적용된 live 복제로 새 전이만 큐에 넣는다. 추적 선택과 Toast 큐는 해당 사용자 화면의
+런타임 상태다.

@@ -260,8 +260,10 @@ func presentation_for(player_id: StringName, achievement_id: StringName) -> Dict
 		"description": "" if concealed else definition.description,
 		"conditions": [] if concealed else definition.conditions.map(func(c: AchievementConditionDefinition) -> Dictionary:
 			return {"condition_id": c.condition_id, "progress": state.stat(c.stat_key()) if state != null else 0,
-				"threshold": c.threshold, "kind": c.kind}),
+				"threshold": c.threshold, "kind": c.kind, "type": c.event_type,
+				"target_id": c.target_id if not c.all_targets else &""}),
 		"unlocked": record != null,
+		"live_unlock": record != null and record.cause == AchievementState.Cause.LIVE_EVENT,
 		"unlocked_at_utc": record.unlocked_at_utc if record != null else 0,
 		"reward_status": record.reward_status if record != null else AchievementState.RewardStatus.NONE,
 	}

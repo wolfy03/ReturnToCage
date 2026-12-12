@@ -7,6 +7,8 @@ func run(t: Node) -> void:
 	t.add_child(boot)
 	await t.get_tree().process_frame
 	await t.get_tree().process_frame
+	# Exercise the retained v21 shortcut separately from the new dialogue journey.
+	boot.get_node("UILayer/QuestInterface").remove_from_group(&"quest_interface")
 	await WindowInput.click(t, boot.new_game_button)
 	t.assert_true(SceneRouter.current_world_id() == &"settlement", "New Game button opens Settlement")
 	if boot.world_layer.get_child_count() == 0:
@@ -58,8 +60,12 @@ func run(t: Node) -> void:
 		await _interact(t, boot, &"workbench")
 		t.assert_equal(saved, [[true, 1, true]], "synchronous storage observer sees paid cost, changed level and completed quest and may save")
 		t.assert_true(state.completed, "paid facility upgrade completes both objectives")
-		var hud: Node = boot.get_node("UILayer/GameHUD")
-		t.assert_true(hud.quest_label.text.contains("3/3") and hud.quest_label.text.contains("1/1"), "existing HUD displays completed counts")
+		var journal := boot.get_node("UILayer/QuestInterface") as QuestInterface
+		await WindowInput.key(t, KEY_K)
+		var labels := journal._quests._details.find_children("*", "Label", true, false)
+		var text := " ".join(labels.map(func(label: Label) -> String: return label.text))
+		t.assert_true(text.contains("3 / 3") and text.contains("1 / 1"), "current journal displays both completed counts")
+		await WindowInput.key(t, KEY_ESCAPE)
 		var upgrades := events.filter(func(e: GameplayEvent) -> bool: return e.type == QuestObjectiveDefinition.ObjectiveType.UPGRADE_FACILITY)
 		t.assert_true(upgrades.size() == 1 and upgrades[0].amount == 1 and upgrades[0].target_id == &"workbench", "one actual upgrade emits one source")
 		var sources_before := events.size()

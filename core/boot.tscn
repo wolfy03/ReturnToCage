@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource path="res://core/app_root.gd" type="Script" id="1"]
 [ext_resource path="res://ui/game_hud.gd" type="Script" id="2"]
@@ -9,6 +9,8 @@
 [ext_resource path="res://world/multiplayer/quest_replication_service.gd" type="Script" id="7"]
 [ext_resource path="res://world/multiplayer/settlement_replication_service.gd" type="Script" id="8"]
 [ext_resource path="res://world/multiplayer/player_item_replication_service.gd" type="Script" id="9"]
+
+[ext_resource type="PackedScene" path="res://ui/quest/quest_interface.tscn" id="10"]
 
 [node name="Boot" type="Node"]
 script = ExtResource("1")
@@ -34,6 +36,8 @@ unique_name_in_owner = true
 [node name="UILayer" type="Node" parent="."]
 [node name="GameHUD" type="CanvasLayer" parent="UILayer"]
 script = ExtResource("2")
+
+[node name="QuestInterface" parent="UILayer" instance=ExtResource("10")]
 
 [node name="TransitionLayer" type="CanvasLayer" parent="."]
 layer = 50

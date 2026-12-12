@@ -3,7 +3,6 @@ extends CanvasLayer
 var vitals_label: Label
 var prompt_label: Label
 var inventory_label: Label
-var quest_label: Label
 var status_label: Label
 var return_bar: ProgressBar
 var detail_panel: PanelContainer
@@ -39,7 +38,6 @@ func _ready() -> void:
 	autoload_signals.add(GameSession.storage_changed, refresh_all)
 	autoload_signals.add(GameSession.settlement_state_changed, refresh_all.unbind(1))
 	autoload_signals.add(GameSession.facility_changed, refresh_all.unbind(2))
-	autoload_signals.add(GameSession.quest_changed, refresh_all.unbind(1))
 	autoload_signals.add(GameSession.phase_changed, refresh_all)
 	autoload_signals.add(GameSession.player_world_changed, refresh_all.unbind(2))
 	autoload_signals.add(GameSession.difficulty_changed, refresh_all.unbind(1))
@@ -78,7 +76,6 @@ func _build_ui() -> void:
 	detail_panel = PanelContainer.new(); detail_panel.visible = true; root.add_child(detail_panel)
 	var details := HBoxContainer.new(); detail_panel.add_child(details)
 	inventory_label = Label.new(); inventory_label.custom_minimum_size = Vector2(260, 115); inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; details.add_child(inventory_label)
-	quest_label = Label.new(); quest_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL; quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; details.add_child(quest_label)
 	var buttons := GridContainer.new(); buttons.columns = 2; details.add_child(buttons)
 	save_button = Button.new(); save_button.text = "Save"; save_button.pressed.connect(func() -> void: SaveManager.save_game()); buttons.add_child(save_button)
 	load_button = Button.new(); load_button.text = "Load"; load_button.pressed.connect(func() -> void:
@@ -279,15 +276,6 @@ func refresh_all() -> void:
 		pending_items.append("%s x%d" % [stack.item_id, stack.quantity])
 	if not pending_items.is_empty():
 		inventory_label.text += "\nPENDING (storage full): " + ", ".join(pending_items)
-	var lines: Array[String] = []
-	for quest_id in GameSession.progression.quest_states:
-		var definition := ContentRegistry.get_definition(quest_id) as QuestDefinition
-		var state: QuestState = GameSession.progression.quest_states[quest_id]
-		lines.append("QUEST: %s%s" % [definition.title, " [complete - talk to Milo]" if state.completed else ""])
-		for index in definition.objectives.size():
-			lines.append("  %s  %d/%d" % [definition.objectives[index].description, state.progress[index], definition.objectives[index].required_amount])
-	if lines.is_empty(): lines.append("Talk to Milo to start the sample quest")
-	quest_label.text = "\n".join(lines)
 	var buffs := ", ".join(local_state.effects.descriptions())
 	status_label.text = "%s | Difficulty: %s | Workbench Lv.%d | Buffs: %s" % [GameSession.last_message, GameSession.difficulty.id, GameSession.settlement.facility_levels.get(&"workbench", 0), buffs]
 

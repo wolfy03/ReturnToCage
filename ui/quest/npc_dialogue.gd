@@ -1,0 +1,58 @@
+class_name NPCQuestDialogue
+extends ScrollContainer
+
+signal action_requested(action: QuestIntentCommand.Action, id: StringName, run: int)
+
+var _body: VBoxContainer
+var _signature: Array = []
+
+func build() -> void:
+	horizontal_scroll_mode = SCROLL_MODE_DISABLED
+	_body = VBoxContainer.new()
+	_body.size_flags_horizontal = SIZE_EXPAND_FILL
+	_body.add_theme_constant_override("separation", 12)
+	add_child(_body)
+
+func discard() -> void:
+	_signature = []
+	QuestUIWidgets.clear(_body)
+
+func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary]) -> void:
+	var signature := [npc, approved, busy, rows]
+	if signature == _signature:
+		return
+	_signature = signature
+	QuestUIWidgets.clear(_body)
+	if not approved:
+		QuestUIWidgets.label(_body, "Waiting for a reply…" if busy else "This conversation could not start.")
+		return
+	QuestUIWidgets.label(_body, "What can I help you with?", true)
+	var related := 0
+	for row in rows:
+		var offered: bool = row.offer_npc == npc
+		var reported_here: bool = row.report_npc == npc
+		var unassigned: bool = row.offer_npc == &"" and row.report_npc == &""
+		# The authority requires a current resident conversation for claim,
+		# but has no separate claim NPC. Include unassigned and claimable quests.
+		if not (offered or reported_here or row.claim_available or unassigned and row.start_policy == QuestDefinition.StartPolicy.EXPLICIT):
+			continue
+		related += 1
+		var card := PanelContainer.new()
+		_body.add_child(card)
+		var content := VBoxContainer.new()
+		card.add_child(content)
+		QuestUIWidgets.label(content, row.title, true)
+		QuestUIWidgets.label(content, QuestDisplay.QUEST_STATUS[row.status])
+		QuestUIWidgets.label(content, row.description)
+		if row.can_accept and (offered or unassigned):
+			_action(content, "Accept again" if row.run > 0 else "Accept quest", QuestIntentCommand.Action.ACCEPT, row, busy)
+		if row.report_available:
+			_action(content, "Report completion", QuestIntentCommand.Action.REPORT, row, busy)
+		if row.claim_available:
+			_action(content, "Claim quest reward", QuestIntentCommand.Action.CLAIM, row, busy)
+	if related == 0:
+		QuestUIWidgets.label(_body, "No quests to discuss here.")
+
+func _action(parent: Control, caption: String, action: QuestIntentCommand.Action, row: Dictionary, busy: bool) -> void:
+	var button := QuestUIWidgets.button(parent, caption, func() -> void: action_requested.emit(action, row.id, row.run))
+	button.disabled = busy

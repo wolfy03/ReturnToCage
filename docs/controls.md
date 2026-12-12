@@ -56,3 +56,12 @@ Save/Load/난이도 UI는 원정·부활 중 잠기며 툴팁에 이유를 표�
 플레이어 visual은 실제 velocity와 서버가 확정한 combat presentation event를 표현한다. 공격 중
 방향은 해당 타격 시작 시 확정된 facing, 회피 중 방향은 회피 시작 방향으로 고정된다. 애니메이션
 길이·완료 시그널은 공격 판정, 스태미나, HURT/Dodge 종료 시점을 바꾸지 않는다.
+
+
+## Quest Journal, Achievements and residents
+
+- **K** opens the Quest Journal. **L** opens Achievements. The HUD also has buttons for both journals.
+- Pick an active quest and select **Track quest** to show its active objectives on the HUD. The first newly accepted quest is tracked when the tracker is empty.
+- Interact with Milo to open his conversation. Select an available quest action to accept, report, or claim. A resident conversation is required for a quest reward. The authority has no separate reward NPC field.
+- Claim an achievement reward in Achievements. A failed inventory transaction leaves the reward pending.
+- **Esc** closes the active journal or dialogue. Journals and dialogue suppress local gameplay input while open and leave the simulation running.

@@ -30,28 +30,40 @@ jobs:
         run: python -m unittest discover -s tools/tests -p "test_*.py"
       - name: Normal ENet and Host disconnect E2E
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/test_multiplayer_local.py --godot "$env:GODOT" --players 2
           python tools/test_multiplayer_local.py --godot "$env:GODOT" --players 3
           python tools/test_multiplayer_local.py --godot "$env:GODOT" --players 2 --host-disconnect
+      - name: Quest and achievement GUI over ENet
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 2
+          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 3
+          python tools/test_quest_gui_enet.py --godot "$env:GODOT" --players 4
       - name: Process-restart multiplayer E2E
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/test_multiplayer_restart.py --godot "$env:GODOT" --players 2 --scenario valid
           python tools/test_multiplayer_restart.py --godot "$env:GODOT" --players 2 --scenario invalid
           python tools/test_multiplayer_restart.py --godot "$env:GODOT" --players 3 --scenario valid
       - name: Individual-world multiplayer E2E
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/test_multiplayer_worlds.py --godot "$env:GODOT" --players 2
           python tools/test_multiplayer_worlds.py --godot "$env:GODOT" --players 3
       - name: World-scoped runtime multiplayer E2E
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/test_multiplayer_world_runtime.py --godot "$env:GODOT" --players 2
           python tools/test_multiplayer_world_runtime.py --godot "$env:GODOT" --players 3
       - name: Forest Trail enemy multiplayer E2E
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/test_multiplayer_forest.py --godot "$env:GODOT" --players 2
           python tools/test_multiplayer_forest.py --godot "$env:GODOT" --players 3
       - name: Gameplay authority and lifecycle ENet E2E
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/test_multiplayer_authority.py --godot "$env:GODOT" --players 2
           python tools/test_multiplayer_authority.py --godot "$env:GODOT" --players 3
           python tools/test_multiplayer_protocol.py --godot "$env:GODOT" --players 2
@@ -59,6 +71,7 @@ jobs:
         run: python tools/test_multiplayer_disconnect.py --godot "$env:GODOT" --artifacts build/validation/disconnect-ui --ipv6 require
       - name: Host and Client presentation roster ENet E2E
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/test_multiplayer_roster.py --godot "$env:GODOT" --players 2 --artifacts build/validation/roster2
           python tools/test_multiplayer_roster.py --godot "$env:GODOT" --players 3 --artifacts build/validation/roster3
       - name: Same-process single/multiplayer lifecycle E2E

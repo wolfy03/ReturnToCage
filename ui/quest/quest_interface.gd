@@ -1,0 +1,402 @@
+class_name QuestInterface
+extends CanvasLayer
+
+enum Page { CLOSED, QUESTS, ACHIEVEMENTS, DIALOGUE }
+
+var _page := Page.CLOSED
+var _service: QuestReplicationService
+var _commands := QuestUICommandController.new()
+var _bindings := SignalBindings.new()
+var _root: Control
+var _launcher: HBoxContainer
+var _modal: ColorRect
+var _heading: Label
+var _status: Label
+var _feed: QuestHUDFeed
+var _quests: QuestJournalPanel
+var _achievements: QuestJournalPanel
+var _dialogue: NPCQuestDialogue
+var _target: InteractionTarget
+var _actor: PlayerActor
+var _npc: StringName
+var _approved := false
+var _refresh_queued := false
+var _notice := ""
+var _quest_history: Dictionary[StringName, Vector4i] = {}
+var _known_unlocks: Dictionary[StringName, bool] = {}
+var _generation := -1
+var _range_elapsed := 0.0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(false)
+	add_child(_commands)
+	add_to_group(&"quest_interface")
+	_service = get_tree().get_first_node_in_group(&"quest_replication_service") as QuestReplicationService
+	if _service == null:
+		return
+	_build()
+	_commands.bind(_service)
+	_commands.changed.connect(_schedule_refresh)
+	_commands.completed.connect(_command_completed)
+	_bindings.add(GameSession.quest_changed, _schedule_refresh.unbind(1))
+	_bindings.add(GameSession.quest_state_changed, _authoritative_quest)
+	_bindings.add(GameSession.achievement_state_changed, _achievement_changed)
+	_bindings.add(GameSession.player_world_changed, _world_changed)
+	_bindings.add(GameSession.player_life_changed, _life_changed)
+	_bindings.add(GameSession.session_reset, _reset.bind(true))
+	_bindings.add(GameSession.phase_changed, _phase_changed)
+	_bindings.add(NetworkManager.multiplayer_session_ended, _session_ended)
+	_bindings.add(ContentRegistry.registry_reloaded, _registry_changed)
+	_bindings.add(_service.sync_state_changed, _sync_changed)
+	_bindings.add(_service.intent_support_changed, _schedule_refresh.unbind(1))
+	_bindings.add(_service.live_quest_applied, _live_quest)
+	_bindings.add(_service.live_achievement_applied, _live_achievements)
+	_bindings.connect_all()
+	_reset(true)
+
+func _build() -> void:
+	_root = Control.new()
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = ItemUIStyle.make_theme()
+	_root.theme.default_font_size = 16
+	add_child(_root)
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	_feed = QuestHUDFeed.new()
+	_root.add_child(_feed)
+	_launcher = HBoxContainer.new()
+	_root.add_child(_launcher)
+	_launcher.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_launcher.offset_left = 18
+	_launcher.offset_top = 55
+	QuestUIWidgets.button(_launcher, "Quest Journal", _toggle.bind(Page.QUESTS)).tooltip_text = _key_text(&"open_quest_journal")
+	QuestUIWidgets.button(_launcher, "Achievements", _toggle.bind(Page.ACHIEVEMENTS)).tooltip_text = _key_text(&"open_achievement_journal")
+
+	_modal = ColorRect.new()
+	_modal.color = Color(0.05, 0.05, 0.04, 0.73)
+	_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	_modal.hide()
+	_root.add_child(_modal)
+	_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_modal.gui_input.connect(_background_input)
+	var outer := MarginContainer.new()
+	outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_modal.add_child(outer)
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outer.anchor_left = 0.09
+	outer.anchor_right = 0.91
+	outer.anchor_top = 0.07
+	outer.anchor_bottom = 0.93
+	for side in ["left", "right"]:
+		outer.add_theme_constant_override("margin_" + side, 28)
+	for side in ["top", "bottom"]:
+		outer.add_theme_constant_override("margin_" + side, 24)
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 12)
+	panel.add_child(content)
+	var header := HBoxContainer.new()
+	content.add_child(header)
+	_heading = QuestUIWidgets.label(header, "", true)
+	_heading.add_theme_font_size_override("font_size", 26)
+	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	QuestUIWidgets.button(header, "Close", close)
+	_status = QuestUIWidgets.label(content, "")
+	_status.add_theme_color_override("font_color", ItemUIStyle.ACCENT)
+	_quests = QuestJournalPanel.new()
+	_achievements = QuestJournalPanel.new()
+	for journal in [_quests, _achievements]:
+		journal.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		content.add_child(journal)
+		journal.build(journal == _achievements)
+	_quests.track_requested.connect(_track)
+	_achievements.claim_requested.connect(_claim_achievement)
+	_dialogue = NPCQuestDialogue.new()
+	_dialogue.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_child(_dialogue)
+	_dialogue.build()
+	_dialogue.action_requested.connect(_submit)
+
+func _key_text(action: StringName) -> String:
+	var events := InputMap.action_get_events(action)
+	return "" if events.is_empty() else events[0].as_text()
+
+func _active() -> bool:
+	return GameSession.phase != GameSession.Phase.MENU and not GameSession.session_id.is_empty()
+
+func _input(event: InputEvent) -> void:
+	if _page == Page.CLOSED or event.is_echo():
+		return
+	# Run before item windows or the HUD's offline pause can consume Escape.
+	if event.is_action_pressed(&"pause"):
+		get_viewport().set_input_as_handled()
+		close()
+	elif event.is_action_pressed(&"open_quest_journal") or event.is_action_pressed(&"open_achievement_journal"):
+		get_viewport().set_input_as_handled()
+		_toggle(Page.QUESTS if event.is_action_pressed(&"open_quest_journal") else Page.ACHIEVEMENTS)
+	elif event.is_action_pressed(&"open_inventory") or event.is_action_pressed(&"open_equipment"):
+		get_viewport().set_input_as_handled()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _service == null or not _active() or event.is_echo() or _page != Page.CLOSED or get_tree().paused:
+		return
+	if event.is_action_pressed(&"open_quest_journal") or event.is_action_pressed(&"open_achievement_journal"):
+		get_viewport().set_input_as_handled()
+		_toggle(Page.QUESTS if event.is_action_pressed(&"open_quest_journal") else Page.ACHIEVEMENTS)
+
+func _background_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_modal.accept_event()
+		close()
+
+func _toggle(page: Page) -> void:
+	var runtime := GameSession.get_player_runtime(GameSession.get_local_peer_id())
+	if not _active() or _page == Page.DIALOGUE or get_tree().paused \
+			or (runtime != null and runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE):
+		return
+	if _page == page:
+		close()
+	else:
+		close()
+		_show(page)
+
+func _show(page: Page, refresh := true) -> void:
+	_page = page
+	_modal.show()
+	LocalInputContext.acquire(self)
+	if refresh:
+		_refresh()
+
+func close() -> void:
+	var was_dialogue := _page == Page.DIALOGUE
+	_page = Page.CLOSED
+	_npc = &""
+	_target = null
+	_actor = null
+	_approved = false
+	_notice = ""
+	set_process(false)
+	_commands.cancel()
+	if was_dialogue:
+		if is_instance_valid(_service):
+			_service.clear_conversation_view()
+		_dialogue.discard()
+	if is_instance_valid(_modal):
+		_modal.hide()
+	LocalInputContext.release(self)
+
+func open_resident(target: InteractionTarget, actor: PlayerActor) -> bool:
+	if _service == null or not _service.supports_intent_results():
+		return false  # Older v21 hosts use the original shortcut.
+	if _page == Page.DIALOGUE and _target == target:
+		return true
+	close()
+	_target = target
+	_actor = actor
+	_npc = target.interaction_id
+	_show(Page.DIALOGUE, false)
+	set_process(true)
+	_submit(QuestIntentCommand.Action.TALK, _npc, 0)
+	_refresh()
+	return true
+
+func _process(delta: float) -> void:
+	_range_elapsed += delta
+	if _range_elapsed < 0.12:
+		return
+	_range_elapsed = 0.0
+	if not is_instance_valid(_target) or not is_instance_valid(_actor) or _target.is_queued_for_deletion() \
+			or _actor.is_queued_for_deletion() or _actor.is_death_handled() \
+			or not _target.can_interact(_actor) or not _target.is_in_range(_actor):
+		close()
+
+func _track(id: StringName) -> void:
+	_feed.tracked = &"" if _feed.tracked == id else id
+	_schedule_refresh()
+
+func _claim_achievement(id: StringName) -> void:
+	_submit(QuestIntentCommand.Action.CLAIM_ACHIEVEMENT, id, 0)
+
+func _submit(action: QuestIntentCommand.Action, id: StringName, run: int) -> void:
+	if _commands.busy:
+		return
+	_notice = ""
+	if not _commands.submit(action, id, run) and _page != Page.CLOSED and _notice.is_empty():
+		_notice = "Request unavailable. Check the current journal and try again."
+	_schedule_refresh()
+
+func _command_completed(result: QuestIntentResult) -> void:
+	if _page == Page.CLOSED:
+		return
+	if result.action == QuestIntentCommand.Action.TALK:
+		_approved = result.success and result.target_id == _npc
+	match result.code:
+		&"timed_out", &"cancelled":
+			_notice = "Request outcome unknown. Check current progress before trying again."
+		&"stale_world", &"run_changed", &"stale_sequence":
+			_notice = "The request is out of date. Check the current quest before retrying."
+		&"reward_inventory_rejected":
+			_notice = "The reward is still pending. Make space and try again."
+		&"reward_content_unavailable":
+			_notice = "The reward is still pending. Its content is currently unavailable."
+		_:
+			_notice = result.message if not result.message.is_empty() else ("Completed." if result.success else "Request rejected.")
+	_schedule_refresh()
+
+func _rows(achievement: bool) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for id in _service.definition_ids(achievement):
+		var row := _service.achievement_view(id) if achievement else _service.quest_view(id)
+		if not row.is_empty():
+			rows.append(row)
+	return rows
+
+func _schedule_refresh() -> void:
+	if not _refresh_queued and is_inside_tree():
+		_refresh_queued = true
+		_refresh.call_deferred()
+
+func _refresh() -> void:
+	_refresh_queued = false
+	if not is_instance_valid(_service) or not is_instance_valid(_root):
+		return
+	_root.visible = _active()
+	var ready := _service.sync_state() == QuestReplicationService.SyncState.READY
+	var supported := _service.supports_intent_results()
+	_launcher.visible = _page == Page.CLOSED
+	var tracked := _service.quest_view(_feed.tracked) if ready and _feed.tracked != &"" else {}
+	if ready and (tracked.is_empty() or QuestJournalPanel.quest_tab(tracked) != 0):
+		_feed.tracked = &""
+		tracked = {}
+	_feed.display(tracked)
+	if _page == Page.CLOSED:
+		return
+	_heading.text = ["", "Quest Journal", "Achievements", QuestDisplay.name_for(_npc)][_page]
+	_status.text = _notice
+	if not ready:
+		_status.text = "Synchronizing quests and achievements…"
+		if _service.sync_state() == QuestReplicationService.SyncState.FAILED:
+			_status.text = "Synchronization failed. " + _service.sync_failure_reason()
+	elif not supported:
+		_status.text = "Read-only journal. This host must update to use journal commands."
+	_status.visible = not _status.text.is_empty()
+	_quests.visible = ready and _page == Page.QUESTS
+	_achievements.visible = ready and _page == Page.ACHIEVEMENTS
+	_dialogue.visible = ready and _page == Page.DIALOGUE
+	if _quests.visible:
+		_quests.display(_rows(false), _feed.tracked, supported, _commands.busy)
+	if _achievements.visible:
+		_achievements.display(_rows(true), &"", supported, _commands.busy)
+	if _dialogue.visible:
+		var related: Array[Dictionary] = []
+		if _approved:
+			related = _rows(false)
+		_dialogue.display(_npc, _approved, _commands.busy, related)
+
+func _world_changed(owner: StringName, _world: PlayerWorldState) -> void:
+	if owner == GameSession.get_local_player_id():
+		_reset(false)
+
+func _life_changed(peer: int, _life_id: int, phase: int) -> void:
+	if peer == GameSession.get_local_peer_id() and phase != PlayerRuntimeState.LifePhase.ALIVE:
+		close()
+
+func _session_ended(_reason: String) -> void:
+	_reset(true)
+
+func _phase_changed() -> void:
+	if not _active():
+		_reset(true)
+	else:
+		_schedule_refresh()
+
+func _registry_changed(_errors: PackedStringArray) -> void:
+	_seed_history()
+	_schedule_refresh()
+
+func _sync_changed(state: int, _reason: String) -> void:
+	if state == QuestReplicationService.SyncState.READY:
+		_seed_history()
+	else:
+		_generation = -1
+		_feed.reset()
+		if _page == Page.DIALOGUE:
+			close()
+	_schedule_refresh()
+
+func _reset(new_session: bool) -> void:
+	close()
+	_feed.reset()
+	_quests.reset_selection()
+	_achievements.reset_selection()
+	if new_session:
+		_feed.tracked = &""
+	_seed_history()
+	_schedule_refresh()
+
+func _seed_history() -> void:
+	_quest_history.clear()
+	_known_unlocks.clear()
+	_generation = -1
+	if _service.sync_state() != QuestReplicationService.SyncState.READY:
+		return
+	for row in _rows(false):
+		_quest_history[row.id] = _quest_stamp(row)
+	for row in _rows(true):
+		if row.unlocked:
+			_known_unlocks[row.id] = true
+	_generation = GameSession.gameplay_event_generation
+
+static func _quest_stamp(row: Dictionary) -> Vector4i:
+	return Vector4i(row.run, row.stage, int(row.completed), row.claimed_count)
+
+func _authoritative_quest(id: StringName, scope: int, owner: StringName, _revision: int) -> void:
+	if scope != QuestDefinition.Scope.PERSONAL or owner == GameSession.get_local_player_id():
+		_live_quest(id)
+
+func _live_quest(id: StringName) -> void:
+	if _generation != GameSession.gameplay_event_generation:
+		return
+	var row := _service.quest_view(id)
+	if row.is_empty():
+		return
+	var before: Vector4i = _quest_history.get(id, Vector4i.ZERO)
+	var after := _quest_stamp(row)
+	_quest_history[id] = after
+	if after.x > before.x:
+		if _feed.tracked == &"" and QuestJournalPanel.quest_tab(row) == 0:
+			_feed.tracked = id
+		_feed.notify("Quest accepted", row.title)
+	if after.z > before.z or (after.x > before.x and row.completed):
+		_feed.notify("Quest goals completed", row.title)
+	elif after.x == before.x and after.y > before.y:
+		_feed.notify("Quest stage completed", row.title)
+	if after.w > before.w:
+		_feed.notify("Quest reward claimed", row.title)
+	_schedule_refresh()
+
+func _achievement_changed(owner: StringName, _revision: int) -> void:
+	if owner != GameSession.get_local_player_id():
+		return
+	if NetworkManager.is_authoritative_simulation():
+		_live_achievements()
+	_schedule_refresh()
+
+func _live_achievements() -> void:
+	if _generation != GameSession.gameplay_event_generation:
+		return
+	for row in _rows(true):
+		if row.unlocked and not _known_unlocks.has(row.id):
+			_known_unlocks[row.id] = true
+			if NetworkManager.is_authoritative_simulation() and not row.live_unlock:
+				continue
+			_feed.notify("Achievement unlocked", row.title + "\n" + row.description)
+	_schedule_refresh()
+
+func _exit_tree() -> void:
+	_bindings.disconnect_all()
+	close()

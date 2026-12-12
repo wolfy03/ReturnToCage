@@ -89,8 +89,11 @@ func _create_npc() -> void:
 	# A conversation is a request: the host approves TALK and then the one quest
 	# step this player's view allows. Runtime actors take no local input, so the
 	# server runtime copy of Milo is only the host's reach check.
-	target.activated.connect(func(_actor: Node) -> void:
+	target.activated.connect(func(actor: Node) -> void:
 		if server_runtime_mode:
+			return
+		var interface := get_tree().get_first_node_in_group(&"quest_interface") as QuestInterface
+		if interface != null and actor is PlayerActor and interface.open_resident(target, actor):
 			return
 		var service := get_tree().get_first_node_in_group(&"quest_replication_service") as QuestReplicationService
 		if service != null:
