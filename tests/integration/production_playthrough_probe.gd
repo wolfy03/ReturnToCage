@@ -50,9 +50,12 @@ func _run() -> void:
 		DirAccess.make_dir_recursive_absolute(_shots)
 	_boot = preload("res://core/boot.tscn").instantiate() as AppRoot
 	add_child(_boot)
-	await _frames(2)
-	await InputProbe.click(self, _boot.new_game_button)
-	await _frames(5)
+	# The real cursor over a rendered window can take a click.
+	for attempt in 5:
+		await _frames(15)
+		if GameSession.phase == GameSession.Phase.MENU:
+			await InputProbe.click(self, _boot.new_game_button)
+	await _arrive(&"settlement")
 	_ui = _boot.get_node("UILayer/QuestInterface") as QuestInterface
 	_service = _ui._service
 	GameSession.subscribe_gameplay_events(_count)
@@ -587,20 +590,42 @@ func _open_milo() -> bool:
 		return false
 	return await _wait(func() -> bool: return _ui._approved and not _ui._commands.busy, 120, "Milo answers")
 
+## Clicks one dialogue button and waits for what it does. A click may miss while
+## the list is still scrolling; only the quest changing counts.
 func _choose(id: StringName, caption: String) -> bool:
-	await _frames(2)
 	var title := QuestDisplay.name_for(id)
+	var before := _progress_of(id)
+	for attempt in 6:
+		for frame in 3:
+			await get_tree().process_frame
+		var button := _dialogue_button(title, caption)
+		if button == null:
+			break
+		for step in 10:
+			if _ui._dialogue.get_global_rect().encloses(button.get_global_rect()):
+				break
+			_ui._dialogue.ensure_control_visible(button)
+			await get_tree().process_frame
+			await get_tree().process_frame
+		if not is_instance_valid(button):
+			continue
+		await InputProbe.click(self, button)
+		await _wait(func() -> bool: return not _ui._commands.busy, 120, "%s: %s is answered" % [title, caption])
+		if _progress_of(id) != before:
+			return true
+		print("PLAYTHROUGH RETRY '%s' for %s: %s" % [caption, title, _ui._status.text])
+	return _check(false, "Milo's '%s' works for %s" % [caption, title])
+
+func _progress_of(id: StringName) -> Array:
+	var view := _service.quest_view(id)
+	return [view.run, view.reported, view.claimed_count]
+
+func _dialogue_button(title: String, caption: String) -> Button:
 	for button: Button in _ui._dialogue.find_children("*", "Button", true, false):
 		if button.text == caption and not button.disabled and button.is_visible_in_tree() \
 				and button.get_parent().find_children("*", "Label", false, false).any(func(label: Label) -> bool: return label.text == title):
-			for attempt in 10:
-				if _ui._dialogue.get_global_rect().encloses(button.get_global_rect()):
-					break
-				_ui._dialogue.ensure_control_visible(button)
-				await _frames(3)
-			await InputProbe.click(self, button)
-			return await _wait(func() -> bool: return not _ui._commands.busy, 120, "%s: %s" % [title, caption])
-	return _check(false, "Milo shows '%s' for %s" % [caption, title])
+			return button
+	return null
 
 func _leave_dialogue() -> void:
 	if _ui._page != QuestInterface.Page.CLOSED:

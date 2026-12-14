@@ -19,11 +19,14 @@ from traversal_process import ProcessScope
 
 ROOT = Path(__file__).resolve().parents[1]
 PROBE = "tests/integration/quest_v21_compat_probe"
+CONTENT_PROBE = "tests/integration/quest_content_mismatch_probe"
 # 622cd1c added structured intent results to protocol v21.
 REVISIONS = {
     "plain": "8c458c98bb654464aff13a80cf764ba342267637",  # its parent: the last host without them
     "structured": "06bfb8e88d924194daa2d25fa821e693c1a8523e",  # STEP 5.2
+    "step61": "a2ccb6353bbe42c24fe027ec0422c2aa5406c034",  # STEP 6.1: protocol v21 before the STEP 6.2 content
 }
+CONTENT_PAIRS = [("gui", "gui"), ("gui", "step61"), ("step61", "gui")]
 PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain")]
 
 
@@ -57,7 +60,7 @@ def import_project(godot, root, kind, revision, directory, timeout=400):
     return not record["problems"]
 
 
-def run_pair(args, roots, host, client, directory):
+def run_pair(args, roots, host, client, directory, probe=PROBE):
     directory.mkdir(parents=True)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind(("127.0.0.1", 0))
@@ -72,7 +75,7 @@ def run_pair(args, roots, host, client, directory):
             log = directory / f"{role}.log"
             with log.open("wb") as stream:
                 process = subprocess.Popen(
-                    [args.godot, "--headless", "--path", str(roots[kind]), f"res://{PROBE}.tscn", "--",
+                    [args.godot, "--headless", "--path", str(roots[kind]), f"res://{probe}.tscn", "--",
                      str(directory), role, str(port), host, client],
                     stdout=stream, stderr=subprocess.STDOUT, env=user_environment(directory / f"profile-{role}"))
             scope.attach(process)
@@ -106,9 +109,12 @@ def run_pair(args, roots, host, client, directory):
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True)
+    parser.add_argument("--content", action="store_true",
+                        help="same protocol, different quest and achievement content (this build against STEP 6.1)")
     parser.add_argument("--pair", action="append", metavar="HOST:CLIENT", help="run only these pairs")
     args = parser.parse_args()
-    pairs = [tuple(value.split(":")) for value in args.pair] if args.pair else PAIRS
+    pairs = [tuple(value.split(":")) for value in args.pair] if args.pair else CONTENT_PAIRS if args.content else PAIRS
+    probe = CONTENT_PROBE if args.content else PROBE
     work = Path(tempfile.mkdtemp(prefix="rtc-v21-compat-"))
     print(f"EVIDENCE {work}", flush=True)
     roots, results, unusable = {"gui": ROOT}, {}, set()
@@ -118,7 +124,7 @@ def main() -> int:
             roots[kind] = work / kind
             subprocess.run(["git", "worktree", "add", "--detach", str(roots[kind]), revision], cwd=ROOT, check=True, capture_output=True)
             for suffix in (".gd", ".tscn"):
-                shutil.copy2(ROOT / (PROBE + suffix), roots[kind] / (PROBE + suffix))
+                shutil.copy2(ROOT / (probe + suffix), roots[kind] / (probe + suffix))
             if not import_project(args.godot, roots[kind], kind, revision, work):
                 unusable.add(kind)
         for host, client in pairs:
@@ -127,7 +133,7 @@ def main() -> int:
                 results[(host, client)] = False
                 continue
             print(f"PAIR host={host} client={client}", flush=True)
-            results[(host, client)] = run_pair(args, roots, host, client, work / f"{host}-{client}")
+            results[(host, client)] = run_pair(args, roots, host, client, work / f"{host}-{client}", probe)
     finally:
         for kind, root in roots.items():
             if kind != "gui":

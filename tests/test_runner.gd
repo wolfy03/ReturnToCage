@@ -38,6 +38,10 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_quest_ui_stabilization.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--production-progression-only"):
+		await _run_production_progression()
+		_finish_tests()
+		return
 	if arguments.has("--quest-intents-only"):
 		await preload("res://tests/integration/test_quest_intents.gd").new().run(self)
 		_finish_tests()
@@ -156,7 +160,15 @@ func _ready() -> void:
 		return
 	run_all()
 
+## The shipped quests and achievements themselves (STEP 6.2).
+func _run_production_progression() -> void:
+	preload("res://tests/integration/test_production_quest_content.gd").new().run(self)
+	preload("res://tests/integration/test_production_achievement_content.gd").new().run(self)
+	preload("res://tests/integration/test_content_upgrade_compatibility.gd").new().run(self)
+	await preload("res://tests/integration/test_production_progression_journey.gd").new().run(self)
+
 func run_all() -> void:
+	await _run_production_progression()
 	await preload("res://tests/integration/test_quest_achievement_ui.gd").new().run(self)
 	await preload("res://tests/integration/test_quest_ui_stabilization.gd").new().run(self)
 	preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)

@@ -1,0 +1,125 @@
+{
+  "format_version": 6,
+  "players": {
+    "player_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "personal_progression": {
+        "achievements": {
+          "seen": [],
+          "stats": [],
+          "unlocked": []
+        },
+        "archived_quests": [],
+        "quests": []
+      },
+      "player_state": {
+        "active_effects": [],
+        "equipment": {
+          "0": {
+            "durability": 60,
+            "instance_id": "twig_sword_35d7797ddeb73c6d637e94e7fd6604fd",
+            "item_id": "twig_sword",
+            "quantity": 1
+          }
+        },
+        "last_safe_position": [
+          180.0,
+          500.0
+        ],
+        "player_health": 100.0,
+        "player_inventory": {
+          "capacity": 12,
+          "slots": [
+            {
+              "index": 0,
+              "stack": {
+                "durability": -1,
+                "instance_id": "",
+                "item_id": "berry",
+                "quantity": 2
+              }
+            },
+            {
+              "index": 1,
+              "stack": {
+                "durability": -1,
+                "instance_id": "",
+                "item_id": "water_drop",
+                "quantity": 1
+              }
+            },
+            {
+              "index": 2,
+              "stack": {
+                "durability": -1,
+                "instance_id": "",
+                "item_id": "return_seed",
+                "quantity": 1
+              }
+            }
+          ]
+        },
+        "player_stats": {
+          "attack_power": 5.0,
+          "defense": 0.0,
+          "max_health": 100.0,
+          "max_stamina": 100.0,
+          "move_speed": 190.0,
+          "stamina_regen": 18.0
+        },
+        "protected_inventory": {
+          "capacity": 8,
+          "slots": []
+        },
+        "survival_state": {
+          "hunger": 100.0,
+          "progression_reduction": 0.0,
+          "thirst": 100.0
+        }
+      }
+    }
+  },
+  "saved_at": "2026-12-14T14:15:15",
+  "shared": {
+    "adventure": {
+      "death_drops": []
+    },
+    "difficulty": {
+      "difficulty_id": "normal",
+      "difficulty_overrides": {}
+    },
+    "progression": {
+      "archived_quests": [],
+      "discovered_escape_points": [],
+      "quests": [],
+      "unlocked_exits": [
+        "sewer_gate",
+        "forest_gate"
+      ],
+      "unlocked_flags": [],
+      "unlocked_regions": [
+        "sewer_region",
+        "forest_region"
+      ]
+    },
+    "session": {
+      "play_time_seconds": 0.0,
+      "session_id": "1797257715.051-1857082007"
+    },
+    "settlement": {
+      "facility_levels": {
+        "workbench": 0
+      },
+      "pending_loot": [],
+      "resident_states": {
+        "milo": {
+          "state": "idle",
+          "unlocked": true
+        }
+      },
+      "settlement_storage": {
+        "capacity": 48,
+        "slots": []
+      }
+    }
+  }
+}
