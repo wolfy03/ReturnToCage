@@ -4,6 +4,7 @@ The older generations are checked out from this repository's history into tempor
 runs the real old source in the pinned editor binary. Released EXE pairs are a separate release check.
 """
 import argparse
+import json
 from pathlib import Path
 import shutil
 import socket
@@ -11,8 +12,9 @@ import subprocess
 import tempfile
 import time
 
+from check_project import ERRORS as SCRIPT_ERRORS
 from development_environment import user_environment
-from process_diagnostics import engine_error
+from process_diagnostics import engine_error, run_logged
 from traversal_process import ProcessScope
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +25,36 @@ REVISIONS = {
     "structured": "06bfb8e88d924194daa2d25fa821e693c1a8523e",  # STEP 5.2
 }
 PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain")]
+
+
+def import_project(godot, root, kind, revision, directory, timeout=400):
+    """Import one checkout and say whether its result may be used.
+
+    The command, commit, streams, exit code and verdict stay in directory. A crash of the editor keeps its
+    nonzero exit code and fails the import like any other.
+    """
+    command = [godot, "--headless", "--path", str(root), "--editor", "--quit"]
+    record = {"kind": kind, "revision": revision, "command": command, "timeout": False, "exit": None, "problems": []}
+    try:
+        result = run_logged(command, artifact_prefix=directory / f"import-{kind}", timeout=timeout)
+    except subprocess.TimeoutExpired:
+        record["timeout"] = True
+        record["problems"].append("timeout")
+    else:
+        output = result.stdout + result.stderr
+        record["exit"] = result.returncode
+        if result.returncode:
+            known = result.returncode == 0xC0000005 and not engine_error(output)
+            record["problems"].append(f"{'KNOWN_ENGINE_CRASH' if known else 'exit'} {result.returncode}")
+        if "Parse Error" in output:
+            record["problems"].append("script parse error")
+        if engine_error(output) or SCRIPT_ERRORS.search(output):
+            record["problems"].append("engine error")
+            print(output)
+    (directory / f"import-{kind}.verdict.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+    print(f"IMPORT {kind} {revision} exit={record['exit']} timeout={record['timeout']} "
+          f"{'FAIL: ' + ', '.join(record['problems']) if record['problems'] else 'PASS'}", flush=True)
+    return not record["problems"]
 
 
 def run_pair(args, roots, host, client, directory):
@@ -79,7 +111,7 @@ def main() -> int:
     pairs = [tuple(value.split(":")) for value in args.pair] if args.pair else PAIRS
     work = Path(tempfile.mkdtemp(prefix="rtc-v21-compat-"))
     print(f"EVIDENCE {work}", flush=True)
-    roots, results = {"gui": ROOT}, {}
+    roots, results, unusable = {"gui": ROOT}, {}, set()
     try:
         for kind in sorted({kind for pair in pairs for kind in pair} - {"gui"}):
             revision = subprocess.check_output(["git", "rev-parse", REVISIONS[kind]], cwd=ROOT, text=True).strip()
@@ -87,10 +119,13 @@ def main() -> int:
             subprocess.run(["git", "worktree", "add", "--detach", str(roots[kind]), revision], cwd=ROOT, check=True, capture_output=True)
             for suffix in (".gd", ".tscn"):
                 shutil.copy2(ROOT / (PROBE + suffix), roots[kind] / (PROBE + suffix))
-            subprocess.run([args.godot, "--headless", "--path", str(roots[kind]), "--editor", "--quit"],
-                           capture_output=True, timeout=400)
-            print(f"REVISION {kind} {revision}", flush=True)
+            if not import_project(args.godot, roots[kind], kind, revision, work):
+                unusable.add(kind)
         for host, client in pairs:
+            if unusable & {host, client}:
+                print(f"PAIR host={host} client={client} NOT RUN: import failed for {sorted(unusable & {host, client})}", flush=True)
+                results[(host, client)] = False
+                continue
             print(f"PAIR host={host} client={client}", flush=True)
             results[(host, client)] = run_pair(args, roots, host, client, work / f"{host}-{client}")
     finally:
