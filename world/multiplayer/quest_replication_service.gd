@@ -326,7 +326,9 @@ func definition_ids(achievements: bool) -> Array[StringName]:
 	for definition in ContentRegistry.all_definitions():
 		if (achievements and definition is AchievementDefinition) or (not achievements and definition is QuestDefinition):
 			ids.append(definition.id)
-	ids.sort()
+	# By text: StringName sorts by its internal address, so a resident would list
+	# the same quests in another order on each run.
+	ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 	return ids
 
 func achievement_view(achievement_id: StringName) -> Dictionary:

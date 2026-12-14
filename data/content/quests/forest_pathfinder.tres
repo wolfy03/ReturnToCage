@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=7 format=3]
+
+[ext_resource path="res://data/definitions/quest_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/quest_objective_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="ForestBerries"]
+script = ExtResource("2")
+objective_id = &"forest_berries"
+type = 0
+target_id = &"berry"
+required_amount = 3
+description = "Gather Wild Berries"
+
+[sub_resource type="Resource" id="ForestMoss"]
+script = ExtResource("2")
+objective_id = &"forest_moss"
+type = 0
+target_id = &"moss_fiber"
+required_amount = 2
+description = "Gather Moss Fiber"
+
+[sub_resource type="Resource" id="DefeatFrog"]
+script = ExtResource("2")
+objective_id = &"defeat_frog"
+type = 1
+target_id = &"frog"
+stage = 1
+required_amount = 1
+description = "Defeat a Trail Frog"
+
+[sub_resource type="Resource" id="SurveyOverlook"]
+script = ExtResource("2")
+objective_id = &"survey_overlook"
+type = 2
+target_id = &"forest_overlook"
+stage = 2
+required_amount = 1
+description = "Reach the overlook on the Forest Trail"
+
+[resource]
+script = ExtResource("1")
+id = &"forest_pathfinder"
+title = "The Forest Pathfinder"
+description = "The drain is charted, so Milo's eyes turn to the trees. Lay in supplies, face a Trail Frog, and find the overlook at the far end of the Forest Trail."
+scope = 1
+category = 0
+prerequisite_quest_ids = Array[StringName]([&"sewer_route_survey"])
+objectives = Array[QuestObjectiveDefinition]([SubResource("ForestBerries"), SubResource("ForestMoss"), SubResource("DefeatFrog"), SubResource("SurveyOverlook")])
+reward_item_ids = Array[StringName]([&"mushroom_stew", &"water_drop"])
+reward_amounts = Array[int]([2, 2])
+start_policy = 1
+offer_npc_id = &"milo"
+report_required = true
+report_npc_id = &"milo"
