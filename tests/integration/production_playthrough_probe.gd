@@ -21,6 +21,8 @@ const FEET := 17.0
 var _boot: AppRoot
 var _ui: QuestInterface
 var _service: QuestReplicationService
+## How close counts as there. A client sees its own position a moment late.
+var _reach := 6.0
 var _held: Dictionary[int, bool] = {}
 var _shots := ""
 var _failed := false
@@ -338,7 +340,7 @@ func _sewer(shot: String) -> bool:
 	if not await _climb(1370.0, 204.0):
 		return false
 	_hold(KEYS.up, true)
-	await _wait(func() -> bool: return _actor().is_on_floor(), 180, "the ladder leads onto its landing")
+	await _wait(func() -> bool: return _grounded() and _actor().global_position.y < 230.0, 240, "the ladder leads onto its landing")
 	_hold(KEYS.up, false)
 	if not await _interact(&"sewer_ladder") or not await _arrive(&"settlement"):
 		return false
@@ -407,6 +409,12 @@ func _on(platform: Array) -> bool:
 func _actor() -> PlayerActor:
 	return NetworkManager.authoritative_actor(GameSession.get_local_peer_id())
 
+func _grounded() -> bool:
+	return _actor().is_on_floor()
+
+func _alive(enemy: EnemyAgent) -> bool:
+	return is_instance_valid(enemy) and not enemy._death_resolved and enemy.current_state_id != &"dead"
+
 func _walk(x: float, limit := 900) -> bool:
 	var stuck := 0
 	var last := INF
@@ -415,7 +423,7 @@ func _walk(x: float, limit := 900) -> bool:
 		if _died() or actor == null:
 			break
 		var distance := x - actor.global_position.x
-		if absf(distance) < 6.0:
+		if absf(distance) < _reach:
 			_hold(KEYS.left, false)
 			_hold(KEYS.right, false)
 			await _frames(6)
@@ -478,7 +486,7 @@ func _climb(x: float, y: float) -> bool:
 		if not await _walk(x):
 			return false
 	_hold(KEYS.up, true)
-	await _wait(func() -> bool: return _actor().global_position.y <= y + 3.0 or (_actor().is_on_floor() and _actor().global_position.y < 400.0), 900, "climbing to %.0f" % y)
+	await _wait(func() -> bool: return _actor().global_position.y <= y + 3.0 or (_grounded() and _actor().global_position.y < 400.0), 900, "climbing to %.0f" % y)
 	_hold(KEYS.up, false)
 	await _frames(2)
 	return not _failed and not _died()
@@ -491,7 +499,7 @@ func _nearest_enemy(reach: float, west := -INF) -> EnemyAgent:
 		return null
 	for node in get_tree().get_nodes_in_group(&"enemy"):
 		var enemy := node as EnemyAgent
-		if enemy == null or enemy._death_resolved or enemy.global_position.x < west:
+		if enemy == null or not _alive(enemy) or enemy.global_position.x < west:
 			continue
 		var offset := enemy.global_position - _actor().global_position
 		if absf(offset.x) < reach and absf(offset.y) < 60.0 and (found == null \
@@ -509,7 +517,7 @@ func _fight_all(reach := 420.0) -> void:
 
 func _fight(enemy: EnemyAgent) -> void:
 	for tick in 900:
-		if not is_instance_valid(enemy) or enemy._death_resolved or _actor() == null:
+		if not _alive(enemy) or _actor() == null:
 			break
 		var offset := enemy.global_position - _actor().global_position
 		if absf(offset.x) > 520.0:
@@ -572,14 +580,14 @@ func _use(target: InteractionTarget) -> bool:
 		if first == null or first == target:
 			break
 		_tap(KEYS.use)
-	if not await _wait(func() -> bool: return _actor().interaction.current_target == target and _actor().is_on_floor(), 120, "%s is selected" % target.interaction_id):
+	if not await _wait(func() -> bool: return _actor().interaction.current_target == target and _grounded(), 120, "%s is selected" % target.interaction_id):
 		return false
 	_tap(KEYS.use)
 	await _frames(6)
 	return true
 
 func _arrive(world: StringName) -> bool:
-	var arrived := await _wait(func() -> bool: return SceneRouter.current_world_id() == world and _actor() != null and _actor().is_on_floor(), 600, "arriving at %s" % world)
+	var arrived := await _wait(func() -> bool: return SceneRouter.current_world_id() == world and _actor() != null and _grounded(), 600, "arriving at %s" % world)
 	await _frames(10)
 	return arrived
 
