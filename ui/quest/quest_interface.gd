@@ -186,6 +186,7 @@ func _toggle(page: Page) -> void:
 func _show(page: Page, refresh := true) -> void:
 	_page = page
 	_modal.show()
+	_feed.set_held(true)
 	LocalInputContext.acquire(self)
 	get_tree().call_group(&"item_windows", &"close_all")
 	if get_viewport().gui_is_dragging():
@@ -198,6 +199,7 @@ func close() -> void:
 	_leave_page()
 	if is_instance_valid(_modal):
 		_modal.hide()
+		_feed.set_held(false)
 	LocalInputContext.release(self)
 
 func _leave_page() -> void:
@@ -215,18 +217,20 @@ func _leave_page() -> void:
 			_service.clear_conversation_view()
 		_dialogue.discard()
 
-## The modal covers the HUD and the item windows. Keyboard focus that reaches a
-## control below it (Tab from no focus does) moves into the modal instead.
+## The modal covers the HUD, the item windows and this layer's own launcher.
+## Keyboard focus that reaches a control below it (Tab past the modal's last
+## control does) moves into the modal instead. A higher layer keeps its focus.
 func _focus_changed(control: Control) -> void:
-	if _page == Page.CLOSED or _root.is_ancestor_of(control):
+	if _page == Page.CLOSED or _modal.is_ancestor_of(control):
 		return
 	var below := control.get_canvas_layer_node()
-	if below == null or below.layer < layer:
+	if below == null or below.layer < layer or below == self:
 		get_viewport().gui_release_focus()
-		_focus_modal.call_deferred()
+		_focus_modal.call_deferred(_page)
 
-func _focus_modal() -> void:
-	if _page != Page.CLOSED:
+## Only for the screen that asked: the next one opens without a chosen button.
+func _focus_modal(page: Page) -> void:
+	if _page == page and _page != Page.CLOSED:
 		_close_button.grab_focus()
 
 func _text_focused() -> bool:

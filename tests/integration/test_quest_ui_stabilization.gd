@@ -36,6 +36,8 @@ func run(t: Node) -> void:
 	_test_unlock_cause()
 	_test_repeat_history()
 	await _test_modal_input()
+	await _test_modal_focus()
+	await _test_held_toasts()
 	await _test_toast_worlds()
 	await _test_lifecycle()
 	_boot.queue_free()
@@ -82,6 +84,10 @@ func _register_content() -> void:
 	for name in ["paid", "unpaid", "repeat_lost", "repeat_resumed", "other_owner", "limit"]:
 		_quest(StringName("s61_archive_" + name), P.EXPLICIT).repeatable = name.begins_with("repeat") or name == "limit"
 	_quest(&"s61_archive_shared", P.EXPLICIT).scope = QuestDefinition.Scope.PARTY
+	for entry: Array in [[&"s62_frog", T.KILL_ENEMY, &"frog"], [&"s62_talk", T.TALK_TO_NPC, &"milo"]]:
+		var earned := F.achievement(entry[0], [F.condition(&"once", F.OCCURRED, entry[1], entry[2])])
+		earned.title = String(entry[0])
+		_register(earned)
 	_register(F.achievement(&"s61_returned", [F.condition(&"return", F.OCCURRED, T.COMPLETE_ADVENTURE, &"sewer_region")]))
 
 ## Real engine screens for the report; nothing in a headless or default run.
@@ -91,6 +97,9 @@ func _shot(name: String) -> void:
 			await _frame()
 			await RenderingServer.frame_post_draw
 			_t.get_viewport().get_texture().get_image().save_png(argument.trim_prefix("--quest-ui-evidence=").path_join(name + ".png"))
+
+func _evidence() -> bool:
+	return Array(OS.get_cmdline_user_args()).any(func(argument: String) -> bool: return argument.begins_with("--quest-ui-evidence="))
 
 func _toasts(prefix := "") -> Array:
 	return UIProbe.toasts(_ui).filter(func(text: String) -> bool: return text.begins_with(prefix))
@@ -408,6 +417,120 @@ func _test_modal_input() -> void:
 	await InputProbe.key(_t, KEY_ESCAPE)
 	_t.assert_true(_ui._page == QuestInterface.Page.CLOSED and not LocalInputContext.is_gameplay_blocked() \
 		and _service._pending_intents.is_empty(), "leaving the conversation releases input and requests")
+
+## STEP 6.2: only the modal's own controls keep focus while a screen is open.
+func _test_modal_focus() -> void:
+	await InputProbe.key(_t, KEY_K)
+	var launcher := _ui._launcher.get_child(0) as Button
+	var presses: Array[bool] = []
+	var record := func() -> void: presses.append(true)
+	launcher.pressed.connect(record)
+	# The launcher shares the modal's canvas layer, so only its position below the
+	# modal says that it is covered.
+	_ui._launcher.show()
+	launcher.grab_focus()
+	await _frame()
+	await InputProbe.key(_t, KEY_SPACE)
+	_t.assert_true(presses.is_empty(), "a covered launcher button does not answer the keyboard")
+	var focus := _t.get_viewport().gui_get_focus_owner()
+	_t.assert_true(focus == null or _ui._modal.is_ancestor_of(focus), "focus returns to the modal from the same layer")
+	launcher.pressed.disconnect(record)
+	if _ui._page == QuestInterface.Page.CLOSED:
+		await InputProbe.key(_t, KEY_K)
+	_ui._close_button.grab_focus()
+	var outside := 0
+	var visited := {}
+	for step in 30:
+		await InputProbe.key(_t, KEY_TAB)
+		await _frame()
+		focus = _t.get_viewport().gui_get_focus_owner()
+		outside += int(focus == null or not _ui._modal.is_ancestor_of(focus))
+		visited[focus] = true
+	_t.assert_true(outside == 0 and visited.size() > 2, "thirty Tabs walk the modal and never leave it: %d outside, %d controls" % [outside, visited.size()])
+	# A redirect requested for one screen must not choose a control of the next.
+	var covered := Button.new()
+	_boot.get_node("UILayer/GameHUD").add_child(covered)
+	_t.get_viewport().gui_release_focus()
+	covered.grab_focus()
+	_ui._toggle(QuestInterface.Page.ACHIEVEMENTS)
+	await _frame()
+	_t.assert_true(_ui._page == QuestInterface.Page.ACHIEVEMENTS and _t.get_viewport().gui_get_focus_owner() == null,
+		"a deferred redirect belongs to the screen that asked for it")
+	covered.grab_focus()
+	_ui.close()
+	await _frame()
+	_t.assert_true(_t.get_viewport().gui_get_focus_owner() == null, "closing leaves no focus behind")
+	# A dialog above the journal keeps its own focus.
+	await InputProbe.key(_t, KEY_K)
+	var above := CanvasLayer.new()
+	above.layer = _ui.layer + 1
+	var confirm := Button.new()
+	above.add_child(confirm)
+	_boot.add_child(above)
+	confirm.grab_focus()
+	await _frame()
+	_t.assert_equal(_t.get_viewport().gui_get_focus_owner(), confirm, "a screen above the journal keeps its focus")
+	above.queue_free()
+	covered.queue_free()
+	_ui.close()
+	await _frame()
+
+func _wait_seconds(seconds: float) -> void:
+	var until := Time.get_ticks_msec() + int(seconds * 1000)
+	while Time.get_ticks_msec() < until:
+		await _frame()
+
+## STEP 6.2: a toast under an open journal or conversation waits with the time
+## it had left; nobody can read it there.
+func _test_held_toasts() -> void:
+	var feed := _ui._feed
+	feed.reset()
+	var held := 10.5 if _evidence() else 4.0
+	feed.notify("Held", "shown")
+	feed.notify("Held", "waiting")
+	await _wait_seconds(0.6)
+	await InputProbe.key(_t, KEY_K)
+	await _shot("toast-held-by-journal")
+	var elapsed := feed._animation.get_total_elapsed_time()
+	GameSession.report_quest_event(T.KILL_ENEMY, &"frog", 1)
+	_t.assert_equal(_toasts("Achievement unlocked\ns62_frog").size(), 1, "an unlock under an open journal is queued: %s" % [_toasts()])
+	for cycle in 6:
+		_ui._toggle(QuestInterface.Page.ACHIEVEMENTS if cycle % 2 == 0 else QuestInterface.Page.QUESTS)
+		await _frame()
+	await _wait_seconds(held)
+	_t.assert_equal(_toasts().slice(0, 2), ["Held\nshown", "Held\nwaiting"], "no toast is spent behind an open journal")
+	_t.assert_true(feed._animation != null and is_equal_approx(feed._animation.get_total_elapsed_time(), elapsed)
+		and not feed._toast.is_visible_in_tree(), "the covered toast is hidden and its time stands still")
+	_ui.close()
+	_t.assert_true(feed._toast.is_visible_in_tree() and feed._toast_text.text == "Held\nshown", "closing the journal shows the same toast again")
+	await _shot("toast-resumed")
+	await _wait_seconds(1.0)
+	_t.assert_true(feed._toast_text.text == "Held\nshown" and feed._animation.get_total_elapsed_time() < 2.5, "with the time it had left, not a new turn")
+	await _wait_seconds(2.4)
+	_t.assert_equal(feed._toast_text.text, "Held\nwaiting", "then the next one")
+	# A conversation: the talk itself earns the unlock.
+	feed.reset()
+	GameSession.get_achievement_system().state_for(GameSession.get_local_player_id()).unlocked.erase(&"s62_talk")
+	_ui._known_unlocks.erase(&"s62_talk")
+	await _talk()
+	_t.assert_equal(_toasts("Achievement unlocked\ns62_talk").size(), 1, "talking to Milo earns an unlock: %s" % [_toasts()])
+	_t.assert_true(_ui._approved and not feed._toast.is_visible_in_tree(), "the conversation covers it")
+	for index in 20:
+		feed.notify("Overflow", str(index))
+	_t.assert_equal(feed._queue.size(), QuestHUDFeed.MAX_QUEUED, "a held queue keeps its bound")
+	await InputProbe.key(_t, KEY_ESCAPE)
+	_t.assert_true(feed._toast.is_visible_in_tree() and feed._toast_text.text.begins_with("Achievement unlocked"), "leaving the conversation shows it")
+	# A new session while a screen is open starts empty and unheld.
+	await InputProbe.key(_t, KEY_L)
+	feed.notify("Held", "old session")
+	GameSession.start_new_game()
+	await _frame()
+	_t.assert_true(_ui._page == QuestInterface.Page.CLOSED and _toasts().is_empty() and feed._animation == null, "a new session drops held toasts")
+	feed.notify("Fresh", "toast")
+	_t.assert_true(feed._toast.is_visible_in_tree(), "and shows its own at once")
+	feed.reset()
+	SceneRouter.go_to_settlement()
+	await _frame()
 
 ## Real offline expeditions. Queued toasts belong to the session, not the world.
 func _test_toast_worlds() -> void:
