@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=4 format=3]
+
+[ext_resource path="res://data/definitions/quest_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/quest_objective_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="DefeatFrogs"]
+script = ExtResource("2")
+objective_id = &"defeat_frogs"
+type = 1
+target_id = &"frog"
+required_amount = 2
+description = "Defeat Trail Frogs"
+
+[resource]
+script = ExtResource("1")
+id = &"frog_hunter"
+title = "Trouble in the Hollow"
+description = "Trail Frogs have claimed the forest hollow. Defeat two of them yourself, over as many expeditions as it takes."
+scope = 0
+category = 1
+objectives = Array[QuestObjectiveDefinition]([SubResource("DefeatFrogs")])
+reward_item_ids = Array[StringName]([&"mushroom_stew", &"berry"])
+reward_amounts = Array[int]([1, 2])
+start_policy = 1
+offer_npc_id = &"milo"
+report_required = true
+report_npc_id = &"milo"
