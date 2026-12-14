@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="AchievementDefinition" load_steps=4 format=3]
+
+[ext_resource path="res://data/definitions/achievement_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/achievement_condition_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="UpgradeAny"]
+script = ExtResource("2")
+condition_id = &"upgrade_any"
+kind = 1
+event_type = 3
+all_targets = true
+threshold = 1
+
+[resource]
+script = ExtResource("1")
+id = &"first_upgrade"
+title = "A Growing Settlement"
+description = "Upgrade a settlement facility."
+category = 4
+conditions = Array[AchievementConditionDefinition]([SubResource("UpgradeAny")])

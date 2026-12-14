@@ -88,7 +88,9 @@ func _register_content() -> void:
 		var earned := F.achievement(entry[0], [F.condition(&"once", F.OCCURRED, entry[1], entry[2])])
 		earned.title = String(entry[0])
 		_register(earned)
-	_register(F.achievement(&"s61_returned", [F.condition(&"return", F.OCCURRED, T.COMPLETE_ADVENTURE, &"sewer_region")]))
+	var returned := F.achievement(&"s61_returned", [F.condition(&"return", F.OCCURRED, T.COMPLETE_ADVENTURE, &"sewer_region")])
+	returned.title = "s61_returned"
+	_register(returned)
 
 ## Real engine screens for the report; nothing in a headless or default run.
 func _shot(name: String) -> void:
@@ -547,14 +549,14 @@ func _test_toast_worlds() -> void:
 	_t.assert_true(_ui._feed._animation != null and _ui._feed._animation.is_running(), "the shown toast continues in the new world")
 	NetworkManager.request_return_to_settlement()
 	_t.assert_equal(SceneRouter.current_world_id(), &"settlement", "toast fixture returns by an escape")
-	_t.assert_equal([_toasts("Earlier").size(), _toasts("Achievement unlocked").size()], [3, 1], "the return adds its unlock behind the waiting toasts")
+	_t.assert_equal([_toasts("Earlier").size(), _toasts("Achievement unlocked\ns61_returned").size()], [3, 1], "the return adds its unlock behind the waiting toasts")
 	for index in 30:
 		await _frame()
 	await _shot("toast-after-return")
 	GameSession.get_local_player().inventory.add_item(&"return_seed", 1)
 	NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region")
 	_t.assert_true(NetworkManager._finish_offline_return(AdventureSession.Result.RETURN_ITEM_ESCAPE, true).success, "toast fixture returns by a seed")
-	_t.assert_equal([_toasts("Earlier").size(), _toasts("Achievement unlocked").size()], [3, 1], "a second return repeats nothing")
+	_t.assert_equal([_toasts("Earlier").size(), _toasts("Achievement unlocked\ns61_returned").size()], [3, 1], "a second return repeats nothing")
 	for index in 20:
 		_ui._feed.notify("Overflow", str(index))
 	_t.assert_equal(_ui._feed._queue.size(), QuestHUDFeed.MAX_QUEUED, "the queue stays bounded")

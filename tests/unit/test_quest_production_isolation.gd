@@ -69,4 +69,4 @@ func run(t: Node) -> void:
 		ContentRegistry._definitions.erase(id)
 	GameSession.start_new_game()
 	t.assert_true(SaveManager.can_save().success, "a new game is saveable again")
-	t.assert_equal(ContentRegistry.all_definitions().size(), 43, "temporary quests removed")
+	t.assert_equal(ContentRegistry.all_definitions().size(), 55, "temporary quests removed")

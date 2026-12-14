@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="AchievementDefinition" load_steps=4 format=3]
+
+[ext_resource path="res://data/definitions/achievement_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/achievement_condition_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="SurviveTotal"]
+script = ExtResource("2")
+condition_id = &"survive_total"
+kind = 0
+event_type = 10
+target_id = &"survive_seconds"
+threshold = 600
+
+[resource]
+script = ExtResource("1")
+id = &"expedition_survivor"
+title = "Stubborn Survivor"
+description = "Spend 10 minutes alive on expeditions, in any region."
+category = 3
+conditions = Array[AchievementConditionDefinition]([SubResource("SurviveTotal")])

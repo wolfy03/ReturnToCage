@@ -121,8 +121,8 @@ func _journey(t: Node, boot: AppRoot, ui: QuestInterface, service: QuestReplicat
 	t.assert_equal(attempts, [0], "synchronous TALK observer cannot start duplicate TALK")
 	t.assert_true(ui._approved and not ui._commands.busy, "dialogue is approved without a stuck synchronous pending button")
 	t.assert_true(service.quest_view(quest_id).run == 0, "opening dialogue leaves acceptance to the player")
-	t.assert_true(ui._feed._toast.visible and ui._feed._toast_text.text.contains("Achievement unlocked"),
-		"live dialogue event produces an achievement toast")
+	t.assert_true(toasts(ui).any(func(text: String) -> bool: return text.begins_with("Achievement unlocked\n" + _title(achievement_id))) \
+		and not ui._feed._toast.is_visible_in_tree(), "live dialogue event queues an achievement toast that waits for the dialogue to close")
 	await _capture_page(t, "dialogue")
 	var duplicate_accepts: Array[int] = []
 	var retry_accept := func(id: StringName) -> void:
@@ -239,6 +239,9 @@ func _baseline_gap(t: Node, ui: QuestInterface, service: QuestReplicationService
 		"a new session seeds its history silently")
 
 ## Every message the feed shows or still holds, in display order.
+static func _title(id: StringName) -> String:
+	return (ContentRegistry.get_definition(id) as AchievementDefinition).title
+
 static func toasts(ui: QuestInterface) -> Array[String]:
 	var result: Array[String] = []
 	if ui._feed._toast.visible:

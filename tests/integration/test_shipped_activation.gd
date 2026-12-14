@@ -13,6 +13,7 @@ var _ids: Array[StringName] = []
 var _paths: Array[String] = []
 
 func run(t: Node) -> void:
+	var shipped := F.set_aside_achievements()
 	NetworkManager.leave_game()
 	t.assert_true(GameSession.activate_offline_local_identity(), "activation tests start offline")
 	var auto_personal := F.simple_quest(&"test_auto_personal", QuestDefinition.Scope.PERSONAL)
@@ -35,6 +36,8 @@ func run(t: Node) -> void:
 		ContentRegistry._definitions.erase(id)
 	NetworkManager.leave_game()
 	t.assert_true(GameSession.activate_offline_local_identity(), "activation tests restore the offline identity")
+	GameSession.start_new_game()
+	F.put_back(shipped)
 	GameSession.start_new_game()
 
 func _path(name: String) -> String:

@@ -11,6 +11,7 @@ const T := QuestObjectiveDefinition.ObjectiveType
 const GEAR: Array[StringName] = [&"leaf_hat", &"acorn_necklace", &"seed_ring"]
 
 func run(t: Node) -> void:
+	var shipped := F.set_aside_achievements()
 	_test_craft_boundary(t)
 	_test_craft_edges(t)
 	_test_archived_payment_file(t)
@@ -22,6 +23,8 @@ func run(t: Node) -> void:
 	_test_baseline_unique(t)
 	await _test_return_seed(t)
 	_remove_files()
+	F.put_back(shipped)
+	GameSession.start_new_game()
 
 func _remove_files() -> void:
 	for name in ["s51_craft_first", "s51_craft_last", "s51_craft_bag", "s51_craft_nested", "s51_paid", "s51_absent",
