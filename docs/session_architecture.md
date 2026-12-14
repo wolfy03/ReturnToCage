@@ -91,7 +91,10 @@ TALK_TO_NPC 는 승인된 대화 1회마다 `GameSession.report_npc_conversation
   Host Saved Game 은 권위가 없는 HOSTING_RESTORING 중에 세션을 설치하므로 공개 `register_gameplay_state_consumer()` 의 권위 가드를
   쓰지 않는다. 같은 dispatcher 에 이전 인스턴스가 남아 있으면 먼저 해제한다(한 사실을 두 번 세지 않음).
 - AUTO 평가는 새 게임(`start_new_game`)과 이 저장 세계에서 처음 생기는 개인 상태(`attach_player`)에서만. load·재접속·재 attach·backup
-  복구는 평가하지 않는다. 업적 재평가도 load 에서 하지 않는다.
+  복구는 평가하지 않는다.
+- 업적 재평가 지점은 하나다(STEP 6.2): `apply_persistent_snapshot()`이 검증된 저장으로 세션을 교체한 직후, `session_reset` 전에
+  저장된 플레이어마다 `reevaluate_owner()`를 한 번 부른다. 통계가 있는 기록만 대상이고 사건·신호·지급이 없다. 거절된 load,
+  staging, 신원 검사, 재접속은 부르지 않는다.
 - facade `start_quest`/`claim_quest_reward` 는 신뢰된 로컬 호출자(테스트·도구)용이며 `claim_quest_reward` 는 **현재 회차**를 expected run 으로
   넘긴다. 플레이어 요청은 STEP 5-4 intent 가 명시적 expected run 을 가져온다.
 - 퀘스트 수령 해금 flag 는 `SharedProgressionSnapshot._known_flags()` 의 출처다.
@@ -142,7 +145,7 @@ production 저장은 `GameSession.export_persistent_state()`가 Save v6의 `shar
 `players[player_id]`(v4 envelope 그대로)를 만들고, 로드는 v1–v5 migration 뒤 `prepare_persistent_restore()`와
 `apply_persistent_snapshot()`을 거친다. 새 게임(`progression.reset`)은 보존 영역까지 비우고, load 는 staged 모델로
 교체하며, 같은 세션 재접속은 설치된 개인 진행(퀘스트·보존 기록·도전과제) 객체를 그대로 다시 연결한다. 어느 경로도
-도전과제 재평가·AUTO 시작·완료 사건·지급을 만들지 않는다. 각 State의 `to_save_dict()`와 `restore()`는 자기
+AUTO 시작·완료 사건·지급을 만들지 않는다. 도전과제는 load 확정 직후에만 저장된 통계로 한 번 재평가한다. 각 State의 `to_save_dict()`와 `restore()`는 자기
 도메인만 직렬화·검증한다. v1–v3 flat snapshot builder는 migration regression test 전용으로
 유지하며 live load 경로에서 직접 적용하지 않는다.
 

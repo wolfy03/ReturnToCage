@@ -35,9 +35,30 @@ COMPLETE_ADVENTURE·USE_ITEM(return_seed)는 `tools/test_multiplayer_authority.p
 
 `--shipped-activation-only`(`tests/integration/test_shipped_activation.gd`): 새 게임·load·같은 dispatcher 재구성·Host Saved Game 복원(권위
 없음)마다 업적 소비자가 정확히 1개, AUTO 가 새 게임과 첫 개인 상태에서만 시작되고 load·재 attach 는 아무것도 시작하지 않음, 실제
-dispatcher 의 live 달성, load 가 업적을 재평가하지 않음. `test_quest_production_isolation` 은 STEP 3 의 "배포 = legacy" 단언 대신 배포
+dispatcher 의 live 달성, load 확정 뒤 한 번의 업적 재평가(STEP 6.2: 사건·지급·신호 없음). `test_quest_production_isolation` 은 STEP 3 의 "배포 = legacy" 단언 대신 배포
 세션의 확장 규칙(NPC 시작 거절, 보고 전 수령 거절, 해금 flag, 회차 이력, v21 snapshot 이 보고 대기·회차 이력을 그대로 싣는 것)을 단언한다. GameSession dispatcher 에 자체
 업적 시스템을 등록하는 테스트(`test_quest_achievement_dispatch`)는 배포 소비자를 먼저 해제해 한 사실에 쓰는 주체를 하나로 둔다.
+
+## 배포 퀘스트·도전과제 (STEP 6.2)
+
+`--production-progression-only`는 fixture가 아닌 배포 `.tres`를 검사한다. 기본 runner에 포함된다.
+
+| 파일 | 범위 |
+|---|---|
+| `test_production_quest_content` | 저장이 의존하는 계약(ID·범위·목표·보상), 목표마다 실제 씬의 출처, 단계, 선행·후속, 소유권, 반복 3회차, 가방 부족, 최대 레벨 작업대 |
+| `test_production_achievement_content` | 12개 업적의 계약과 각 달성 조건, 복합 진행률, 숨김, PENDING·CLAIMED |
+| `test_content_upgrade_compatibility` | 실제 STEP 6.1 빌드가 쓴 저장 5종(`tests/fixtures/step6_1_saves`, 생성기 `write_step6_1_saves.gd`) |
+| `test_production_progression_journey` | 실제 화면의 대화 순서·수락·보고·수령, 버렸다 줍기, 12개 업적 목록과 숨김 |
+
+별도 프로세스 도구:
+
+- `tools/test_production_playthrough.py`: 새 게임부터 키와 클릭만으로 전체 콘텐츠를 진행한다. headless는 `--fixed-fps 60`으로 같은
+  60Hz 시뮬레이션을 빠르게 돌린다. `--rendered --shots <폴더>`는 실제 창(약 12분)과 화면 저장이다.
+- `tools/test_quest_gui_enet.py --production --players 2|3|4`: 독립 프로세스가 각자 걷고 싸우며 배포 퀘스트를 진행한다.
+- `tools/test_quest_v21_compat.py --content`: 이 빌드와 STEP 6.1의 콘텐츠 불일치. 이 도구는 구버전 checkout의 import가 실패하면
+  종료 코드·로그·사유를 `import-<kind>.*`에 남기고 그 조합을 실행하지 않은 실패로 처리한다.
+
+정확한 달성 개수를 세는 fixture 테스트는 `QuestAchievementFixtures.set_aside_achievements()`로 배포 업적을 잠시 빼고 실행한다.
 
 ## STEP 5.1 안정화 회귀
 
