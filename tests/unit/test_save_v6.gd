@@ -20,6 +20,10 @@ var _registered: Array[StringName] = []
 var _paths: Array[String] = []
 
 func run(t: Node) -> void:
+	# These fixtures record statistics without the unlocks a live session would have
+	# earned with them. A committed load would add those (STEP 6.2), so the file
+	# round trip is checked without shipped achievements.
+	var shipped := F.set_aside_achievements()
 	NetworkManager.leave_game()
 	_register_content()
 	var path := _path("round_trip")
@@ -31,6 +35,8 @@ func run(t: Node) -> void:
 	_test_rejections(t, path)
 	_test_legacy_files(t)
 	_cleanup()
+	F.put_back(shipped)
+	GameSession.start_new_game()
 
 func _path(name: String) -> String:
 	var path := "user://save_v6_%s_%d_%d.json" % [name, Time.get_ticks_usec(), randi()]

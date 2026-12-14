@@ -12,8 +12,7 @@ extends RefCounted
 ##
 ## apply_gameplay_event() mutates canonical state and emits nothing, so it can
 ## run as a GameplayEventDispatch state consumer in APPLYING. publish_changes()
-## emits the signals and is meant for the PUBLISHING step (wired in STEP 3-4).
-## STEP 3 builds this service in tests only; the shipped session does not.
+## emits the signals in the PUBLISHING step. GameSession builds one per session.
 
 signal achievement_unlocked(player_id: StringName, achievement_id: StringName, cause: AchievementState.Cause)
 signal achievement_state_changed(player_id: StringName, revision: int)
@@ -114,8 +113,9 @@ func apply_gameplay_event(event: GameplayEvent) -> Changes:
 	return changes
 
 ## Evaluates every not-yet-unlocked achievement against the owner's stored
-## statistics, e.g. after new definitions were added. Unlocks are marked
-## REEVALUATION. Existing unlocks are never repeated and nothing is paid.
+## statistics. GameSession calls it once for each saved player after a load, for
+## definitions added since the save. Unlocks are marked REEVALUATION. Existing
+## unlocks are never repeated and nothing is paid.
 func reevaluate_owner(player_id: StringName) -> Changes:
 	var changes := Changes.new()
 	changes.player_id = player_id
