@@ -1,91 +1,68 @@
 class_name NetworkEntityRegistry
 extends Node
+## Network identities of one world scene's entities: enemies, loot and death
+## drops. Every world scene (and every host ServerWorldRuntime, which
+## instantiates its own scene) owns one registry, so the world boundary is the
+## registry instance itself: two worlds may both use entity 1 independently,
+## while inside one scene every entity has a distinct ID. The managers keep
+## their world ID for RPC routing and receive-side validation; the registry
+## itself knows nothing about worlds. It only holds references: the entities
+## are scene children and live and die with the scene.
 
 const MAX_ENTITY_ID := 2147483647
-const DEFAULT_SCOPE: StringName = &"__default__"
-# Pickup intents carry a numeric ID. Never reuse a loot ID in another world
-# or a recreated runtime, even though the lookup itself is world-scoped.
+# Pickup intents carry a numeric ID. A loot ID is never reused, in another
+# world or a recreated runtime either, so an old intent can never claim a new
+# item; this counter is process-wide while lookups stay per registry.
 static var _next_loot_id := 1
 
-var world_id: StringName = &""
-var _next_entity_ids: Dictionary[StringName, int] = {}
-var _entities_by_world: Dictionary[StringName, Dictionary] = {}
-
-func configure_world(p_world_id: StringName) -> void:
-	if not p_world_id.is_empty():
-		world_id = p_world_id
-
-func _scope(p_world_id: StringName = &"") -> StringName:
-	var scope := p_world_id if not p_world_id.is_empty() else world_id
-	return scope if not scope.is_empty() else DEFAULT_SCOPE
-
-func _entities(p_world_id: StringName = &"") -> Dictionary:
-	var scope := _scope(p_world_id)
-	if not _entities_by_world.has(scope):
-		_entities_by_world[scope] = {}
-	return _entities_by_world[scope]
+var _next_entity_id := 1
+var _entities: Dictionary[int, Node] = {}
 
 func entity_count() -> int:
-	return _entities().size()
+	return _entities.size()
 
-func entity_count_in_world(p_world_id: StringName) -> int:
-	return _entities(p_world_id).size()
-
+## Issues the next ID of this registry (authority side).
 func register_entity(node: Node) -> int:
-	return register_entity_in_world(world_id, node)
+	return _register_next_entity(node, 1)
 
-func register_entity_in_world(p_world_id: StringName, node: Node) -> int:
-	return _register_next_entity(p_world_id, node, 1)
-
+## Like register_entity(), but never below any loot ID issued in this process.
 func register_loot_entity(node: Node) -> int:
-	var id := _register_next_entity(world_id, node, _next_loot_id)
+	var id := _register_next_entity(node, _next_loot_id)
 	if id > 0:
 		_next_loot_id = id + 1
 	return id
 
-func _register_next_entity(p_world_id: StringName, node: Node, minimum_id: int) -> int:
-	var scope := _scope(p_world_id)
-	var next_id: int = _next_entity_ids.get(scope, 1)
-	if node == null or next_id <= 0:
+func _register_next_entity(node: Node, minimum_id: int) -> int:
+	if node == null or _next_entity_id <= 0:
 		return 0
-	next_id = maxi(next_id, minimum_id)
-	if next_id > MAX_ENTITY_ID:
+	var entity_id := maxi(_next_entity_id, minimum_id)
+	# An issued ID never replaces an entity already registered under it.
+	while _entities.has(entity_id) and entity_id <= MAX_ENTITY_ID:
+		entity_id += 1
+	if entity_id > MAX_ENTITY_ID:
 		return 0
-	var entity_id := next_id
-	_next_entity_ids[scope] = next_id + 1
-	_entities(scope)[entity_id] = node
+	_next_entity_id = entity_id + 1
+	_entities[entity_id] = node
 	return entity_id
 
+## Records an ID the authority issued (receiving side). A taken ID is refused.
 func register_remote_entity(entity_id: int, node: Node) -> bool:
-	return register_remote_entity_in_world(world_id, entity_id, node)
-
-func register_remote_entity_in_world(p_world_id: StringName, entity_id: int, node: Node) -> bool:
-	var scope := _scope(p_world_id)
-	var entries := _entities(scope)
-	if entity_id <= 0 or node == null or entries.has(entity_id):
+	if entity_id <= 0 or node == null or _entities.has(entity_id):
 		return false
-	entries[entity_id] = node
+	_entities[entity_id] = node
 	return true
 
 func unregister_entity(entity_id: int) -> void:
-	unregister_entity_in_world(world_id, entity_id)
-
-func unregister_entity_in_world(p_world_id: StringName, entity_id: int) -> void:
-	_entities(_scope(p_world_id)).erase(entity_id)
+	_entities.erase(entity_id)
 
 func get_entity(entity_id: int) -> Node:
-	return get_entity_in_world(world_id, entity_id)
-
-func get_entity_in_world(p_world_id: StringName, entity_id: int) -> Node:
-	var entries := _entities(_scope(p_world_id))
-	var entity: Node = entries.get(entity_id)
-	if entity != null and not is_instance_valid(entity):
-		entries.erase(entity_id)
+	if not _entities.has(entity_id):
+		return null
+	var entity: Node = _entities[entity_id]
+	if not is_instance_valid(entity):
+		_entities.erase(entity_id)
 		return null
 	return entity
 
 func has_entity(entity_id: int) -> bool:
 	return get_entity(entity_id) != null
-
-func has_entity_in_world(p_world_id: StringName, entity_id: int) -> bool:
-	return get_entity_in_world(p_world_id, entity_id) != null

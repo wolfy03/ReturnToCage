@@ -323,7 +323,9 @@ Visual smoke는 Settlement의 비동기 EnvironmentPresenter 로드 완료를 �
 - unit/test_settlement_state_restore.gd: unknown pending, storage overflow 합병, 세션 전체 중복, 보상·pending 재진입/원자성.
 - unit/test_save_migration.gd: 실제 v1/v2/v3 파일 로드, 잘못된 버전과 필드, 사용자 경고, fatal rollback.
 - integration/test_session_stability.gd: null 사망 설정, 전이 거부, duplicate death, 늦은 Actor 시그널, 씬 실패 후 respawn 재시도.
-- unit/test_world_runtime.gd: world runtime lifecycle/물리 격리와 함께 authoritative HURT 중
+- unit/test_world_runtime.gd: 씬당 `NetworkEntityRegistry`(두 인스턴스의 같은 일반 ID 독립, 한 인스턴스의 중복 거절과
+  적·전리품·사망 드롭 공용 ID, 발급 ID 가 원격 등록 ID 를 덮지 않음, 회수·다른 월드·재생성 런타임에서 전리품 ID 미재사용,
+  해제된 노드 조회 null), world runtime lifecycle/물리 격리와 함께 authoritative HURT 중
   enter-region/return-to-Settlement가 world/revision, Adventure participation, pending transition,
   spawn assignment를 보존하며 거절되고 HURT 종료 직후 정상 성공하는지 검증한다.
 - unit/test_combat_runtime_state.gd: `CombatRuntimeState` reset/spend/regenerate/max 클램프, 실제 Settlement actor의 `CombatComponent`가 `PlayerRuntimeState.combat`을 참조하는지, 공격 성공 시 stamina_cost 차감·부족 시 거절과 값 유지·cooldown 미시작, `_process` 재생과 survival multiplier, stat modifier에 따른 max 변화, unbound component의 null 안전성, 월드 전환 시 유지와 respawn 시 max로 refill.

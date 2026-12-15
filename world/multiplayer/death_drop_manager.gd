@@ -39,7 +39,7 @@ func _spawn_record(record: DeathDropRecord) -> void:
 	if target(record.id) != null:
 		return
 	var created := _create_target(record.id, record.position)
-	_entity_ids[record.id] = registry.register_entity_in_world(world_id, created)
+	_entity_ids[record.id] = registry.register_entity(created)
 	NetworkManager.broadcast_death_drop_state(world_id, _payload(record.id, true))
 
 func _create_target(drop_id: String, position: Vector2) -> InteractionTarget:
@@ -101,14 +101,14 @@ func _on_state(p_world_id: StringName, payload: Dictionary) -> void:
 	if not position.is_finite() or target(drop_id) != null:
 		return
 	var created := _create_target(drop_id, position)
-	if not registry.register_remote_entity_in_world(world_id, entity_id, created):
+	if not registry.register_remote_entity(entity_id, created):
 		_remove(drop_id)
 		return
 	_entity_ids[drop_id] = entity_id
 
 func _remove(drop_id: String) -> void:
 	var found := target(drop_id)
-	registry.unregister_entity_in_world(world_id, _entity_ids.get(drop_id, 0))
+	registry.unregister_entity(_entity_ids.get(drop_id, 0))
 	_targets.erase(drop_id)
 	_entity_ids.erase(drop_id)
 	if found != null:
