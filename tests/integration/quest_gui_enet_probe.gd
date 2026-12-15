@@ -22,6 +22,10 @@ var _failed := false
 ## Every structured result this participant received, in order.
 var _results: Array[QuestIntentResult] = []
 var _race_changes := 0
+## Baseline batches this participant completed on its current connection.
+var _baselines := 0
+## Sync-state changes seen during the expedition trip (protocol v22 keeps READY).
+var _trip_sync_changes: Array[int] = []
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -57,6 +61,8 @@ func _run() -> void:
 	await get_tree().process_frame
 	_ui = _boot.get_node("UILayer/QuestInterface") as QuestInterface
 	_ui._service.command_completed.connect(func(result: QuestIntentResult) -> void: _results.append(result))
+	_ui._service.baseline_completed.connect(func(_batch: int) -> void: _baselines += 1)
+	_ui._service.sync_state_changed.connect(func(state: int, _reason: String) -> void: _trip_sync_changes.append(state))
 	GameSession.quest_state_changed.connect(func(id: StringName, _scope: int, _owner: StringName, _revision: int) -> void:
 		_race_changes += int(id == RACE))
 	if _index == 0:
@@ -67,7 +73,7 @@ func _run() -> void:
 	else:
 		_boot._join_game("127.0.0.1", port)
 	if not await _wait(func() -> bool: return _ui._service.baseline_complete \
-			and _ui._service.supports_intent_results() and _boot.world_layer.get_child_count() > 0, "journal baseline and v21 capability"):
+			and _ui._service.supports_intent_results() and _boot.world_layer.get_child_count() > 0, "journal baseline and intent capability"):
 		return
 	var resident := _boot.world_layer.get_child(0).get_node_or_null("milo") as InteractionTarget
 	var actor := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
@@ -331,10 +337,13 @@ func _place(peer: int, position: Vector2) -> void:
 		actor.position = position
 		actor.velocity = Vector2.ZERO
 
-## The host publishes a return's COMPLETE_ADVENTURE fact after the world change,
-## so the client never receives it live: the Settlement baseline is the only
-## place the unlock appears, and its toast must still show exactly once.
+## Protocol v22: the baseline belongs to the connection. Going to the Sewer and
+## back sends no new batch, sync stays READY, and the host publishes the
+## return's COMPLETE_ADVENTURE fact while the client is still loading the
+## Settlement; that live change must arrive and its toast show exactly once.
 func _client_return_trip() -> bool:
+	var baselines := _baselines
+	_trip_sync_changes.clear()
 	if not _check(not _ui._service.achievement_view(RETURNED).get("unlocked", true), "return achievement starts locked"):
 		return false
 	if not await _wait(func() -> bool: return FileAccess.file_exists(_path("travel-out")), "host arranges the exit"):
@@ -365,6 +374,10 @@ func _client_return_trip() -> bool:
 			"return unlock reaches the remote journal and toasts once: %s" % [toasts]):
 		return false
 	if not _check(toasts.has("Earlier\n2"), "toasts queued before the expedition survive both world changes: %s" % [toasts]):
+		return false
+	if not _check(baselines == 1 and _baselines == 1 and _trip_sync_changes.is_empty(),
+			"one baseline per connection across Settlement -> Sewer -> Settlement: before=%d after=%d sync=%s" \
+			% [baselines, _baselines, _trip_sync_changes]):
 		return false
 	_mark("travel-returned")
 	return true

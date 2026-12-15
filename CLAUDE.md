@@ -299,7 +299,7 @@ python tools/test_multiplayer_forest.py       --godot <godot> --players 3
 
 ### payload 를 바꿀 때 함께 볼 것
 
-`NetworkProtocol.VERSION`(현재 **21**) 상향 → 해당 DTO 의 `to_payload()`/`from_payload()`
+`NetworkProtocol.VERSION`(현재 **22**) 상향 → 해당 DTO 의 `to_payload()`/`from_payload()`
 validator → 관련 unit test(인라인 payload 를 쓰는 테스트 포함) → handshake mismatch 테스트.
 같은 버전 안에서 구/신 payload 를 섞어 허용하지 않는다.
 
@@ -395,6 +395,7 @@ func run(t: Node) -> void:            # 비동기가 필요하면 -> void 유지
   업적 소비자를 쓴다(`_create_quest_system()` 이 dispatcher 에 직접 등록). legacy 규칙 인스턴스는 v6 에서 읽은
   표현 불가 상태를 `QuestSystem.is_protected()` 로 건드리지 않는다. protocol v21(STEP 5-3)은 퀘스트 v6 레코드를
   그대로 싣고 업적은 소유자 peer 에게만 보낸다 — 다른 플레이어의 업적을 shared payload 나 다른 peer 로 보내지 않는다.
+  protocol v22 는 그 baseline 을 연결·세션당 한 번만 보내고 월드 이동 중에도 live 변경을 보낸다. 퀘스트 요청은 계속 월드에 묶인다.
   한 명령이 사실을 둘 이상 만들면 `GameSession.report_gameplay_events()` 로 함께 보고한다(STEP 5.1) — 하나씩 보고하면 첫 사실의
   관찰자가 저장한 파일에 뒤 사실이 빠진다. 보존 기록(`archived_quests`)의 지급 증거는 비반복 퀘스트의 재수락을 막는다.
 

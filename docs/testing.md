@@ -102,8 +102,12 @@ revision·잘못된 동작).
 - `tools/test_quest_gui_enet.py`: 모든 원격 참가자가 barrier에서 같은 수락·수령 명령을 보내고, 보낸 sequence의 구조화 결과로 성공 1건과
   나머지 거절을 센다(`QUEST GUI RACE` 줄). `--host-change --players 3`은 호스트를 두 번 바꾼다(새 세션, 저장 복원 세션). `--artifacts`로
   증거 폴더를, `--rendering-method`로 렌더러를 정한다.
-- `tools/test_quest_v21_compat.py`: 구조화 결과 이전(`8c458c9`)과 STEP 5.2(`06bfb8e`) 소스를 임시 worktree에 내려받아 현재 코드와 다섯
-  조합을 실행한다. 전체 git 이력이 필요하므로 CI에는 넣지 않았다. 배포 EXE 조합은 별도 릴리스 검증이다.
+- `tools/test_quest_v21_compat.py`: 구조화 결과 이전(`8c458c9`)과 STEP 5.2(`06bfb8e`)의 v21 소스를 임시 worktree에 내려받아 현재
+  코드(v22)와 다섯 조합을 실행한다. 현재-현재 조합은 퀘스트 여정 전체를, v21 이 섞인 네 조합은 양쪽 역할 모두에서 handshake 거절
+  ("Incompatible multiplayer protocol version", 미부착, 퀘스트 mirror 없음)을 확인한다. 전체 git 이력이 필요하므로 CI에는 넣지
+  않았다. 배포 EXE 조합은 별도 릴리스 검증이다.
+- `quest_gui_enet_probe` 의 정착지 → 하수구 → 정착지 왕복은 protocol v22 의 연결당 baseline 을 확인한다: 왕복 전후 완료 batch 1개,
+  동기화 상태 변화 없음, 정착지 로딩 중 호스트가 낸 귀환 업적이 live 로 도착해 토스트 1회.
 
 ## Save v6 (STEP 4)
 

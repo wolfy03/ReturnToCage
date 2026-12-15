@@ -99,7 +99,8 @@ TALK_TO_NPC 는 승인된 대화 1회마다 `GameSession.report_npc_conversation
   (`AchievementStateSnapshot`, owner peer 전용). mirror 적용은 `AchievementState.mirror_values()` 로 객체를 교체하지 않고 값만
   바꾸며, owner 별 revision(`ProgressionState.accept_achievement_revision`)이 역행을 막는다. 퀘스트 mirror 도
   `QuestState.apply_record()` 로 제자리에서 갱신한다. ready baseline 이 끝나면 batch 에 없던 퀘스트 mirror 를 버린다
-  (`GameSession.retain_quest_mirrors`).
+  (`GameSession.retain_quest_mirrors`). protocol v22 부터 baseline 은 연결·세션당 한 번이다. 월드 이동은 mirror 와 동기화
+  상태를 건드리지 않고(세션 snapshot 은 접속 때만 적용된다), 이동 중의 변경도 live 로 받는다. 퀘스트 요청만 월드에 묶인다.
 
 ### 원격 의도 (STEP 5-4)
 

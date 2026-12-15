@@ -506,9 +506,16 @@ is the only sender. Clients never change quest or achievement state; they mirror
   copies the values into its existing `AchievementState` (`mirror_values`). The host sends a live update
   only to the owner's ready peer (`GameSession.achievement_state_changed`); no peer ever receives another
   player's record, and the host never sends it in shared payloads.
-- **Live quest updates.** A PERSONAL quest goes to its owner's ready peer; a PARTY/WORLD quest goes to every
-  ready remote peer.
-- **Ready baseline.** When a peer becomes world-ready the host sends one batch on the reliable channel:
+- **Live quest updates.** A PERSONAL quest goes to its owner's peer; a PARTY/WORLD quest goes to every
+  baselined remote peer. From protocol v22 the audience is bound to the connection and session, not to a
+  world: once a peer has its baseline it receives every quest and achievement change, including the ones made
+  while it loads another world (`QuestReplicationService._baselined_peers`, cleared when the peer leaves and
+  when the host session is replaced).
+- **Ready baseline (once per connection, protocol v22).** When a peer first becomes world-ready on its
+  connection the host sends one batch on the reliable channel; later world changes of the same connection send
+  none, and the client's sync state stays READY through them. A new connection (reconnect, host change, a
+  restored Host Saved Game) receives a new batch. A change made before the batch is read into it, and every
+  change after it follows it on the same channel. The batch is:
   `begin(batch, session_id)`, each shared and own quest, the own achievement record, `end(batch, quest
   count)`. The client starts a batch only for its current session and ignores a batch number at or below
   the latest begun one on the same transport generation; a new transport generation (reconnect, a restarted
@@ -521,9 +528,15 @@ is the only sender. Clients never change quest or achievement state; they mirror
   `baseline_completed`. These decisions live in the
   RefCounted `QuestBaselineBatch`, which touches no session state. Because the RPCs
   share one reliable channel, a live update sent after the batch arrives after it.
-- **Handshake.** The quest DTO shape changed and two RPC families were added, so `NetworkProtocol.VERSION`
-  is 21. A v20 peer is rejected at handshake (`tools/test_multiplayer_protocol.py`); there is no mixed
-  v20/v21 payload acceptance.
+- **Handshake.** v21 changed the quest DTO shape and added two RPC families. v22 keeps every RPC and payload
+  of v21 but changes when the baseline is sent: a v21 client waits for a batch at each world change and would
+  fail without it, so `NetworkProtocol.VERSION` is 22 and a v21 peer is rejected at handshake in either role
+  (`tools/test_multiplayer_protocol.py`, and `tools/test_quest_v21_compat.py` against the real v21 sources).
+- **Requests stay world-bound.** Replication no longer drops out of READY during a transition, so the client
+  itself refuses to send a quest request until its new world is loaded (`NetworkManager.is_local_world_ready`),
+  cancels its pending requests when it leaves a world, and the host forgets that peer's approved conversation
+  on every world change. The host still checks world, revision, world readiness, attachment and the
+  authoritative actor for each intent.
 - **Verification.** `--protocol-v21-only` (DTO round trip, refusals, owner check, revision order, in-place
   mirrors, baseline batch: empty, superseded, interrupted, other session, late, new transport generation) and `test_multiplayer_quest_scope`;
   `--step5-stabilization-only` adds the duplicate-record cases, and the ENet authority probe sends a real

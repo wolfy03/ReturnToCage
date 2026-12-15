@@ -24,7 +24,11 @@ extends RefCounted
 # v20 adds the host->owner gameplay notification RPC (one bounded string).
 # v21 carries the Save v6 quest record (run history, report, claim) and adds the
 # owner-only achievement snapshot and the ready baseline batch RPCs.
-const VERSION := 21
+# v22 keeps every wire shape of v21 but sends the quest/achievement baseline
+# once per connection and session instead of at every world change, and keeps
+# live updates flowing while the peer loads another world. A v21 client would
+# wait for a per-world batch that never comes, so the generations do not mix.
+const VERSION := 22
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

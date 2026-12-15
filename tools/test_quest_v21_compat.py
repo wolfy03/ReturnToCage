@@ -1,7 +1,11 @@
-"""Run mixed protocol v21 generations against each other over real Windows ENet.
+"""Run the current protocol and the older protocol v21 generations against each other over real Windows ENet.
 
 The older generations are checked out from this repository's history into temporary worktrees, so a pair
 runs the real old source in the pinned editor binary. Released EXE pairs are a separate release check.
+
+The current code speaks protocol v22 (one quest/achievement baseline per connection). The current pair runs
+the whole quest journey; every pair of a v21 generation with the current one must be refused at the handshake
+in both roles, since a v21 client would wait for a per-world baseline a v22 host no longer sends.
 """
 import argparse
 from pathlib import Path
@@ -22,6 +26,7 @@ REVISIONS = {
     "plain": "8c458c98bb654464aff13a80cf764ba342267637",  # its parent: the last host without them
     "structured": "06bfb8e88d924194daa2d25fa821e693c1a8523e",  # STEP 5.2
 }
+# gui = the current checkout (v22); a mixed pair is expected to be refused.
 PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain")]
 
 
