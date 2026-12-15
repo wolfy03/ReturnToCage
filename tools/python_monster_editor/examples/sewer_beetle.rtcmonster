@@ -669,7 +669,7 @@
       },
       {
         "path": "gameplay/components/network_enemy_component.gd",
-        "sha256": "3066d076069135b4aaec9be7512eec4830f0cb93a262fd0c9200cc6581c0a0f2"
+        "sha256": "1b082a948caa563e3d42a8a21fcfd51d85b81ad92d5d128905022989449a921a"
       },
       {
         "path": "presentation/definitions/enemy_animation_profile.gd",
