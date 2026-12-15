@@ -102,6 +102,12 @@ revision·잘못된 동작).
 - `tools/test_quest_gui_enet.py`: 모든 원격 참가자가 barrier에서 같은 수락·수령 명령을 보내고, 보낸 sequence의 구조화 결과로 성공 1건과
   나머지 거절을 센다(`QUEST GUI RACE` 줄). `--host-change --players 3`은 호스트를 두 번 바꾼다(새 세션, 저장 복원 세션). `--artifacts`로
   증거 폴더를, `--rendering-method`로 렌더러를 정한다.
+- `tools/measure_multiplayer_traffic.py --godot <godot> [--players 4] [--phase-seconds 5] [--output <json>]`: 측정 도구(합격 판정
+  아님). 호스트 포함 4인이 숲에서 idle·moving·combat 단계를 거치고, scope 단계에서 마지막 클라이언트가 정착지로 돌아간다. 단계마다
+  호스트 ENet 송신 바이트·패킷(`HOST_TOTAL_SENT_DATA/PACKETS`), 클라이언트별 NetworkManager 신호 수신 횟수(RPC 호출 수), 이동 중
+  생성된 transform 수, 적의 정지 비율, recipient 목록 생성 비용을 JSON 으로 남긴다. 게임 코드에 측정 hook 은 없다.
+- `unit/test_stationary_snapshot_gate.gd`: 정지 transform 생략(첫 전송, heartbeat 0.5 s, 이동 시 전체 rate, 정지·회전·mode 변경
+  즉시 전송, 새 수신자 즉시 전송, 유실된 정지의 heartbeat 복구, 0.1 px 양자화).
 - `tools/test_quest_v21_compat.py`: 구조화 결과 이전(`8c458c9`)과 STEP 5.2(`06bfb8e`)의 v21 소스를 임시 worktree에 내려받아 현재
   코드(v22)와 다섯 조합을 실행한다. 현재-현재 조합은 퀘스트 여정 전체를, v21 이 섞인 네 조합은 양쪽 역할 모두에서 handshake 거절
   ("Incompatible multiplayer protocol version", 미부착, 퀘스트 mirror 없음)을 확인한다. 전체 git 이력이 필요하므로 CI에는 넣지

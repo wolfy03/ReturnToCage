@@ -80,6 +80,15 @@ For a visual same-machine test, each process needs its own installation-profile 
 - Definition-driven enemy actors (`enemy_id -> EnemyDefinition.actor_scene -> EnemyAgent`) on server and clients
 - Stable world-local network entity IDs for enemies and loot
 - Enemy spawn/despawn plus 20 Hz interpolated transform snapshots and reliable health/state events
+- Stationary cadence: player and enemy transforms keep their 20 Hz slot, but `StationarySnapshotGate` skips a
+  slot whose quantized content (position and velocity to 0.1, facing, locomotion mode or enemy state/health) and
+  audience (`NetworkManager.snapshot_audience`: replication-ready peers in the world plus the host's own
+  presentation) are unchanged since the last send, re-sending every 0.5 s so a lost final stop is repaired.
+  Starting, stopping, turning, a mode change and a new receiver are sent in their slot. Wire format and
+  protocol are unchanged. Measured with `tools/measure_multiplayer_traffic.py` (host + 3 clients in the Forest,
+  5 s phases, local ENet): host send idle 96.5 -> 56.3 KiB/s, moving 97 -> 73, combat 103 -> 58, with moving
+  player transforms still at the full rate. Building a recipient list costs about 20 us, roughly 0.4% of one
+  core at the measured rate, so the lists are not cached.
 - Server-only Resource-driven loot rolls and replicated loot actors
 - Distance/life/entity validated pickup requests with atomic double-claim protection
 - Peer-specific expedition unsecured loot and isolated death loss

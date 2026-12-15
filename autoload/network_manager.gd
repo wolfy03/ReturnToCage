@@ -454,6 +454,15 @@ func replication_ready_remote_peer_ids(world_id: StringName = &"") -> Array[int]
 			result.append(peer_id)
 	return result
 
+## Everyone a world broadcast currently reaches: its replication-ready remote
+## peers, plus 1 when the host's own presentation is loaded in that world. A
+## change here means a receiver may lack the latest snapshot (StationarySnapshotGate).
+func snapshot_audience(world_id: StringName) -> Array[int]:
+	var result := replication_ready_remote_peer_ids(world_id)
+	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
+		result.append(1)
+	return result
+
 func world_revision_for_peer(peer_id: int) -> int:
 	var world := GameSession.get_peer_world(peer_id)
 	return world.revision if world != null else 0

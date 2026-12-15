@@ -12,6 +12,8 @@ var _accumulator: float = 0.0
 var _has_snapshot: bool = false
 var _target_position: Vector2
 var _target_velocity: Vector2
+## Skips repeated stationary snapshots between heartbeats (host only).
+var _snapshot_gate := StationarySnapshotGate.new()
 
 func configure(p_actor: EnemyAgent) -> void:
 	actor = p_actor
@@ -33,7 +35,14 @@ func _process(delta: float) -> void:
 		_accumulator += delta
 		if _accumulator >= SNAPSHOT_INTERVAL:
 			_accumulator = fmod(_accumulator, SNAPSHOT_INTERVAL)
-			_broadcast_snapshot(false)
+			var snapshot := make_snapshot()
+			if snapshot == null:
+				return
+			# Everything the snapshot carries except its sequence.
+			var state := [StationarySnapshotGate.quantize(snapshot.position), StationarySnapshotGate.quantize(snapshot.velocity),
+				snapshot.facing, snapshot.health, snapshot.max_health, int(snapshot.state), actor.world_id]
+			if _snapshot_gate.due(state, NetworkManager.snapshot_audience.bind(actor.world_id), SNAPSHOT_INTERVAL):
+				_broadcast_snapshot(false)
 	else:
 		presentation_tick(delta)
 
