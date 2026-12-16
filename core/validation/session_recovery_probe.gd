@@ -442,7 +442,7 @@ func _execute(command: Dictionary) -> void:
 			if not _unique_item_instances(GameSession.player):
 				_fail("Save fixture contains duplicate item instances")
 				return
-			if not await _click(app.get_node("UILayer/GameHUD").save_button) or not FileAccess.file_exists(SaveManager.SAVE_PATH):
+			if not await _click_hud(app.get_node("UILayer/GameHUD").save_button) or not FileAccess.file_exists(SaveManager.SAVE_PATH):
 				_fail("Save button did not write the isolated Save v5")
 				return
 			_save_session_id = GameSession.session_id
@@ -1316,7 +1316,7 @@ func _craft_field_gear(action: String, sequence_offset: int) -> bool:
 			if button.text == "Craft: field_gear_recipe":
 				craft_button = button
 				break
-		if craft_button == null or not await _click(craft_button):
+		if craft_button == null or not await _click_hud(craft_button):
 			service.craft_result.disconnect(receive)
 			return false
 		_field_gear_sequence = SettlementReplicationService._next_local_sequence
@@ -1690,6 +1690,39 @@ func _item_key(key: Key) -> void:
 	get_viewport().push_input(event, true)
 	await get_tree().process_frame
 	await get_tree().process_frame
+
+## Clicks a HUD button while item windows block gameplay input, the way a player reaches it: an item window
+## that lies over the button is closed with its key first and opened again after the click. The HUD's
+## bottom panel starts near y 496 in a 1280x720 viewport, and the Inventory (top 100, about 420 tall) and
+## Equipment (top 100, about 560 tall) windows reach into it. CI's 1024x768 desktop clamps the window to
+## 1028x720, which canvas_items/expand turns into a 1280x896 viewport with the panel below both windows,
+## so only there were the Save and Craft buttons uncovered. The window left open keeps input blocked.
+func _click_hud(button: Button) -> bool:
+	var covering := _item_windows_covering(button)
+	for key in covering:
+		await _item_key(key)
+	var closed: Array = covering.map(func(key: Key) -> String: return OS.get_keycode_string(key))
+	var clicked := LocalInputContext.is_gameplay_blocked()
+	if clicked:
+		clicked = await _click(button)
+		_click_note += " covering_windows_closed=%s" % [closed]
+	else:
+		_click_note = "closing the item windows %s over %s left gameplay input unblocked; no click was sent" % [closed, button.text]
+	for key in covering:
+		await _item_key(key)
+	return clicked
+
+## The toggle keys of the open item windows that lie over the centre of a HUD control.
+func _item_windows_covering(control: Control) -> Array[Key]:
+	var items: InventoryPresenter = app.get_node("UILayer/GameHUD").inventory_presenter
+	var centre := control.get_global_rect().get_center()
+	var keys: Array[Key] = []
+	for entry: Array in [[items.inventory_window, KEY_I], [items.equipment_window, KEY_P]]:
+		var window := entry[0] as ItemWindowFrame
+		if window.visible and window.get_global_rect().has_point(centre):
+			var key: Key = entry[1]
+			keys.append(key)
+	return keys
 
 func _check_item_windows() -> bool:
 	var items: InventoryPresenter = app.get_node("UILayer/GameHUD").inventory_presenter
