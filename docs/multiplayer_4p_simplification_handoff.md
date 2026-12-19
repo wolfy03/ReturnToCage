@@ -120,3 +120,18 @@ Python Monster Editor: `c5b6813`, `cfeb6a5`, `f116de5` 모두 `test_step3_s2.py`
 - **rendered session lifecycle:** `master` export(`a2ccb63`)에서도 같은 단계(A `field_gear_craft`)에서 실패한다. 인벤토리 슬롯이
   EquipmentWindow 의 Stats 패널에 가려 synthetic pointer 가 닿지 않는다(`FIXTURE_FAIL`). 원격 CI 의 rendered lifecycle 은 통과한다.
 - **Monster Editor CI:** 위 evidence PNG 크기.
+
+## master 통합 (2026-12-19)
+
+`integration/master-update-20261219` 에서 master `a2ccb63` 위에 순서대로 병합했다:
+`fix/docs-evidence-png-size`(STEP 6.1 증거 PNG), `fix/lifecycle-craft-under-item-window`(rendered lifecycle 의 HUD 클릭),
+`feature/quest-achievement-step6-production-content`(STEP 6.2), 이 브랜치.
+
+- **충돌:** `tools/test_quest_v21_compat.py` 하나. STEP 6.2 의 `--content`(같은 프로토콜, 다른 콘텐츠)는 STEP 6.1 과 비교했는데,
+  STEP 6.1 은 v21 이라 이제 handshake 에서 거절된다. 상대를 STEP 6.2 콘텐츠 이전의 마지막 v22 빌드 `73df441` 로 바꿨다.
+- **STEP 6.2 증거 PNG:** 세 장(02, 09, 11)이 docs 1 MiB 제한을 넘어 RGB 256색 팔레트(dithering 없음)로 다시 저장했다.
+- **로컬 검증:** Monster Editor 계약 PASS(205), `check_project.py` PASS(콘텐츠 55, 9,195 assertions). ENet 순차 실행
+  27개 하네스와 4인 측정 모두 최종 PASS. 최초 실패는 2건이며 둘 다 성공 마커 뒤 종료 단계 `0xC0000005` 였다
+  (local 2인 client-1, v21 compat 의 `gui:structured` 클라이언트). 재실행 PASS. 처음으로 rendered session lifecycle 도 PASS.
+- **측정(통합 후, 같은 조건):** idle 55.9, moving 73.5, combat 58.6, scope 23.1 KiB/s — 3단계 결과와 같다.
+- 로그: `D:/Godot_Project/ReturnToCage/validation/integration-20261219/`.
