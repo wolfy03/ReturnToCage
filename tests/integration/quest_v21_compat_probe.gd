@@ -129,14 +129,14 @@ func _client(port: int) -> bool:
 	if not await _join(port):
 		return false
 	_mark("identity", String(GameSession.get_local_player_id()))
-	if not await _interact("Accept quest") or not await _wait(func() -> bool: return _quest() != null and _quest().run_id == 1, "the accepted run is replicated"):
+	if not await _interact(["DIALOGUE_ACCEPT", "Accept quest"]) or not await _wait(func() -> bool: return _quest() != null and _quest().run_id == 1, "the accepted run is replicated"):
 		return false
 	_mark("accepted")
 	if not await _wait(func() -> bool: return _quest().completed and _record() != null, "progress and the private achievement are replicated"):
 		return false
 	if _screen != null and not await _check_journals():
 		return false
-	if not await _interact("Claim quest reward") or not await _wait(func() -> bool: return _quest().reward_claimed, "the claim is replicated"):
+	if not await _interact(["DIALOGUE_CLAIM", "Claim quest reward"]) or not await _wait(func() -> bool: return _quest().reward_claimed, "the claim is replicated"):
 		return false
 	_mark("claimed")
 	if not await _file("host-checked"):
@@ -185,7 +185,10 @@ func _join(port: int) -> bool:
 
 ## The player's E key at Milo. With the dialogue the player also chooses; every
 ## other pair runs the original one-press shortcut.
-func _interact(caption: String) -> bool:
+## Older generations of this source run the same probe: they have no
+## localization classes and show English captions, the current one shows
+## translation keys (and its own language), so both forms are accepted.
+func _interact(captions: Array) -> bool:
 	var actor := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
 	if not await _wait(func() -> bool: return actor.interaction.current_target != null and actor.interaction.current_target.interaction_id == &"milo", "Milo is selected"):
 		return false
@@ -198,23 +201,24 @@ func _interact(caption: String) -> bool:
 		await get_tree().process_frame
 	for button: Button in _screen._dialogue.find_children("*", "Button", true, false):
 		# Newer builds offer more than this quest.
-		if button.text == caption and not button.disabled \
-				and (button.get_parent().find_children("*", "Label", false, false)[0] as Label).text == (ContentRegistry.get_definition(QUEST) as QuestDefinition).title:
+		if button.text in captions and not button.disabled \
+				and (button.get_parent().find_children("*", "Label", false, false)[0] as Label).text \
+					in [(ContentRegistry.get_definition(QUEST) as QuestDefinition).title, tr("QUEST_SEWER_SUPPLIES_TITLE")]:
 			_screen._dialogue.ensure_control_visible(button)
 			await get_tree().process_frame
 			await InputProbe.click(self, button)
 			await InputProbe.key(self, KEY_ESCAPE)
 			return true
-	return _check(false, "dialogue offers: " + caption)
+	return _check(false, "dialogue offers: %s" % [captions])
 
 func _check_journals() -> bool:
 	await InputProbe.key(self, KEY_K)
 	var shown: bool = _screen._quests.visible and _screen._quests._list.item_count == 1
-	var read_only: bool = _screen._status.visible and _screen._status.text.contains("Read-only")
+	var read_only: bool = _screen._status.visible and (_screen._status.text.contains("Read-only") or _screen._status.text == tr("QUEST_READ_ONLY"))
 	await InputProbe.key(self, KEY_L)
 	var claim: Button
 	for button: Button in _screen._achievements.find_children("*", "Button", true, false):
-		if button.text == "Claim reward":
+		if button.text in ["ACHIEVEMENT_CLAIM_REWARD", "Claim reward"]:
 			claim = button
 	var live := claim != null and not claim.disabled
 	await InputProbe.key(self, KEY_ESCAPE)

@@ -1240,7 +1240,7 @@ func _slot_ui(command: Dictionary) -> bool:
 	presenter._on_slot_result(sequence - 1, false, "old response")
 	_slot_stage = "a second gesture and an older result leave the pending request alone: pending=%d expected=%d status='%s' next_local=%d selected=%d" % [
 		presenter._pending_sequence, sequence, bag._status.text, PlayerItemReplicationService._next_local_sequence, bag.selected_slot]
-	if presenter._pending_sequence != sequence or not bag._status.text.begins_with("Waiting") \
+	if presenter._pending_sequence != sequence or bag._status.text != "INVENTORY_WAITING_UPDATE" \
 			or PlayerItemReplicationService._next_local_sequence != sequence or bag.selected_slot != from:
 		return false
 	_slot_stage = "the Host's result for sequence %d arrives within 10 s (revision still %d, was %d)" % [
@@ -1255,7 +1255,7 @@ func _slot_ui(command: Dictionary) -> bool:
 	if command.get("reject", false):
 		return not bag._pending and player.item_state_revision == revision and _slot_layout(player) == before \
 			and bag.slots[from].stack != null and bag.slots[to].stack == null and bag.selected_slot == from \
-			and bag._status.text.contains("world to finish loading")
+			and bag._status.text == "INVENTORY_WAIT_WORLD"
 	if world_drop:
 		var manager := _visible_loot_manager()
 		if manager == null or not await _wait(func() -> bool: return manager.entity_ids().size() == 1):
@@ -1311,11 +1311,7 @@ func _craft_field_gear(action: String, sequence_offset: int) -> bool:
 		if not LocalInputContext.is_gameplay_blocked():
 			service.craft_result.disconnect(receive)
 			return false
-		var craft_button: Button
-		for button in hud.network_settlement_buttons:
-			if button.text == "Craft: field_gear_recipe":
-				craft_button = button
-				break
+		var craft_button: Button = hud.craft_buttons.get(&"field_gear_recipe")
 		if craft_button == null or not await _click_hud(craft_button):
 			service.craft_result.disconnect(receive)
 			return false
@@ -1384,7 +1380,7 @@ func _item_ui(command: Dictionary) -> bool:
 	var projected: StatBlock
 	if action == "equip":
 		projected = player.preview_equipment_stats(target.stack)
-		if projected == null or not items.tooltip.body_label.text.contains("Change if equipped"):
+		if projected == null or not items.tooltip.body_label.text.contains(LocalizationManager.text("ITEM_TOOLTIP_CHANGE_HEADER")):
 			return false
 	var hold_response := bool(command.get("hold_response", false))
 	var delay_response := hold_response or bool(command.get("delay_response", false))
@@ -1434,7 +1430,7 @@ func _item_ui(command: Dictionary) -> bool:
 		return false
 	if command.get("reject", false):
 		return not bag._pending and player.item_state_revision == revision and _slot_layout(player) == before \
-			and bag._status.text.contains("world to finish loading")
+			and bag._status.text == "INVENTORY_WAIT_WORLD"
 	if bag._pending or player.item_state_revision != revision + 1:
 		return false
 	match action:
@@ -1749,7 +1745,7 @@ func _check_item_windows() -> bool:
 	if berry < 0 or not await _click(bag.slots[berry]):
 		return false
 	if bag.selected_slot != berry or bag.slots[berry].item_icon.texture == null \
-			or not items.tooltip.visible or not items.tooltip.body_label.text.contains("Quantity"):
+			or not items.tooltip.visible or not items.tooltip.body_label.text.contains(LocalizationManager.text("ITEM_TOOLTIP_QUANTITY", {"quantity": ""}).strip_edges()):
 		return false
 	for tab in [InventoryWindow.Tab.EQUIPMENT, InventoryWindow.Tab.OTHER, InventoryWindow.Tab.QUEST, InventoryWindow.Tab.CONSUMABLE]:
 		if not await _click(bag.tab_buttons[tab]) or bag.current_tab != tab:

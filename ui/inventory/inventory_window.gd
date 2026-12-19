@@ -30,7 +30,8 @@ enum Tab {
 }
 const SLOT_SCENE := preload("res://ui/inventory/item_slot_view.tscn")
 const PAGE_SIZE := 24
-const TAB_NAMES := ["Equip", "Use", "Etc", "Quest"]
+## Translation keys, indexed by Tab.
+const TAB_NAMES := ["INVENTORY_TAB_EQUIP", "INVENTORY_TAB_USE", "INVENTORY_TAB_ETC", "INVENTORY_TAB_QUEST"]
 var slots: Array[ItemSlotView] = []
 var tab_buttons: Array[Button] = []
 var current_tab: Tab = Tab.CONSUMABLE
@@ -73,8 +74,8 @@ func _ready() -> void:
 		slots.append(slot)
 	%Previous.pressed.connect(_change_page.bind(-1))
 	%Next.pressed.connect(_change_page.bind(1))
-	_bag_picker.add_item("Main bag", Bag.MAIN)
-	_bag_picker.add_item("Protected bag", Bag.PROTECTED)
+	_bag_picker.add_item("INVENTORY_BAG_MAIN", Bag.MAIN)
+	_bag_picker.add_item("INVENTORY_BAG_PROTECTED", Bag.PROTECTED)
 	_bag_picker.item_selected.connect(_select_bag)
 	_sort.pressed.connect(_request_sort)
 	_split_dialog.confirmed.connect(_confirm_split)
@@ -132,7 +133,8 @@ func _refresh() -> void:
 		elif _fixed_slots:
 			_filtered.append(null)
 	for index in tab_buttons.size():
-		tab_buttons[index].text = "%s %d" % [TAB_NAMES[index], counts[index]]
+		tab_buttons[index].text = LocalizationManager.text("INVENTORY_TAB_COUNT",
+			{"tab": LocalizationManager.text(TAB_NAMES[index]), "count": counts[index]})
 		tab_buttons[index].set_pressed_no_signal(index == current_tab)
 	var pages := maxi(1, ceili(float(_filtered.size()) / PAGE_SIZE))
 	page = clampi(page, 0, pages - 1)
@@ -197,6 +199,8 @@ func set_pending(pending: bool) -> void:
 	_pending = pending
 	_sort.disabled = pending or not _fixed_slots or _revision < 0 or _items.is_empty()
 
+## message is a translation key, translated by the Label, or text already in
+## the current language.
 func show_status(message: String) -> void:
 	_status.text = message
 	_status.tooltip_text = message
@@ -239,6 +243,9 @@ func _clear_drag_release(event: InputEventMouseButton) -> void:
 		_drag_release = null
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_refresh()  # Tab captions carry formatted counts.
+		return
 	if what != NOTIFICATION_DRAG_END or _active_drag == null:
 		return
 	var drag := _active_drag
@@ -276,9 +283,9 @@ func _can_drop(_position: Vector2, data: Variant, cell: int) -> bool:
 		if _pending or _revision < 0 or data.view_epoch != _view_epoch or _slot_index(cell) >= _items.size():
 			return false
 		if inventory_kind != Bag.MAIN:
-			show_status("Unequip items to the main bag.")
+			show_status("INVENTORY_UNEQUIP_MAIN_ONLY")
 			return false
-		show_status("Unequip to the first free slot in the main bag.")
+		show_status("INVENTORY_UNEQUIP_FIRST_FREE")
 		return true
 	if not data is SlotDrag or data.index == _slot_index(cell) and data.kind == inventory_kind:
 		return false
@@ -302,7 +309,7 @@ func _drop(_position: Vector2, data: Variant, cell: int) -> void:
 	if drag.split:
 		_split_drag = drag
 		_split_target = target_index
-		%SplitRange.text = "Amount (1–%d)" % (source.quantity - 1)
+		%SplitRange.text = LocalizationManager.text("INVENTORY_SPLIT_RANGE", {"max": source.quantity - 1})
 		_split_amount.text = "1"
 		_split_dialog.popup_centered(Vector2i(250, 110))
 		_split_amount.grab_focus()
@@ -315,31 +322,31 @@ func _drop(_position: Vector2, data: Variant, cell: int) -> void:
 
 func _drop_error(drag: SlotDrag, to: int) -> String:
 	if _pending:
-		return "Waiting for the inventory update."
+		return "INVENTORY_WAITING_UPDATE"
 	if drag.kind != inventory_kind:
-		return "Items can only move within the same bag."
+		return "INVENTORY_DROP_SAME_BAG"
 	if drag.category != current_tab or drag.view_epoch != _view_epoch or _revision < 0:
-		return "Inventory changed. Start the drag again."
+		return "INVENTORY_DROP_RESTART_DRAG"
 	if to == drag.index:
-		return "Choose another slot."
+		return "INVENTORY_DROP_OTHER_SLOT"
 	if to < 0 or to >= _items.size() or drag.index < 0 or drag.index >= _items.size():
-		return "This slot is outside the bag."
+		return "INVENTORY_DROP_OUTSIDE_BAG"
 	var source := _items[drag.index]
 	var target := _items[to]
 	if target != null and tab_for(ContentRegistry.get_item(target.item_id)) != current_tab:
-		return "That slot is occupied by an item in another tab."
+		return "INVENTORY_DROP_OTHER_TAB"
 	if source == null:
-		return "Source slot is empty."
+		return "INVENTORY_DROP_SOURCE_EMPTY"
 	var definition := ContentRegistry.get_item(source.item_id)
 	if definition == null or tab_for(definition) != current_tab:
-		return "The source item changed. Start the drag again."
+		return "INVENTORY_DROP_SOURCE_CHANGED"
 	if drag.split:
 		if source.quantity < 2 or not source.instance_id.is_empty() or definition is EquipmentDefinition:
-			return "Only stacks of two or more ordinary items can split."
+			return "INVENTORY_SPLIT_NOT_ALLOWED"
 		if target != null:
-			return "Choose an empty slot to split the stack."
+			return "INVENTORY_SPLIT_EMPTY_SLOT"
 	elif target != null and _can_merge(source, target) and target.quantity >= definition.max_stack:
-		return "That stack is already full."
+		return "INVENTORY_DROP_STACK_FULL"
 	return ""
 
 static func _can_merge(source: ItemStack, target: ItemStack) -> bool:
@@ -363,7 +370,7 @@ func _confirm_split() -> void:
 		show_status(message)
 		return
 	if amount < 1 or amount >= _items[drag.index].quantity:
-		show_status("Choose an amount from 1 to %d." % (_items[drag.index].quantity - 1))
+		show_status(LocalizationManager.text("INVENTORY_SPLIT_AMOUNT_RANGE", {"max": _items[drag.index].quantity - 1}))
 		return
 	slot_command_requested.emit(Action.SPLIT, inventory_kind, drag.index, to, amount, _revision)
 

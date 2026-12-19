@@ -5,8 +5,11 @@ extends VBoxContainer
 signal track_requested(id: StringName)
 signal claim_requested(id: StringName)
 
-const QUEST_TABS := ["In progress", "Available", "Completed"]
-const ACHIEVEMENT_TABS := ["All", "Exploration", "Combat", "Collection", "Survival", "Settlement", "Quest", "Special"]
+const QUEST_TABS := ["QUEST_TAB_IN_PROGRESS", "QUEST_TAB_AVAILABLE", "QUEST_TAB_COMPLETED"]
+## "All", then AchievementDefinition categories in order.
+const ACHIEVEMENT_TABS := ["ACHIEVEMENT_TAB_ALL", "ACHIEVEMENT_TAB_EXPLORATION", "ACHIEVEMENT_TAB_COMBAT",
+	"ACHIEVEMENT_TAB_COLLECTION", "ACHIEVEMENT_TAB_SURVIVAL", "ACHIEVEMENT_TAB_SETTLEMENT", "ACHIEVEMENT_TAB_QUEST",
+	"ACHIEVEMENT_TAB_SPECIAL"]
 const BADGE := preload("res://icon.svg")
 
 var achievements := false
@@ -77,6 +80,11 @@ func display(rows: Array[Dictionary], tracked: StringName, can_send: bool, busy:
 	_busy = busy
 	_refresh()
 
+## Forgets what is rendered so the next display() rebuilds every caption.
+func invalidate() -> void:
+	_row_signature = []
+	_detail_signature = []
+
 func _choose_filter(value: int) -> void:
 	_filter = value
 	_refresh()
@@ -114,9 +122,9 @@ func _refresh() -> void:
 		elif quest_tab(row) == _filter:
 			_visible_rows.append(row)
 	_visible_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _sort_key(a) < _sort_key(b))
-	_summary.text = ("%d / %d unlocked   ·   %d%%   ·   %d rewards ready" % [unlocked, _data.size(),
-		roundi(100.0 * unlocked / maxi(1, _data.size())), rewards]) if achievements else (
-		"%d %s" % [_visible_rows.size(), "quest" if _visible_rows.size() == 1 else "quests"])
+	_summary.text = LocalizationManager.text_n("ACHIEVEMENT_SUMMARY", "ACHIEVEMENT_SUMMARY_PLURAL", rewards, {
+		"unlocked": unlocked, "total": _data.size(), "percent": roundi(100.0 * unlocked / maxi(1, _data.size()))}) \
+		if achievements else LocalizationManager.text_n("QUEST_COUNT", "QUEST_COUNT_PLURAL", _visible_rows.size())
 	var signature: Array = []
 	var selected_index := -1
 	for index in _visible_rows.size():
@@ -126,11 +134,14 @@ func _refresh() -> void:
 		var title: String = row.title if not row.get("concealed", false) else "???"
 		var caption: String
 		if achievements:
-			caption = "Hidden" if row.concealed else ("Reward ready" if row.reward_available else (
-				"Unlocked" if row.unlocked else "%d%%" % roundi(row.progress_ratio * 100.0)))
+			caption = LocalizationManager.text("ACHIEVEMENT_HIDDEN") if row.concealed else (
+				LocalizationManager.text("ACHIEVEMENT_REWARD_READY") if row.reward_available else (
+				LocalizationManager.text("ACHIEVEMENT_UNLOCKED") if row.unlocked else
+				LocalizationManager.text("ACHIEVEMENT_PROGRESS_PERCENT", {"percent": roundi(row.progress_ratio * 100.0)})))
 		else:
-			caption = "%s · %s · %s%s" % ["Main" if row.category == QuestDefinition.Category.MAIN else "Side",
-				QuestDisplay.SCOPE[row.scope], QuestDisplay.QUEST_STATUS[row.status], " · Repeatable" if row.repeatable else ""]
+			caption = LocalizationManager.text("QUEST_LIST_CAPTION_REPEATABLE" if row.repeatable else "QUEST_LIST_CAPTION", {
+				"category": LocalizationManager.text("QUEST_CATEGORY_MAIN" if row.category == QuestDefinition.Category.MAIN else "QUEST_CATEGORY_SIDE"),
+				"scope": QuestDisplay.scope_text(row.scope), "status": QuestDisplay.status_text(row.status)})
 			if row.id == _tracking:
 				title = "◆ " + title
 		signature.append([row.id, "%s  ·  %s" % [title, caption]])
@@ -156,7 +167,7 @@ func _render_detail(row: Dictionary) -> void:
 	_detail_signature = signature
 	QuestUIWidgets.clear(_details)
 	if row.is_empty():
-		QuestUIWidgets.label(_details, "No entries in this section.")
+		QuestUIWidgets.label(_details, "QUEST_NO_ENTRIES")
 	elif achievements:
 		_achievement_detail(row)
 	else:
@@ -164,57 +175,60 @@ func _render_detail(row: Dictionary) -> void:
 
 func _quest_detail(row: Dictionary) -> void:
 	QuestUIWidgets.label(_details, row.title, true)
-	QuestUIWidgets.label(_details, "%s · %s%s" % ["Main quest" if row.category == QuestDefinition.Category.MAIN else "Side quest",
-		QuestDisplay.SCOPE[row.scope], " · Repeatable" if row.repeatable else ""])
+	QuestUIWidgets.label(_details, LocalizationManager.text("QUEST_DETAIL_KIND_REPEATABLE" if row.repeatable else "QUEST_DETAIL_KIND", {
+		"category": LocalizationManager.text("QUEST_CATEGORY_MAIN_QUEST" if row.category == QuestDefinition.Category.MAIN else "QUEST_CATEGORY_SIDE_QUEST"),
+		"scope": QuestDisplay.scope_text(row.scope)}))
 	QuestUIWidgets.label(_details, row.description)
 	if row.offer_npc != &"":
-		QuestUIWidgets.label(_details, "Offered by %s" % QuestDisplay.name_for(row.offer_npc))
+		QuestUIWidgets.label(_details, LocalizationManager.text("QUEST_OFFERED_BY", {"npc": QuestDisplay.name_for(row.offer_npc)}))
 	if row.requires_report:
-		QuestUIWidgets.label(_details, "Report to %s" % QuestDisplay.name_for(row.report_npc))
-	QuestUIWidgets.label(_details, "%s · Run %d · Completed %d · Claimed %d" % [
-		QuestDisplay.QUEST_STATUS[row.status], row.run, row.completion_count, row.claimed_count])
+		QuestUIWidgets.label(_details, LocalizationManager.text("QUEST_REPORT_TO", {"npc": QuestDisplay.name_for(row.report_npc)}))
+	QuestUIWidgets.label(_details, LocalizationManager.text("QUEST_RUN_SUMMARY", {"status": QuestDisplay.status_text(row.status),
+		"run": row.run, "completed": row.completion_count, "claimed": row.claimed_count}))
 	if not row.prerequisites.is_empty():
-		QuestUIWidgets.label(_details, "Prerequisites · " + ", ".join(row.prerequisites))
+		QuestUIWidgets.label(_details, LocalizationManager.text("QUEST_PREREQUISITES", {"quests": ", ".join(row.prerequisites)}))
 	if row.status == &"LOCKED" and not row.accept_reason.is_empty():
 		QuestUIWidgets.label(_details, row.accept_reason)
 	var previous := -1
 	for objective in row.objectives:
 		if previous != objective.stage:
 			previous = objective.stage
-			var stage_label := QuestUIWidgets.label(_details, "Stage %d / %d%s" % [previous + 1, row.stage_count, " · Current" if objective.active else ""], true)
+			var stage_label := QuestUIWidgets.label(_details, LocalizationManager.text(
+				"QUEST_STAGE_CURRENT" if objective.active else "QUEST_STAGE", {"stage": previous + 1, "total": row.stage_count}), true)
 			if not objective.active:
 				stage_label.modulate = ItemUIStyle.MUTED
 		QuestUIWidgets.label(_details, "%s %s   %s" % ["✓" if objective.completed else "○",
 			QuestDisplay.goal(objective), QuestDisplay.progress(objective, objective.required)])
-	QuestUIWidgets.label(_details, "Rewards", true)
+	QuestUIWidgets.label(_details, "QUEST_REWARDS", true)
 	QuestUIWidgets.reward_rows(_details, row.rewards)
 	for unlock in row.unlock_rewards:
 		QuestUIWidgets.label(_details, unlock)
 	if quest_tab(row) == 0:
-		QuestUIWidgets.button(_details, "Stop tracking" if _tracking == row.id else "Track quest", func() -> void:
+		QuestUIWidgets.button(_details, "QUEST_STOP_TRACKING" if _tracking == row.id else "QUEST_TRACK", func() -> void:
 			track_requested.emit(row.id))
 
 func _achievement_detail(row: Dictionary) -> void:
 	if row.concealed:
 		QuestUIWidgets.label(_details, "???", true)
-		QuestUIWidgets.label(_details, "This hidden achievement will be revealed when unlocked.")
+		QuestUIWidgets.label(_details, "ACHIEVEMENT_HIDDEN_HINT")
 		return
 	QuestUIWidgets.label(_details, row.title, true)
 	QuestUIWidgets.label(_details, row.description)
 	if row.unlocked:
-		QuestUIWidgets.label(_details, "Unlocked · %s UTC" % Time.get_datetime_string_from_unix_time(row.unlocked_at_utc, true))
+		QuestUIWidgets.label(_details, LocalizationManager.text("ACHIEVEMENT_UNLOCKED_AT",
+			{"time": Time.get_datetime_string_from_unix_time(row.unlocked_at_utc, true)}))
 	for condition in row.conditions:
 		var mark := "✓" if condition.progress >= condition.threshold else "○"
 		var counts := "" if condition.kind == AchievementConditionDefinition.Kind.EVENT_OCCURRED else QuestDisplay.progress(condition, condition.threshold)
 		QuestUIWidgets.label(_details, "%s %s   %s" % [mark, QuestDisplay.goal(condition), counts])
-	QuestUIWidgets.label(_details, "Rewards", true)
+	QuestUIWidgets.label(_details, "QUEST_REWARDS", true)
 	QuestUIWidgets.reward_rows(_details, row.rewards)
-	var caption := "Locked"
+	var caption := "ACHIEVEMENT_CLAIM_LOCKED"
 	if row.reward_available:
-		caption = "Processing…" if _busy else "Claim reward"
+		caption = "ACHIEVEMENT_CLAIM_PROCESSING" if _busy else "ACHIEVEMENT_CLAIM_REWARD"
 	elif row.reward_status == AchievementState.RewardStatus.CLAIMED:
-		caption = "Reward claimed"
+		caption = "ACHIEVEMENT_CLAIM_CLAIMED"
 	elif row.rewards.is_empty():
-		caption = "No reward"
+		caption = "ACHIEVEMENT_CLAIM_NO_REWARD"
 	var claim := QuestUIWidgets.button(_details, caption, func() -> void: claim_requested.emit(row.id))
 	claim.disabled = not row.reward_available or _busy or not _supported

@@ -4,6 +4,12 @@
 
 정적 데이터는 data/content 아래 `.tres`로 추가하고 안정적인 snake_case id를 부여한다. 현재 수량·내구도·효과 시간·회수 여부는 런타임 모델에만 기록한다. 새 콘텐츠를 추가한 뒤 `godot --headless --path . res://core/validation/validate_content.tscn`을 실행한다.
 
+화면에 보이는 이름·설명(아이템·퀘스트·목표·업적·적·시설·지역·출구·효과·난이도)은 `.tres`에 영어로 쓰고,
+`localization/translations.csv`에 id 규약 키(`ITEM_<ID>_NAME`, `QUEST_<ID>_OBJ_<OBJECTIVE_ID>` 등)로 모든 언어를
+추가한 뒤 다시 import한다. CSV의 `en` 값은 `.tres` 원문과 같아야 하며, id를 바꾸면 키도 바꾼다.
+`godot --headless --path . res://core/validation/validate_localization.tscn`이 누락·불일치를 잡는다. 규약은
+[다국어](localization.md).
+
 ## 아이템, 음식, 장비와 효과
 
 ItemDefinition의 중첩·무게·보호·허기/갈증 회복과 effects를 지정한다. EffectDefinition의 kind는 능력치 변경, 주기 회복, 주기 피해다. 주기 효과는 tick_interval_seconds마다 magnitude × stacks를 적용한다. duration_seconds 0은 시간 만료가 없는 효과다. REPLACE는 중첩과 tick 타이머를 초기화하고 REFRESH는 지속시간을 갱신한다. STACK은 max_stacks까지 중첩한다. 음식은 food_slot이 같은 기존 효과를 교체한다.

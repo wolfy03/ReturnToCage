@@ -3,10 +3,30 @@ extends Area2D
 
 signal activated(actor: Node)
 
-@export var prompt: String = "Interact"
+## Translation key of the interaction caption (or text shown as it is).
+@export var prompt: String = "PROMPT_INTERACT_DEFAULT"
+## Values for the prompt's placeholders. A StringName value is a content or
+## resident id and shows as its name; a String that is a translation key is
+## translated. Both are resolved when shown, so a language change applies.
+var prompt_args: Dictionary = {}
 @export var interaction_priority: int = 0
 @export var interaction_id: StringName
 @export var enabled: bool = true
+
+## The caption in the current language.
+func display_prompt() -> String:
+	if not LocalizationManager.is_key(prompt):
+		return prompt
+	var values := {}
+	for key in prompt_args:
+		var value: Variant = prompt_args[key]
+		if value is StringName:
+			values[key] = ContentText.name_of(value)
+		elif value is String and LocalizationManager.is_key(value):
+			values[key] = LocalizationManager.text(value)
+		else:
+			values[key] = value
+	return LocalizationManager.text(prompt, values)
 
 func can_interact(_actor: Node) -> bool:
 	return enabled

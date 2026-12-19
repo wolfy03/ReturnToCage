@@ -97,6 +97,15 @@ PlayerInputComponent는 Input Map에서 수평·수직 축을 제공한다. Move
 
 전역 EventBus, 주민 AI, 슬롯형 인벤토리, 장비 Instance 전면 재작성은 도입하지 않았다. 기존 Component와 Enemy 상태 노드는 유지한다.
 
+## 다국어 표시
+
+화면 텍스트는 Godot CSV 번역(`localization/translations.csv`, `en`/`ko`, fallback `en`)으로 표시한다.
+언어 선택은 세션 상태가 아니라 이 설치본의 표시 설정이다: `TranslationServer` 가 현재 locale 을,
+`user://settings.cfg` 가 선택을 가지며 `LocalizationManager`(static, autoload 아님)가 시작 시 한 번 적용한다.
+화면 갱신은 엔진의 `NOTIFICATION_TRANSLATION_CHANGED` 로만 일어나고 GameSession·Save·payload 는 언어를 모른다.
+콘텐츠 Resource 는 영어 원문을 유지하고 `ContentText` 가 종류·id 규약 키로 번역한다. 서비스·호스트가 만드는
+메시지 문장은 아직 영어다. 자세한 규칙은 [다국어](localization.md).
+
 ## 안정화 경계
 
 StackValidation은 모델의 입력 규칙과 저장 레코드 보정을 공유한다. Snapshot의 일회성

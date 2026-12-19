@@ -100,14 +100,14 @@ func _run() -> void:
 		if not await _wait(func() -> bool: return _everyone("offer", 1), "all remote dialogue offers approved"):
 			return
 		# The first accept a peer sees removes its button, so not every peer clicks.
-		clicked = await _click_if_offered("Accept quest")
+		clicked = await _click_if_offered("DIALOGUE_ACCEPT")
 	if not await _wait(func() -> bool: return _ui._service.quest_view(QUEST).get("run", 0) == 1, "shared run visible to all"):
 		return
 	if _index > 0:
 		if clicked:
 			if not await _wait(func() -> bool: return _result(A.ACCEPT, QUEST) != null, "the sent accept gets its own result"):
 				return
-		elif not await _wait(func() -> bool: return _quest_button("Accept quest") == null, "a shared accept removes the other peers' button"):
+		elif not await _wait(func() -> bool: return _quest_button("DIALOGUE_ACCEPT") == null, "a shared accept removes the other peers' button"):
 			return
 		_mark("accept-%d" % _index, JSON.stringify(_evidence(_result(A.ACCEPT, QUEST))))
 		await InputProbe.key(self, KEY_ESCAPE)
@@ -127,7 +127,7 @@ func _run() -> void:
 			if _ui._achievements._visible_rows[index].id == ACHIEVEMENT:
 				_ui._achievements._select(index)
 				break
-		if not await _click_button(_ui._achievements, "Claim reward"):
+		if not await _click_button(_ui._achievements, "ACHIEVEMENT_CLAIM_REWARD"):
 			return
 		if not await _wait(func() -> bool: return not _ui._commands.busy and GameSession.get_local_player().inventory.count(&"berry") == before + 2,
 			"remote achievement reward updates local inventory"):
@@ -135,7 +135,7 @@ func _run() -> void:
 		await InputProbe.key(self, KEY_ESCAPE)
 		if not await _open_dialogue():
 			return
-		if not await _click_choice("Report completion"):
+		if not await _click_choice("DIALOGUE_REPORT"):
 			return
 	else:
 		if not _check(_ui._service.achievement_view(ACHIEVEMENT).concealed, "other users cannot see owner's achievement"):
@@ -148,10 +148,10 @@ func _run() -> void:
 			return
 		if not await _wait(func() -> bool:
 			return _ui._service.quest_view(QUEST).get("reward_claimed", false) \
-				or (not _ui._commands.busy and _quest_button("Claim quest reward") != null),
+				or (not _ui._commands.busy and _quest_button("DIALOGUE_CLAIM") != null),
 			"report result and deferred claim UI are visible"):
 			return
-		var claim := _quest_button("Claim quest reward")
+		var claim := _quest_button("DIALOGUE_CLAIM")
 		if is_instance_valid(claim):
 			_ui._dialogue.ensure_control_visible(claim)
 			await get_tree().process_frame
@@ -369,7 +369,7 @@ func _client_return_trip() -> bool:
 		return false
 	var toasts := UIProbe.toasts(_ui)
 	var unlocked := toasts.filter(func(message: String) -> bool:
-		return message.begins_with("Achievement unlocked\nBack from the sewer"))
+		return message.begins_with(LocalizationManager.text("ACHIEVEMENT_TOAST_UNLOCKED") + "\n" + QuestDisplay.name_for(RETURNED)))
 	if not _check(_ui._service.achievement_view(RETURNED).get("unlocked", false) and unlocked.size() == 1,
 			"return unlock reaches the remote journal and toasts once: %s" % [toasts]):
 		return false

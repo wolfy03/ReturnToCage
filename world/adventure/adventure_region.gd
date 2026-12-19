@@ -123,7 +123,7 @@ func _create_escape_points() -> void:
 			continue
 		var target := EscapePoint2D.new()
 		target.interaction_id = point.point_id
-		target.prompt = "Escape to settlement"
+		target.prompt = "PROMPT_ESCAPE"
 		target.interaction_priority = 4
 		target.requires_landing = point.requires_landing
 		target.display_policy = GameSession.current_difficulty_for_world(PlayerWorldState.adventure_world_id(context.region_id)).escape_display
@@ -162,7 +162,8 @@ func _create_gather(point: FieldGatherPoint) -> void:
 	if definition == null or id.is_empty() or point.amount <= 0 or _gather_targets.has(id):
 		push_error("Invalid gather marker: %s" % point.get_path())
 		return
-	var target := WorldHelpers.add_interaction(self, id, "Gather %s x%d" % [definition.display_name, point.amount], to_local(point.global_position), FieldGatherPoint.TARGET_SIZE, Color("8b6f47"), 2)
+	var target := WorldHelpers.add_interaction(self, id, "PROMPT_GATHER", to_local(point.global_position), FieldGatherPoint.TARGET_SIZE, Color("8b6f47"), 2)
+	target.prompt_args = {"item": definition.id, "quantity": point.amount}
 	target.add_to_group(&"world_gather")
 	_gather_targets[id] = target
 	_gather_items[id] = point

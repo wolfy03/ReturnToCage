@@ -4,7 +4,15 @@ var failures: Array[String] = []
 var passed: int = 0
 
 func _ready() -> void:
+	# Expectations that name English text hold on any machine: the run never
+	# follows the OS language or the player's saved choice, and saves none.
+	LocalizationManager.set_language(LocalizationManager.DEFAULT_LANGUAGE, false)
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
+	if arguments.has("--localization-only"):
+		preload("res://tests/unit/test_localization_manager.gd").new().run(self)
+		await preload("res://tests/integration/test_localization_ui.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--event-benchmark-only"):
 		preload("res://tests/unit/benchmark_gameplay_events.gd").new().run(self)
 		_finish_tests()
@@ -168,6 +176,8 @@ func _run_production_progression() -> void:
 	await preload("res://tests/integration/test_production_progression_journey.gd").new().run(self)
 
 func run_all() -> void:
+	preload("res://tests/unit/test_localization_manager.gd").new().run(self)
+	await preload("res://tests/integration/test_localization_ui.gd").new().run(self)
 	await _run_production_progression()
 	await preload("res://tests/integration/test_quest_achievement_ui.gd").new().run(self)
 	await preload("res://tests/integration/test_quest_ui_stabilization.gd").new().run(self)

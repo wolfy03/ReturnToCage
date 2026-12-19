@@ -73,7 +73,7 @@ func _story(port: int) -> bool:
 		return false
 	# Accept: one shared quest, one personal quest for each client.
 	if _index == 1:
-		if not await _open_milo() or not await _choose(SURVEY, "Accept quest"):
+		if not await _open_milo() or not await _choose(SURVEY, "DIALOGUE_ACCEPT"):
 			return false
 		await _shot("accepted")
 		await _leave_dialogue()
@@ -81,7 +81,7 @@ func _story(port: int) -> bool:
 		return false
 	for role in range(1, _players):
 		if _index == role:
-			if not await _open_milo() or not await _choose(MOSS, "Accept quest"):
+			if not await _open_milo() or not await _choose(MOSS, "DIALOGUE_ACCEPT"):
 				return false
 			await _leave_dialogue()
 		if not await _together("moss-%d" % role):
@@ -103,7 +103,7 @@ func _first_expedition() -> bool:
 		await _fight_all(600.0)
 		if not await _wait(func() -> bool: return _unlocked(&"first_hunt"), 600, "the kill is mine"):
 			return false
-		_check(_toasted("First Hunt"), "and toasts here: %s" % [UI_toasts()])
+		_check(_toasted(QuestDisplay.name_for(&"first_hunt")), "and toasts here: %s" % [UI_toasts()])
 		await _shot("first-hunt")
 		await _pick_up_loot()
 		_own_moss = _service.quest_view(MOSS).objectives[0].progress
@@ -126,7 +126,7 @@ func _first_expedition() -> bool:
 	var view := _service.quest_view(SURVEY)
 	_check([view.objectives[0].progress, view.objectives[1].progress, view.completed] == [1, 1, false], "two players' work is one shared progress: %s" % [view.objectives])
 	_check(_unlocked(&"first_hunt") == (_index == 1), "only the fighter has First Hunt")
-	_check(_index == 1 or not _toasted("First Hunt"), "nobody else is told")
+	_check(_index == 1 or not _toasted(QuestDisplay.name_for(&"first_hunt")), "nobody else is told")
 	return not _failed
 
 func _second_expedition() -> bool:
@@ -138,10 +138,10 @@ func _second_expedition() -> bool:
 		if not await _wait(func() -> bool: return _service.quest_view(SURVEY).completed, 5400, "the last player completes the survey"):
 			return false
 		await _frames(30)
-		_check(_toasted("Quest goals completed") and not _ui._feed._toast.is_visible_in_tree(), "the news waits behind the journal: %s" % [UI_toasts()])
+		_check(_toasted(LocalizationManager.text("QUEST_TOAST_GOALS_COMPLETED")) and not _ui._feed._toast.is_visible_in_tree(), "the news waits behind the journal: %s" % [UI_toasts()])
 		await _shot("journal-completed")
 		await _press(KEY_ESCAPE)
-		_check(_ui._feed._toast.is_visible_in_tree() and _ui._feed._toast_text.text.contains("Beyond the Drain"), "and shows when it closes")
+		_check(_ui._feed._toast.is_visible_in_tree() and _ui._feed._toast_text.text.contains(QuestDisplay.name_for(&"sewer_route_survey")), "and shows when it closes")
 		await _shot("held-toast")
 	else:
 		for role in _last:
@@ -218,7 +218,7 @@ func _private_reward() -> bool:
 		await _frames(3)
 		await _shot("pending-reward")
 		for button: Button in _ui._achievements.find_children("*", "Button", true, false):
-			if button.text == "Claim reward":
+			if button.text == "ACHIEVEMENT_CLAIM_REWARD":
 				await InputProbe.click(self, button)
 				break
 		if not await _wait(func() -> bool: return bag.count(&"berry") == before + 2, 600, "First Hunt pays its owner"):
@@ -236,7 +236,7 @@ func _seed() -> bool:
 		_tap(KEYS.quick)
 		if not await _home(900) or not await _wait(func() -> bool: return _unlocked(&"emergency_escape"), 600, "the spent seed unlocks the hidden achievement"):
 			return false
-		_check(_toasted("Homeward Bound"), "after the world change, with its toast: %s" % [UI_toasts()])
+		_check(_toasted(QuestDisplay.name_for(&"emergency_escape")), "after the world change, with its toast: %s" % [UI_toasts()])
 		await _shot("seed-return")
 	if not await _together("seed"):
 		return false

@@ -399,12 +399,18 @@ func _on_damaged(context: DamageContext) -> void:
 func _refresh_interaction_prompt() -> void:
 	var target: InteractionTarget = interaction.current_target
 	if target != null and target.can_interact(self):
-		interaction_prompt_changed.emit("[E] %s" % target.prompt)
+		interaction_prompt_changed.emit(LocalizationManager.text("PROMPT_INTERACT", {"prompt": target.display_prompt()}))
 	elif movement.climb_candidate() != null or movement.mode == MovementComponent.Mode.CLIMB:
 		var candidate: ClimbableArea2D = movement.climb_candidate()
-		interaction_prompt_changed.emit("[E] Grip  [W/S] Climb  [Space] Jump off" if candidate != null and candidate.definition.requires_interaction else "[W/S] Climb  [Space] Jump off")
+		interaction_prompt_changed.emit(LocalizationManager.text("PROMPT_CLIMB_GRIP" if candidate != null \
+				and candidate.definition.requires_interaction else "PROMPT_CLIMB"))
 	else:
 		interaction_prompt_changed.emit("")
+
+func _notification(what: int) -> void:
+	# The prompt is presentation text; a language change re-emits it.
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and interaction != null:
+		_refresh_interaction_prompt()
 
 func _on_stat_changed(stat_id: StringName, value: float) -> void:
 	if stat_id == &"defense":

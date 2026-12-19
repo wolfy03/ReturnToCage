@@ -15,34 +15,42 @@ func _exit_tree() -> void:
 	if get_viewport().size_changed.is_connected(_place):
 		get_viewport().size_changed.disconnect(_place)
 
+## Translation keys, indexed by ItemDefinition.ItemCategory.
+const CATEGORY_KEYS := ["ITEM_CATEGORY_RESOURCE", "ITEM_CATEGORY_FOOD", "ITEM_CATEGORY_DRINK", "ITEM_CATEGORY_RETURN_ITEM",
+	"ITEM_CATEGORY_WEAPON", "ITEM_CATEGORY_ARMOR", "ITEM_CATEGORY_QUEST_ITEM"]
+
 static func category_name(definition: ItemDefinition) -> String:
 	if definition == null:
-		return "Unknown item"
-	return ["Resource", "Food", "Drink", "Return item", "Weapon", "Armor", "Quest item"][definition.category]
+		return LocalizationManager.text("ITEM_CATEGORY_UNKNOWN")
+	return LocalizationManager.text(CATEGORY_KEYS[definition.category])
 
 func show_item(stack: ItemStack, definition: ItemDefinition, owner: PlayerState = null, anchor: Control = null) -> void:
 	if stack == null:
 		clear()
 		return
 	_anchor = anchor
-	title_label.text = definition.display_name if definition != null else String(stack.item_id)
+	title_label.text = ContentText.display_name(definition) if definition != null else String(stack.item_id)
 	var lines: Array[String] = [category_name(definition)]
-	lines.append(definition.description if definition != null and not definition.description.is_empty() else "No description available.")
-	lines.append("Quantity  %d" % stack.quantity)
+	var description := ContentText.description(definition) if definition != null else ""
+	lines.append(description if not description.is_empty() else LocalizationManager.text("ITEM_NO_DESCRIPTION"))
+	lines.append(LocalizationManager.text("ITEM_TOOLTIP_QUANTITY", {"quantity": stack.quantity}))
 	if definition != null:
-		lines.append("Weight  %.2f each  /  %.2f total" % [definition.weight, definition.weight * stack.quantity])
-		lines.append("Base value  %d" % definition.base_value)
+		lines.append(LocalizationManager.text("ITEM_TOOLTIP_WEIGHT", {
+			"each": "%.2f" % definition.weight, "total": "%.2f" % (definition.weight * stack.quantity)}))
+		lines.append(LocalizationManager.text("ITEM_TOOLTIP_VALUE", {"value": definition.base_value}))
 	if definition is EquipmentDefinition:
 		var keys: Array = definition.stat_modifiers.keys()
 		keys.sort()
 		for key in keys:
-			lines.append("%s  %+.1f" % [String(key).replace("_", " ").capitalize(), definition.stat_modifiers[key]])
+			lines.append(LocalizationManager.text("ITEM_TOOLTIP_STAT", {
+				"stat": ItemUIStyle.stat_text(key), "value": "%+.1f" % definition.stat_modifiers[key]}))
 		if definition is WeaponDefinition:
-			lines.append("Damage  %.1f" % definition.base_damage)
-			lines.append("Stamina cost  %.1f" % definition.stamina_cost)
-		lines.append("Durability  %d / %d" % [stack.durability, definition.max_durability] if definition.max_durability > 0 else "Durability  —")
+			lines.append(LocalizationManager.text("ITEM_TOOLTIP_DAMAGE", {"value": "%.1f" % definition.base_damage}))
+			lines.append(LocalizationManager.text("ITEM_TOOLTIP_STAMINA_COST", {"value": "%.1f" % definition.stamina_cost}))
+		lines.append(LocalizationManager.text("ITEM_TOOLTIP_DURABILITY", {"current": stack.durability, "max": definition.max_durability}) \
+			if definition.max_durability > 0 else LocalizationManager.text("ITEM_TOOLTIP_DURABILITY_NONE"))
 		if stack.durability == 0:
-			lines.append("Broken · equipment stats inactive")
+			lines.append(LocalizationManager.text("ITEM_TOOLTIP_BROKEN"))
 		if owner != null:
 			lines.append_array(_comparison(owner, stack, definition))
 	body_label.text = "\n\n".join(lines)
@@ -57,22 +65,24 @@ func _comparison(owner: PlayerState, stack: ItemStack, definition: EquipmentDefi
 		return []
 	var equipped := owner.equipment.equipped(definition.equipment_slot)
 	var current := ContentRegistry.get_item(equipped.item_id) as EquipmentDefinition if equipped != null else null
-	var name_text := current.display_name if current != null else "Empty slot"
+	var name_text := ContentText.display_name(current) if current != null else LocalizationManager.text("EQUIPMENT_EMPTY_SLOT")
 	if equipped != null and equipped.durability == 0:
-		name_text += " (broken)"
-	var current_lines: Array[String] = ["Equipped: " + name_text]
+		name_text = LocalizationManager.text("ITEM_TOOLTIP_BROKEN_NAME", {"item": name_text})
+	var current_lines: Array[String] = [LocalizationManager.text("ITEM_TOOLTIP_EQUIPPED", {"item": name_text})]
 	if current != null and equipped.durability != 0:
 		for stat_id: StringName in ItemUIStyle.STAT_LABELS:
 			if current.stat_modifiers.has(stat_id):
-				current_lines.append("%s  %+.1f" % [ItemUIStyle.STAT_LABELS[stat_id], current.stat_modifiers[stat_id]])
-	var changes: Array[String] = ["Change if equipped"]
+				current_lines.append(LocalizationManager.text("ITEM_TOOLTIP_STAT", {
+					"stat": ItemUIStyle.stat_text(stat_id), "value": "%+.1f" % current.stat_modifiers[stat_id]}))
+	var changes: Array[String] = [LocalizationManager.text("ITEM_TOOLTIP_CHANGE_HEADER")]
 	for stat_id: StringName in ItemUIStyle.STAT_LABELS:
 		var before := owner.stats.value(stat_id)
 		var after := projected.value(stat_id)
 		if not is_equal_approx(before, after):
-			changes.append("%s  %+.1f  (%.1f → %.1f)" % [ItemUIStyle.STAT_LABELS[stat_id], after - before, before, after])
+			changes.append(LocalizationManager.text("ITEM_TOOLTIP_STAT_CHANGE", {"stat": ItemUIStyle.stat_text(stat_id),
+				"delta": "%+.1f" % (after - before), "before": "%.1f" % before, "after": "%.1f" % after}))
 	if changes.size() == 1:
-		changes.append("No stat change")
+		changes.append(LocalizationManager.text("ITEM_TOOLTIP_NO_CHANGE"))
 	return ["\n".join(current_lines), "\n".join(changes)]
 
 func clear() -> void:

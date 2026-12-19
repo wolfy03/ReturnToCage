@@ -24,9 +24,9 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 	_signature = signature
 	QuestUIWidgets.clear(_body)
 	if not approved:
-		QuestUIWidgets.label(_body, "Waiting for a reply…" if busy else "This conversation could not start.")
+		QuestUIWidgets.label(_body, "DIALOGUE_WAITING" if busy else "DIALOGUE_UNAVAILABLE")
 		return
-	QuestUIWidgets.label(_body, "What can I help you with?", true)
+	QuestUIWidgets.label(_body, "DIALOGUE_GREETING", true)
 	var related := 0
 	for row in _by_relevance(rows, npc):
 		var offers_here := _offers_here(row, npc)
@@ -43,16 +43,16 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 		var content := VBoxContainer.new()
 		card.add_child(content)
 		QuestUIWidgets.label(content, row.title, true)
-		QuestUIWidgets.label(content, QuestDisplay.QUEST_STATUS[row.status])
+		QuestUIWidgets.label(content, QuestDisplay.status_text(row.status))
 		QuestUIWidgets.label(content, row.description)
 		if can_accept:
-			_action(content, "Accept again" if row.run > 0 else "Accept quest", QuestIntentCommand.Action.ACCEPT, row, busy)
+			_action(content, "DIALOGUE_ACCEPT_AGAIN" if row.run > 0 else "DIALOGUE_ACCEPT", QuestIntentCommand.Action.ACCEPT, row, busy)
 		if row.report_available:
-			_action(content, "Report completion", QuestIntentCommand.Action.REPORT, row, busy)
+			_action(content, "DIALOGUE_REPORT", QuestIntentCommand.Action.REPORT, row, busy)
 		if row.claim_available:
-			_action(content, "Claim quest reward", QuestIntentCommand.Action.CLAIM, row, busy)
+			_action(content, "DIALOGUE_CLAIM", QuestIntentCommand.Action.CLAIM, row, busy)
 	if related == 0:
-		QuestUIWidgets.label(_body, "No quests to discuss here.")
+		QuestUIWidgets.label(_body, "DIALOGUE_NO_QUESTS")
 
 ## What this conversation can finish first, then what it can start (main quests
 ## before side quests), then quests under way, then locked and finished ones.

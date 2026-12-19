@@ -151,6 +151,12 @@ func queue_refresh() -> void:
 		_refresh_queued = true
 		call_deferred("refresh")
 
+func _notification(what: int) -> void:
+	# Capacity, durability and an open tooltip are formatted text.
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		refresh()
+		_hide_tooltip()
+
 func refresh() -> void:
 	_refresh_queued = false
 	var items: Array[ItemStack] = []
@@ -164,7 +170,7 @@ func refresh() -> void:
 		for stack in items:
 			if stack != null:
 				occupied += 1
-		capacity_text = "%d / %d slots" % [occupied, model.capacity]
+		capacity_text = LocalizationManager.text_n("INVENTORY_CAPACITY", "INVENTORY_CAPACITY_PLURAL", model.capacity, {"occupied": occupied})
 		revision = _state.item_state_revision
 		for entry in equipment_window.slot_layout:
 			if entry != null:
@@ -290,11 +296,11 @@ func _request_slot_command(action: int, kind: int, from: int, to: int, amount: i
 	if _pending_sequence >= 0 or _pending_item_type >= 0 or not inventory_window.is_visible_in_tree():
 		return
 	if not _active() or _state != GameSession.get_local_player() or not is_instance_valid(_service):
-		inventory_window.show_status("Inventory actions are unavailable right now.")
+		inventory_window.show_status("INVENTORY_ACTIONS_UNAVAILABLE")
 		return
 	if kind != inventory_window.inventory_kind or revision != _state.item_state_revision:
 		refresh()
-		inventory_window.show_status("Inventory changed. Try again.")
+		inventory_window.show_status("INVENTORY_CHANGED_RETRY")
 		return
 	if action == InventoryWindow.Action.DROP:
 		_pending_sequence = _service.request_drop_slot(kind, from)
@@ -303,7 +309,7 @@ func _request_slot_command(action: int, kind: int, from: int, to: int, amount: i
 	else:
 		_pending_sequence = _service.request_slot_command(action, kind, from, to, amount)
 	inventory_window.set_pending(_pending_sequence >= 0)
-	inventory_window.show_status("Waiting for the inventory update…" if _pending_sequence >= 0 else "Cannot send the inventory action. Try again.")
+	inventory_window.show_status("INVENTORY_WAITING_UPDATE" if _pending_sequence >= 0 else "INVENTORY_SEND_FAILED")
 
 func _clear_slot_request() -> void:
 	_pending_sequence = -1
@@ -323,23 +329,23 @@ func _on_slot_result(sequence: int, success: bool, message: String) -> void:
 	if success:
 		inventory_window.show_status("")
 	elif message.begins_with("Stale") or message.contains("contents changed"):
-		inventory_window.show_status("Inventory or world changed. Try again.")
+		inventory_window.show_status("INVENTORY_WORLD_CHANGED_RETRY")
 	elif message.contains("pending transition") or message.contains("world is not ready"):
-		inventory_window.show_status("Wait for the world to finish loading, then try again.")
+		inventory_window.show_status("INVENTORY_WAIT_WORLD")
 	elif message == "Player is busy":
-		inventory_window.show_status("Wait until your character finishes the current action.")
+		inventory_window.show_status("INVENTORY_PLAYER_BUSY")
 	else:
-		inventory_window.show_status(message if not message.is_empty() else "That inventory action was rejected.")
+		inventory_window.show_status(message if not message.is_empty() else "INVENTORY_ACTION_REJECTED")
 
 func _on_inventory_activation(view: ItemSlotView) -> void:
 	if view.definition == null or not inventory_window.is_visible_in_tree():
 		return
 	if inventory_window.inventory_kind != InventoryWindow.Bag.MAIN:
-		_show_item_status("Equip or use items from the main bag.")
+		_show_item_status("INVENTORY_USE_MAIN_BAG")
 	elif view.definition is EquipmentDefinition:
 		_request_item(Command.EQUIP, view.stack)
 	elif view.definition.category == ItemDefinition.ItemCategory.RETURN_ITEM:
-		_show_item_status("Use the return shortcut [Q] in an Adventure.")
+		_show_item_status("INVENTORY_RETURN_ITEM_HINT")
 	elif view.definition.is_consumable():
 		_request_item(Command.USE_ITEM, view.stack)
 
@@ -351,7 +357,7 @@ func _can_equip_drop(_position: Vector2, data: Variant, slot: int) -> bool:
 		return false
 	var definition := ContentRegistry.get_item(stack.item_id) as EquipmentDefinition
 	if definition.equipment_slot != slot:
-		_show_item_status("This item belongs in a different equipment slot.")
+		_show_item_status("INVENTORY_WRONG_EQUIPMENT_SLOT")
 		return false
 	return not stack.instance_id.is_empty()
 
@@ -363,7 +369,7 @@ func _equipment_drag_data(_position: Vector2, view: ItemSlotView, slot: int) -> 
 	if _pending_sequence >= 0 or _pending_item_type >= 0 or view.stack == null:
 		return null
 	if not inventory_window.is_visible_in_tree():
-		equipment_window.show_status("Open the inventory [I] to drag gear out.")
+		equipment_window.show_status("EQUIPMENT_OPEN_INVENTORY_HINT")
 		return null
 	var drag := EquipmentWindow.EquippedDrag.new()
 	drag.slot = slot
@@ -380,29 +386,29 @@ func _request_item(command: int, stack: ItemStack, slot: int = -1) -> void:
 	if _pending_sequence >= 0 or _pending_item_type >= 0 or stack == null:
 		return
 	if not _active() or _state != GameSession.get_local_player() or not is_instance_valid(_service):
-		_show_item_status("Inventory actions are unavailable right now.")
+		_show_item_status("INVENTORY_ACTIONS_UNAVAILABLE")
 		return
 	if _displayed_revision < 0 or _displayed_revision != _state.item_state_revision:
 		refresh()
-		_show_item_status("Inventory changed. Try again.")
+		_show_item_status("INVENTORY_CHANGED_RETRY")
 		return
 	if command == Command.EQUIP and stack.instance_id.is_empty():
-		_show_item_status("This equipment has no item identity.")
+		_show_item_status("INVENTORY_NO_ITEM_IDENTITY")
 		return
 	if command == Command.USE_ITEM and not stack.instance_id.is_empty():
-		_show_item_status("Items with individual identities cannot be used by item type.")
+		_show_item_status("INVENTORY_USE_BY_TYPE_REJECTED")
 		return
 	_pending_item_type = command
 	_pending_item_revision = _displayed_revision
 	inventory_window.set_pending(true)
-	_show_item_status("Waiting for the inventory update…")
+	_show_item_status("INVENTORY_WAITING_UPDATE")
 	var sent := false
 	match command:
 		Command.EQUIP: sent = _service.request_equip(stack.instance_id)
 		Command.UNEQUIP: sent = _service.request_unequip(slot)
 		Command.USE_ITEM: sent = _service.request_use_item(stack.item_id)
 	if not sent:
-		_on_item_result(false, "Item action unavailable or already in progress. Try again.", command)
+		_on_item_result(false, "INVENTORY_ITEM_ACTION_UNAVAILABLE", command)
 
 func _on_item_result(success: bool, message: String, command: int) -> void:
 	if command != _pending_item_type or _accepted_item_result != null:
@@ -410,16 +416,16 @@ func _on_item_result(success: bool, message: String, command: int) -> void:
 	if success:
 		# Keep the old layout locked until the authoritative item change is visible.
 		if command == Command.UNEQUIP:
-			message = "Equipment moved to the first free slot in the main bag."
+			message = "INVENTORY_UNEQUIPPED_TO_MAIN"
 		_accepted_item_result = CommandResult.make(true, message)
 		refresh()
 		return
 	_clear_pending_item()
 	refresh()
 	if message.contains("pending transition") or message.contains("world is not ready"):
-		message = "Wait for the world to finish loading, then try again."
+		message = "INVENTORY_WAIT_WORLD"
 	elif message.contains("inventory full") or message.contains("Inventory is full"):
-		message = "The main bag is full."
+		message = "INVENTORY_MAIN_BAG_FULL"
 	_show_item_status(message)
 
 func _clear_pending_item() -> void:

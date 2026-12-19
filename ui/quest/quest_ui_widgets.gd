@@ -1,6 +1,8 @@
 class_name QuestUIWidgets
 extends RefCounted
 
+## value is shown as it is, or translated by the Label when it is a
+## translation key.
 static func label(parent: Control, value: String, heading := false) -> Label:
 	var control := Label.new()
 	control.text = value
@@ -26,7 +28,7 @@ static func clear(container: Control) -> void:
 
 static func reward_rows(parent: Control, rewards: Array) -> void:
 	if rewards.is_empty():
-		label(parent, "No item rewards")
+		label(parent, "QUEST_NO_ITEM_REWARDS")
 		return
 	for reward in rewards:
 		var row := HBoxContainer.new()
@@ -39,5 +41,6 @@ static func reward_rows(parent: Control, rewards: Array) -> void:
 		icon.tooltip_text = reward.description
 		icon.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(icon)
-		var text := label(row, "%s ×%d · %s" % [reward.title, reward.quantity, reward.destination])
+		var text := label(row, LocalizationManager.text("QUEST_REWARD_ROW",
+			{"item": reward.title, "quantity": reward.quantity, "destination": reward.destination}))
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
