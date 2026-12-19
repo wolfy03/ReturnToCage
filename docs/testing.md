@@ -79,6 +79,12 @@ revision·잘못된 동작).
 - `tools/test_session_recovery.py`(headless 와 `--rendered`): 3인 입력 격리 뒤 `quest conversation privacy` — B 가 Milo 와 대화하면 B 의
   업적 통계·상태줄이 갱신되고, D 와 호스트 창에는 B 의 결과 알림("Talking to milo"/"Quest started")이 상태줄·수신 로그 어디에도 없으며 D 의
   통계는 0, D 에는 남의 PERSONAL 퀘스트·업적 기록이 없다.
+- lifecycle probe 가 아이템 창을 연 채 HUD 하단 패널 버튼(Save, `Craft: field_gear_recipe`)을 누를 때는 `_click_hud()` 를 쓴다.
+  1280×720 뷰포트에서는 Inventory 창(Save 위)과 Equipment 창(Craft 위)이 이 패널까지 내려와 버튼을 덮으므로, 플레이어처럼
+  덮은 창만 단축키(I/P)로 닫고 누른 뒤 다시 연다. 남은 창이 입력 차단을 유지하며, 닫은 창은 click note 의
+  `covering_windows_closed` 에 남는다. CI runner 는 1024×768 화면이라 창이 1028×720 으로 줄고 `canvas_items`/`expand` 가
+  뷰포트를 1280×896 으로 늘려 패널이 두 창 아래로 내려가므로, 이전에는 CI 에서만 이 버튼에 닿았다(로컬 1280×720 창에서는
+  `FIXTURE_FAIL - the synthetic pointer never reached the control`).
 
 ## 퀘스트·도전과제 GUI (STEP 6)
 
