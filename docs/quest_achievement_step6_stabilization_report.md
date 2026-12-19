@@ -88,7 +88,9 @@ NOT_RUN이다. 물리 마우스 입력도 NOT_RUN이다(viewport 주입 입력 �
 | [06](quest_achievement_step6_1_screens/06-remote-client-new-host.png), [07](quest_achievement_step6_1_screens/07-remote-client-restored-host.png) | 새 호스트와 복원된 호스트에 접속한 원격 클라이언트 |
 | [08](quest_achievement_step6_1_screens/08-hud-1920x1080.png), [09](quest_achievement_step6_1_screens/09-achievements-2560x1600.png) | 1080p HUD, 2560×1600 도전과제 |
 
-모두 엔진이 그린 실제 화면이며 표시된 퀘스트는 테스트 fixture다.
+모두 엔진이 그린 실제 화면이며 표시된 퀘스트는 테스트 fixture다. 04·08·09는 `docs/` PNG 1 MiB 제한
+(`tools/python_monster_editor/tests/test_step3_s2.py`)을 무손실 재압축으로는 맞출 수 없어, 픽셀 크기를 유지한 채 256색
+팔레트로 양자화했다(dithering 없음). 배경 그라데이션에만 약한 색 띠가 생기고 UI 글자와 배치는 그대로다.
 
 ## 6. 호스트 교체
 
