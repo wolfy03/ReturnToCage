@@ -67,10 +67,10 @@ func _test_dialogue() -> void:
 		"Milo lists the main quest first and the locked one last")
 	_t.assert_true(UIProbe.toasts(_ui).any(func(text: String) -> bool: return text.contains("A Friendly Face")), "meeting Milo is an achievement")
 	for title in ["Beyond the Drain", "Food for the Road"]:
-		_t.assert_true(await _press(title, "Accept quest"), "Milo offers " + title)
+		_t.assert_true(await _press(title, "DIALOGUE_ACCEPT"), "Milo offers " + title)
 	_t.assert_equal([_service.quest_view(&"sewer_route_survey").status, _service.quest_view(&"berry_supplies").status, _service.quest_view(&"forest_pathfinder").status],
 		[&"IN_PROGRESS", &"IN_PROGRESS", &"LOCKED"], "two quests start, the forest waits")
-	_t.assert_true(not await _press("The Forest Pathfinder", "Accept quest"), "a locked quest has no button")
+	_t.assert_true(not await _press("The Forest Pathfinder", "DIALOGUE_ACCEPT"), "a locked quest has no button")
 	_ui.close()
 
 ## Dropping what one already owns and picking it up again is not gathering.
@@ -105,9 +105,9 @@ func _test_explicit_report() -> void:
 	GameSession.report_quest_event(T.COLLECT_ITEM, &"berry", 5)
 	await _talk()
 	_t.assert_equal(_cards()[0], "Food for the Road", "what can be handed in comes first")
-	_t.assert_true(await _press("Food for the Road", "Report completion"), "an EXPLICIT quest is reported to Milo")
+	_t.assert_true(await _press("Food for the Road", "DIALOGUE_REPORT"), "an EXPLICIT quest is reported to Milo")
 	var before := GameSession.get_local_player().inventory.count(&"mushroom_stew")
-	_t.assert_true(await _press("Food for the Road", "Claim quest reward"), "and claimed there")
+	_t.assert_true(await _press("Food for the Road", "DIALOGUE_CLAIM"), "and claimed there")
 	_t.assert_true(_service.quest_view(&"berry_supplies").reward_claimed and GameSession.get_local_player().inventory.count(&"mushroom_stew") == before + 1,
 		"into the personal bag")
 	_ui.close()
@@ -128,7 +128,7 @@ func _test_journals() -> void:
 	for index in rows.size():
 		if rows[index].id == &"emergency_escape":
 			_ui._achievements._select(index)
-	_t.assert_equal(_labels(_ui._achievements), ["???", "This hidden achievement will be revealed when unlocked."], "nor in its details")
+	_t.assert_equal(_labels(_ui._achievements), ["???", "ACHIEVEMENT_HIDDEN_HINT"], "nor in its details")
 	for index in rows.size():
 		if rows[index].id == &"field_veteran":
 			_ui._achievements._select(index)

@@ -286,7 +286,7 @@ func quest_view(quest_id: StringName) -> Dictionary:
 		objectives.append({"id": objective.objective_id, "stage": objective.stage, "type": objective.type,
 			"target_id": objective.target_id, "target_display_name": QuestDisplay.name_for(objective.target_id),
 			"required": objective.required_amount, "progress": progress, "completed": progress >= objective.required_amount,
-			"active": stage == objective.stage, "description": objective.description})
+			"active": stage == objective.stage, "description": ContentText.objective(definition, objective)})
 	var completed := state != null and state.completed
 	var claimed := state != null and state.reward_claimed
 	var reported := state != null and state.reported
@@ -308,7 +308,8 @@ func quest_view(quest_id: StringName) -> Dictionary:
 		status = &"IN_PROGRESS"
 	elif journal_check.success:
 		status = &"AVAILABLE"
-	return {"id": quest_id, "scope": definition.scope, "title": definition.title, "description": definition.description,
+	return {"id": quest_id, "scope": definition.scope, "title": ContentText.display_name(definition),
+		"description": ContentText.description(definition),
 		"run": state.run_id if state != null else 0, "stage": stage, "stage_count": definition.stage_count(), "status": status, "completed": completed,
 		"category": definition.category, "start_policy": definition.start_policy,
 		"completion_count": state.completion_count if state != null else 0,
@@ -318,7 +319,7 @@ func quest_view(quest_id: StringName) -> Dictionary:
 		"claim_available": completed and reported and not claimed,
 		"report_available": completed and not reported and definition.report_required and _local_npc == definition.report_npc_id,
 		"reported": reported, "reward_claimed": claimed, "can_accept": can_accept,
-		"accept_reason": journal_check.message,
+		"accept_reason": LocalizationManager.result_text(journal_check),
 		"prerequisites": definition.prerequisite_quest_ids.map(QuestDisplay.name_for),
 		"rewards": QuestDisplay.rewards(definition.reward_item_ids, definition.reward_amounts, personal),
 		"unlock_rewards": QuestDisplay.unlocks(definition)}

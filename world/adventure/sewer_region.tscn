@@ -206,21 +206,21 @@ modulate = Color(0.6235294117647059, 0.8352941176470589, 0.7803921568627451, 1)
 offset_left = 30.0
 offset_top = 35.0
 theme_override_font_sizes/font_size = 18
-text = "SEWER ROUTE / Danger 1"
+text = "SIGN_SEWER_TITLE"
 
 [node name="Entrance" type="Label" parent="Signs"]
 modulate = Color(1.0, 1.0, 1.0, 1)
 offset_left = 35.0
 offset_top = 455.0
 theme_override_font_sizes/font_size = 18
-text = "Entrance"
+text = "SIGN_SEWER_ENTRANCE"
 
 [node name="EmergencyLadder" type="Label" parent="Signs"]
 modulate = Color(1.0, 1.0, 1.0, 1)
 offset_left = 1310.0
 offset_top = 455.0
 theme_override_font_sizes/font_size = 18
-text = "Emergency ladder"
+text = "SIGN_SEWER_LADDER"
 
 [node name="SpawnPoints" type="Node2D" parent="."]
 

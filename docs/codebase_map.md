@@ -34,7 +34,9 @@ autoload 5개 (`project.godot`):
 | `core/services/` | 규칙 판정 순수 로직(사망/출구/선행조건/제작/전투/스폰/아이템 명령) |
 | `core/serialization/` | Save v4 봉투, `SessionSnapshot` 독립 검증·복원 |
 | `core/profile/` | `user://` 로컬 신원 프로필(player_id, 표시 이름, 복구) |
-| `core/validation/` | 콘텐츠 검증 진입 씬 |
+| `core/validation/` | 콘텐츠·번역 검증 진입 씬 |
+| `core/localization/` | `LocalizationManager`(언어 선택·감지·저장, static), `ContentText`(콘텐츠 번역 키), `LocalizationAudit` |
+| `localization/` | `translations.csv` 원본과 import 된 `.translation`(commit). [다국어](localization.md) |
 | `data/definitions/` | `ContentDefinition` 상속 Resource 스크립트 |
 | `data/content/` | 실제 `.tres` 콘텐츠. **여기 있는 것만** ContentRegistry 가 로드 |
 | `gameplay/actors/` | Player, Enemy(+상태 노드), Loot 액터 씬·스크립트 |
@@ -42,7 +44,7 @@ autoload 5개 (`project.godot`):
 | `presentation/enemy/` | `EnemyAnimationPresenter`와 Enemy별 `EnemyAnimationProfile` (ContentRegistry 밖) |
 | `gameplay/components/` | 액터에 붙는 컴포넌트(이동·전투·체력·생존·상호작용·효과·네트워크) |
 | `world/` | 월드 씬(정착지/모험지), 스폰·복제 매니저, 서버 런타임, 배경 표현 |
-| `ui/`, `devtools/` | HUD·멀티플레이 패널·신원 복구 창·디버그 패널 (전부 코드 생성 UI) |
+| `ui/`, `devtools/` | HUD·멀티플레이 패널·신원 복구 창·설정 창(`ui/settings/`)·디버그 패널 (대부분 코드 생성 UI) |
 | `tests/`, `tools/` | 인프로세스 테스트 러너 + 실제 프로세스 분리 E2E 파이썬 하네스 |
 
 ## 3. 세션 상태
@@ -410,7 +412,7 @@ Save v4. `shared` + `players[player_id]` 구조. `peer_id` 와 네트워크/런�
   `TEST PASS: <n> assertions` 출력. assertion 총계는 테스트가 늘 때마다 바뀌므로 문서에
   고정 숫자를 적지 않는다. 판단 기준은 전체 suite 와 멀티플레이 E2E 의 통과 여부다.
 - `tools/check_project.py` — 엔진 버전 핀 확인 → editor import → 콘텐츠 검증 →
-  테스트 러너 → restart-write/read → 60프레임 부팅. 각 단계 120초 제한, 경고도 실패.
+  번역 검증(`validate_localization.tscn`) → 테스트 러너 → restart-write/read → 60프레임 부팅. 각 단계 120초 제한, 경고도 실패.
 - `tools/test_field_editor.py` — 격리된 Godot 에디터에서 배치, Undo/Redo, 저장과 런타임 사용을 검사한다.
 - `addons/rtc_field_editor/traversal_analysis.gd`, `traversal_controller.gd` — 이동 표면/방향 그래프 후보와 비동기 물리 검증을 관리한다.
 - `tests/editor/traversal_physics.gd`, `tools/analyze_traversal.py` — 실제 PlayerActor 입력을 별도 프로세스에서 검증한다. [STEP 7 가이드](traversal_analysis.md) 참조.

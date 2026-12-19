@@ -271,16 +271,16 @@ kind = 1
 offset_left = 30.0
 offset_top = 35.0
 theme_override_font_sizes/font_size = 18
-text = "FOREST TRAIL / Danger 1"
+text = "SIGN_FOREST_TITLE"
 
 [node name="Entrance" type="Label" parent="Signs"]
 offset_left = 35.0
 offset_top = 455.0
 theme_override_font_sizes/font_size = 18
-text = "Trailhead"
+text = "SIGN_FOREST_TRAILHEAD"
 
 [node name="Overlook" type="Label" parent="Signs"]
 offset_left = 2255.0
 offset_top = 268.0
 theme_override_font_sizes/font_size = 18
-text = "Overlook"
+text = "SIGN_FOREST_OVERLOOK"

@@ -130,7 +130,7 @@ func _journey(t: Node, boot: AppRoot, ui: QuestInterface, service: QuestReplicat
 			duplicate_accepts.append(service.request_quest_action(A.ACCEPT, id, 0))
 	GameSession.quest_changed.connect(retry_accept)
 	var card := _find_card(ui._dialogue, "A message for Milo")
-	await _click(t, card, "Accept quest")
+	await _click(t, card, "DIALOGUE_ACCEPT")
 	GameSession.quest_changed.disconnect(retry_accept)
 	t.assert_equal(duplicate_accepts, [0], "synchronous ACCEPT observer cannot accept again")
 	t.assert_equal(service.quest_view(quest_id).run, 1, "dialogue authority starts the first run")
@@ -158,7 +158,7 @@ func _journey(t: Node, boot: AppRoot, ui: QuestInterface, service: QuestReplicat
 	t.assert_equal(service.quest_view(quest_id).status, &"REPORT_REQUIRED", "completed run awaits report")
 	await InputProbe.key(t, interact.physical_keycode)
 	card = _find_card(ui._dialogue, "A message for Milo")
-	await _click(t, card, "Report completion")
+	await _click(t, card, "DIALOGUE_REPORT")
 	t.assert_equal(service.quest_view(quest_id).status, &"REWARD_AVAILABLE", "report action exposes claim")
 	var bag := GameSession.get_local_player().inventory
 	var before := bag.count(&"berry")
@@ -166,7 +166,7 @@ func _journey(t: Node, boot: AppRoot, ui: QuestInterface, service: QuestReplicat
 	var retry_claim := func() -> void: duplicate_claims.append(service.request_quest_action(A.CLAIM, quest_id, 1))
 	bag.changed.connect(retry_claim, CONNECT_ONE_SHOT)
 	card = _find_card(ui._dialogue, "A message for Milo")
-	await _click(t, card, "Claim quest reward")
+	await _click(t, card, "DIALOGUE_CLAIM")
 	t.assert_equal(duplicate_claims, [0], "synchronous inventory observer cannot duplicate CLAIM")
 	t.assert_equal(bag.count(&"berry"), before + 1, "quest reward paid once into local bag")
 	t.assert_equal(ui._feed.tracked, &"", "claim releases tracked quest")
@@ -186,7 +186,7 @@ func _journey(t: Node, boot: AppRoot, ui: QuestInterface, service: QuestReplicat
 	var duplicate_achievement: Array[int] = []
 	bag.changed.connect(func() -> void:
 		duplicate_achievement.append(service.request_achievement_reward(achievement_id)), CONNECT_ONE_SHOT)
-	await _click(t, ui._achievements, "Claim reward")
+	await _click(t, ui._achievements, "ACHIEVEMENT_CLAIM_REWARD")
 	t.assert_equal(duplicate_achievement, [0], "synchronous achievement inventory observer cannot claim again")
 	t.assert_equal(bag.count(&"berry"), before + 3, "achievement reward paid once into local bag")
 	t.assert_equal(service.achievement_view(achievement_id).reward_status, AchievementState.RewardStatus.CLAIMED,

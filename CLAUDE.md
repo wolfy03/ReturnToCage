@@ -252,6 +252,11 @@ python tools/test_multiplayer_forest.py       --godot <godot> --players 3
   시작 시 이 폴더를 재귀 로드하므로, 여기에 텍스처를 참조하는 표현용 Resource 를 두면
   headless 서버 런타임까지 텍스처를 끌고 들어간다. 배경 preset 이
   `world/environment/presets/` 에 있는 이유가 이것이다.
+- **화면 텍스트는 번역 키로 쓴다.** 고정 문구는 키를 그대로 `text` 에 넣고(Control 자동 번역), 값이 들어가는
+  문구는 `LocalizationManager.text(key, {name: value})` 로 만든 뒤 `NOTIFICATION_TRANSLATION_CHANGED` 에서 다시
+  그린다. 콘텐츠 이름·설명은 `ContentText` 로 읽는다. 언어는 표시 설정일 뿐 세션·Save·payload 에 넣지 않으며,
+  `LocalizationManager` 는 autoload 가 아니다. 새 키는 `localization/translations.csv` 의 모든 언어 열에 추가하고
+  다시 import 한 `.translation` 을 함께 commit 한다. 규칙: [docs/localization.md](docs/localization.md).
 - **`check_project.py` 는 경고도 실패로 본다.** `SCRIPT ERROR`, `ERROR:`, `WARNING:`,
   `orphan`, `ObjectDB instances leaked`, `resources still in use` 중 하나라도 출력되면
   실패다. 따라서:
@@ -404,4 +409,4 @@ func run(t: Node) -> void:            # 비동기가 필요하면 -> void 유지
 동작을 바꿨으면 해당 문서도 같은 커밋에서 고친다:
 `docs/architecture.md`(기반 구조), `docs/session_architecture.md`(상태 소유권),
 `docs/multiplayer.md`(복제·권위), `docs/save_format.md`(저장), `docs/testing.md`(검증),
-`docs/content_authoring_guide.md`(콘텐츠), `docs/controls.md`(조작).
+`docs/content_authoring_guide.md`(콘텐츠), `docs/controls.md`(조작), `docs/localization.md`(다국어).

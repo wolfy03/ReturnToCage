@@ -27,12 +27,12 @@ func _ready() -> void:
 		_create_environment()
 	var floor_body := WorldHelpers.add_platform(self, Vector2(700, 570), FLOOR_SIZE, Color("435047"))
 	var ledge_body := WorldHelpers.add_platform(self, Vector2(650, 425), LEDGE_SIZE, Color("596451"))
-	WorldHelpers.add_label(self, "MOSS-HOLLOW SETTLEMENT", Vector2(38, 38), Color("294530"))
-	WorldHelpers.add_label(self, "Milo - quest keeper", Vector2(255, 455))
-	WorldHelpers.add_label(self, "Workbench", Vector2(500, 465))
-	WorldHelpers.add_label(self, "Sewer expedition", Vector2(800, 455))
-	WorldHelpers.add_label(self, "Forest Trail", Vector2(976, 455))
-	WorldHelpers.add_label(self, "Field gate (locked)", Vector2(1110, 455), Color("a7a7a7"))
+	WorldHelpers.add_label(self, "SIGN_SETTLEMENT", Vector2(38, 38), Color("294530"))
+	WorldHelpers.add_label(self, "SIGN_MILO", Vector2(255, 455))
+	WorldHelpers.add_label(self, "SIGN_WORKBENCH", Vector2(500, 465))
+	WorldHelpers.add_label(self, "SIGN_SEWER", Vector2(800, 455))
+	WorldHelpers.add_label(self, "SIGN_FOREST", Vector2(976, 455))
+	WorldHelpers.add_label(self, "SIGN_FIELD_GATE", Vector2(1110, 455), Color("a7a7a7"))
 	_create_npc()
 	_create_facility()
 	_create_exits()
@@ -85,7 +85,8 @@ func _remove_runtime_duplicate_services() -> void:
 			service.free()
 
 func _create_npc() -> void:
-	var target := WorldHelpers.add_interaction(self, &"milo", "Talk to Milo", Vector2(300, 525), Vector2(42, 62), Color("a8b37b"), 3)
+	var target := WorldHelpers.add_interaction(self, &"milo", "PROMPT_TALK_TO", Vector2(300, 525), Vector2(42, 62), Color("a8b37b"), 3)
+	target.prompt_args = {"npc": &"milo"}
 	# A conversation is a request: the host approves TALK and then the one quest
 	# step this player's view allows. Runtime actors take no local input, so the
 	# server runtime copy of Milo is only the host's reach check.
@@ -112,7 +113,7 @@ func _create_facility() -> void:
 	var level: int = GameSession.settlement.facility_levels.get(&"workbench", 0)
 	var data := (ContentRegistry.get_definition(&"workbench") as FacilityDefinition).get_level_data(level)
 	var color := data.appearance_color if data != null else Color("795548")
-	var target := WorldHelpers.add_interaction(self, &"workbench", "Upgrade workbench (3 scrap)", Vector2(540, 525), Vector2(90 + level * 24, 52 + level * 10), color, 2)
+	var target := WorldHelpers.add_interaction(self, &"workbench", "PROMPT_UPGRADE_WORKBENCH", Vector2(540, 525), Vector2(90 + level * 24, 52 + level * 10), color, 2)
 	target.activated.connect(func(_actor: Node) -> void:
 		var service := get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
 		if service != null:
@@ -121,13 +122,14 @@ func _create_facility() -> void:
 
 func _create_exits() -> void:
 	var sewer_data := ContentRegistry.get_definition(&"sewer_gate") as SettlementExitDefinition
-	var sewer := WorldHelpers.add_interaction(self, sewer_data.id, "%s - %s" % [sewer_data.prompt, sewer_data.display_name], Vector2(865, 510), Vector2(96, 90), Color("264653"), 5)
+	var sewer := WorldHelpers.add_interaction(self, sewer_data.id, "PROMPT_EXIT", Vector2(865, 510), Vector2(96, 90), Color("264653"), 5)
+	sewer.prompt_args = _exit_prompt_args(sewer_data)
 	sewer.activated.connect(func(actor: Node) -> void:
 		var result := NetworkManager._begin_player_world_transition(actor.peer_id, sewer_data.id, &"sewer_region") if server_runtime_mode and actor is PlayerActor else NetworkManager.request_enter_region(sewer_data.id, &"sewer_region")
 		GameSession.last_message = result.message
 	)
 	_create_region_exit(&"forest_gate", &"forest_region", Vector2(1010, 510), Color("3f6b3a"))
-	var field := WorldHelpers.add_interaction(self, &"field_gate", "Locked: improve settlement", Vector2(1160, 510), Vector2(100, 90), Color("4b4b4b"), 1)
+	var field := WorldHelpers.add_interaction(self, &"field_gate", "PROMPT_FIELD_GATE_LOCKED", Vector2(1160, 510), Vector2(100, 90), Color("4b4b4b"), 1)
 	field.enabled = false
 
 func _create_region_exit(exit_id: StringName, region_id: StringName, at: Vector2, color: Color) -> void:
@@ -135,13 +137,18 @@ func _create_region_exit(exit_id: StringName, region_id: StringName, at: Vector2
 	if data == null:
 		push_error("Missing settlement exit: %s" % exit_id)
 		return
-	var target := WorldHelpers.add_interaction(self, data.id, "%s - %s" % [data.prompt, data.display_name], at, Vector2(96, 90), color, 5)
+	var target := WorldHelpers.add_interaction(self, data.id, "PROMPT_EXIT", at, Vector2(96, 90), color, 5)
+	target.prompt_args = _exit_prompt_args(data)
 	target.activated.connect(func(actor: Node) -> void:
 		var result := NetworkManager._begin_player_world_transition(actor.peer_id, data.id, region_id) if server_runtime_mode and actor is PlayerActor else NetworkManager.request_enter_region(data.id, region_id)
 		GameSession.last_message = result.message
 	)
 
+## "<action> - <exit name>", both from the exit's content text.
+static func _exit_prompt_args(data: SettlementExitDefinition) -> Dictionary:
+	return {"action": ContentText.key(data, &"prompt"), "exit": data.id}
+
 func _create_save_post() -> void:
-	WorldHelpers.add_label(self, "Archive post", Vector2(30, 455))
-	var post := WorldHelpers.add_interaction(self, &"save_post", "Save game", Vector2(85, 520), Vector2(60, 70), Color("486581"), 2)
+	WorldHelpers.add_label(self, "SIGN_ARCHIVE_POST", Vector2(30, 455))
+	var post := WorldHelpers.add_interaction(self, &"save_post", "PROMPT_SAVE_GAME", Vector2(85, 520), Vector2(60, 70), Color("486581"), 2)
 	post.activated.connect(func(_actor: Node) -> void: SaveManager.save_game())

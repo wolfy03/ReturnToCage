@@ -140,7 +140,7 @@ func _client(port: int) -> bool:
 	if not await _file("unlocked") or not await _wait(func() -> bool: return _service.unlock_causes().has(&"first_hunt"), "the private record arrives"):
 		return false
 	var rows := _service.definition_ids(true)
-	var toasts := ([_ui._feed._toast_text.text] + _ui._feed._queue).filter(func(text: String) -> bool: return text.begins_with("Achievement unlocked"))
+	var toasts := ([_ui._feed._toast_text.text] + _ui._feed._queue).filter(func(text: String) -> bool: return text.begins_with("Achievement unlocked") or text.begins_with(tr("ACHIEVEMENT_TOAST_UNLOCKED")))
 	if not _check(_service.sync_state() == SYNC.READY and rows.has(&"first_hunt") == _new_client and toasts.is_empty() != _new_client,
 			"an unknown achievement is kept as data and never shown: %s" % [toasts]):
 		return false
@@ -169,7 +169,7 @@ func _client(port: int) -> bool:
 	else:
 		await _press(KEY_K)
 		print("CONTENT MISMATCH journal: ", _ui._status.text)
-		if not _check(_ui._status.visible and _ui._status.text.begins_with("Synchronization failed") and not _ui._quests.visible, "the older journal says that it could not synchronize"):
+		if not _check(_ui._status.visible and (_ui._status.text.begins_with("Synchronization failed") or _ui._status.text.begins_with(tr("QUEST_SYNC_FAILED").format({"reason": ""}).strip_edges())) and not _ui._quests.visible, "the older journal says that it could not synchronize"):
 			return false
 		await _press(KEY_ESCAPE)
 		var personal := GameSession.progression.get_personal_progression(GameSession.get_local_player_id())

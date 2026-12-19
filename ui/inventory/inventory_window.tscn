@@ -21,7 +21,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_font_sizes/font_size = 19
-text = "INVENTORY"
+text = "INVENTORY_TITLE"
 [node name="Key" type="Label" parent="Content/TitleBar"]
 layout_mode = 2
 mouse_filter = 2
@@ -31,7 +31,7 @@ text = "[I]"
 unique_name_in_owner = true
 layout_mode = 2
 text = "×"
-tooltip_text = "Close inventory"
+tooltip_text = "INVENTORY_CLOSE"
 [node name="BagActions" type="HBoxContainer" parent="Content"]
 layout_mode = 2
 theme_override_constants/separation = 8
@@ -42,8 +42,8 @@ size_flags_horizontal = 3
 [node name="Sort" type="Button" parent="Content/BagActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Sort whole bag"
-tooltip_text = "Sort every category in the selected bag"
+text = "INVENTORY_SORT"
+tooltip_text = "INVENTORY_SORT_TOOLTIP"
 [node name="Tabs" type="HBoxContainer" parent="Content"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -78,7 +78,7 @@ text = "›"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.66, 0.70, 0.60, 1)
 theme_override_font_sizes/font_size = 12
-text = "Double-click to equip or use   ·   Shift + drag to split"
+text = "INVENTORY_HINT"
 [node name="Status" type="Label" parent="Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 16)
@@ -88,10 +88,10 @@ theme_override_font_sizes/font_size = 12
 text_overrun_behavior = 3
 [node name="SplitDialog" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
-title = "Split stack"
+title = "INVENTORY_SPLIT_TITLE"
 exclusive = true
 unresizable = true
-ok_button_text = "Split"
+ok_button_text = "INVENTORY_SPLIT"
 [node name="SplitContent" type="VBoxContainer" parent="SplitDialog"]
 offset_right = 230.0
 offset_bottom = 60.0

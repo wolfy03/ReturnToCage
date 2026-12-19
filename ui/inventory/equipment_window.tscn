@@ -4,26 +4,26 @@
 [sub_resource type="Resource" id="MainHand"]
 script = ExtResource("2")
 slot = 0
-label = "Main hand"
+label = "EQUIPMENT_SLOT_MAIN_HAND"
 [sub_resource type="Resource" id="Body"]
 script = ExtResource("2")
 slot = 1
-label = "Body"
+label = "EQUIPMENT_SLOT_BODY"
 row = 1
 [sub_resource type="Resource" id="Head"]
 script = ExtResource("2")
 slot = 2
-label = "Head"
+label = "EQUIPMENT_SLOT_HEAD"
 row = 2
 [sub_resource type="Resource" id="Accessory1"]
 script = ExtResource("2")
 slot = 3
-label = "Accessory 1"
+label = "EQUIPMENT_SLOT_ACCESSORY_1"
 row = 3
 [sub_resource type="Resource" id="Accessory2"]
 script = ExtResource("2")
 slot = 4
-label = "Accessory 2"
+label = "EQUIPMENT_SLOT_ACCESSORY_2"
 row = 4
 [node name="EquipmentWindow" type="PanelContainer"]
 visible = false
@@ -47,7 +47,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_font_sizes/font_size = 19
-text = "EQUIPMENT"
+text = "EQUIPMENT_TITLE"
 [node name="Key" type="Label" parent="Content/TitleBar"]
 layout_mode = 2
 mouse_filter = 2
@@ -56,7 +56,7 @@ text = "[P]"
 unique_name_in_owner = true
 layout_mode = 2
 text = "×"
-tooltip_text = "Close equipment"
+tooltip_text = "EQUIPMENT_CLOSE"
 [node name="Slots" type="VBoxContainer" parent="Content"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -64,7 +64,7 @@ theme_override_constants/separation = 4
 [node name="StatTitle" type="Label" parent="Content"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.73, 0.48, 1)
-text = "CHARACTER STATS"
+text = "EQUIPMENT_STATS_TITLE"
 [node name="Stats" type="GridContainer" parent="Content"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -74,7 +74,7 @@ theme_override_constants/v_separation = 2
 layout_mode = 2
 theme_override_colors/font_color = Color(0.66, 0.70, 0.60, 1)
 theme_override_font_sizes/font_size = 12
-text = "Double-click gear or drag to the main bag"
+text = "EQUIPMENT_HINT"
 [node name="Status" type="Label" parent="Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 16)

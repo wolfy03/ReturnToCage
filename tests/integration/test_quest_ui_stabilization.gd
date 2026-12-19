@@ -152,22 +152,22 @@ func _test_accept_policy() -> void:
 	await _talk()
 	_t.assert_true(_ui._approved, "S6.1 accept fixture opens an approved conversation")
 	for id in [&"s61_plain", &"s61_report", &"s61_npc", &"s61_npc_split"]:
-		_t.assert_true(_choice(id, "Accept quest") != null, "Milo offers %s" % id)
-	_t.assert_true(await _scroll_to(_choice(&"s61_report", "Accept quest")), "the reported quest's button can be scrolled into view")
+		_t.assert_true(_choice(id, "DIALOGUE_ACCEPT") != null, "Milo offers %s" % id)
+	_t.assert_true(await _scroll_to(_choice(&"s61_report", "DIALOGUE_ACCEPT")), "the reported quest's button can be scrolled into view")
 	await _shot("explicit-report-accept")
 	for id in [&"s61_npc_other", &"s61_auto", &"s61_locked", &"s61_child"]:
-		_t.assert_true(_choice(id, "Accept quest") == null, "Milo does not offer %s" % id)
+		_t.assert_true(_choice(id, "DIALOGUE_ACCEPT") == null, "Milo does not offer %s" % id)
 	for id in [&"s61_plain", &"s61_npc", &"s61_npc_split"]:
-		_t.assert_true(await _press(id, "Accept quest") and _service.quest_view(id).run == 1, "the button starts run 1 of %s" % id)
+		_t.assert_true(await _press(id, "DIALOGUE_ACCEPT") and _service.quest_view(id).run == 1, "the button starts run 1 of %s" % id)
 	# The reported repeatable quest goes through both runs on dialogue buttons.
 	for run in [1, 2]:
-		var pressed := await _press(&"s61_report", "Accept quest" if run == 1 else "Accept again")
+		var pressed := await _press(&"s61_report", "DIALOGUE_ACCEPT" if run == 1 else "DIALOGUE_ACCEPT_AGAIN")
 		_t.assert_true(pressed and _service.quest_view(&"s61_report").run == run,
 			"EXPLICIT quest with a report NPC is accepted at the resident, run %d" % run)
 		GameSession.report_quest_event(T.COLLECT_ITEM, &"water_drop", 1)
 		await _frame()
-		_t.assert_true(await _press(&"s61_report", "Report completion"), "run %d is reported to Milo" % run)
-		_t.assert_true(await _press(&"s61_report", "Claim quest reward"), "run %d is claimed" % run)
+		_t.assert_true(await _press(&"s61_report", "DIALOGUE_REPORT"), "run %d is reported to Milo" % run)
+		_t.assert_true(await _press(&"s61_report", "DIALOGUE_CLAIM"), "run %d is claimed" % run)
 	var results: Array[QuestIntentResult] = []
 	var record := func(result: QuestIntentResult) -> void: results.append(result)
 	_service.command_completed.connect(record)
@@ -260,7 +260,7 @@ func _test_archive_status() -> void:
 		var id := StringName("s61_archive_" + name)
 		var view := _service.quest_view(id)
 		_t.assert_equal([view.status, view.can_accept, QuestJournalPanel.quest_tab(view)], expected[name], "archive status agrees with eligibility: " + name)
-		var button := _choice(id, "Accept again" if view.run > 0 else "Accept quest")
+		var button := _choice(id, "DIALOGUE_ACCEPT_AGAIN" if view.run > 0 else "DIALOGUE_ACCEPT")
 		_t.assert_equal(button != null, expected[name][1], "dialogue button agrees with eligibility: " + name)
 		var run: int = view.run
 		var accepted := GameSession.start_quest_command(id, local, QuestInteractionContext.new(&"milo", local), run)

@@ -13,6 +13,11 @@ var no_loss: CheckButton
 var settlement_buttons: Array[Button] = []
 var network_settlement_buttons: Array[Button] = []
 var direct_player_buttons: Array[Button] = []
+## Craft and upgrade buttons, keyed by their content id, with formatted captions
+## that follow the language.
+var craft_buttons: Dictionary[StringName, Button] = {}
+var upgrade_buttons: Dictionary[StringName, Button] = {}
+var settings_button: Button
 var bound_player: PlayerActor
 var _refresh_remaining: float = 0.0
 var _binding_generation: int = 0
@@ -77,42 +82,42 @@ func _build_ui() -> void:
 	var details := HBoxContainer.new(); detail_panel.add_child(details)
 	inventory_label = Label.new(); inventory_label.custom_minimum_size = Vector2(260, 115); inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; details.add_child(inventory_label)
 	var buttons := GridContainer.new(); buttons.columns = 2; details.add_child(buttons)
-	save_button = Button.new(); save_button.text = "Save"; save_button.pressed.connect(func() -> void: SaveManager.save_game()); buttons.add_child(save_button)
-	load_button = Button.new(); load_button.text = "Load"; load_button.pressed.connect(func() -> void:
+	save_button = Button.new(); save_button.text = "UI_SAVE"; save_button.pressed.connect(func() -> void: SaveManager.save_game()); buttons.add_child(save_button)
+	load_button = Button.new(); load_button.text = "UI_LOAD"; load_button.pressed.connect(func() -> void:
 		if SaveManager.load_game(): SceneRouter.go_to_settlement()
 	); buttons.add_child(load_button)
-	var eat_button := Button.new(); eat_button.text = "Eat berry"; eat_button.pressed.connect(func() -> void:
+	var eat_button := Button.new(); eat_button.text = "HUD_EAT_BERRY"; eat_button.pressed.connect(func() -> void:
 		var player := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
 		if player != null: player.consume_item(&"berry"); refresh_all()
 	); buttons.add_child(eat_button)
 	direct_player_buttons.append(eat_button)
-	var drink_button := Button.new(); drink_button.text = "Drink water"; drink_button.pressed.connect(func() -> void:
+	var drink_button := Button.new(); drink_button.text = "HUD_DRINK_WATER"; drink_button.pressed.connect(func() -> void:
 		var player := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
 		if player != null: player.consume_item(&"water_drop"); refresh_all()
 	); buttons.add_child(drink_button)
 	direct_player_buttons.append(drink_button)
 	difficulty = OptionButton.new()
-	difficulty.add_item("Story"); difficulty.set_item_metadata(0, &"story")
-	difficulty.add_item("Normal"); difficulty.set_item_metadata(1, &"normal")
-	difficulty.add_item("Survival"); difficulty.set_item_metadata(2, &"survival")
+	for difficulty_id: StringName in [&"story", &"normal", &"survival"]:
+		difficulty.add_item(String(difficulty_id))
+		difficulty.set_item_metadata(difficulty.item_count - 1, difficulty_id)
 	difficulty.selected = 1
 	difficulty.item_selected.connect(func(index: int) -> void: GameSession.set_difficulty(difficulty.get_item_metadata(index)); refresh_all())
 	buttons.add_child(difficulty)
-	no_loss = CheckButton.new(); no_loss.text = "Override: no loot loss"
+	no_loss = CheckButton.new(); no_loss.text = "HUD_NO_LOSS_OVERRIDE"
 	no_loss.toggled.connect(func(enabled: bool) -> void:
 		if enabled: GameSession.set_difficulty_override(&"inventory_loss", DifficultyDefinition.InventoryLoss.NONE)
 		else: GameSession.clear_difficulty_override(&"inventory_loss")
 		refresh_all()
 	); buttons.add_child(no_loss)
 	var pending := Button.new()
-	pending.text = "Claim pending loot"
+	pending.text = "HUD_CLAIM_PENDING_LOOT"
 	pending.pressed.connect(func() -> void: GameSession.claim_pending_loot(); refresh_all())
 	buttons.add_child(pending)
 	settlement_buttons.append(pending)
 	for content in ContentRegistry.all_definitions():
 		if content is RecipeDefinition:
 			var craft_button := Button.new()
-			craft_button.text = "Craft: %s" % content.id
+			craft_buttons[content.id] = craft_button
 			craft_button.pressed.connect(func() -> void:
 				var service := _settlement_replication_service()
 				if service != null:
@@ -124,7 +129,7 @@ func _build_ui() -> void:
 	for content in ContentRegistry.all_definitions():
 		if content is FacilityDefinition:
 			var upgrade_button := Button.new()
-			upgrade_button.text = "Upgrade: %s" % content.id
+			upgrade_buttons[content.id] = upgrade_button
 			upgrade_button.pressed.connect(func() -> void:
 				var service := _settlement_replication_service()
 				if service != null:
@@ -133,6 +138,33 @@ func _build_ui() -> void:
 			)
 			buttons.add_child(upgrade_button)
 			network_settlement_buttons.append(upgrade_button)
+	settings_button = Button.new()
+	settings_button.text = "MENU_SETTINGS"
+	settings_button.pressed.connect(_open_settings)
+	buttons.add_child(settings_button)
+	_refresh_captions()
+
+## Captions built from content names; static captions are translation keys
+## that Controls translate on their own.
+func _refresh_captions() -> void:
+	for index in difficulty.item_count:
+		var definition := ContentRegistry.get_definition(difficulty.get_item_metadata(index))
+		difficulty.set_item_text(index, ContentText.display_name(definition) if definition != null \
+				else String(difficulty.get_item_metadata(index)).capitalize())
+	for recipe_id in craft_buttons:
+		craft_buttons[recipe_id].text = LocalizationManager.text("HUD_CRAFT", {"item": QuestDisplay.name_for(recipe_id)})
+	for facility_id in upgrade_buttons:
+		upgrade_buttons[facility_id].text = LocalizationManager.text("HUD_UPGRADE", {"facility": QuestDisplay.name_for(facility_id)})
+
+func _open_settings() -> void:
+	var panel := get_tree().get_first_node_in_group(&"settings_panel") as SettingsPanel
+	if panel != null:
+		panel.open()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and inventory_label != null:
+		_refresh_captions()
+		refresh_all()
 
 func _settlement_replication_service() -> SettlementReplicationService:
 	return get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
@@ -211,9 +243,11 @@ func _update_vitals_label() -> void:
 	var maximum := bound_player.health.max_health if is_instance_valid(bound_player) else 0.0
 	var hunger := bound_player.survival.hunger if is_instance_valid(bound_player) else 0.0
 	var thirst := bound_player.survival.thirst if is_instance_valid(bound_player) else 0.0
-	vitals_label.text = "HP %.0f/%.0f   Stamina %.0f/%.0f   Hunger %.0f   Thirst %.0f" % [
-		current, maximum, hud_stamina(), hud_max_stamina(), hunger, thirst
-	]
+	vitals_label.text = LocalizationManager.text("HUD_VITALS", {
+		"hp": "%.0f" % current, "max_hp": "%.0f" % maximum,
+		"stamina": "%.0f" % hud_stamina(), "max_stamina": "%.0f" % hud_max_stamina(),
+		"hunger": "%.0f" % hunger, "thirst": "%.0f" % thirst,
+	})
 
 func _on_health_changed(_current: float, _maximum: float) -> void:
 	_update_vitals_label()
@@ -238,8 +272,8 @@ func refresh_all() -> void:
 	_update_vitals_label()
 	save_button.disabled = not SaveManager.can_save().success
 	load_button.disabled = not SaveManager.can_load().success
-	save_button.tooltip_text = SaveManager.can_save().message
-	load_button.tooltip_text = SaveManager.can_load().message
+	save_button.tooltip_text = LocalizationManager.display_message(SaveManager.can_save().message)
+	load_button.tooltip_text = LocalizationManager.display_message(SaveManager.can_load().message)
 	var read_only_client := NetworkManager.is_multiplayer_active() and not NetworkManager.is_server()
 	var local_in_settlement := GameSession.is_local_player_in_settlement() \
 			if NetworkManager.is_multiplayer_active() else GameSession.phase == GameSession.Phase.SETTLEMENT
@@ -247,16 +281,16 @@ func refresh_all() -> void:
 			if NetworkManager.is_multiplayer_active() else GameSession.phase == GameSession.Phase.ADVENTURE
 	for button in direct_player_buttons:
 		button.disabled = read_only_client
-		button.tooltip_text = "Not synchronized in multiplayer yet" if read_only_client else ""
+		button.tooltip_text = "HUD_TOOLTIP_NOT_SYNCED" if read_only_client else ""
 	difficulty.disabled = read_only_client or local_in_adventure or GameSession.phase == GameSession.Phase.RESPAWNING
 	no_loss.disabled = difficulty.disabled
 	for button in settlement_buttons:
 		button.disabled = read_only_client or not local_in_settlement
-		button.tooltip_text = "Available in the settlement" if button.disabled else ""
+		button.tooltip_text = "HUD_TOOLTIP_SETTLEMENT_ONLY" if button.disabled else ""
 	for button in network_settlement_buttons:
 		button.disabled = not local_in_settlement
-		button.tooltip_text = "Available in the settlement" if button.disabled else ""
-	difficulty.tooltip_text = "Expedition rules are fixed until return" if difficulty.disabled else "Difficulty for the next expedition"
+		button.tooltip_text = "HUD_TOOLTIP_SETTLEMENT_ONLY" if button.disabled else ""
+	difficulty.tooltip_text = "HUD_TOOLTIP_DIFFICULTY_LOCKED" if difficulty.disabled else "HUD_TOOLTIP_DIFFICULTY"
 	no_loss.tooltip_text = difficulty.tooltip_text
 	for index in difficulty.item_count:
 		if difficulty.get_item_metadata(index) == GameSession.difficulty.id:
@@ -269,23 +303,33 @@ func refresh_all() -> void:
 	if local_state == null:
 		return
 	var storage := _format_inventory(GameSession.settlement.storage)
-	var loot := _format_inventory(GameSession.adventure.active_session.unsecured_loot) if GameSession.adventure.active_session != null else "none"
-	inventory_label.text = "I  Inventory   ·   P  Equipment\n\nSTORAGE\n%s\nUNSECURED\n%s" % [storage, loot]
-	var pending_items: Array[String] = []
-	for stack in GameSession.settlement.pending_loot:
-		pending_items.append("%s x%d" % [stack.item_id, stack.quantity])
-	if not pending_items.is_empty():
-		inventory_label.text += "\nPENDING (storage full): " + ", ".join(pending_items)
+	var loot := _format_inventory(GameSession.adventure.active_session.unsecured_loot) if GameSession.adventure.active_session != null \
+			else LocalizationManager.text("HUD_INVENTORY_NONE")
+	inventory_label.text = LocalizationManager.text("HUD_INVENTORY_SUMMARY", {"storage": storage, "unsecured": loot})
+	if not GameSession.settlement.pending_loot.is_empty():
+		inventory_label.text += "\n" + LocalizationManager.text("HUD_PENDING_LOOT", {"items": _format_stacks(GameSession.settlement.pending_loot)})
 	var buffs := ", ".join(local_state.effects.descriptions())
-	status_label.text = "%s | Difficulty: %s | Workbench Lv.%d | Buffs: %s" % [GameSession.last_message, GameSession.difficulty.id, GameSession.settlement.facility_levels.get(&"workbench", 0), buffs]
+	var difficulty_definition := ContentRegistry.get_definition(GameSession.difficulty.id)
+	status_label.text = LocalizationManager.text("HUD_STATUS_LINE", {
+		"message": LocalizationManager.display_message(GameSession.last_message),
+		"difficulty": ContentText.display_name(difficulty_definition) if difficulty_definition != null else String(GameSession.difficulty.id),
+		"level": GameSession.settlement.facility_levels.get(&"workbench", 0),
+		"buffs": buffs if not buffs.is_empty() else LocalizationManager.text("HUD_INVENTORY_NONE"),
+	})
 
 func _format_inventory(inventory: InventoryModel) -> String:
 	if inventory == null or inventory.stacks().is_empty():
-		return "none"
+		return LocalizationManager.text("HUD_INVENTORY_NONE")
+	return _format_stacks(inventory.stacks())
+
+func _format_stacks(stacks: Array[ItemStack]) -> String:
 	var parts: Array[String] = []
-	for stack in inventory.stacks():
+	for stack in stacks:
 		var definition := ContentRegistry.get_item(stack.item_id)
-		parts.append("%s x%d" % [definition.display_name if definition != null else stack.item_id, stack.quantity])
+		parts.append(LocalizationManager.text("HUD_ITEM_STACK", {
+			"item": ContentText.display_name(definition) if definition != null else String(stack.item_id),
+			"quantity": stack.quantity,
+		}))
 	return ", ".join(parts)
 
 func _on_persistence_result(_success: bool, message: String) -> void:
@@ -297,11 +341,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"pause") and not GameSession.session_id.is_empty():
 		if NetworkManager.is_multiplayer_active():
-			GameSession.last_message = "Pause is unavailable during multiplayer"
+			GameSession.last_message = "HUD_PAUSE_UNAVAILABLE"
 			refresh_all()
 			return
 		get_tree().paused = not get_tree().paused
-		GameSession.last_message = "Paused" if get_tree().paused else "Resumed"
+		GameSession.last_message = "HUD_PAUSED" if get_tree().paused else "HUD_RESUMED"
 		refresh_all()
 
 func _process(delta: float) -> void:

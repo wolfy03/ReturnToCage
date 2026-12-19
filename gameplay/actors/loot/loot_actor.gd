@@ -37,7 +37,8 @@ func configure(
 	spawn_manager = manager
 	_throw_origin = throw_origin
 	interaction_id = StringName("loot_%d" % entity_id)
-	prompt = "Pick up %s x%d" % [stack.item_id, stack.quantity]
+	prompt = "PROMPT_PICK_UP"
+	prompt_args = {"item": stack.item_id, "quantity": stack.quantity}
 	interaction_priority = 8
 
 func _ready() -> void:

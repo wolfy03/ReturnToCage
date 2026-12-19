@@ -1,14 +1,19 @@
 class_name ItemUIStyle
 extends RefCounted
 
+## Translation keys of the stat captions, in display order.
 const STAT_LABELS := {
-	&"max_health": "Max health",
-	&"attack_power": "Attack power",
-	&"defense": "Defense",
-	&"move_speed": "Move speed",
-	&"max_stamina": "Max stamina",
-	&"stamina_regen": "Stamina regen",
+	&"max_health": "STAT_MAX_HEALTH",
+	&"attack_power": "STAT_ATTACK_POWER",
+	&"defense": "STAT_DEFENSE",
+	&"move_speed": "STAT_MOVE_SPEED",
+	&"max_stamina": "STAT_MAX_STAMINA",
+	&"stamina_regen": "STAT_STAMINA_REGEN",
 }
+
+static func stat_text(stat_id: StringName) -> String:
+	return LocalizationManager.text(STAT_LABELS[stat_id]) if STAT_LABELS.has(stat_id) \
+			else String(stat_id).replace("_", " ").capitalize()
 
 const TEXT := Color("eadcc0")
 const MUTED := Color("a9b39a")

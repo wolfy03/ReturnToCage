@@ -56,11 +56,11 @@ func display(row: Dictionary) -> void:
 	_tracker.visible = not row.is_empty()
 	if row.is_empty():
 		return
-	var lines := PackedStringArray([row.title, QuestDisplay.SCOPE[row.scope] + " quest"])
+	var lines := PackedStringArray([row.title, QuestDisplay.scope_quest_text(row.scope)])
 	if row.status == &"REPORT_REQUIRED":
-		lines.append("Goals met · Report to %s" % QuestDisplay.name_for(row.report_npc))
+		lines.append(LocalizationManager.text("QUEST_TRACKER_REPORT", {"npc": QuestDisplay.name_for(row.report_npc)}))
 	elif row.status == &"REWARD_AVAILABLE":
-		lines.append("Goals met · Reward ready")
+		lines.append(LocalizationManager.text("QUEST_TRACKER_REWARD_READY"))
 	else:
 		for objective in row.objectives:
 			if objective.active:

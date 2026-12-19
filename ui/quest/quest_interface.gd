@@ -78,8 +78,8 @@ func _build() -> void:
 	_launcher.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	_launcher.offset_left = 18
 	_launcher.offset_top = 55
-	QuestUIWidgets.button(_launcher, "Quest Journal", _toggle.bind(Page.QUESTS)).tooltip_text = _key_text(&"open_quest_journal")
-	QuestUIWidgets.button(_launcher, "Achievements", _toggle.bind(Page.ACHIEVEMENTS)).tooltip_text = _key_text(&"open_achievement_journal")
+	QuestUIWidgets.button(_launcher, "QUEST_JOURNAL", _toggle.bind(Page.QUESTS)).tooltip_text = _key_text(&"open_quest_journal")
+	QuestUIWidgets.button(_launcher, "ACHIEVEMENT_JOURNAL", _toggle.bind(Page.ACHIEVEMENTS)).tooltip_text = _key_text(&"open_achievement_journal")
 
 	_modal = ColorRect.new()
 	_modal.color = Color(0.05, 0.05, 0.04, 0.73)
@@ -112,7 +112,7 @@ func _build() -> void:
 	_heading = QuestUIWidgets.label(header, "", true)
 	_heading.add_theme_font_size_override("font_size", 26)
 	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_close_button = QuestUIWidgets.button(header, "Close", close)
+	_close_button = QuestUIWidgets.button(header, "UI_CLOSE", close)
 	_status = QuestUIWidgets.label(content, "")
 	_status.add_theme_color_override("font_color", ItemUIStyle.ACCENT)
 	_quests = QuestJournalPanel.new()
@@ -274,7 +274,7 @@ func _submit(action: QuestIntentCommand.Action, id: StringName, run: int) -> voi
 		return
 	_notice = ""
 	if not _commands.submit(action, id, run) and _page != Page.CLOSED and _notice.is_empty():
-		_notice = "Request unavailable. Check the current journal and try again."
+		_notice = "QUEST_NOTICE_UNAVAILABLE"
 	_schedule_refresh()
 
 func _command_completed(result: QuestIntentResult) -> void:
@@ -284,15 +284,17 @@ func _command_completed(result: QuestIntentResult) -> void:
 		_approved = result.success and result.target_id == _npc
 	match result.code:
 		&"timed_out", &"cancelled":
-			_notice = "Request outcome unknown. Check current progress before trying again."
+			_notice = "QUEST_NOTICE_UNKNOWN_OUTCOME"
 		&"stale_world", &"run_changed", &"stale_sequence":
-			_notice = "The request is out of date. Check the current quest before retrying."
+			_notice = "QUEST_NOTICE_OUT_OF_DATE"
 		&"reward_inventory_rejected":
-			_notice = "The reward is still pending. Make space and try again."
+			_notice = "QUEST_NOTICE_REWARD_NO_SPACE"
 		&"reward_content_unavailable":
-			_notice = "The reward is still pending. Its content is currently unavailable."
+			_notice = "QUEST_NOTICE_REWARD_CONTENT_UNAVAILABLE"
 		_:
-			_notice = result.message if not result.message.is_empty() else ("Completed." if result.success else "Request rejected.")
+			# The authority's own words (English diagnostics, or a key once
+			# a service sends one) for anything without a local caption.
+			_notice = result.message if not result.message.is_empty() else ("QUEST_NOTICE_COMPLETED" if result.success else "QUEST_NOTICE_REJECTED")
 	_schedule_refresh()
 
 func _rows(achievement: bool) -> Array[Dictionary]:
@@ -323,14 +325,15 @@ func _refresh() -> void:
 	_feed.display(tracked)
 	if _page == Page.CLOSED:
 		return
-	_heading.text = ["", "Quest Journal", "Achievements", QuestDisplay.name_for(_npc)][_page]
-	_status.text = _notice
+	_heading.text = ["", LocalizationManager.text("QUEST_JOURNAL"), LocalizationManager.text("ACHIEVEMENT_JOURNAL"),
+		QuestDisplay.name_for(_npc)][_page]
+	_status.text = LocalizationManager.display_message(_notice)
 	if not ready:
-		_status.text = "Synchronizing quests and achievements…"
+		_status.text = LocalizationManager.text("QUEST_SYNCHRONIZING")
 		if _service.sync_state() == QuestReplicationService.SyncState.FAILED:
-			_status.text = "Synchronization failed. " + _service.sync_failure_reason()
+			_status.text = LocalizationManager.text("QUEST_SYNC_FAILED", {"reason": LocalizationManager.display_message(_service.sync_failure_reason())})
 	elif not supported:
-		_status.text = "Read-only journal. This host must update to use journal commands."
+		_status.text = LocalizationManager.text("QUEST_READ_ONLY")
 	_status.visible = not _status.text.is_empty()
 	_quests.visible = ready and _page == Page.QUESTS
 	_achievements.visible = ready and _page == Page.ACHIEVEMENTS
@@ -445,19 +448,21 @@ func _live_quest(id: StringName) -> void:
 	if accepted and _feed.tracked == &"" and not after.closed:
 		_feed.tracked = id
 	# The accepted run comes first unless an earlier, still open run ended first.
+	var title := ContentText.display_name(definition)
 	if accepted and before.closed:
-		_feed.notify("Quest accepted", definition.title)
-	_notify_count("Quest goals completed", after.completions - before.completions, definition.title)
+		_feed.notify(LocalizationManager.text("QUEST_TOAST_ACCEPTED"), title)
+	_notify_count("QUEST_TOAST_GOALS_COMPLETED", after.completions - before.completions, title)
 	if not accepted and after.completions == before.completions and after.stage > before.stage:
-		_feed.notify("Quest stage completed", definition.title)
-	_notify_count("Quest reward claimed", after.claims - before.claims, definition.title)
+		_feed.notify(LocalizationManager.text("QUEST_TOAST_STAGE_COMPLETED"), title)
+	_notify_count("QUEST_TOAST_REWARD_CLAIMED", after.claims - before.claims, title)
 	if accepted and not before.closed:
-		_feed.notify("Quest accepted", definition.title)
+		_feed.notify(LocalizationManager.text("QUEST_TOAST_ACCEPTED"), title)
 	_schedule_refresh()
 
-func _notify_count(caption: String, count: int, title: String) -> void:
+func _notify_count(caption_key: String, count: int, title: String) -> void:
 	if count > 0:
-		_feed.notify(caption if count == 1 else "%s ×%d" % [caption, count], title)
+		var caption := LocalizationManager.text(caption_key)
+		_feed.notify(caption if count == 1 else LocalizationManager.text("QUEST_TOAST_REPEATED", {"caption": caption, "count": count}), title)
 
 func _achievement_changed(owner: StringName, _revision: int) -> void:
 	if owner != GameSession.get_local_player_id():
@@ -478,7 +483,18 @@ func _live_achievements() -> void:
 		_known_unlocks[id] = true
 		var definition := ContentRegistry.get_definition(id) as AchievementDefinition
 		if causes[id] == AchievementState.Cause.LIVE_EVENT and definition != null:
-			_feed.notify("Achievement unlocked", definition.title + "\n" + definition.description)
+			_feed.notify(LocalizationManager.text("ACHIEVEMENT_TOAST_UNLOCKED"),
+				ContentText.display_name(definition) + "\n" + ContentText.description(definition))
+	_schedule_refresh()
+
+## Rows carry text built in the language of the moment, so a language change
+## rebuilds what is on screen; the tracker and journals re-render from scratch.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_TRANSLATION_CHANGED or not is_instance_valid(_root):
+		return
+	for journal in [_quests, _achievements]:
+		journal.invalidate()
+	_dialogue.discard()
 	_schedule_refresh()
 
 func _exit_tree() -> void:

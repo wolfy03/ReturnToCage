@@ -256,8 +256,8 @@ func presentation_for(player_id: StringName, achievement_id: StringName) -> Dict
 		"category": definition.category,
 		"hidden": definition.hidden,
 		"concealed": concealed,
-		"title": "" if concealed else definition.title,
-		"description": "" if concealed else definition.description,
+		"title": "" if concealed else ContentText.display_name(definition),
+		"description": "" if concealed else ContentText.description(definition),
 		"conditions": [] if concealed else definition.conditions.map(func(c: AchievementConditionDefinition) -> Dictionary:
 			return {"condition_id": c.condition_id, "progress": state.stat(c.stat_key()) if state != null else 0,
 				"threshold": c.threshold, "kind": c.kind, "type": c.event_type,

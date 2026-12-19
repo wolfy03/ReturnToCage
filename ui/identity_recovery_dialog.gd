@@ -41,16 +41,17 @@ func present_inspection(result: Dictionary) -> void:
 	_busy = false
 	candidate_list.clear()
 	error_label.visible = false
-	recover_button.text = "Recover"
+	recover_button.text = "IDENTITY_RECOVER"
 	var status: int = int(result.get("status", SaveManager.IdentityInspectionStatus.INVALID_SAVE))
 	var saved_at := String(result.get("saved_at", ""))
-	saved_at_label.text = "Saved: %s" % saved_at if not saved_at.is_empty() else ""
+	saved_at_label.text = LocalizationManager.text("IDENTITY_SAVED_AT", {"time": saved_at}) if not saved_at.is_empty() else ""
 	saved_at_label.visible = not saved_at.is_empty()
 	match status:
 		SaveManager.IdentityInspectionStatus.SINGLE_CANDIDATE, SaveManager.IdentityInspectionStatus.MULTIPLE_CANDIDATES:
-			message_label.text = "Choose the persistent player identity to recover."
+			message_label.text = "IDENTITY_CHOOSE"
 			if bool(result.get("recovered_from_backup", false)):
-				message_label.text = "%s\n%s" % [String(result.get("notice", "")), message_label.text]
+				message_label.text = "%s\n%s" % [LocalizationManager.display_message(String(result.get("notice", ""))),
+					LocalizationManager.text("IDENTITY_CHOOSE")]
 			for candidate in result.get("candidates", []):
 				var player_id := StringName(candidate)
 				_candidates.append(player_id)
@@ -62,14 +63,14 @@ func present_inspection(result: Dictionary) -> void:
 				candidate_list.select(0)
 				_select_candidate(0)
 		SaveManager.IdentityInspectionStatus.SAVE_NOT_FOUND:
-			message_label.text = "No Save v4/v5 file is available to recover the previous identity."
+			message_label.text = "IDENTITY_NO_SAVE"
 			candidate_list.visible = false
 		_:
-			message_label.text = "The current Save cannot be used for identity recovery."
+			message_label.text = "IDENTITY_SAVE_UNUSABLE"
 			candidate_list.visible = false
 			var backend_error := String(result.get("error", ""))
 			if not backend_error.is_empty():
-				show_error(backend_error)
+				show_error(LocalizationManager.display_message(backend_error))
 	_refresh_action_buttons()
 	overlay.visible = true
 
@@ -105,7 +106,7 @@ func set_activation_retry(message: String) -> void:
 	_action_mode = ActionMode.ACTIVATION_RETRY
 	_busy = false
 	show_error(message)
-	recover_button.text = "Retry Activation"
+	recover_button.text = "IDENTITY_RETRY_ACTIVATION"
 	_refresh_action_buttons()
 
 func _on_candidate_selected(index: int) -> void:
@@ -123,8 +124,15 @@ func _on_recover_pressed() -> void:
 		recover_requested.emit(_selected_player_id)
 
 func _on_create_pressed() -> void:
-	create_confirmation.dialog_text = "Create a new identity? Existing Save player records will not be linked automatically."
+	create_confirmation.dialog_text = "IDENTITY_CREATE_CONFIRM"
 	create_confirmation.popup_centered(Vector2i(520, 180))
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_TRANSLATION_CHANGED or not is_node_ready():
+		return
+	for index in candidate_list.item_count:
+		if index < _candidates.size():
+			candidate_list.set_item_text(index, _candidate_label(_candidates[index]))
 
 func _refresh_action_buttons() -> void:
 	candidate_list.mouse_filter = Control.MOUSE_FILTER_IGNORE if _busy else Control.MOUSE_FILTER_STOP
@@ -136,4 +144,4 @@ func _refresh_action_buttons() -> void:
 static func _candidate_label(player_id: StringName) -> String:
 	var value := String(player_id)
 	var suffix := value.right(12)
-	return "Player  •  %s" % suffix
+	return LocalizationManager.text("IDENTITY_CANDIDATE", {"suffix": suffix})

@@ -18,6 +18,12 @@ var _host_restore_busy: bool = false
 # Autoload signal connections owned by this panel; released in _exit_tree.
 var autoload_signals := SignalBindings.new()
 
+## Connection state captions, indexed by NetworkManager.ConnectionState.
+const STATE_KEYS := [
+	"MULTIPLAYER_STATE_OFFLINE", "MULTIPLAYER_STATE_HOSTING_RESTORING", "MULTIPLAYER_STATE_HOSTING",
+	"MULTIPLAYER_STATE_CONNECTING", "MULTIPLAYER_STATE_CONNECTED",
+]
+
 func _ready() -> void:
 	layer = 40
 	var panel := PanelContainer.new()
@@ -32,18 +38,20 @@ func _ready() -> void:
 	var content := VBoxContainer.new()
 	margin.add_child(content)
 	var title := Label.new()
-	title.text = "Experimental Multiplayer (2-4 players)"
+	title.text = "MULTIPLAYER_TITLE"
 	content.add_child(title)
 	address_edit = LineEdit.new()
-	address_edit.placeholder_text = "Host IP"
+	address_edit.placeholder_text = "MULTIPLAYER_HOST_ADDRESS"
 	address_edit.text = "127.0.0.1"
 	content.add_child(address_edit)
-	var buttons := HBoxContainer.new()
+	# Buttons wrap to a second row when a language's captions do not fit, so
+	# the panel never runs off the right edge or clips a caption.
+	var buttons := HFlowContainer.new()
 	content.add_child(buttons)
-	host_button = Button.new(); host_button.text = "Host"; buttons.add_child(host_button)
-	host_saved_button = Button.new(); host_saved_button.text = "Host Save"; buttons.add_child(host_saved_button)
-	join_button = Button.new(); join_button.text = "Join"; buttons.add_child(join_button)
-	disconnect_button = Button.new(); disconnect_button.text = "Disconnect"; buttons.add_child(disconnect_button)
+	host_button = _button(buttons, "MULTIPLAYER_HOST")
+	host_saved_button = _button(buttons, "MULTIPLAYER_HOST_SAVE")
+	join_button = _button(buttons, "MULTIPLAYER_JOIN")
+	disconnect_button = _button(buttons, "MULTIPLAYER_DISCONNECT")
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(status_label)
@@ -67,9 +75,15 @@ func refresh() -> void:
 	address_edit.editable = not active and _session_actions_enabled and not _host_restore_busy
 	disconnect_button.disabled = not active or _host_restore_busy
 	if not NetworkManager.last_error.is_empty():
-		status_label.text = NetworkManager.last_error
+		status_label.text = LocalizationManager.display_message(NetworkManager.last_error)
 	else:
-		status_label.text = NetworkManager.ConnectionState.keys()[NetworkManager.state]
+		status_label.text = STATE_KEYS[NetworkManager.state]
+
+func _button(parent: Control, caption: String) -> Button:
+	var button := Button.new()
+	button.text = caption
+	parent.add_child(button)
+	return button
 
 func set_session_actions_enabled(enabled: bool) -> void:
 	_session_actions_enabled = enabled

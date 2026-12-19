@@ -90,7 +90,7 @@ func _play() -> void:
 		return
 	await _shot("01-milo-offers")
 	for id: StringName in [&"sewer_route_survey", &"sewer_supplies", &"berry_supplies", &"frog_hunter", &"moss_supply_request"]:
-		if not await _choose(id, "Accept quest"):
+		if not await _choose(id, "DIALOGUE_ACCEPT"):
 			return
 	_check(_service.quest_view(&"forest_pathfinder").status == &"LOCKED", "the forest quest waits for the sewer reward")
 	await _shot("02-milo-after-accepting")
@@ -108,7 +108,7 @@ func _play() -> void:
 	if not await _report_and_claim(&"sewer_route_survey", {&"water_drop": 2, &"berry": 2}):
 		return
 	_check(_service.quest_view(&"forest_pathfinder").can_accept, "the sewer reward opens the forest quest")
-	if not await _choose(&"forest_pathfinder", "Accept quest"):
+	if not await _choose(&"forest_pathfinder", "DIALOGUE_ACCEPT"):
 		return
 	await _leave_dialogue()
 	_ui._track(&"forest_pathfinder")
@@ -148,16 +148,16 @@ func _finish_side_quests() -> void:
 	for id: StringName in [&"berry_supplies", &"frog_hunter", &"sewer_supplies"]:
 		var view := _service.quest_view(id)
 		if view.completed and not view.reported:
-			await _choose(id, "Report completion")
+			await _choose(id, "DIALOGUE_REPORT")
 		if _service.quest_view(id).claim_available:
-			await _choose(id, "Claim quest reward")
+			await _choose(id, "DIALOGUE_CLAIM")
 	var moss := _service.quest_view(&"moss_supply_request")
 	if moss.claim_available:
-		await _choose(&"moss_supply_request", "Claim quest reward")
+		await _choose(&"moss_supply_request", "DIALOGUE_CLAIM")
 		var again := _service.quest_view(&"moss_supply_request")
 		_check(again.run == moss.run and again.claimed_count == moss.claimed_count + 1 and again.completion_count == moss.completion_count,
 			"run %d is claimed once" % moss.run)
-		await _choose(&"moss_supply_request", "Accept again")
+		await _choose(&"moss_supply_request", "DIALOGUE_ACCEPT_AGAIN")
 		again = _service.quest_view(&"moss_supply_request")
 		_check(again.run == moss.run + 1 and again.objectives[0].progress == 0 and again.completion_count == moss.completion_count, "run %d starts empty" % again.run)
 		if again.run == 3:
@@ -166,7 +166,7 @@ func _finish_side_quests() -> void:
 	await _leave_dialogue()
 
 func _report_and_claim(id: StringName, reward: Dictionary) -> bool:
-	if not await _open_milo() or not await _choose(id, "Report completion"):
+	if not await _open_milo() or not await _choose(id, "DIALOGUE_REPORT"):
 		return false
 	await _shot("08-reported-%s" % id)
 	var storage := GameSession.settlement.storage
@@ -174,7 +174,7 @@ func _report_and_claim(id: StringName, reward: Dictionary) -> bool:
 	for item: StringName in reward:
 		before[item] = storage.count(item)
 	var collected := _facts.duplicate()
-	if not await _choose(id, "Claim quest reward"):
+	if not await _choose(id, "DIALOGUE_CLAIM"):
 		return false
 	for item: StringName in reward:
 		_check(storage.count(item) == before[item] + reward[item], "%s reaches shared storage" % item)
@@ -187,8 +187,9 @@ func _upgrade_and_craft() -> bool:
 		return false
 	_check(GameSession.settlement.facility_levels[&"workbench"] == 1, "the salvage pays for the workbench")
 	var hud := _boot.get_node("UILayer/GameHUD")
-	for button: Button in hud.network_settlement_buttons:
-		if button.text == "Craft: stew_recipe" or (button.text == "Craft: field_gear_recipe" and not _unlocked(&"first_craft")):
+	for recipe_id: StringName in hud.craft_buttons:
+		var button: Button = hud.craft_buttons[recipe_id]
+		if recipe_id == &"stew_recipe" or (recipe_id == &"field_gear_recipe" and not _unlocked(&"first_craft")):
 			await InputProbe.click(self, button)
 			await _frames(4)
 	if not _unlocked(&"first_craft"):
@@ -261,7 +262,7 @@ func _claim_achievements() -> void:
 				break
 		await _frames(2)
 		for button: Button in _ui._achievements.find_children("*", "Button", true, false):
-			if button.text == "Claim reward":
+			if button.text == "ACHIEVEMENT_CLAIM_REWARD":
 				await InputProbe.click(self, button)
 				break
 		await _frames(3)

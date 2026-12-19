@@ -40,14 +40,14 @@ func _ready() -> void:
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(text)
 		var title := Label.new()
-		title.text = entry.label.to_upper()
+		title.text = entry.label
 		title.add_theme_font_size_override("font_size", 11)
 		title.add_theme_color_override("font_color", ItemUIStyle.MUTED)
 		text.add_child(title)
 		var name_label := Label.new()
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		name_label.text = "Empty slot"
+		name_label.text = "EQUIPMENT_EMPTY_SLOT"
 		text.add_child(name_label)
 		_names[entry.slot] = name_label
 		var durability := Label.new()
@@ -83,6 +83,6 @@ func display_equipment(items: Dictionary[int, ItemStack]) -> void:
 		var stack: ItemStack = items.get(id)
 		var definition := ContentRegistry.get_item(stack.item_id) as EquipmentDefinition if stack != null else null
 		slot_views[id].display_item(stack, definition)
-		_names[id].text = definition.display_name if definition != null else "Empty slot"
-		_durability[id].text = "Durability %d / %d" % [stack.durability, definition.max_durability] \
+		_names[id].text = ContentText.display_name(definition) if definition != null else "EQUIPMENT_EMPTY_SLOT"
+		_durability[id].text = LocalizationManager.text("EQUIPMENT_DURABILITY", {"current": stack.durability, "max": definition.max_durability}) \
 			if stack != null and definition != null and definition.max_durability > 0 else "—"

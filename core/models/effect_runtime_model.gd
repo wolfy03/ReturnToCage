@@ -97,10 +97,13 @@ func _rebuild(active: ActiveEffect) -> void:
 	var multiplier: float = pow(active.definition.magnitude, active.stacks) if active.definition.operation == EffectDefinition.Operation.MULTIPLY else 1.0
 	stats.replace_source(active.modifier_source, [StatModifier.new(active.modifier_source, active.definition.target_stat, additive, multiplier)])
 
+## Player-facing summary of the active effects, in the current language.
 func descriptions() -> Array[String]:
 	var result: Array[String] = []
 	for active in active_effects.values():
-		result.append("%s %s" % [active.definition.display_name, "equipped" if active.persistent else "%.0fs" % active.remaining])
+		var effect_name := ContentText.display_name(active.definition)
+		result.append(LocalizationManager.text("HUD_EFFECT_EQUIPPED", {"effect": effect_name}) if active.persistent \
+				else LocalizationManager.text("HUD_EFFECT_REMAINING", {"effect": effect_name, "seconds": "%.0f" % active.remaining}))
 	return result
 
 func to_array() -> Array[Dictionary]:

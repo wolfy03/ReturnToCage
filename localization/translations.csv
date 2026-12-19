@@ -1,0 +1,402 @@
+keys,?plural,en,ko
+LANGUAGE_NATIVE_NAME,,English,한국어
+UI_CANCEL,,Cancel,취소
+UI_CLOSE,,Close,닫기
+UI_SAVE,,Save,저장
+UI_LOAD,,Load,불러오기
+MENU_GAME_TITLE,,RETURN TO CAGE,RETURN TO CAGE
+MENU_SUBTITLE,,A hamster's survival journey,햄스터의 생존 여정
+MENU_NEW_GAME,,New Game,새 게임
+MENU_LOAD_GAME,,Load Game,불러오기
+MENU_RECOVER_IDENTITY,,Recover Identity,신원 복구
+MENU_SETTINGS,,Settings,설정
+MENU_CONTROLS_HINT,,A/D move | W/S climb | Space jump | E interact | J attack | Q quick item | I inventory | F10 debug,A/D 이동 | W/S 오르내리기 | Space 점프 | E 상호작용 | J 공격 | Q 퀵 아이템 | I 인벤토리 | F10 디버그
+MENU_ERROR_CONTENT_VALIDATION,,Content validation failed:\n{errors},콘텐츠 검증에 실패했습니다:\n{errors}
+MENU_ERROR_PROFILE_INACTIVE,,Local profile is valid but its GameSession identity is not active,로컬 프로필은 정상이지만 게임 세션 신원이 활성화되지 않았습니다
+MENU_ERROR_PROFILE_PERSISTENCE,,Local profile persistence failed: {detail},로컬 프로필을 저장하지 못했습니다: {detail}
+MENU_ERROR_PROFILE_INIT,,Local profile initialization did not complete,로컬 프로필 초기화가 완료되지 않았습니다
+MENU_ERROR_IDENTITY_ACTIVATION,,"Profile identity was saved, but local session activation failed: {detail}",프로필 신원은 저장했지만 로컬 세션을 활성화하지 못했습니다: {detail}
+MENU_ERROR_IDENTITY_REQUIRED,,Resolve the local player identity before starting or loading a session,세션을 시작하거나 불러오기 전에 로컬 플레이어 신원을 확정하세요
+MENU_ERROR_START_INVALID,,Cannot start game: invalid start configuration,게임을 시작할 수 없습니다: 시작 설정이 올바르지 않습니다
+MENU_ERROR_NO_SAVE,,No valid save found,유효한 저장 파일이 없습니다
+MENU_ERROR_NO_SAVE_DETAIL,,No valid save found: {detail},유효한 저장 파일이 없습니다: {detail}
+MENU_ERROR_HOST_SESSION,,Cannot create multiplayer session,멀티플레이 세션을 만들 수 없습니다
+MENU_ERROR_HOST_WORLD,,Cannot enter the host world,호스트 월드에 들어갈 수 없습니다
+MENU_ERROR_RESTORED_WORLD,,Cannot enter the restored host world,복원된 호스트 월드에 들어갈 수 없습니다
+MENU_ERROR_APPLY_SAVE,,Cannot apply the staged Save session,준비된 저장 세션을 적용할 수 없습니다
+MENU_ERROR_RESTORE_FALLBACK,,{error}; offline identity fallback failed: {detail},{error}; 오프라인 신원으로 되돌리지 못했습니다: {detail}
+MENU_ERROR_ASSIGNED_WORLD,,Cannot enter the assigned world,배정된 월드에 들어갈 수 없습니다
+MENU_ERROR_HOST_DISCONNECTED,,Host disconnected,호스트와의 연결이 끊어졌습니다
+SETTINGS_TITLE,,Settings,설정
+SETTINGS_LANGUAGE,,Language,언어
+SETTINGS_LANGUAGE_SYSTEM,,System default ({language}),시스템 기본 언어 ({language})
+SETTINGS_LANGUAGE_HINT,,The language changes right away and is kept for the next launch.,언어는 바로 바뀌며 다음 실행에도 유지됩니다.
+HUD_EAT_BERRY,,Eat berry,베리 먹기
+HUD_DRINK_WATER,,Drink water,물 마시기
+HUD_NO_LOSS_OVERRIDE,,Override: no loot loss,예외 규칙: 전리품 손실 없음
+HUD_CLAIM_PENDING_LOOT,,Claim pending loot,보관 대기 전리품 받기
+HUD_CRAFT,,Craft: {item},제작: {item}
+HUD_UPGRADE,,Upgrade: {facility},강화: {facility}
+HUD_VITALS,,HP {hp}/{max_hp}   Stamina {stamina}/{max_stamina}   Hunger {hunger}   Thirst {thirst},체력 {hp}/{max_hp}   기력 {stamina}/{max_stamina}   허기 {hunger}   갈증 {thirst}
+HUD_TOOLTIP_NOT_SYNCED,,Not synchronized in multiplayer yet,멀티플레이에서는 아직 동기화되지 않습니다
+HUD_TOOLTIP_SETTLEMENT_ONLY,,Available in the settlement,정착지에서 사용할 수 있습니다
+HUD_TOOLTIP_DIFFICULTY_LOCKED,,Expedition rules are fixed until return,귀환할 때까지 원정 규칙은 바뀌지 않습니다
+HUD_TOOLTIP_DIFFICULTY,,Difficulty for the next expedition,다음 원정의 난이도
+HUD_INVENTORY_NONE,,none,없음
+HUD_INVENTORY_SUMMARY,,I  Inventory   ·   P  Equipment\n\nSTORAGE\n{storage}\nUNSECURED\n{unsecured},I  인벤토리   ·   P  장비\n\n창고\n{storage}\n미확보\n{unsecured}
+HUD_PENDING_LOOT,,PENDING (storage full): {items},보관 대기 (창고 가득 참): {items}
+HUD_ITEM_STACK,,{item} x{quantity},{item} x{quantity}
+HUD_STATUS_LINE,,{message} | Difficulty: {difficulty} | Workbench Lv.{level} | Buffs: {buffs},{message} | 난이도: {difficulty} | 작업대 Lv.{level} | 효과: {buffs}
+HUD_EFFECT_EQUIPPED,,{effect} equipped,{effect} 장착 중
+HUD_EFFECT_REMAINING,,{effect} {seconds}s,{effect} {seconds}초
+HUD_PAUSE_UNAVAILABLE,,Pause is unavailable during multiplayer,멀티플레이 중에는 일시정지할 수 없습니다
+HUD_PAUSED,,Paused,일시정지됨
+HUD_RESUMED,,Resumed,재개됨
+IDENTITY_TITLE,,Recover Player Identity,플레이어 신원 복구
+IDENTITY_RECOVER,,Recover,복구
+IDENTITY_CREATE_NEW,,Create New Player,새 플레이어 만들기
+IDENTITY_KEEP_OPTIONS,,Keep Recovery Options,복구 선택지 유지
+IDENTITY_SAVED_AT,,Saved: {time},저장 시각: {time}
+IDENTITY_CHOOSE,,Choose the persistent player identity to recover.,복구할 영구 플레이어 신원을 선택하세요.
+IDENTITY_NO_SAVE,,No Save v4/v5 file is available to recover the previous identity.,이전 신원을 복구할 Save v4/v5 파일이 없습니다.
+IDENTITY_SAVE_UNUSABLE,,The current Save cannot be used for identity recovery.,현재 저장 파일은 신원 복구에 쓸 수 없습니다.
+IDENTITY_RETRY_ACTIVATION,,Retry Activation,활성화 다시 시도
+IDENTITY_CREATE_CONFIRM,,Create a new identity? Existing Save player records will not be linked automatically.,새 신원을 만들까요? 기존 저장 파일의 플레이어 기록은 자동으로 연결되지 않습니다.
+IDENTITY_CANDIDATE,,Player  •  {suffix},플레이어  •  {suffix}
+MULTIPLAYER_TITLE,,Experimental Multiplayer (2-4 players),실험적 멀티플레이 (2~4인)
+MULTIPLAYER_HOST_ADDRESS,,Host IP,호스트 IP
+MULTIPLAYER_HOST,,Host,호스트
+MULTIPLAYER_HOST_SAVE,,Host Save,저장 호스트
+MULTIPLAYER_JOIN,,Join,참가
+MULTIPLAYER_DISCONNECT,,Disconnect,연결 끊기
+MULTIPLAYER_STATE_OFFLINE,,Offline,오프라인
+MULTIPLAYER_STATE_HOSTING_RESTORING,,Restoring host,호스트 복원 중
+MULTIPLAYER_STATE_HOSTING,,Hosting,호스팅 중
+MULTIPLAYER_STATE_CONNECTING,,Connecting,연결 중
+MULTIPLAYER_STATE_CONNECTED,,Connected,연결됨
+QUEST_JOURNAL,,Quest Journal,퀘스트 일지
+ACHIEVEMENT_JOURNAL,,Achievements,업적
+QUEST_SYNCHRONIZING,,Synchronizing quests and achievements…,퀘스트와 업적을 동기화하는 중…
+QUEST_SYNC_FAILED,,Synchronization failed. {reason},동기화에 실패했습니다. {reason}
+QUEST_READ_ONLY,,Read-only journal. This host must update to use journal commands.,읽기 전용 일지입니다. 일지 명령을 쓰려면 호스트를 업데이트해야 합니다.
+QUEST_NOTICE_UNAVAILABLE,,Request unavailable. Check the current journal and try again.,지금은 요청할 수 없습니다. 현재 일지를 확인한 뒤 다시 시도하세요.
+QUEST_NOTICE_UNKNOWN_OUTCOME,,Request outcome unknown. Check current progress before trying again.,요청 결과를 알 수 없습니다. 다시 시도하기 전에 현재 진행 상황을 확인하세요.
+QUEST_NOTICE_OUT_OF_DATE,,The request is out of date. Check the current quest before retrying.,지난 요청입니다. 현재 퀘스트를 확인한 뒤 다시 시도하세요.
+QUEST_NOTICE_REWARD_NO_SPACE,,The reward is still pending. Make space and try again.,보상이 아직 대기 중입니다. 공간을 비운 뒤 다시 시도하세요.
+QUEST_NOTICE_REWARD_CONTENT_UNAVAILABLE,,The reward is still pending. Its content is currently unavailable.,보상이 아직 대기 중입니다. 지금은 보상 콘텐츠를 쓸 수 없습니다.
+QUEST_NOTICE_COMPLETED,,Completed.,완료했습니다.
+QUEST_NOTICE_REJECTED,,Request rejected.,요청이 거절되었습니다.
+QUEST_TOAST_ACCEPTED,,Quest accepted,퀘스트 수락
+QUEST_TOAST_GOALS_COMPLETED,,Quest goals completed,퀘스트 목표 달성
+QUEST_TOAST_STAGE_COMPLETED,,Quest stage completed,퀘스트 단계 완료
+QUEST_TOAST_REWARD_CLAIMED,,Quest reward claimed,퀘스트 보상 수령
+QUEST_TOAST_REPEATED,,{caption} ×{count},{caption} ×{count}
+ACHIEVEMENT_TOAST_UNLOCKED,,Achievement unlocked,업적 달성
+QUEST_TAB_IN_PROGRESS,,In progress,진행 중
+QUEST_TAB_AVAILABLE,,Available,수락 가능
+QUEST_TAB_COMPLETED,,Completed,완료
+ACHIEVEMENT_TAB_ALL,,All,전체
+ACHIEVEMENT_TAB_EXPLORATION,,Exploration,탐험
+ACHIEVEMENT_TAB_COMBAT,,Combat,전투
+ACHIEVEMENT_TAB_COLLECTION,,Collection,수집
+ACHIEVEMENT_TAB_SURVIVAL,,Survival,생존
+ACHIEVEMENT_TAB_SETTLEMENT,,Settlement,정착지
+ACHIEVEMENT_TAB_QUEST,,Quest,퀘스트
+ACHIEVEMENT_TAB_SPECIAL,,Special,특별
+ACHIEVEMENT_HIDDEN,,Hidden,숨겨짐
+ACHIEVEMENT_REWARD_READY,,Reward ready,보상 수령 가능
+ACHIEVEMENT_UNLOCKED,,Unlocked,달성
+ACHIEVEMENT_PROGRESS_PERCENT,,{percent}%,{percent}%
+ACHIEVEMENT_HIDDEN_HINT,,This hidden achievement will be revealed when unlocked.,숨겨진 업적입니다. 달성하면 공개됩니다.
+ACHIEVEMENT_UNLOCKED_AT,,Unlocked · {time} UTC,달성 · {time} UTC
+ACHIEVEMENT_CLAIM_LOCKED,,Locked,잠김
+ACHIEVEMENT_CLAIM_PROCESSING,,Processing…,처리 중…
+ACHIEVEMENT_CLAIM_REWARD,,Claim reward,보상 받기
+ACHIEVEMENT_CLAIM_CLAIMED,,Reward claimed,보상 수령 완료
+ACHIEVEMENT_CLAIM_NO_REWARD,,No reward,보상 없음
+QUEST_LIST_CAPTION,,{category} · {scope} · {status},{category} · {scope} · {status}
+QUEST_LIST_CAPTION_REPEATABLE,,{category} · {scope} · {status} · Repeatable,{category} · {scope} · {status} · 반복 가능
+QUEST_CATEGORY_MAIN,,Main,메인
+QUEST_CATEGORY_SIDE,,Side,서브
+QUEST_CATEGORY_MAIN_QUEST,,Main quest,메인 퀘스트
+QUEST_CATEGORY_SIDE_QUEST,,Side quest,서브 퀘스트
+QUEST_NO_ENTRIES,,No entries in this section.,이 항목에는 내용이 없습니다.
+QUEST_DETAIL_KIND,,{category} · {scope},{category} · {scope}
+QUEST_DETAIL_KIND_REPEATABLE,,{category} · {scope} · Repeatable,{category} · {scope} · 반복 가능
+QUEST_OFFERED_BY,,Offered by {npc},의뢰인: {npc}
+QUEST_REPORT_TO,,Report to {npc},보고 대상: {npc}
+QUEST_RUN_SUMMARY,,{status} · Run {run} · Completed {completed} · Claimed {claimed},{status} · 회차 {run} · 완료 {completed} · 수령 {claimed}
+QUEST_PREREQUISITES,,Prerequisites · {quests},선행 퀘스트 · {quests}
+QUEST_STAGE,,Stage {stage} / {total},{stage} / {total} 단계
+QUEST_STAGE_CURRENT,,Stage {stage} / {total} · Current,{stage} / {total} 단계 · 현재
+QUEST_REWARDS,,Rewards,보상
+QUEST_TRACK,,Track quest,퀘스트 추적
+QUEST_STOP_TRACKING,,Stop tracking,추적 중지
+QUEST_SCOPE_PERSONAL,,Personal,개인
+QUEST_SCOPE_PARTY,,Party,파티
+QUEST_SCOPE_WORLD,,World,월드
+QUEST_SCOPE_PERSONAL_QUEST,,Personal quest,개인 퀘스트
+QUEST_SCOPE_PARTY_QUEST,,Party quest,파티 퀘스트
+QUEST_SCOPE_WORLD_QUEST,,World quest,월드 퀘스트
+QUEST_STATUS_LOCKED,,Locked,잠김
+QUEST_STATUS_AVAILABLE,,Available,수락 가능
+QUEST_STATUS_IN_PROGRESS,,In progress,진행 중
+QUEST_STATUS_REPORT_REQUIRED,,Report to a resident,주민에게 보고 필요
+QUEST_STATUS_REWARD_AVAILABLE,,Reward ready,보상 수령 가능
+QUEST_STATUS_REWARD_CLAIMED,,Reward claimed,보상 수령 완료
+QUEST_STATUS_REPEATABLE_AVAILABLE,,Available again,다시 수락 가능
+QUEST_STATUS_PROTECTED_HISTORY,,Protected history,보호된 기록
+QUEST_GOAL_COLLECT,,Collect,수집
+QUEST_GOAL_DEFEAT,,Defeat,처치
+QUEST_GOAL_DISCOVER_ESCAPE,,Discover an escape point,탈출 지점 발견
+QUEST_GOAL_UPGRADE,,Upgrade,강화
+QUEST_GOAL_TALK,,Talk to,대화
+QUEST_GOAL_CRAFT,,Craft,제작
+QUEST_GOAL_COMPLETE_EXPEDITION,,Complete an expedition,원정 완료
+QUEST_GOAL_COMPLETE_QUEST,,Complete quest,퀘스트 완료
+QUEST_GOAL_DEFEAT_BOSS,,Defeat boss,보스 처치
+QUEST_GOAL_DEATHS,,Deaths,사망
+QUEST_GOAL_SURVIVE,,Survive,생존
+QUEST_GOAL_USE,,Use,사용
+QUEST_GOAL_WITH_TARGET,,{goal} · {target},{goal} · {target}
+QUEST_DURATION_HMS,,{hours}h {minutes}m {seconds}s,{hours}시간 {minutes}분 {seconds}초
+QUEST_DURATION_MS,,{minutes}m {seconds}s,{minutes}분 {seconds}초
+QUEST_DURATION_S,,{seconds}s,{seconds}초
+QUEST_REWARD_UNAVAILABLE_ITEM,,Unavailable item,사용할 수 없는 아이템
+QUEST_REWARD_PERSONAL_BAG,,Personal bag,개인 가방
+QUEST_REWARD_SHARED_STORAGE,,Shared storage,공용 창고
+QUEST_UNLOCK_REGION,,Region · {name},지역 · {name}
+QUEST_UNLOCK_EXIT,,Exit · {name},출구 · {name}
+QUEST_UNLOCK_SHARED_PROGRESSION,,New shared progression,새 공용 진행 요소
+QUEST_NO_ITEM_REWARDS,,No item rewards,아이템 보상 없음
+QUEST_REWARD_ROW,,{item} ×{quantity} · {destination},{item} ×{quantity} · {destination}
+QUEST_TRACKER_REPORT,,Goals met · Report to {npc},목표 달성 · {npc}에게 보고
+QUEST_TRACKER_REWARD_READY,,Goals met · Reward ready,목표 달성 · 보상 수령 가능
+DIALOGUE_WAITING,,Waiting for a reply…,대답을 기다리는 중…
+DIALOGUE_UNAVAILABLE,,This conversation could not start.,대화를 시작할 수 없습니다.
+DIALOGUE_GREETING,,What can I help you with?,무엇을 도와줄까?
+DIALOGUE_ACCEPT,,Accept quest,퀘스트 수락
+DIALOGUE_ACCEPT_AGAIN,,Accept again,다시 수락
+DIALOGUE_REPORT,,Report completion,완료 보고
+DIALOGUE_CLAIM,,Claim quest reward,퀘스트 보상 받기
+DIALOGUE_NO_QUESTS,,No quests to discuss here.,여기서 나눌 퀘스트 이야기가 없습니다.
+INVENTORY_TITLE,,INVENTORY,인벤토리
+INVENTORY_CLOSE,,Close inventory,인벤토리 닫기
+INVENTORY_SORT,,Sort whole bag,가방 전체 정렬
+INVENTORY_SORT_TOOLTIP,,Sort every category in the selected bag,선택한 가방의 모든 분류를 정렬합니다
+INVENTORY_HINT,,Double-click to equip or use   ·   Shift + drag to split,더블클릭: 장착/사용   ·   Shift + 드래그: 나누기
+INVENTORY_SPLIT_TITLE,,Split stack,묶음 나누기
+INVENTORY_SPLIT,,Split,나누기
+INVENTORY_TAB_EQUIP,,Equip,장비
+INVENTORY_TAB_USE,,Use,소비
+INVENTORY_TAB_ETC,,Etc,기타
+INVENTORY_TAB_QUEST,,Quest,퀘스트
+INVENTORY_TAB_COUNT,,{tab} {count},{tab} {count}
+INVENTORY_BAG_MAIN,,Main bag,기본 가방
+INVENTORY_BAG_PROTECTED,,Protected bag,보호 가방
+INVENTORY_UNEQUIP_MAIN_ONLY,,Unequip items to the main bag.,장비는 기본 가방으로만 해제할 수 있습니다.
+INVENTORY_UNEQUIP_FIRST_FREE,,Unequip to the first free slot in the main bag.,기본 가방의 첫 번째 빈 칸으로 해제합니다.
+INVENTORY_SPLIT_RANGE,,Amount (1–{max}),수량 (1–{max})
+INVENTORY_WAITING_UPDATE,,Waiting for the inventory update…,인벤토리 갱신을 기다리는 중…
+INVENTORY_DROP_SAME_BAG,,Items can only move within the same bag.,아이템은 같은 가방 안에서만 옮길 수 있습니다.
+INVENTORY_DROP_RESTART_DRAG,,Inventory changed. Start the drag again.,인벤토리가 바뀌었습니다. 다시 드래그하세요.
+INVENTORY_DROP_OTHER_SLOT,,Choose another slot.,다른 칸을 고르세요.
+INVENTORY_DROP_OUTSIDE_BAG,,This slot is outside the bag.,가방 범위를 벗어난 칸입니다.
+INVENTORY_DROP_OTHER_TAB,,That slot is occupied by an item in another tab.,다른 탭의 아이템이 차지한 칸입니다.
+INVENTORY_DROP_SOURCE_EMPTY,,Source slot is empty.,옮길 칸이 비어 있습니다.
+INVENTORY_DROP_SOURCE_CHANGED,,The source item changed. Start the drag again.,옮기던 아이템이 바뀌었습니다. 다시 드래그하세요.
+INVENTORY_SPLIT_NOT_ALLOWED,,Only stacks of two or more ordinary items can split.,일반 아이템 2개 이상인 묶음만 나눌 수 있습니다.
+INVENTORY_SPLIT_EMPTY_SLOT,,Choose an empty slot to split the stack.,묶음을 나눌 빈 칸을 고르세요.
+INVENTORY_DROP_STACK_FULL,,That stack is already full.,그 묶음은 이미 가득 찼습니다.
+INVENTORY_SPLIT_AMOUNT_RANGE,,Choose an amount from 1 to {max}.,1에서 {max} 사이의 수량을 고르세요.
+INVENTORY_ACTIONS_UNAVAILABLE,,Inventory actions are unavailable right now.,지금은 인벤토리를 조작할 수 없습니다.
+INVENTORY_CHANGED_RETRY,,Inventory changed. Try again.,인벤토리가 바뀌었습니다. 다시 시도하세요.
+INVENTORY_SEND_FAILED,,Cannot send the inventory action. Try again.,인벤토리 동작을 보낼 수 없습니다. 다시 시도하세요.
+INVENTORY_WORLD_CHANGED_RETRY,,Inventory or world changed. Try again.,인벤토리나 월드가 바뀌었습니다. 다시 시도하세요.
+INVENTORY_WAIT_WORLD,,"Wait for the world to finish loading, then try again.",월드 로딩이 끝난 뒤 다시 시도하세요.
+INVENTORY_PLAYER_BUSY,,Wait until your character finishes the current action.,캐릭터가 지금 동작을 마칠 때까지 기다리세요.
+INVENTORY_ACTION_REJECTED,,That inventory action was rejected.,인벤토리 동작이 거절되었습니다.
+INVENTORY_USE_MAIN_BAG,,Equip or use items from the main bag.,장착과 사용은 기본 가방에서만 할 수 있습니다.
+INVENTORY_RETURN_ITEM_HINT,,Use the return shortcut [Q] in an Adventure.,원정 중에 귀환 단축키 [Q]로 사용하세요.
+INVENTORY_WRONG_EQUIPMENT_SLOT,,This item belongs in a different equipment slot.,이 아이템은 다른 장비 칸에 장착해야 합니다.
+INVENTORY_NO_ITEM_IDENTITY,,This equipment has no item identity.,이 장비에는 개별 식별 정보가 없습니다.
+INVENTORY_USE_BY_TYPE_REJECTED,,Items with individual identities cannot be used by item type.,개별 식별 정보가 있는 아이템은 종류 단위로 사용할 수 없습니다.
+INVENTORY_ITEM_ACTION_UNAVAILABLE,,Item action unavailable or already in progress. Try again.,아이템 동작을 할 수 없거나 이미 진행 중입니다. 다시 시도하세요.
+INVENTORY_UNEQUIPPED_TO_MAIN,,Equipment moved to the first free slot in the main bag.,장비를 기본 가방의 첫 번째 빈 칸으로 옮겼습니다.
+INVENTORY_MAIN_BAG_FULL,,The main bag is full.,기본 가방이 가득 찼습니다.
+EQUIPMENT_TITLE,,EQUIPMENT,장비
+EQUIPMENT_CLOSE,,Close equipment,장비 창 닫기
+EQUIPMENT_STATS_TITLE,,CHARACTER STATS,캐릭터 능력치
+EQUIPMENT_HINT,,Double-click gear or drag to the main bag,장비를 더블클릭하거나 기본 가방으로 드래그하세요
+EQUIPMENT_SLOT_MAIN_HAND,,MAIN HAND,주무기
+EQUIPMENT_SLOT_BODY,,BODY,몸
+EQUIPMENT_SLOT_HEAD,,HEAD,머리
+EQUIPMENT_SLOT_ACCESSORY_1,,ACCESSORY 1,장신구 1
+EQUIPMENT_SLOT_ACCESSORY_2,,ACCESSORY 2,장신구 2
+EQUIPMENT_EMPTY_SLOT,,Empty slot,빈 칸
+EQUIPMENT_DURABILITY,,Durability {current} / {max},내구도 {current} / {max}
+EQUIPMENT_OPEN_INVENTORY_HINT,,Open the inventory [I] to drag gear out.,장비를 꺼내려면 인벤토리 [I]를 여세요.
+STAT_MAX_HEALTH,,Max health,최대 체력
+STAT_ATTACK_POWER,,Attack power,공격력
+STAT_DEFENSE,,Defense,방어력
+STAT_MOVE_SPEED,,Move speed,이동 속도
+STAT_MAX_STAMINA,,Max stamina,최대 기력
+STAT_STAMINA_REGEN,,Stamina regen,기력 회복
+ITEM_CATEGORY_RESOURCE,,Resource,자원
+ITEM_CATEGORY_FOOD,,Food,음식
+ITEM_CATEGORY_DRINK,,Drink,음료
+ITEM_CATEGORY_RETURN_ITEM,,Return item,귀환 아이템
+ITEM_CATEGORY_WEAPON,,Weapon,무기
+ITEM_CATEGORY_ARMOR,,Armor,방어구
+ITEM_CATEGORY_QUEST_ITEM,,Quest item,퀘스트 아이템
+ITEM_CATEGORY_UNKNOWN,,Unknown item,알 수 없는 아이템
+ITEM_NO_DESCRIPTION,,No description available.,설명이 없습니다.
+ITEM_TOOLTIP_QUANTITY,,Quantity  {quantity},수량  {quantity}
+ITEM_TOOLTIP_WEIGHT,,Weight  {each} each  /  {total} total,무게  개당 {each}  /  총 {total}
+ITEM_TOOLTIP_VALUE,,Base value  {value},기본 가치  {value}
+ITEM_TOOLTIP_STAT,,{stat}  {value},{stat}  {value}
+ITEM_TOOLTIP_DAMAGE,,Damage  {value},피해량  {value}
+ITEM_TOOLTIP_STAMINA_COST,,Stamina cost  {value},기력 소모  {value}
+ITEM_TOOLTIP_DURABILITY,,Durability  {current} / {max},내구도  {current} / {max}
+ITEM_TOOLTIP_DURABILITY_NONE,,Durability  —,내구도  —
+ITEM_TOOLTIP_BROKEN,,Broken · equipment stats inactive,파손됨 · 장비 능력치 비활성
+ITEM_TOOLTIP_BROKEN_NAME,,{item} (broken),{item} (파손됨)
+ITEM_TOOLTIP_EQUIPPED,,Equipped: {item},장착 중: {item}
+ITEM_TOOLTIP_CHANGE_HEADER,,Change if equipped,장착 시 변화
+ITEM_TOOLTIP_STAT_CHANGE,,{stat}  {delta}  ({before} → {after}),{stat}  {delta}  ({before} → {after})
+ITEM_TOOLTIP_NO_CHANGE,,No stat change,능력치 변화 없음
+PROMPT_INTERACT,,[E] {prompt},[E] {prompt}
+PROMPT_INTERACT_DEFAULT,,Interact,상호작용
+PROMPT_CLIMB_GRIP,,[E] Grip  [W/S] Climb  [Space] Jump off,[E] 붙잡기  [W/S] 오르내리기  [Space] 뛰어내리기
+PROMPT_CLIMB,,[W/S] Climb  [Space] Jump off,[W/S] 오르내리기  [Space] 뛰어내리기
+PROMPT_ESCAPE,,Escape to settlement,정착지로 탈출
+PROMPT_GATHER,,Gather {item} x{quantity},{item} 채집 x{quantity}
+PROMPT_PICK_UP,,Pick up {item} x{quantity},{item} 줍기 x{quantity}
+PROMPT_TALK_TO,,Talk to {npc},{npc}에게 말 걸기
+PROMPT_UPGRADE_WORKBENCH,,Upgrade workbench (3 scrap),작업대 강화 (고철 3개)
+PROMPT_EXIT,,{action} - {exit},{action} - {exit}
+PROMPT_FIELD_GATE_LOCKED,,Locked: improve settlement,잠김: 정착지를 발전시키세요
+PROMPT_SAVE_GAME,,Save game,게임 저장
+SIGN_SETTLEMENT,,MOSS-HOLLOW SETTLEMENT,이끼골 정착지
+SIGN_MILO,,Milo - quest keeper,마일로 - 퀘스트 관리인
+SIGN_WORKBENCH,,Workbench,작업대
+SIGN_SEWER,,Sewer expedition,하수도 원정
+SIGN_FOREST,,Forest Trail,숲길
+SIGN_FIELD_GATE,,Field gate (locked),들판 관문 (잠김)
+SIGN_ARCHIVE_POST,,Archive post,기록 기둥
+SIGN_FOREST_TITLE,,FOREST TRAIL / Danger 1,숲길 / 위험도 1
+SIGN_FOREST_TRAILHEAD,,Trailhead,숲길 입구
+SIGN_FOREST_OVERLOOK,,Overlook,전망대
+SIGN_SEWER_TITLE,,SEWER ROUTE / Danger 1,하수도 길 / 위험도 1
+SIGN_SEWER_ENTRANCE,,Entrance,입구
+SIGN_SEWER_LADDER,,Emergency ladder,비상 사다리
+NPC_MILO_NAME,,Milo,마일로
+REASON_QUEST_ALREADY_STARTED,,Quest already started,이미 시작한 퀘스트입니다
+REASON_RUN_LIMIT_REACHED,,Quest has reached its run limit,퀘스트 반복 횟수 한도에 도달했습니다
+REASON_REWARD_ALREADY_CLAIMED,,Quest reward already claimed,이미 보상을 받은 퀘스트입니다
+REASON_ARCHIVED_HISTORY_PROTECTED,,Archived quest history cannot safely resume,보관된 퀘스트 기록은 안전하게 다시 시작할 수 없습니다
+REASON_PREREQUISITE_INCOMPLETE,,Prerequisite quest incomplete,선행 퀘스트를 완료하지 않았습니다
+REASON_PARENT_REWARD_UNCLAIMED,,Parent quest reward not claimed,상위 퀘스트 보상을 아직 받지 않았습니다
+ACHIEVEMENT_SUMMARY,ACHIEVEMENT_SUMMARY_PLURAL,{unlocked} / {total} unlocked   ·   {percent}%   ·   {count} reward ready,{unlocked} / {total} 달성   ·   {percent}%   ·   받을 보상 {count}개
+,,{unlocked} / {total} unlocked   ·   {percent}%   ·   {count} rewards ready,
+QUEST_COUNT,QUEST_COUNT_PLURAL,{count} quest,퀘스트 {count}개
+,,{count} quests,
+INVENTORY_CAPACITY,INVENTORY_CAPACITY_PLURAL,{occupied} / {count} slot,{occupied} / {count}칸
+,,{occupied} / {count} slots,
+ACHIEVEMENT_EMERGENCY_ESCAPE_DESC,,Return home with a Homeward Seed.,귀환의 씨앗으로 집에 돌아오세요.
+ACHIEVEMENT_EMERGENCY_ESCAPE_TITLE,,Homeward Bound,집으로 가는 길
+ACHIEVEMENT_EXPEDITION_SURVIVOR_DESC,,"Spend 10 minutes alive on expeditions, in any region.",어느 지역에서든 원정에서 10분 동안 살아남으세요.
+ACHIEVEMENT_EXPEDITION_SURVIVOR_TITLE,,Stubborn Survivor,끈질긴 생존자
+ACHIEVEMENT_FIELD_VETERAN_DESC,,"Prove yourself against beetles and frogs, and keep coming home.","딱정벌레와 개구리를 상대로 실력을 증명하고, 꾸준히 집으로 돌아오세요."
+ACHIEVEMENT_FIELD_VETERAN_TITLE,,Field Veteran,베테랑 원정대원
+ACHIEVEMENT_FIRST_COLLECTION_DESC,,Gather your first resource on an expedition.,원정에서 첫 자원을 채집하세요.
+ACHIEVEMENT_FIRST_COLLECTION_TITLE,,First Steps in the Wild,야생으로의 첫걸음
+ACHIEVEMENT_FIRST_CRAFT_DESC,,Craft your first item.,첫 아이템을 제작하세요.
+ACHIEVEMENT_FIRST_CRAFT_TITLE,,Nimble Paws,재빠른 앞발
+ACHIEVEMENT_FIRST_DISCOVERY_DESC,,Discover an escape point on an expedition.,원정에서 탈출 지점을 발견하세요.
+ACHIEVEMENT_FIRST_DISCOVERY_TITLE,,Little Explorer,꼬마 탐험가
+ACHIEVEMENT_FIRST_HUNT_DESC,,Defeat your first enemy.,첫 적을 처치하세요.
+ACHIEVEMENT_FIRST_HUNT_TITLE,,First Hunt,첫 사냥
+ACHIEVEMENT_FIRST_QUEST_DESC,,Complete all goals of a quest.,퀘스트의 모든 목표를 달성하세요.
+ACHIEVEMENT_FIRST_QUEST_TITLE,,First Assignment,첫 임무
+ACHIEVEMENT_FIRST_UPGRADE_DESC,,Upgrade a settlement facility.,정착지 시설을 강화하세요.
+ACHIEVEMENT_FIRST_UPGRADE_TITLE,,A Growing Settlement,커 가는 정착지
+ACHIEVEMENT_MEET_THE_RESIDENT_DESC,,Talk to Milo in the settlement.,정착지에서 마일로와 대화하세요.
+ACHIEVEMENT_MEET_THE_RESIDENT_TITLE,,A Friendly Face,반가운 얼굴
+ACHIEVEMENT_RESOURCE_COLLECTOR_DESC,,Gather 30 resources across your expeditions.,원정을 거듭하며 자원을 30개 채집하세요.
+ACHIEVEMENT_RESOURCE_COLLECTOR_TITLE,,Master Gatherer,채집의 달인
+ACHIEVEMENT_SAFE_RETURN_DESC,,Return from an expedition alive.,원정에서 살아서 돌아오세요.
+ACHIEVEMENT_SAFE_RETURN_TITLE,,Home Safe,무사 귀환
+DIFFICULTY_NORMAL_NAME,,Normal,보통
+DIFFICULTY_STORY_NAME,,Story,스토리
+DIFFICULTY_SURVIVAL_NAME,,Survival,생존
+EFFECT_FORTIFIED_DESC,,Increases defense for one expedition stretch.,원정의 한 구간 동안 방어력이 오릅니다.
+EFFECT_FORTIFIED_NAME,,Fortified,단단함
+EFFECT_HYDRATED_DESC,,Improves stamina recovery.,기력 회복이 빨라집니다.
+EFFECT_HYDRATED_NAME,,Hydrated,수분 충전
+EFFECT_QUICK_PAWS_DESC,,Temporarily increases movement speed.,잠시 이동 속도가 빨라집니다.
+EFFECT_QUICK_PAWS_NAME,,Quick Paws,날쌘 앞발
+ENEMY_FROG_NAME,,Trail Frog,숲길 개구리
+ENEMY_SEWER_BEETLE_NAME,,Sewer Beetle,하수도 딱정벌레
+EXIT_FIELD_GATE_NAME,,Field Gate,들판 관문
+EXIT_FIELD_GATE_PROMPT,,Locked route,잠긴 길
+EXIT_FOREST_GATE_NAME,,Forest Gate,숲 관문
+EXIT_FOREST_GATE_PROMPT,,Prepare and enter,준비하고 들어가기
+EXIT_SEWER_GATE_NAME,,Sewer Gate,하수도 관문
+EXIT_SEWER_GATE_PROMPT,,Prepare and enter,준비하고 들어가기
+FACILITY_WORKBENCH_DESC,,Turns expedition salvage into basic survival gear.,원정에서 건진 잔해로 기본 생존 장비를 만듭니다.
+FACILITY_WORKBENCH_NAME,,Tinker Bench,땜장이 작업대
+ITEM_ACORN_NECKLACE_DESC,,A polished acorn strung on a moss cord.,이끼 끈에 꿴 반들반들한 도토리.
+ITEM_ACORN_NECKLACE_NAME,,Acorn Necklace,도토리 목걸이
+ITEM_BERRY_DESC,,A tart snack that restores hunger and quickens the paws.,허기를 채워 주고 발놀림을 빠르게 해 주는 새콤한 간식.
+ITEM_BERRY_NAME,,Wild Berry,야생 베리
+ITEM_CLEAN_PEBBLE_DESC,,A smooth stone suited to tools and trade.,도구와 거래에 쓰기 좋은 매끈한 돌.
+ITEM_CLEAN_PEBBLE_NAME,,Clean Pebble,깨끗한 조약돌
+ITEM_LEAF_HAT_DESC,,A layered leaf cap that softens small blows.,작은 충격을 줄여 주는 겹잎 모자.
+ITEM_LEAF_HAT_NAME,,Leaf Hat,나뭇잎 모자
+ITEM_LEAF_VEST_DESC,,Light protection woven from moss fiber.,이끼 섬유로 엮은 가벼운 보호구.
+ITEM_LEAF_VEST_NAME,,Woven Leaf Vest,엮은 나뭇잎 조끼
+ITEM_MOSS_FIBER_DESC,,"Soft, tough strands used in simple gear.",간단한 장비에 쓰는 부드럽고 질긴 섬유.
+ITEM_MOSS_FIBER_NAME,,Moss Fiber,이끼 섬유
+ITEM_MUSHROOM_STEW_DESC,,A filling staple with a defensive buff.,방어 효과를 주는 든든한 주식.
+ITEM_MUSHROOM_STEW_NAME,,Mushroom Stew,버섯 스튜
+ITEM_RETURN_SEED_DESC,,Hold still for three seconds to return. Movement or damage cancels it without consuming the seed.,3초 동안 가만히 있으면 귀환합니다. 움직이거나 피해를 입으면 씨앗을 소모하지 않고 취소됩니다.
+ITEM_RETURN_SEED_NAME,,Homeward Seed,귀환의 씨앗
+ITEM_RUSTY_SCRAP_DESC,,Useful metal recovered from the sewer.,하수도에서 건진 쓸모 있는 금속.
+ITEM_RUSTY_SCRAP_NAME,,Rusty Scrap,녹슨 고철
+ITEM_SEED_RING_DESC,,A seed band that helps you catch your breath.,숨을 고르는 데 도움이 되는 씨앗 반지.
+ITEM_SEED_RING_NAME,,Seed Ring,씨앗 반지
+ITEM_TWIG_SWORD_DESC,,A balanced first melee weapon.,균형 잡힌 첫 근접 무기.
+ITEM_TWIG_SWORD_NAME,,Sharpened Twig,날카로운 나뭇가지
+ITEM_WATER_DROP_DESC,,Safe water carried in a curled leaf.,말린 잎에 담아 온 안전한 물.
+ITEM_WATER_DROP_NAME,,Clean Water Drop,깨끗한 물방울
+QUEST_BERRY_SUPPLIES_DESC,,"A long road needs a full pouch. Gather fresh berries on your expeditions, then let Milo know you are stocked.",먼 길에는 든든한 주머니가 필요합니다. 원정에서 신선한 베리를 모은 뒤 마일로에게 준비가 끝났다고 알려 주세요.
+QUEST_BERRY_SUPPLIES_OBJ_GATHER_BERRIES,,Gather new Wild Berries,야생 베리 새로 채집하기
+QUEST_BERRY_SUPPLIES_TITLE,,Food for the Road,길 위의 양식
+QUEST_FOREST_PATHFINDER_DESC,,"The drain is charted, so Milo's eyes turn to the trees. Lay in supplies, face a Trail Frog, and find the overlook at the far end of the Forest Trail.","배수로 지도가 완성되자 마일로의 눈길이 숲으로 향합니다. 보급품을 챙기고, 숲길 개구리와 맞서고, 숲길 끝의 전망대를 찾아내세요."
+QUEST_FOREST_PATHFINDER_OBJ_DEFEAT_FROG,,Defeat a Trail Frog,숲길 개구리 처치하기
+QUEST_FOREST_PATHFINDER_OBJ_FOREST_BERRIES,,Gather Wild Berries,야생 베리 채집하기
+QUEST_FOREST_PATHFINDER_OBJ_FOREST_MOSS,,Gather Moss Fiber,이끼 섬유 채집하기
+QUEST_FOREST_PATHFINDER_OBJ_SURVEY_OVERLOOK,,Reach the overlook on the Forest Trail,숲길의 전망대에 도착하기
+QUEST_FOREST_PATHFINDER_TITLE,,The Forest Pathfinder,숲의 길잡이
+QUEST_FROG_HUNTER_DESC,,"Trail Frogs have claimed the forest hollow. Defeat two of them yourself, over as many expeditions as it takes.",숲속 우묵한 땅을 숲길 개구리들이 차지했습니다. 원정을 몇 번 하든 괜찮으니 직접 두 마리를 처치하세요.
+QUEST_FROG_HUNTER_OBJ_DEFEAT_FROGS,,Defeat Trail Frogs,숲길 개구리 처치하기
+QUEST_FROG_HUNTER_TITLE,,Trouble in the Hollow,우묵한 땅의 골칫거리
+QUEST_MOSS_SUPPLY_REQUEST_DESC,,"Moss never goes to waste here. Bring in fresh fiber from any expedition; what you gather stays yours, and Milo keeps a water drop aside for the effort.","이곳에서 이끼는 하나도 버려지지 않습니다. 어느 원정에서든 신선한 섬유를 가져오세요. 채집한 것은 그대로 당신 몫이고, 마일로는 수고의 대가로 물방울 하나를 챙겨 둡니다."
+QUEST_MOSS_SUPPLY_REQUEST_OBJ_GATHER_MOSS,,Gather new Moss Fiber,이끼 섬유 새로 채집하기
+QUEST_MOSS_SUPPLY_REQUEST_TITLE,,Small Supplies,소소한 보급
+QUEST_SEWER_ROUTE_SURVEY_DESC,,Milo wants a safe way home for everyone who leaves the settlement. Thin out the beetles and find where the old drainage ladder leads.,마일로는 정착지를 떠나는 모두가 안전하게 돌아올 길을 원합니다. 딱정벌레 수를 줄이고 오래된 배수로 사다리가 어디로 이어지는지 찾아내세요.
+QUEST_SEWER_ROUTE_SURVEY_OBJ_CLEAR_BEETLES,,Defeat Sewer Beetles,하수도 딱정벌레 처치하기
+QUEST_SEWER_ROUTE_SURVEY_OBJ_SURVEY_LADDER,,Find the escape ladder in the Old Drainage Route,오래된 배수로에서 탈출 사다리 찾기
+QUEST_SEWER_ROUTE_SURVEY_TITLE,,Beyond the Drain,배수로 너머
+QUEST_SEWER_SUPPLIES_DESC,,Milo needs sewer scrap to rebuild the settlement workbench.,마일로가 정착지 작업대를 다시 만들려면 하수도 고철이 필요합니다.
+QUEST_SEWER_SUPPLIES_OBJ_COLLECT_RUSTY_SCRAP,,Secure rusty scrap from the sewer,하수도에서 녹슨 고철 확보하기
+QUEST_SEWER_SUPPLIES_OBJ_UPGRADE_WORKBENCH,,Upgrade the Tinker Bench,땜장이 작업대 강화하기
+QUEST_SEWER_SUPPLIES_TITLE,,A Bench Worth Using,쓸 만한 작업대
+REGION_FOREST_REGION_DESC,,A sunlit trail of roots and fallen logs. Beetles patrol the flats and frogs hop through the hollow.,뿌리와 쓰러진 통나무가 이어진 햇살 가득한 숲길. 평지에는 딱정벌레가 순찰하고 우묵한 땅에는 개구리가 뛰어다닙니다.
+REGION_FOREST_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
+REGION_FOREST_REGION_NAME,,Forest Trail,숲길
+REGION_SEWER_REGION_DESC,,"A damp first expedition with scrap, beetles, and two escape routes.","고철과 딱정벌레, 두 갈래 탈출로가 있는 축축한 첫 원정지."
+REGION_SEWER_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
+REGION_SEWER_REGION_NAME,,Old Drainage Route,오래된 배수로
+REGION_TEST_REGION_NAME,,test!,테스트!

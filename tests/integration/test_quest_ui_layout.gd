@@ -148,7 +148,7 @@ func _check_size(label: String, screen: int, requested: Vector2i, fits: bool) ->
 	await _frames(3)
 	_check_page(label, _ui._dialogue)
 	_t.assert_true(_ui._approved, label + ": dialogue is approved")
-	var accepts := _ui._dialogue.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.begins_with("Accept"))
+	var accepts := _ui._dialogue.find_children("*", "Button", true, false).filter(func(button: Button) -> bool: return button.text.begins_with("DIALOGUE_ACCEPT"))
 	_t.assert_true(not accepts.is_empty(), label + ": the dialogue offers a quest")
 	if not accepts.is_empty():
 		_ui._dialogue.ensure_control_visible(accepts[-1])

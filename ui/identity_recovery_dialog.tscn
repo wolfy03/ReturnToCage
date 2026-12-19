@@ -51,7 +51,7 @@ theme_override_constants/separation = 12
 [node name="Title" type="Label" parent="Overlay/Center/Panel/Margin/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
-text = "Recover Player Identity"
+text = "IDENTITY_TITLE"
 
 [node name="MessageLabel" type="Label" parent="Overlay/Center/Panel/Margin/Content"]
 unique_name_in_owner = true
@@ -84,21 +84,21 @@ alignment = 2
 [node name="RecoverButton" type="Button" parent="Overlay/Center/Panel/Margin/Content/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Recover"
+text = "IDENTITY_RECOVER"
 
 [node name="CreateNewButton" type="Button" parent="Overlay/Center/Panel/Margin/Content/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Create New Player"
+text = "IDENTITY_CREATE_NEW"
 
 [node name="CancelButton" type="Button" parent="Overlay/Center/Panel/Margin/Content/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Cancel"
+text = "UI_CANCEL"
 
 [node name="CreateConfirmation" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
-title = "Create New Player"
-ok_button_text = "Create New Player"
-cancel_button_text = "Keep Recovery Options"
+title = "IDENTITY_CREATE_NEW"
+ok_button_text = "IDENTITY_CREATE_NEW"
+cancel_button_text = "IDENTITY_KEEP_OPTIONS"
 exclusive = true

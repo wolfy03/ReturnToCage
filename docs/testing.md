@@ -320,6 +320,17 @@ release build(`tools/build_windows_demo.py`)는 검증 전후로 `git status`가
 
 러너는 실패 시 1을 반환한다. tools/check_project.py는 각 실행을 120초로 제한하고 종료 코드 외에도 SCRIPT ERROR, ERROR/WARNING, orphan/leak 경고와 성공 마커를 검사한다. GitHub Actions는 공식 Godot 4.8 Linux 바이너리로 같은 project check, 2-player valid/invalid 및 3-player valid process-restart E2E, 2/3-player individual-world E2E, 2/3-player world-runtime E2E를 실행한다. CI 원격 실행 결과는 실제 push 이후 별도로 확인해야 한다.
 
+## 다국어 검증
+
+`check_project.py`는 테스트 러너 전에 `res://core/validation/validate_localization.tscn`을 실행한다
+(`LOCALIZATION VALIDATION PASS`). 인코딩·중복 키·빈 번역·복수형·자리표시자·등록·import 정합성·콘텐츠 키·
+코드가 쓰는 키를 검사하고 미사용 키는 보고만 한다. 테스트 러너는 OS 언어나 저장된 선택과 무관하게 시작 시
+영어로 고정한다(저장하지 않음). `tests/unit/test_localization_manager.gd`(정규화·OS 감지·fallback·저장/재시작
+복원·콘텐츠 번역·검사기 음성 사례)와 `tests/integration/test_localization_ui.gd`(설정 창에서 언어 변경 시 열린
+화면 즉시 갱신, 게임 상태 불변)가 `run_all()`에 있고 `-- --localization-only`로 따로 실행할 수 있다.
+UI 테스트와 E2E probe는 고정 문구를 영어 문장이 아니라 번역 키(`button.text == "DIALOGUE_ACCEPT"`)나
+`LocalizationManager.text()` 결과와 비교한다 — E2E는 실제 부팅 경로라 OS 언어로 시작할 수 있기 때문이다.
+
 ## 테스트 구성
 
 기존 test_runner.gd를 유지하고 StabilityTests를 추가했다. v2 fixture를 변경하지 않고 기존 저장 필드와 결과를 비교한다. 새 테스트는 사망/부활/중복 손실, 원정 persistence 차단, 난이도 스냅샷, 효과/장비/주기 tick, 사망 드롭 부분·전체 회수와 재사망, 저장 복원, 전리품 보존, 보상 거래, 선행 조건/제작, 손상 snapshot, Validator 타입/진입점, 실제 근접·투사체, HUD 난이도 동기화를 검증한다.
