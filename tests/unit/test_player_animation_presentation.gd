@@ -9,6 +9,7 @@ func run(t: Node) -> void:
 	_test_payload_validation(t)
 	await _test_scene_separation(t)
 	await _test_authoritative_attack_sync(t)
+	await _test_hit_blink(t)
 	await _test_presenter_resolution(t)
 	GameSession.start_new_game()
 
@@ -177,6 +178,33 @@ func _test_scene_separation(t: Node) -> void:
 	await t.get_tree().process_frame
 	await t.get_tree().process_frame
 
+func _test_hit_blink(t: Node) -> void:
+	GameSession.start_new_game()
+	var actor := PLAYER_SCENE.instantiate() as PlayerActor
+	actor.setup_player(1, true, true, PlayerWorldState.SETTLEMENT_WORLD_ID)
+	t.add_child(actor)
+	var presenter := (actor.player_visual() as PlayerVisual).presenter
+	var tint := Color(0.8, 0.9, 1.0, 0.9)
+	presenter.modulate = tint
+	actor.health.receive_periodic_damage(1.0)
+	presenter.refresh()
+	t.assert_equal(presenter.modulate, tint, "periodic damage does not flash")
+	var hit := DamageContext.new(8.0)
+	t.assert_true(actor.health.receive_damage(hit), "a direct hit lands")
+	presenter.refresh()
+	t.assert_true(presenter.modulate.r > tint.r, "a direct hit immediately brightens the player")
+	var protection := actor.health.invulnerable_remaining
+	var interval := protection / 3.0
+	for pulse in 3:
+		presenter.refresh(interval * 0.75)
+		t.assert_true(presenter.modulate.a > 0.0 and presenter.modulate.a < tint.a, "each blink keeps the player visible")
+		t.assert_true(not actor.health.receive_damage(hit), "protected hits cannot restart the blink")
+		presenter.refresh(interval * 0.25)
+		t.assert_equal(presenter.modulate, tint, "each blink restores the player's original tint")
+	t.assert_equal(actor.health.invulnerable_remaining, protection, "visual updates do not advance hit protection")
+	actor.queue_free()
+	await t.get_tree().process_frame
+
 func _test_presenter_resolution(t: Node) -> void:
 	GameSession.start_new_game()
 	var layer := Node2D.new()
@@ -274,13 +302,15 @@ func _test_presenter_resolution(t: Node) -> void:
 	presenter.refresh()
 	t.assert_equal(presenter.current_animation(), &"hurt", "HURT overrides dodge and attack")
 	t.assert_equal(presenter.current_frame(), 0, "initial HURT starts at frame zero")
-	presenter.refresh(0.12)
+	presenter.refresh(0.09)
 	t.assert_true(presenter.current_frame() > 0, "HURT visual advances on presentation time")
+	t.assert_true(presenter.modulate.a < 1.0, "remote HURT blinks without a local damage event")
 	actor.network_combat._on_hurt_presented_received(actor.peer_id, 1, 0.25)
 	actor.network_combat._on_hurt_presented_received(actor.peer_id, 1, 0.50)
 	t.assert_equal(hurt_events, [0, 1] as Array[int], "duplicate HURT presentation sequence is ignored")
 	presenter.refresh()
 	t.assert_equal(presenter.current_frame(), 0, "HURT refresh restarts the same clip at frame zero")
+	t.assert_true(presenter.modulate.r > 1.0 and presenter.modulate.a == 1.0, "a fresh HURT restarts the flash at full opacity")
 	actor.network_combat._on_attack_presented_received(actor.peer_id, 13, 1.0, 2, &"attack_3", 0.13, 0.14, 0.38)
 	presenter.refresh()
 	t.assert_equal(presenter.current_animation(), &"attack_3", "a newer remote Attack replaces an active local HURT visual timer")
@@ -300,6 +330,7 @@ func _test_presenter_resolution(t: Node) -> void:
 	actor.health.current_health = 0.0
 	presenter.refresh()
 	t.assert_equal(presenter.current_animation(), &"death", "death overrides every combat transient")
+	t.assert_equal(presenter.modulate, Color.WHITE, "death clears the hit blink")
 	actor.network_combat._on_attack_presented_received(actor.peer_id, 15, 1.0, 1, &"attack_2", 0.09, 0.12, 0.30)
 	actor.network_dodge._on_dodge_presented_received(actor.peer_id, 15, 1.0, 0.30)
 	actor.network_combat._on_hurt_presented_received(actor.peer_id, 3, 0.25)

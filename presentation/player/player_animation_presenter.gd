@@ -7,6 +7,9 @@ enum Transient { NONE, ATTACK, DODGE, HURT }
 
 const RUN_VELOCITY_THRESHOLD := 5.0
 const PRESENTATION_EPSILON := 0.0001
+const HURT_BLINK_COUNT := 3
+const HURT_FLASH := Color(1.8, 1.8, 1.8)
+const HURT_DIM := Color(1.0, 1.0, 1.0, 0.28)
 
 @export var profile: CharacterAnimationProfile
 @onready var sprite: AnimatedSprite2D = %Sprite
@@ -18,6 +21,8 @@ var _current_frame: int = 0
 var _remote_transient: Transient = Transient.NONE
 var _remote_elapsed: float = 0.0
 var _remote_duration: float = 0.0
+var _hurt_blink_elapsed := -1.0
+var _pre_hit_modulate := Color.WHITE
 var _attack_key: StringName
 var _attack_combo_step: int = 0
 var _attack_facing: float = 1.0
@@ -36,6 +41,7 @@ var _warned_missing: Dictionary[StringName, bool] = {}
 
 func configure(p_actor: PlayerActor) -> void:
 	_disconnect_actor()
+	_clear_hurt_blink()
 	actor = p_actor
 	_was_airborne = false
 	_land_remaining = 0.0
@@ -76,6 +82,7 @@ func refresh(delta: float = 0.0) -> void:
 		return
 	if not actor.is_simulation_authority():
 		_advance_remote_transient(delta)
+	_update_hurt_blink(delta)
 	_update_landing(delta)
 	_resolve_presentation()
 	if _current_animation != profile.land_animation:
@@ -325,11 +332,37 @@ func _on_dodge_presented(_sequence: int, direction: float, duration_seconds: flo
 	_restart_requested = true
 
 func _on_hurt_presented(_sequence: int, duration_seconds: float) -> void:
+	if _hurt_blink_elapsed < 0.0:
+		_pre_hit_modulate = modulate
+	_hurt_blink_elapsed = 0.0
 	_remote_elapsed = 0.0
 	_remote_duration = duration_seconds
 	if not actor.is_simulation_authority():
 		_remote_transient = Transient.HURT
 	_restart_requested = true
+
+## Hit protection outlasts the hurt pose. Remote players don't tick Health,
+## so both views start a visual-only clock from the same confirmed hit.
+func _update_hurt_blink(delta: float) -> void:
+	if _hurt_blink_elapsed < 0.0:
+		return
+	_hurt_blink_elapsed += delta
+	var duration := actor.health.invulnerability_seconds
+	if _is_dead() or _hurt_blink_elapsed + PRESENTATION_EPSILON >= duration:
+		_clear_hurt_blink()
+		return
+	var phase := int(_hurt_blink_elapsed / duration * HURT_BLINK_COUNT * 2)
+	if phase == 0:
+		modulate = _pre_hit_modulate * HURT_FLASH
+	elif phase % 2 == 1:
+		modulate = _pre_hit_modulate * HURT_DIM
+	else:
+		modulate = _pre_hit_modulate
+
+func _clear_hurt_blink() -> void:
+	if _hurt_blink_elapsed >= 0.0:
+		modulate = _pre_hit_modulate
+		_hurt_blink_elapsed = -1.0
 
 func _is_dead() -> bool:
 	return actor != null and (actor.is_death_handled() or actor.health.current_health <= 0.0)
