@@ -7,7 +7,7 @@ const OWNER := &"player_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const OTHER := &"player_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
 func run(t: Node) -> void:
-	t.assert_equal(NetworkProtocol.VERSION, 21, "STEP 5-3 moves the wire to protocol v21")
+	t.assert_equal(NetworkProtocol.VERSION, 22, "the v21 snapshot shapes travel unchanged in protocol v22 (connection-scoped baseline)")
 	_test_achievement_snapshot(t)
 	_test_mirrors(t)
 	_test_baseline_batch(t)

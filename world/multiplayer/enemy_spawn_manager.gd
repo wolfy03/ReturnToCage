@@ -18,8 +18,6 @@ func _ready() -> void:
 		push_error("EnemySpawnManager requires entity and loot managers")
 	if world_id.is_empty():
 		world_id = GameSession.get_peer_world_id(GameSession.get_local_peer_id())
-	if _registry != null:
-		_registry.configure_world(world_id)
 	NetworkManager.enemy_spawn_received.connect(_on_enemy_spawn_received)
 	NetworkManager.enemy_despawn_received.connect(_on_enemy_despawn_received)
 	if authoritative_runtime and NetworkManager.is_server():

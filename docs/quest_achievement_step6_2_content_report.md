@@ -180,6 +180,8 @@ PASS는 이 작업에서 실제로 실행한 것이다. "부분"은 범위 일�
 ## 11. 화면
 
 [quest_achievement_step6_2_screens](quest_achievement_step6_2_screens)의 11장은 모두 배포 콘텐츠의 실제 창(Compatibility, 1280×720)이다.
+02, 09, 11 은 docs PNG 1 MiB 제한(`tools/python_monster_editor/tests/test_step3_s2.py`)을 넘어 master 통합 때 투명도 없는 RGB 로 바꾼 뒤
+dithering 없는 256색 팔레트로 다시 저장했다(1.22–1.24 MB → 280–336 KB). 픽셀 크기·글자·배치는 같고 배경 그라데이션에만 약한 색 띠가 있다.
 01~09는 오프라인 플레이스루, 10~11은 4인 ENet이다.
 
 ## 12. 남은 위험

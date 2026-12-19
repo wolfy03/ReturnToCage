@@ -1,9 +1,10 @@
 extends Node
-## One role of a pair that speaks the same protocol v21 and ships different
+## One role of a pair that speaks the same protocol (v22) and ships different
 ## quests and achievements (tools/test_quest_v21_compat.py --content). It also
-## runs inside the STEP 6.1 checkout, so it names nothing newer than that.
+## runs inside the v22 checkout from before the STEP 6.2 content (STEP 6.1 UI),
+## so it names nothing newer than that.
 ## Arguments: directory, role, port, host and client generation (gui: this
-## build, step61: before the STEP 6.2 content).
+## build, v22base: before the STEP 6.2 content).
 
 const SHARED := &"sewer_route_survey"
 const PERSONAL := &"frog_hunter"

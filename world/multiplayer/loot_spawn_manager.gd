@@ -32,8 +32,6 @@ func _ready() -> void:
 		push_error("LootSpawnManager requires NetworkEntityRegistry")
 	if world_id.is_empty():
 		world_id = GameSession.get_peer_world_id(GameSession.get_local_peer_id())
-	if _registry != null:
-		_registry.configure_world(world_id)
 	if authoritative_runtime:
 		if NetworkManager.is_server():
 			NetworkManager.peer_world_ready.connect(_on_peer_world_ready)

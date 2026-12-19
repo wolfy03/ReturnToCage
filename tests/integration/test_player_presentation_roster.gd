@@ -97,6 +97,9 @@ func run(t: Node) -> void:
 	t.assert_true(local.network._local_sequence > sent, "replacement presentation continues movement sequence after an old actor's in-flight input")
 	var simulated := runtime.get_actor(1)
 	simulated.network._snapshot_sequence = 2500
+	# Only a sent snapshot advances the sequence; a still actor may skip a slot
+	# (StationarySnapshotGate), so make this one publish.
+	simulated.network._transform_gate.reset()
 	simulated.network.server_snapshot_tick(0.1)
 	var published := simulated.network._snapshot_sequence
 	runtime._replace_actor_local(1, simulated.position)

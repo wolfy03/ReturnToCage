@@ -72,10 +72,10 @@ func run(t: Node) -> void:
 	intent.owner_player_id = String(PLAYER_ID)
 	_reject(t, intent, "forged owner")
 	var registry := manager._registry
-	var original_next: int = registry._next_entity_ids.get(manager.world_id, 1)
-	registry._next_entity_ids[manager.world_id] = NetworkEntityRegistry.MAX_ENTITY_ID + 1
+	var original_next: int = registry._next_entity_id
+	registry._next_entity_id = NetworkEntityRegistry.MAX_ENTITY_ID + 1
 	_reject(t, _command(main, 0, 1), "failed entity registration")
-	registry._next_entity_ids[manager.world_id] = original_next
+	registry._next_entity_id = original_next
 	var guard := bag.mutation_guard
 	bag.mutation_guard = func() -> bool: return false
 	_reject(t, _command(main, 0, 1), "failed slot removal rolls back staged entity")

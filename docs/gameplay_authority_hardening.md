@@ -101,7 +101,7 @@ recovery. Ownerless legacy Save v4 records retain their shared recovery behavior
 
 `DeathDropManager` creates a world entity when authoritative death resolution
 emits a new record, and recreates retained records when a runtime is created.
-It uses the existing world-scoped `NetworkEntityRegistry`. The public roster
+It uses its scene's `NetworkEntityRegistry` (one per world scene, shared with enemies and loot). The public roster
 contains drop ID, transient entity ID, availability, and position; it contains
 neither inventory contents nor owner-private state. Only ready peers in that
 world receive spawn/update/despawn events, including a late-entry roster.

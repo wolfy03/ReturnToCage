@@ -1,9 +1,13 @@
 extends Node
-## One role of a mixed protocol v21 pair (tools/test_quest_v21_compat.py). This
-## file also runs inside the older checkouts, so it names no class or member they
-## lack: the quest screen and the structured-result API are looked up at run time.
+## One role of a generation pair (tools/test_quest_v21_compat.py). This file also
+## runs inside the older checkouts, so it names no class or member they lack: the
+## quest screen and the structured-result API are looked up at run time.
 ## Arguments: directory, role (host/client), port, host and client generation
-## (plain: before structured results, structured: STEP 5.2, gui: STEP 6 and later).
+## (plain: v21 before structured results, structured: v21 STEP 5.2, gui: the
+## current protocol v22). A pair of the same protocol runs the quest journey; a
+## v21 peer and a v22 peer must be refused at the handshake, in either role,
+## because a v21 client waits for a baseline at every world change that a v22
+## host no longer sends.
 
 const F := preload("res://tests/fixtures/quest_achievement_fixtures.gd")
 const InputProbe := preload("res://tests/integration/test_inventory_windows.gd")
@@ -43,8 +47,13 @@ func _run() -> void:
 			"this checkout is the generation it claims: " + _kind()):
 		return
 	var passed := false
-	if _role == "host":
+	var refused := (_host_kind == "gui") != (_client_kind == "gui")
+	if _role == "host" and refused:
+		passed = await _host_refuses(int(args[2]))
+	elif _role == "host":
 		passed = await _host(int(args[2]))
+	elif refused:
+		passed = await _client_refused(int(args[2]))
 	else:
 		passed = await _client(int(args[2]))
 	if passed:
@@ -90,6 +99,32 @@ func _host(port: int) -> bool:
 	_boot._leave_game()
 	return true
 
+## Mixed protocol: the host never attaches the other generation.
+func _host_refuses(port: int) -> bool:
+	_boot._host_game(port)
+	if not _check(NetworkManager.is_server(), "host starts"):
+		return false
+	_mark("host")
+	if not await _file("refused"):
+		return false
+	if not _check(NetworkManager.players.size() == 1 and GameSession.players.size() == 1,
+			"the other protocol generation was never attached"):
+		return false
+	_boot._leave_game()
+	return true
+
+## Mixed protocol: the join ends at the handshake with the protocol message and
+## no quest state ever arrives.
+func _client_refused(port: int) -> bool:
+	_boot._join_game("127.0.0.1", port)
+	if not await _wait(func() -> bool: return NetworkManager.last_error == "Incompatible multiplayer protocol version" \
+			and not NetworkManager.is_session_connected(), "the handshake refuses the other protocol generation"):
+		return false
+	if not _check(not _service.baseline_complete and _quest() == null, "no baseline or quest mirror crosses generations"):
+		return false
+	_mark("refused")
+	return true
+
 func _client(port: int) -> bool:
 	if not await _join(port):
 		return false
@@ -122,7 +157,7 @@ func _client(port: int) -> bool:
 	await get_tree().create_timer(1.0).timeout
 	if not await _join(port):
 		return false
-	# STEP 5.1 keeps baseline_complete from the previous connection: wait for the records.
+	# A reconnect is a new connection: it receives a new baseline with the records.
 	if not await _wait(func() -> bool: return _quest() != null and _quest().run_id == 1 and _quest().reward_claimed and _record() != null,
 			"a reconnect restores shared and private records"):
 		return false

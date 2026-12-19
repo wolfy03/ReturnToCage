@@ -2,17 +2,22 @@ class_name QuestReplicationService
 extends Node
 ## Protocol v21 quest and achievement replication (STEP 5-3).
 ##
-## Live: a quest change goes to its owner (PERSONAL) or every ready remote peer
-## (shared); an achievement change goes to its owner's peer only.
-## Baseline: when a peer becomes world-ready the host sends one batch —
-## begin(batch, session), every shared and own quest, the own achievement
-## record, end(batch, quest count). The client marks the baseline complete only
-## when the end matches what it received for that batch, then drops quest
-## mirrors the batch did not contain. A batch for another session or older than
-## the latest begun one on the same transport is ignored; a new transport
-## generation (reconnect, a restarted host reusing its saved session ID) starts
-## over. Reliable RPCs on one channel keep begin, records, end and later live
-## updates in order.
+## Baseline (protocol v22): once per connection and session. When a peer first
+## becomes world-ready the host sends one batch — begin(batch, session), every
+## shared and own quest, the own achievement record, end(batch, quest count) —
+## and from then on that connection receives every live change, whichever world
+## it is in or loading. Moving between worlds sends no new batch. A new
+## connection (reconnect, host change) or a replaced host session (load) starts
+## over with a new batch. The client marks the baseline complete only when the
+## end matches what it received for that batch, then commits it at once and
+## drops quest mirrors the batch did not contain. A batch for another session or
+## older than the latest begun one on the same transport is ignored; a new
+## transport generation starts over. Reliable RPCs on one channel keep begin,
+## records, end and later live updates in order, and a change made before the
+## batch is read into it.
+##
+## Live: a quest change goes to its owner (PERSONAL) or every baselined remote
+## peer (shared); an achievement change goes to its owner's peer only.
 ##
 ## Intents (STEP 5-4): a player asks — TALK to a resident, ACCEPT/REPORT/CLAIM
 ## a quest inside that conversation, CLAIM_ACHIEVEMENT for its own record — and
@@ -52,7 +57,8 @@ var _sync_deadline := 0
 var _baseline_session := ""
 
 var _baseline_serial := 0
-var _baselined_worlds: Dictionary[int, int] = {}
+# Host: peer -> session its baseline was sent for. The live-update audience.
+var _baselined_peers: Dictionary[int, String] = {}
 var _next_intent_sequence := 0
 var _intent_capability_generation := -1
 var _dialogue_generation := 0
@@ -87,7 +93,7 @@ func _bindings() -> Array[Array]:
 		[NetworkManager.server_disconnected, _cancel_pending_intents],
 		[NetworkManager.connection_failed, _cancel_pending_intents],
 		[NetworkManager.multiplayer_session_ended, _cancel_pending_intents.unbind(1)],
-		[GameSession.player_world_changed, _on_local_world_changed],
+		[GameSession.player_world_changed, _on_player_world_changed],
 		[GameSession.session_reset, _on_session_reset],
 	]
 
@@ -119,10 +125,16 @@ func _process(_delta: float) -> void:
 			_pending_intents.erase(sequence)
 			command_completed.emit(QuestIntentResult.make(pending.command, false, &"timed_out", "Quest request outcome is unknown"))
 
-func _on_local_world_changed(player_id: StringName, _world: PlayerWorldState) -> void:
+## Leaving a world ends its conversation and the requests made in it. The
+## replicated quest and achievement state is not touched: the connection keeps
+## its baseline and keeps receiving live changes during the transition.
+func _on_player_world_changed(player_id: StringName, _world: PlayerWorldState) -> void:
+	if NetworkManager.is_authoritative_simulation():
+		var peer_id := NetworkManager.peer_id_for_player(player_id) if NetworkManager.is_multiplayer_active() \
+			else NetworkManager.local_peer_id()
+		_conversations.erase(peer_id)
 	if player_id == GameSession.get_local_player_id():
 		_cancel_pending_intents()
-		_await_baseline()
 
 func _on_session_reset() -> void:
 	_cancel_pending_intents()
@@ -130,7 +142,7 @@ func _on_session_reset() -> void:
 		_intent_capability_generation = -1
 		intent_support_changed.emit(false)
 	_conversations.clear()
-	_baselined_worlds.clear()
+	_baselined_peers.clear()
 	_baseline = QuestBaselineBatch.new()
 	_baseline_session = ""
 	_set_sync_state(SyncState.NOT_STARTED)
@@ -372,7 +384,10 @@ func _cancel_previous_dialogue(generation: int) -> void:
 			cancel_intent(sequence)
 
 func _send_intent(action: QuestIntentCommand.Action, target_id: StringName, run: int, follow_up: StringName = &"") -> int:
-	if not NetworkManager.is_authoritative_simulation() and sync_state() != SyncState.READY:
+	# Replication stays READY across world changes; requests still need the
+	# world they are made in to be loaded (the host checks it again).
+	if not NetworkManager.is_authoritative_simulation() \
+			and (sync_state() != SyncState.READY or not NetworkManager.is_local_world_ready()):
 		return 0
 	var world := GameSession.get_local_player_world()
 	if world == null or _pending_intents.size() >= 32 or _next_intent_sequence >= QuestIntentCommand.MAX_SEQUENCE:
@@ -558,12 +573,13 @@ func _accept_intent_sequence(peer_id: int, sequence: int) -> bool:
 	return true
 
 func _on_peer_left(peer_id: int) -> void:
-	_baselined_worlds.erase(peer_id)
+	_baselined_peers.erase(peer_id)
 	_intent_sequences.erase(peer_id)
 	_conversations.erase(peer_id)
 
 func _on_peer_world_ready(peer_id: int) -> void:
-	if not NetworkManager.is_server() or not NetworkManager.can_send_to_peer(peer_id):
+	if not NetworkManager.is_server() or not NetworkManager.can_send_to_peer(peer_id) \
+			or _baselined_peers.get(peer_id, "") == GameSession.session_id:
 		return
 	var player_id := NetworkManager.player_id_for_peer(peer_id)
 	_baseline_serial += 1
@@ -576,17 +592,16 @@ func _on_peer_world_ready(peer_id: int) -> void:
 	if achievements != null:
 		_receive_baseline_achievement.rpc_id(peer_id, batch, achievements.to_payload())
 	_receive_baseline_end.rpc_id(peer_id, batch, quests.size())
-	var world := GameSession.get_peer_world(peer_id)
-	if achievements != null and world != null:
-		_baselined_worlds[peer_id] = world.revision
+	if achievements != null:
+		_baselined_peers[peer_id] = GameSession.session_id
 		var transport := _result_transport()
 		if transport != null:
 			transport.send_quest_intent_reply(peer_id)
 
+## Bound to the connection and session, not to a world: a peer loading another
+## world still receives every change made meanwhile.
 func _can_publish_live(peer_id: int) -> bool:
-	var world := GameSession.get_peer_world(peer_id)
-	return world != null and _baselined_worlds.get(peer_id, -1) == world.revision \
-		and NetworkManager.can_send_to_peer(peer_id) and NetworkManager.is_peer_world_ready(peer_id)
+	return _baselined_peers.get(peer_id, "") == GameSession.session_id and NetworkManager.can_send_to_peer(peer_id)
 
 func _on_quest_state_changed(quest_id: StringName, scope: int, owner_player_id: StringName, _revision: int) -> void:
 	if not NetworkManager.is_server():
@@ -599,8 +614,8 @@ func _on_quest_state_changed(quest_id: StringName, scope: int, owner_player_id: 
 		if peer_id > 1 and _can_publish_live(peer_id):
 			_receive_snapshot.rpc_id(peer_id, snapshot.to_payload())
 		return
-	for peer_id in NetworkManager.all_ready_remote_peer_ids():
-		if _can_publish_live(peer_id):
+	for peer_id in _baselined_peers.keys():
+		if peer_id > 1 and _can_publish_live(peer_id):
 			_receive_snapshot.rpc_id(peer_id, snapshot.to_payload())
 
 ## Owner-private: only the owner's ready peer ever receives its record.

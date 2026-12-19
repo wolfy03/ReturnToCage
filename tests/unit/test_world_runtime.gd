@@ -18,19 +18,49 @@ func _test_model_and_entity_scope(t: Node) -> void:
 	t.assert_true(settlement.is_valid() and sewer.is_valid(), "world runtime models validate canonical world identities")
 	t.assert_true(not WorldRuntime.new(&"adventure:wrong", PlayerWorldState.WorldKind.ADVENTURE, &"sewer_region").is_valid(), "world runtime rejects a mismatched Adventure world identity")
 
-	var registry := NetworkEntityRegistry.new()
+	# Each world scene owns its registry, so the world boundary is the instance.
+	var settlement_registry := NetworkEntityRegistry.new()
+	var sewer_registry := NetworkEntityRegistry.new()
 	var settlement_entity := Node.new()
 	var sewer_entity := Node.new()
-	t.assert_true(registry.register_remote_entity_in_world(&"settlement", 1, settlement_entity), "Settlement may register entity 1")
-	t.assert_true(registry.register_remote_entity_in_world(SEWER, 1, sewer_entity), "Sewer may independently register entity 1")
-	t.assert_true(registry.get_entity_in_world(&"settlement", 1) == settlement_entity, "world-scoped lookup returns the Settlement entity")
-	t.assert_true(registry.get_entity_in_world(SEWER, 1) == sewer_entity, "world-scoped lookup returns the Sewer entity")
+	t.assert_true(settlement_registry.register_remote_entity(1, settlement_entity), "Settlement may register entity 1")
+	t.assert_true(sewer_registry.register_remote_entity(1, sewer_entity), "Sewer may independently register entity 1")
+	t.assert_true(settlement_registry.get_entity(1) == settlement_entity, "the Settlement registry returns the Settlement entity")
+	t.assert_true(sewer_registry.get_entity(1) == sewer_entity, "the Sewer registry returns the Sewer entity")
 	var duplicate_entity := Node.new()
-	t.assert_true(not registry.register_remote_entity_in_world(SEWER, 1, duplicate_entity), "duplicate entity IDs remain invalid inside one world")
-	duplicate_entity.free()
-	settlement_entity.free()
-	sewer_entity.free()
-	registry.free()
+	t.assert_true(not sewer_registry.register_remote_entity(1, duplicate_entity), "duplicate entity IDs remain invalid inside one registry")
+	# Enemies, loot and death drops of one scene share one ID space.
+	var enemy := Node.new()
+	var loot := Node.new()
+	var drop := Node.new()
+	var enemy_id := settlement_registry.register_entity(enemy)
+	var loot_id := settlement_registry.register_loot_entity(loot)
+	var drop_id := settlement_registry.register_entity(drop)
+	t.assert_true(enemy_id > 1 and loot_id > enemy_id and drop_id > loot_id, "one registry issues distinct IDs across entity kinds")
+	t.assert_equal(settlement_registry.entity_count(), 4, "one registry holds one entity list")
+	t.assert_true(not settlement_registry.register_remote_entity(loot_id, duplicate_entity), "a remote entity cannot take an issued ID")
+	# Loot IDs are never reused: not after a pickup, not in another world, not
+	# in a recreated runtime, so an old pickup intent cannot reach a new item.
+	settlement_registry.unregister_entity(loot_id)
+	t.assert_true(settlement_registry.get_entity(loot_id) == null, "a picked-up loot ID no longer resolves")
+	var later_loot := Node.new()
+	var later_id := settlement_registry.register_loot_entity(later_loot)
+	t.assert_true(later_id > loot_id and settlement_registry.get_entity(loot_id) == null, "the next loot in the same world takes a new ID")
+	var recreated := NetworkEntityRegistry.new()
+	var recreated_loot := Node.new()
+	var recreated_id := recreated.register_loot_entity(recreated_loot)
+	t.assert_true(recreated_id > later_id, "a recreated runtime's loot never reuses an earlier loot ID")
+	t.assert_true(recreated.get_entity(loot_id) == null and recreated.get_entity(later_id) == null,
+		"an earlier loot ID cannot claim the recreated runtime's loot")
+	var sewer_loot := Node.new()
+	t.assert_true(sewer_registry.register_loot_entity(sewer_loot) > recreated_id, "another world's loot never reuses a loot ID either")
+	# A freed entity no longer resolves.
+	enemy.free()
+	t.assert_true(settlement_registry.get_entity(enemy_id) == null and not settlement_registry.has_entity(enemy_id), "a freed entity does not resolve")
+	for node in [duplicate_entity, settlement_entity, sewer_entity, loot, drop, later_loot, recreated_loot, sewer_loot]:
+		node.free()
+	for registry in [settlement_registry, sewer_registry, recreated]:
+		registry.free()
 
 func _test_authoritative_hurt_world_transition_guard(t: Node) -> void:
 	NetworkManager.leave_game()

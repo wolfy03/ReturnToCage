@@ -1,7 +1,11 @@
-"""Run mixed protocol v21 generations against each other over real Windows ENet.
+"""Run the current protocol and the older protocol v21 generations against each other over real Windows ENet.
 
 The older generations are checked out from this repository's history into temporary worktrees, so a pair
 runs the real old source in the pinned editor binary. Released EXE pairs are a separate release check.
+
+The current code speaks protocol v22 (one quest/achievement baseline per connection). The current pair runs
+the whole quest journey; every pair of a v21 generation with the current one must be refused at the handshake
+in both roles, since a v21 client would wait for a per-world baseline a v22 host no longer sends.
 """
 import argparse
 import json
@@ -24,9 +28,13 @@ CONTENT_PROBE = "tests/integration/quest_content_mismatch_probe"
 REVISIONS = {
     "plain": "8c458c98bb654464aff13a80cf764ba342267637",  # its parent: the last host without them
     "structured": "06bfb8e88d924194daa2d25fa821e693c1a8523e",  # STEP 5.2
-    "step61": "a2ccb6353bbe42c24fe027ec0422c2aa5406c034",  # STEP 6.1: protocol v21 before the STEP 6.2 content
+    # Protocol v22 (connection baseline) before the STEP 6.2 content. STEP 6.1 (a2ccb63), the earlier
+    # content-only partner, speaks v21 and is now refused at the handshake.
+    "v22base": "73df4411ca2830f7b68d6d6bed7c0c554a490e8d",
 }
-CONTENT_PAIRS = [("gui", "gui"), ("gui", "step61"), ("step61", "gui")]
+# Same protocol, different content: the current checkout against the last v22 build without the STEP 6.2 content.
+CONTENT_PAIRS = [("gui", "gui"), ("gui", "v22base"), ("v22base", "gui")]
+# gui = the current checkout (v22); a mixed-protocol pair is expected to be refused.
 PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain")]
 
 
@@ -110,7 +118,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", required=True)
     parser.add_argument("--content", action="store_true",
-                        help="same protocol, different quest and achievement content (this build against STEP 6.1)")
+                        help="same protocol, different quest and achievement content (this build against v22 before STEP 6.2)")
     parser.add_argument("--pair", action="append", metavar="HOST:CLIENT", help="run only these pairs")
     args = parser.parse_args()
     pairs = [tuple(value.split(":")) for value in args.pair] if args.pair else CONTENT_PAIRS if args.content else PAIRS

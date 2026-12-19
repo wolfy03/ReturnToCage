@@ -486,6 +486,9 @@ func _run_quest_baseline(b: int) -> String:
 	var owner := GameSession.get_player_id(b)
 	GameSession.start_quest(BASELINE_SECOND, owner)
 	GameSession.report_quest_event(QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM, BASELINE_BERRY, 1, owner)
+	# Protocol v22 sends one baseline per connection; forget that B has one to
+	# force the replacement this check is about.
+	_quest_service._baselined_peers.erase(b)
 	_quest_service._on_peer_world_ready(b)
 	_send_command(b, "QUEST_BASELINE_NORMAL", 0)
 	if not await _wait_until(func() -> bool: return _confirmed("QUEST_BASELINE_NORMAL", b)):
@@ -495,6 +498,7 @@ func _run_quest_baseline(b: int) -> String:
 		return "the following normal baseline did not complete over the kept mirror: %s" % [normal]
 	var retired := GameSession.make_quest_snapshot(BASELINE_SECOND).to_payload()
 	GameSession.progression.shared_quest_states.erase(BASELINE_SECOND)
+	_quest_service._baselined_peers.erase(b)
 	_quest_service._on_peer_world_ready(b)
 	_quest_service._receive_snapshot.rpc_id(b, retired)
 	_send_command(b, "QUEST_BASELINE_PRUNE", 0)

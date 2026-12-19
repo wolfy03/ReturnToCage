@@ -55,7 +55,8 @@ dispatcher 의 live 달성, load 확정 뒤 한 번의 업적 재평가(STEP 6.2
 - `tools/test_production_playthrough.py`: 새 게임부터 키와 클릭만으로 전체 콘텐츠를 진행한다. headless는 `--fixed-fps 60`으로 같은
   60Hz 시뮬레이션을 빠르게 돌린다. `--rendered --shots <폴더>`는 실제 창(약 12분)과 화면 저장이다.
 - `tools/test_quest_gui_enet.py --production --players 2|3|4`: 독립 프로세스가 각자 걷고 싸우며 배포 퀘스트를 진행한다.
-- `tools/test_quest_v21_compat.py --content`: 이 빌드와 STEP 6.1의 콘텐츠 불일치. 이 도구는 구버전 checkout의 import가 실패하면
+- `tools/test_quest_v21_compat.py --content`: 이 빌드와 STEP 6.2 콘텐츠 이전의 마지막 v22 빌드(`73df441`)의 콘텐츠 불일치
+  (STEP 6.1 은 v21 이라 이제 handshake 에서 거절된다). 이 도구는 구버전 checkout의 import가 실패하면
   종료 코드·로그·사유를 `import-<kind>.*`에 남기고 그 조합을 실행하지 않은 실패로 처리한다.
 
 정확한 달성 개수를 세는 fixture 테스트는 `QuestAchievementFixtures.set_aside_achievements()`로 배포 업적을 잠시 빼고 실행한다.
@@ -129,8 +130,18 @@ revision·잘못된 동작).
 - `tools/test_quest_gui_enet.py`: 모든 원격 참가자가 barrier에서 같은 수락·수령 명령을 보내고, 보낸 sequence의 구조화 결과로 성공 1건과
   나머지 거절을 센다(`QUEST GUI RACE` 줄). `--host-change --players 3`은 호스트를 두 번 바꾼다(새 세션, 저장 복원 세션). `--artifacts`로
   증거 폴더를, `--rendering-method`로 렌더러를 정한다.
-- `tools/test_quest_v21_compat.py`: 구조화 결과 이전(`8c458c9`)과 STEP 5.2(`06bfb8e`) 소스를 임시 worktree에 내려받아 현재 코드와 다섯
-  조합을 실행한다. 전체 git 이력이 필요하므로 CI에는 넣지 않았다. 배포 EXE 조합은 별도 릴리스 검증이다.
+- `tools/measure_multiplayer_traffic.py --godot <godot> [--players 4] [--phase-seconds 5] [--output <json>]`: 측정 도구(합격 판정
+  아님). 호스트 포함 4인이 숲에서 idle·moving·combat 단계를 거치고, scope 단계에서 마지막 클라이언트가 정착지로 돌아간다. 단계마다
+  호스트 ENet 송신 바이트·패킷(`HOST_TOTAL_SENT_DATA/PACKETS`), 클라이언트별 NetworkManager 신호 수신 횟수(RPC 호출 수), 이동 중
+  생성된 transform 수, 적의 정지 비율, recipient 목록 생성 비용을 JSON 으로 남긴다. 게임 코드에 측정 hook 은 없다.
+- `unit/test_stationary_snapshot_gate.gd`: 정지 transform 생략(첫 전송, heartbeat 0.5 s, 이동 시 전체 rate, 정지·회전·mode 변경
+  즉시 전송, 새 수신자 즉시 전송, 유실된 정지의 heartbeat 복구, 0.1 px 양자화).
+- `tools/test_quest_v21_compat.py`: 구조화 결과 이전(`8c458c9`)과 STEP 5.2(`06bfb8e`)의 v21 소스를 임시 worktree에 내려받아 현재
+  코드(v22)와 다섯 조합을 실행한다. 현재-현재 조합은 퀘스트 여정 전체를, v21 이 섞인 네 조합은 양쪽 역할 모두에서 handshake 거절
+  ("Incompatible multiplayer protocol version", 미부착, 퀘스트 mirror 없음)을 확인한다. 전체 git 이력이 필요하므로 CI에는 넣지
+  않았다. 배포 EXE 조합은 별도 릴리스 검증이다.
+- `quest_gui_enet_probe` 의 정착지 → 하수구 → 정착지 왕복은 protocol v22 의 연결당 baseline 을 확인한다: 왕복 전후 완료 batch 1개,
+  동기화 상태 변화 없음, 정착지 로딩 중 호스트가 낸 귀환 업적이 live 로 도착해 토스트 1회.
 
 ## Save v6 (STEP 4)
 
@@ -350,7 +361,9 @@ Visual smoke는 Settlement의 비동기 EnvironmentPresenter 로드 완료를 �
 - unit/test_settlement_state_restore.gd: unknown pending, storage overflow 합병, 세션 전체 중복, 보상·pending 재진입/원자성.
 - unit/test_save_migration.gd: 실제 v1/v2/v3 파일 로드, 잘못된 버전과 필드, 사용자 경고, fatal rollback.
 - integration/test_session_stability.gd: null 사망 설정, 전이 거부, duplicate death, 늦은 Actor 시그널, 씬 실패 후 respawn 재시도.
-- unit/test_world_runtime.gd: world runtime lifecycle/물리 격리와 함께 authoritative HURT 중
+- unit/test_world_runtime.gd: 씬당 `NetworkEntityRegistry`(두 인스턴스의 같은 일반 ID 독립, 한 인스턴스의 중복 거절과
+  적·전리품·사망 드롭 공용 ID, 발급 ID 가 원격 등록 ID 를 덮지 않음, 회수·다른 월드·재생성 런타임에서 전리품 ID 미재사용,
+  해제된 노드 조회 null), world runtime lifecycle/물리 격리와 함께 authoritative HURT 중
   enter-region/return-to-Settlement가 world/revision, Adventure participation, pending transition,
   spawn assignment를 보존하며 거절되고 HURT 종료 직후 정상 성공하는지 검증한다.
 - unit/test_combat_runtime_state.gd: `CombatRuntimeState` reset/spend/regenerate/max 클램프, 실제 Settlement actor의 `CombatComponent`가 `PlayerRuntimeState.combat`을 참조하는지, 공격 성공 시 stamina_cost 차감·부족 시 거절과 값 유지·cooldown 미시작, `_process` 재생과 survival multiplier, stat modifier에 따른 max 변화, unbound component의 null 안전성, 월드 전환 시 유지와 respawn 시 max로 refill.

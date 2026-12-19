@@ -80,6 +80,15 @@ For a visual same-machine test, each process needs its own installation-profile 
 - Definition-driven enemy actors (`enemy_id -> EnemyDefinition.actor_scene -> EnemyAgent`) on server and clients
 - Stable world-local network entity IDs for enemies and loot
 - Enemy spawn/despawn plus 20 Hz interpolated transform snapshots and reliable health/state events
+- Stationary cadence: player and enemy transforms keep their 20 Hz slot, but `StationarySnapshotGate` skips a
+  slot whose quantized content (position and velocity to 0.1, facing, locomotion mode or enemy state/health) and
+  audience (`NetworkManager.snapshot_audience`: replication-ready peers in the world plus the host's own
+  presentation) are unchanged since the last send, re-sending every 0.5 s so a lost final stop is repaired.
+  Starting, stopping, turning, a mode change and a new receiver are sent in their slot. Wire format and
+  protocol are unchanged. Measured with `tools/measure_multiplayer_traffic.py` (host + 3 clients in the Forest,
+  5 s phases, local ENet): host send idle 96.5 -> 56.3 KiB/s, moving 97 -> 73, combat 103 -> 58, with moving
+  player transforms still at the full rate. Building a recipient list costs about 20 us, roughly 0.4% of one
+  core at the measured rate, so the lists are not cached.
 - Server-only Resource-driven loot rolls and replicated loot actors
 - Distance/life/entity validated pickup requests with atomic double-claim protection
 - Peer-specific expedition unsecured loot and isolated death loss
@@ -159,7 +168,7 @@ Protocol v12 completes the independent runtime boundary. `ServerWorldRoot` is pe
 
 Authoritative actors and presentation mirrors are distinct roles of the existing actor scenes. Runtime actors simulate and presentation actors consume snapshots. Stable `NetworkManager` RPC brokers carry `world_id` and the receiving peer's current world revision for player transform/runtime/attack presentation, enemy spawn/state/despawn, loot spawn/despawn, respawn, and gather consumption. Recipients are selected from ready peers in the same world, and a client rejects packets whose world or revision no longer matches its local assignment. Owner-private item, equipment, quest, and v10 private-state snapshots remain owner-only and are not world filtered; shared settlement/progression mirrors retain their prior global contract.
 
-Enemy and loot managers own an explicit world ID. Entity registration is scoped by `(world_id, entity_id)`, so equal numeric IDs in different worlds do not alias. Combat uses actors in the isolated physics world; enemy targeting additionally requires an authoritative player actor in the same world root. Loot and gather requests derive the sender's current world on the server, validate the world, living runtime, authoritative Player HURT, distance, and availability, and broadcast results only to ready peers in that world. Settlement craft, facility, and storage-transfer commands retain server-side Settlement readiness checks.
+Enemy, loot and death-drop managers own an explicit world ID, which routes their RPCs and validates what they receive. Entity registration needs no world key: every world scene (each host `ServerWorldRuntime` instantiates its own) has exactly one `NetworkEntityRegistry` with one entity list and one ID counter shared by its enemies, loot and death drops. Equal numeric IDs in different worlds therefore live in different registries and do not alias, an issued ID never replaces an entity already registered under it, and loot IDs come from a process-wide counter so a pickup intent for an old item can never resolve to a new one, even in a recreated runtime. Combat uses actors in the isolated physics world; enemy targeting additionally requires an authoritative player actor in the same world root. Loot and gather requests derive the sender's current world on the server, validate the world, living runtime, authoritative Player HURT, distance, and availability, and broadcast results only to ready peers in that world. Settlement craft, facility, and storage-transfer commands retain server-side Settlement readiness checks.
 
 Adventure sessions are indexed by Adventure world and tick independently of the host camera. An individual return removes only that player's authoritative and presentation actor; the shared runtime and the other participants' adventure/loot state remain. Adventure disconnect retains canonical `PlayerState`, forfeits unsecured participation, removes runtime mappings, and resets the reconnect assignment to Settlement.
 
@@ -506,9 +515,16 @@ is the only sender. Clients never change quest or achievement state; they mirror
   copies the values into its existing `AchievementState` (`mirror_values`). The host sends a live update
   only to the owner's ready peer (`GameSession.achievement_state_changed`); no peer ever receives another
   player's record, and the host never sends it in shared payloads.
-- **Live quest updates.** A PERSONAL quest goes to its owner's ready peer; a PARTY/WORLD quest goes to every
-  ready remote peer.
-- **Ready baseline.** When a peer becomes world-ready the host sends one batch on the reliable channel:
+- **Live quest updates.** A PERSONAL quest goes to its owner's peer; a PARTY/WORLD quest goes to every
+  baselined remote peer. From protocol v22 the audience is bound to the connection and session, not to a
+  world: once a peer has its baseline it receives every quest and achievement change, including the ones made
+  while it loads another world (`QuestReplicationService._baselined_peers`, cleared when the peer leaves and
+  when the host session is replaced).
+- **Ready baseline (once per connection, protocol v22).** When a peer first becomes world-ready on its
+  connection the host sends one batch on the reliable channel; later world changes of the same connection send
+  none, and the client's sync state stays READY through them. A new connection (reconnect, host change, a
+  restored Host Saved Game) receives a new batch. A change made before the batch is read into it, and every
+  change after it follows it on the same channel. The batch is:
   `begin(batch, session_id)`, each shared and own quest, the own achievement record, `end(batch, quest
   count)`. The client starts a batch only for its current session and ignores a batch number at or below
   the latest begun one on the same transport generation; a new transport generation (reconnect, a restarted
@@ -521,9 +537,15 @@ is the only sender. Clients never change quest or achievement state; they mirror
   `baseline_completed`. These decisions live in the
   RefCounted `QuestBaselineBatch`, which touches no session state. Because the RPCs
   share one reliable channel, a live update sent after the batch arrives after it.
-- **Handshake.** The quest DTO shape changed and two RPC families were added, so `NetworkProtocol.VERSION`
-  is 21. A v20 peer is rejected at handshake (`tools/test_multiplayer_protocol.py`); there is no mixed
-  v20/v21 payload acceptance.
+- **Handshake.** v21 changed the quest DTO shape and added two RPC families. v22 keeps every RPC and payload
+  of v21 but changes when the baseline is sent: a v21 client waits for a batch at each world change and would
+  fail without it, so `NetworkProtocol.VERSION` is 22 and a v21 peer is rejected at handshake in either role
+  (`tools/test_multiplayer_protocol.py`, and `tools/test_quest_v21_compat.py` against the real v21 sources).
+- **Requests stay world-bound.** Replication no longer drops out of READY during a transition, so the client
+  itself refuses to send a quest request until its new world is loaded (`NetworkManager.is_local_world_ready`),
+  cancels its pending requests when it leaves a world, and the host forgets that peer's approved conversation
+  on every world change. The host still checks world, revision, world readiness, attachment and the
+  authoritative actor for each intent.
 - **Verification.** `--protocol-v21-only` (DTO round trip, refusals, owner check, revision order, in-place
   mirrors, baseline batch: empty, superseded, interrupted, other session, late, new transport generation) and `test_multiplayer_quest_scope`;
   `--step5-stabilization-only` adds the duplicate-record cases, and the ENet authority probe sends a real
@@ -534,13 +556,15 @@ is the only sender. Clients never change quest or achievement state; they mirror
 
 ### Same protocol, different content (STEP 6.2)
 
-Protocol v21 says how a record travels, not which quests exist. The supported case is two copies of the same content build.
-Measured over ENet between this build and STEP 6.1 (`tools/test_quest_v21_compat.py --content`):
+The protocol (v21, and v22 with its connection baseline) says how a record travels, not which quests exist. The supported
+case is two copies of the same content build. Measured over ENet between this build and the last v22 build without the
+STEP 6.2 content (`73df441`, `tools/test_quest_v21_compat.py --content`); STEP 6.1 itself speaks v21 and is now refused at
+the handshake:
 
 | Pair | What happens |
 |---|---|
 | New host, older client, no new quest accepted yet | The baseline is READY. Unknown achievement unlocks stay in the mirror as data and are never shown |
-| New host accepts a new quest while the older client is connected | The older client creates no state for it. STEP 6.1 ignores the live record without a message; this build ends its READY state with the reason |
+| New host accepts a new quest while the older client is connected | The older client creates no state for it. The older build ignores the live record without a message; this build ends its READY state with the reason |
 | Older client joins while a new quest is active (also after the host restored a save) | The whole baseline is refused. No shared, personal or achievement record is applied, commands are not sent, and the journal says that synchronization failed. Movement and expeditions go on |
 | Older host, new client | The client lists its own quests; the host answers "Unknown quest" and creates nothing. Quests both builds know still work |
 

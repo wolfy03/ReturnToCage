@@ -32,6 +32,8 @@ var _has_sent_combat: bool = false
 var _last_sent_stamina: float = 0.0
 var _last_sent_max_stamina: float = 0.0
 var _has_snapshot: bool = false
+## Skips repeated stationary transforms between heartbeats (host only).
+var _transform_gate := StationarySnapshotGate.new()
 ## Diagnostics only: how many transform snapshots this actor applied, and how many
 ## it ignored because their sequence was not newer than the last applied one.
 var snapshots_applied: int = 0
@@ -139,6 +141,11 @@ func server_snapshot_tick(delta: float) -> void:
 	if _snapshot_accumulator < SNAPSHOT_INTERVAL:
 		return
 	_snapshot_accumulator = fmod(_snapshot_accumulator, SNAPSHOT_INTERVAL)
+	var world_id := GameSession.get_peer_world_id(actor.peer_id)
+	var state := [StationarySnapshotGate.quantize(actor.global_position), StationarySnapshotGate.quantize(actor.velocity),
+		actor.facing, int(movement.mode), world_id]
+	if not _transform_gate.due(state, NetworkManager.snapshot_audience.bind(world_id), SNAPSHOT_INTERVAL):
+		return
 	_snapshot_sequence += 1
 	if absf(actor.velocity.x) > 5.0:
 		snapshots_moving_produced += 1
