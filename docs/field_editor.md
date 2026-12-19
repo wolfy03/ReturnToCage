@@ -2,7 +2,7 @@
 
 STEP 7의 실제 물리 기반 동선 분석은 [Traversal & Reachability 가이드](traversal_analysis.md)를 참고한다.
 
-Godot 4.7.2에서 프로젝트를 열고 **Project → Project Settings → Plugins**에서
+Godot 4.8에서 프로젝트를 열고 **Project → Project Settings → Plugins**에서
 **ReturnToCage Field Editor**를 활성화한다. 저장소 기본 설정은 활성화 상태다.
 `world/adventure/sewer_region.tscn`을 열고 **2D** 화면과 왼쪽 **Field Editor** Dock을 선택한다.
 새 필드는 기존 모험 씬을 복제하고 `AdventureRegion` 스크립트와 필수 매니저를 유지하면 편집할 수 있다.
@@ -41,8 +41,8 @@ Godot의 스냅 설정이 적용된다. **Use selected Node2D group**을 켜면 
 ## 검증
 
 ```sh
-python tools/test_field_editor.py --godot <Godot 4.7.2 실행파일>
-python tools/test_field_editor.py --godot <Godot 4.7.2 실행파일> --rendered
+python tools/test_field_editor.py --godot <Godot 4.8 실행파일>
+python tools/test_field_editor.py --godot <Godot 4.8 실행파일> --rendered
 ```
 
 두 명령은 임시 프로젝트에 씬을 복제하고 배치, Undo/Redo, 저장과 런타임 재생을 검사한다.

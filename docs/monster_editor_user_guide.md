@@ -17,7 +17,7 @@ python tools/python_monster_editor/main.py [문서.rtcmonster]
 | 항목 | 설명 |
 |---|---|
 | 프로젝트 폴더 | `project.godot`이 있는 ReturnToCage 폴더. 비워 두면 프로젝트 없이 초안만 편집한다 |
-| Godot 실행 파일 | Godot 4.7.2. 게임 몬스터 목록 확인과 가져오기에만 필요하다 |
+| Godot 실행 파일 | Godot 4.8. 게임 몬스터 목록 확인과 가져오기에만 필요하다 |
 | 초안 폴더 | `.rtcmonster` 초안을 두는 폴더. 한글·공백 경로 가능 |
 
 설정은 다음 실행 때 복원된다. 저장해 둔 경로가 더 이상 없으면 그 사실을 알리고 프로젝트 없이 시작한다.

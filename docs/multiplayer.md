@@ -43,17 +43,17 @@ Allow inbound UDP `7777` in the host machine firewall for LAN testing. NAT trave
 The optional helper launches isolated headless Godot processes with separate temporary local-profile files and enforces a timeout. It checks actual ENet host/join, two or three peer registries and actors, persistent identity continuity across a fresh reconnect, owner-private base-stat/survival/effect/safe-position synchronization, private local-personal plus shared quest snapshots, owner-only inventory/equipment snapshots, remote equip/item-use/deposit/withdraw commands, concurrent withdrawal, client-requested facility upgrade and crafting, shared storage/unlock mirrors, storage-overflow pending loot and claim, late-join settlement state, the enemy roster, movement/climbing, combat/loot, health presentation, disconnect cleanup, and host disconnect notification.
 
 ```powershell
-python tools/test_multiplayer_local.py --godot C:\Godot\Godot_v4.7.2-stable_win64_console.exe --players 2
-python tools/test_multiplayer_local.py --godot C:\Godot\Godot_v4.7.2-stable_win64_console.exe --players 3
-python tools/test_multiplayer_local.py --godot C:\Godot\Godot_v4.7.2-stable_win64_console.exe --players 2 --host-disconnect
+python tools/test_multiplayer_local.py --godot C:\Godot\Godot_v4.8-stable_win64_console.exe --players 2
+python tools/test_multiplayer_local.py --godot C:\Godot\Godot_v4.8-stable_win64_console.exe --players 3
+python tools/test_multiplayer_local.py --godot C:\Godot\Godot_v4.8-stable_win64_console.exe --players 2 --host-disconnect
 ```
 
 The process-restart probe uses separate native `user://` roots for A, B, and C and reuses only the same player's directory after terminating every phase-one Godot process. It seeds a production Save v6, launches a new Host Saved Game process, reconnects newly launched client processes by persistent `player_id`, and compares canonical/private/shared state plus authoritative actor placement. It also performs a same-session reconnect after the process restart, duplicate-active-identity rejection, and final host-loss cleanup. Failure artifacts retain bounded logs and JSON phase/status diagnostics.
 
 ```powershell
-python tools/test_multiplayer_restart.py --godot C:\Godot\Godot_v4.7.2-stable_win64_console.exe --players 2 --scenario valid
-python tools/test_multiplayer_restart.py --godot C:\Godot\Godot_v4.7.2-stable_win64_console.exe --players 2 --scenario invalid
-python tools/test_multiplayer_restart.py --godot C:\Godot\Godot_v4.7.2-stable_win64_console.exe --players 3 --scenario valid
+python tools/test_multiplayer_restart.py --godot C:\Godot\Godot_v4.8-stable_win64_console.exe --players 2 --scenario valid
+python tools/test_multiplayer_restart.py --godot C:\Godot\Godot_v4.8-stable_win64_console.exe --players 2 --scenario invalid
+python tools/test_multiplayer_restart.py --godot C:\Godot\Godot_v4.8-stable_win64_console.exe --players 3 --scenario valid
 ```
 
 For a visual same-machine test, each process needs its own installation-profile identity. Launch each development instance with a different `--local-profile-path=<absolute-json-path>` user argument (after Godot's `--` separator); the automated helper configures this automatically. An override `X` derives `X.bak` and `X.tmp` without a special-case path policy. Two ordinary instances sharing the default `user://` profile are intentionally rejected as a duplicate active identity. Verify that each accepted instance reads input only for its own hamster, all actors occupy distinct spawn points, remote transforms interpolate, closing a client removes its actor on the host and remaining clients, and closing the host returns clients to the menu with a disconnect message.

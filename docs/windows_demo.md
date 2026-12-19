@@ -1,6 +1,6 @@
 # Windows demo export and verification
 
-Godot **4.7.2**, Windows Desktop **x86_64 release**. The current build uses
+Godot **4.8**, Windows Desktop **x86_64 release**. The current build uses
 NetworkProtocol **20**, Save **5**, and Local Profile **1**. Build from the latest `master`;
 existing uncommitted art and other user files are not part of a reproducible
 repository build and must be preserved separately.
@@ -42,14 +42,14 @@ cleanup, for example:
 
 ## Build a verified release
 
-Python 3.10+ and the official Godot 4.7.2 Windows editor/export templates are
+Python 3.10+ and the official Godot 4.8 Windows editor/export templates are
 required. Existing installations can be used. The optional installer downloads
 only official pinned release assets and installs x86_64 templates without
 removing other versions:
 
 ```powershell
 python tools/install_windows_godot.py --editor-dir C:\Tools\Godot --templates-dir "$env:APPDATA\Godot\export_templates"
-python tools/build_windows_demo.py --godot C:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe --rendered
+python tools/build_windows_demo.py --godot C:\Tools\Godot\Godot_v4.8-stable_win64_console.exe --rendered
 ```
 
 The preset is `Windows Desktop` in `export_presets.cfg`. It exports all resources,

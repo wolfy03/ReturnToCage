@@ -3,7 +3,7 @@
     python tools/python_monster_editor/main.py [document.rtcmonster]
 
     python tools/python_monster_editor/main.py --smoke-report <report.json> --smoke-shots <folder>
-                                               [--project <ReturnToCage> --godot <Godot 4.7.2>]
+                                               [--project <ReturnToCage> --godot <Godot 4.8>]
 
 The smoke run drives the real window through the STEP 2 workflow with real key and mouse input, saves a
 screenshot of each stage and a JSON report with timings. It uses its own temporary settings and drafts

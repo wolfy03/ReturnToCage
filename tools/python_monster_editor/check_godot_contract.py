@@ -9,7 +9,7 @@ evaluates five separate contracts (see godot_contract.py):
     data_driven   NOT_EVALUATED: no data-driven runtime exists
     behavior      what this probe can say about runtime behaviour, and what it cannot
 
-    python tools/python_monster_editor/check_godot_contract.py --godot <Godot 4.7.2> [--artifacts <dir>]
+    python tools/python_monster_editor/check_godot_contract.py --godot <Godot 4.8> [--artifacts <dir>]
 
 A Godot exit code of 0 is not a pass: the probe must have written a valid
 result, printed its completion line, and the engine log must be clean.

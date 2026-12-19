@@ -2,7 +2,7 @@
 
 ## 실행과 문서
 
-ZIP을 풀고 `ReturnToCageMapEditor.exe`를 실행한다. **파일 → Godot 프로젝트 설정**에서 전체 ReturnToCage 체크아웃, 공식 Godot `4.7.2.stable.official.ed1daf0bf` 실행 파일 및 프로젝트 외부의 작업·로그 폴더를 지정한다. 설정 화면은 경로만 검사해 저장한다. 엔진 버전과 ContentRegistry는 사용자가 가져오기를 요청하면 확인한다. Windows 콘솔 런처를 선택하면 같은 폴더의 실제 엔진 바이너리를 사용한다.
+ZIP을 풀고 `ReturnToCageMapEditor.exe`를 실행한다. **파일 → Godot 프로젝트 설정**에서 전체 ReturnToCage 체크아웃, 공식 Godot `4.8.stable.official.6b1d9928d` 실행 파일 및 프로젝트 외부의 작업·로그 폴더를 지정한다. 설정 화면은 경로만 검사해 저장한다. 엔진 버전과 ContentRegistry는 사용자가 가져오기를 요청하면 확인한다. Windows 콘솔 런처를 선택하면 같은 폴더의 실제 엔진 바이너리를 사용한다.
 
 **Godot 지역 가져오기**에서 등록된 RegionDefinition을 선택한다. 가져온 문서의 지역 ID와 이름은 읽기 전용이다. 플랫폼과 PNG 장식을 편집한 뒤 `.rtcmap`으로 저장할 수 있다. **Godot 내보내기 검증**은 스테이징과 런타임 검사까지 수행한다. **Godot로 내보내기**는 대상 Scene 경로를 표시하고 확인을 받은 뒤 기존 프로젝트에 게시한다. **새 프로젝트 폴더로 내보내기**는 새 폴더에 검증된 게임 프로젝트 사본을 만든다. 게시한 V3 문서에서 새 원본 지문을 사용하려면 `.rtcmap`을 다시 저장한다.
 
@@ -43,7 +43,7 @@ V4 게시 저널은 `.rtc-map-publish/pair-*/`에 두 파일의 이전·이후 S
 
 게시 승인 창의 프로젝트 사용 상태는 `UNKNOWN`이다. 다른 프로그램의 실행 인수나 실행 파일 이름만으로 프로젝트 사용 여부를 확정하지 않는다. 게시 잠금은 Python 에디터처럼 같은 잠금 규약을 사용하는 프로세스 사이에서 동작한다. 외부 프로그램의 수정은 해시로 확인하며 파일 시스템 호출과 동시에 경쟁하는 외부 쓰기를 잠금으로 막을 수는 없다. 신규 지역 게시 후 정착지 출구 연결과 해금 설정이 별도로 필요함을 GUI에 표시한다.
 
-수동 Stability CI는 공식 Windows Godot 4.7.2에서 재사용 없는 독립 스냅샷을 사용한다. V3 30회, V4 가져오기·검증·무편집·편집 왕복 각 30회, Flat·Platform·파일 쌍 게시 각 20회와 배포 EXE 10회를 확인한다. 예상된 V4 참조 거부는 오류 코드와 사유를 확인해 별도 집계한다. 실행/종료 기록이나 결과 증거가 누락된 경우 통과로 집계하지 않는다.
+수동 Stability CI는 공식 Windows Godot 4.8에서 재사용 없는 독립 스냅샷을 사용한다. V3 30회, V4 가져오기·검증·무편집·편집 왕복 각 30회, Flat·Platform·파일 쌍 게시 각 20회와 배포 EXE 10회를 확인한다. 예상된 V4 참조 거부는 오류 코드와 사유를 확인해 별도 집계한다. 실행/종료 기록이나 결과 증거가 누락된 경우 통과로 집계하지 않는다.
 
 ## 게시 및 복구
 
@@ -69,8 +69,8 @@ Export As는 새 경로에 완성된 검증 복사본을 게시하며 기존 대
 
 ```powershell
 python -m pytest tools/python_map_editor/tests -q -rs
-python tools/python_map_editor/check_scene_bridge.py --godot "<4.7.2 실행 파일>" --artifacts "<프로젝트 외부 로그 폴더>"
-python tools/python_map_editor/verify_windows_package.py "<배포 ZIP>" --artifacts "<검증 로그>" --bridge-project . --godot "<4.7.2 실행 파일>"
+python tools/python_map_editor/check_scene_bridge.py --godot "<4.8 실행 파일>" --artifacts "<프로젝트 외부 로그 폴더>"
+python tools/python_map_editor/verify_windows_package.py "<배포 ZIP>" --artifacts "<검증 로그>" --bridge-project . --godot "<4.8 실행 파일>"
 ```
 
 **Scene에 직접 저장된 FieldPlatform의 자식.** `FieldPlatform`은 `_ready()`에서 CollisionShape2D와 Visual을

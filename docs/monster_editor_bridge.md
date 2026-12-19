@@ -31,7 +31,7 @@ godot --headless --path <project 절대 경로> res://tools/monster_bridge/bridg
 ```json
 {"protocol": 1, "request_id": "…", "operation": "…", "project_path": "<Godot이 본 res://의 실제 경로>",
  "status": "PASS" | "FAIL", "error_code": "", "message": "", "data": {…},
- "godot_version": "4.7.2-stable (official)", "physics_ticks_per_second": 60, …}
+ "godot_version": "4.8-stable (official)", "physics_ticks_per_second": 60, …}
 ```
 
 요청·결과 파일은 호출마다 새 임시 폴더에 만들고 호출이 끝나면 지운다(취소·제한 시간 포함).

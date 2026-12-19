@@ -1,6 +1,6 @@
 """Check the read-only Godot bridge and the legacy import against a real Godot.
 
-    python tools/python_monster_editor/check_godot_import.py --godot <Godot 4.7.2> [--artifacts <dir>]
+    python tools/python_monster_editor/check_godot_import.py --godot <Godot 4.8> [--artifacts <dir>]
 
 Three groups of checks, each with its own PASS / FAIL lines:
 
