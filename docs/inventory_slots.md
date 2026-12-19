@@ -100,8 +100,8 @@ overflow preservation and 200 seeded mixed-operation conservation trials.
 
 ```powershell
 godot --headless --path . res://tests/test_runner.tscn -- --inventory-slots-only
-python tools/check_project.py --godot <Godot-4.7.2>
-python tools/test_inventory_ui.py --godot <Godot-4.7.2> --rendered
+python tools/check_project.py --godot <Godot-4.8>
+python tools/test_inventory_ui.py --godot <Godot-4.8> --rendered
 ```
 
 The new API tests failed first on the unmodified model (10 missing operations).

@@ -2,7 +2,7 @@
 
 Python Map Editor는 [wolfy03/ReturnToCage](https://github.com/wolfy03/ReturnToCage)의 내부 프로젝트다. 소스 위치는 `tools/python_map_editor/`, 작업 브랜치는 `feature/python-map-editor`다. 설치·빌드·배포와 개발 이력을 이 저장소에서 관리한다.
 
-PY-STEP 5는 Python의 독립 편집을 유지하며 V4 지역 설계를 공식 Godot 4.7.2의 Scene과 RegionDefinition으로 변환한다. V1/V2 초안, V3 원본 바인딩 및 V4 지역 설계를 열 수 있다.
+PY-STEP 5는 Python의 독립 편집을 유지하며 V4 지역 설계를 공식 Godot 4.8의 Scene과 RegionDefinition으로 변환한다. V1/V2 초안, V3 원본 바인딩 및 V4 지역 설계를 열 수 있다.
 
 ## 맵 편집
 
@@ -30,7 +30,7 @@ V4의 `design`은 마커, 지역 연결 초안, 스폰, 환경 및 선택적인 
 
 ## Godot 지역 작업
 
-파일 메뉴에서 ReturnToCage 프로젝트 폴더, 공식 Godot 4.7.2 및 외부 작업 폴더를 설정한다. 경로 설정에는 엔진 실행이 필요 없다. **Godot 지역 가져오기**에서 등록된 지역을 선택하고 플랫폼 또는 PNG 장식을 편집한다. **Godot 내보내기 검증**으로 독립 스냅샷의 Scene 재로드 및 실제 런타임을 검사할 수 있다. **새 프로젝트 폴더로 내보내기**는 다른 위치에서 결과를 열 수 있는 프로젝트 사본을 만든다. 기존 Scene에 게시하려면 대상 경로를 확인한 뒤 **Godot로 내보내기**를 선택한다.
+파일 메뉴에서 ReturnToCage 프로젝트 폴더, 공식 Godot 4.8 및 외부 작업 폴더를 설정한다. 경로 설정에는 엔진 실행이 필요 없다. **Godot 지역 가져오기**에서 등록된 지역을 선택하고 플랫폼 또는 PNG 장식을 편집한다. **Godot 내보내기 검증**으로 독립 스냅샷의 Scene 재로드 및 실제 런타임을 검사할 수 있다. **새 프로젝트 폴더로 내보내기**는 다른 위치에서 결과를 열 수 있는 프로젝트 사본을 만든다. 기존 Scene에 게시하려면 대상 경로를 확인한 뒤 **Godot로 내보내기**를 선택한다.
 
 지원 노드와 원본 보존 정책은 [PY-STEP 5 Godot 계약](python_map_editor_step5_contract.md), [Scene 호환성](python_map_editor_scene_compatibility.md), [Godot Bridge, 게시 및 복구](python_map_editor_bridge.md)에 정리했다.
 
@@ -50,7 +50,7 @@ V4의 `design`은 마커, 지역 연결 초안, 스폰, 환경 및 선택적인 
 
 1. **V2 문서.** `region_id`, `display_name`, `width`, `height`, `layers`, `objects`를 담는다. 객체에는 고유 ID, 유형, 레이어 ID, 중심 좌표, 크기, 회전(도), 종류별 메타데이터가 있다. +X는 오른쪽, +Y는 아래쪽이고 양의 각도는 화면에서 시계 방향이다. 플랫폼 크기는 Godot `FieldPlatform`처럼 중심 기준 사각형이며 핸들 크기 계산은 객체 로컬 축을 사용한다. 장식 크기는 뷰포트 치수이며 배율은 원본 PNG 크기 또는 기본 장식 크기에 대한 비율이다. 최대 32 MiB, 객체 50,000개, 레이어 128개를 허용한다. 중복 ID, 끊긴 레이어 참조, 4px 미만의 크기, 비유한 수 및 지원하지 않는 형식은 거부한다.
 2. **이전과 리소스.** 명시적으로 저장할 때 V1은 V2로 기록한다. V2·V3는 지역 설계를 추가하면 V4로 저장된다. PNG는 선택한 폴더 기준 상대 경로로 저장한다. 절대 경로와 상위 폴더 탐색은 거부하며, 링크가 루트 외부를 가리키는 PNG도 표시하지 않는다. 파일이 없거나 디코딩할 수 없으면 자리표시자를 표시한다. 프로젝트 폴더 선택은 사용자 설정이며 파일에는 기록하지 않는다.
-3. **Godot 변환기.** Godot 4.7.2 headless 도구가 `ResourceLoader`와 `PackedScene.instantiate()`로 허용된 프로젝트의 Scene·정의를 정규화한다. 가져온 원본과 의존 파일의 hash, UID, 노드 경로를 기록한다. 기존 맵을 편집할 때 원본 스냅샷을 기반으로 지원 필드만 Godot에서 수정한다. 알 수 없는 노드와 속성의 보존을 보장할 수 없거나 원본이 바뀌면 Export를 차단한다.
+3. **Godot 변환기.** Godot 4.8 headless 도구가 `ResourceLoader`와 `PackedScene.instantiate()`로 허용된 프로젝트의 Scene·정의를 정규화한다. 가져온 원본과 의존 파일의 hash, UID, 노드 경로를 기록한다. 기존 맵을 편집할 때 원본 스냅샷을 기반으로 지원 필드만 Godot에서 수정한다. 알 수 없는 노드와 속성의 보존을 보장할 수 없거나 원본이 바뀌면 Export를 차단한다.
 4. **게시와 검증.** 원본과 분리된 검증 사본에서 `PackedScene.pack()`과 `ResourceSaver`로 Scene·정의 쌍을 만들고 다시 읽어 `RegionDefinition`, `ContentRegistry`, 실제 Spawn 및 Runtime Load를 검증한다. 세션·SceneRouter·NetworkManager 및 서버 권위는 기존 구조를 유지한다. 최종 게시에는 대상 경로·UID·해시 검사와 기존 저널 복구 흐름을 활용한다.
 5. **Traversal 연동.** `res://.godot/rtc_traversal/<32hex>/request.json`의 token, fingerprint, FPS, Scene 및 결과 경로 계약을 유지한다. 분석 아이템은 컨트롤러의 결과 검증에서 UI 의존 부분을 분리해 요청에 대응하는 JSON만 적용한다. 취소 파일과 작업 소유권으로만 프로세스를 종료하고, 편집 또는 취소 후 도착한 결과를 폐기한다. EXE 배포에서는 사용자 Python을 호출하는 대신 동결 실행 파일의 전용 worker 진입점을 사용하도록 설계한다. 이 진입점과 Godot 버전 설정 화면은 후속 구현이다.
 
@@ -84,7 +84,7 @@ $editorPython = "./build/python-map-editor/venv/Scripts/python.exe"
 
 다른 이름으로 저장은 선택한 기존 파일의 revision을 기록하고 덮어쓰기 확인을 표시한다. 사용자가 승인한 후 대상이 이동·삭제·수정되면 저장을 차단한다. 실패와 취소 시 열린 문서 경로와 최근 폴더가 유지된다. 읽기 전용 파일 및 심볼릭 링크·정션 경로를 보호한다.
 
-GitHub Actions의 **Python Map Editor** 워크플로는 경로 변경을 감지해 문서 테스트, 100%·150%·200% Qt 스모크, Godot 4.7.2 왕복 검사, OneDir 빌드 및 압축을 푼 EXE 검증을 수행한다. 통과한 ZIP과 검증 로그는 Actions Artifacts에서 받을 수 있다. 게임 배포와 Python 에디터 배포는 별도 자산이다.
+GitHub Actions의 **Python Map Editor** 워크플로는 경로 변경을 감지해 문서 테스트, 100%·150%·200% Qt 스모크, Godot 4.8 왕복 검사, OneDir 빌드 및 압축을 푼 EXE 검증을 수행한다. 통과한 ZIP과 검증 로그는 Actions Artifacts에서 받을 수 있다. 게임 배포와 Python 에디터 배포는 별도 자산이다.
 
 ## 별도 저장소 이전
 

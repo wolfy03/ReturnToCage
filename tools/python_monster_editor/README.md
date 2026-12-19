@@ -71,7 +71,7 @@ python -m pytest tools/python_monster_editor/tests -q -rs -p no:cacheprovider
 # 문서 정적 검증
 python tools/python_monster_editor/validate.py tools/python_monster_editor/examples/*.rtcmonster --project .
 
-# Godot 계약 검사 (Godot 4.7.2 필요): 환경 / 등록된 모든 몬스터 / 기준 몬스터 예제
+# Godot 계약 검사 (Godot 4.8 필요): 환경 / 등록된 모든 몬스터 / 기준 몬스터 예제
 python tools/python_monster_editor/check_godot_contract.py --godot <godot> --artifacts <dir>
 
 # 격리된 프로젝트 사본에서: 예제 없는 신규 몬스터는 통과, 잘못된 신규 몬스터는 실패

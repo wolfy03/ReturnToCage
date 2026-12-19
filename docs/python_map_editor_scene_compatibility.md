@@ -1,6 +1,6 @@
 # Godot 지역 편집 호환성
 
-대상 엔진은 ReturnToCage의 공식 Godot 4.7.2다. 가져오기는 PackedScene을 인스턴스화한 뒤 편집 가능한 노드를 찾는다. 기존 Godot Field Editor는 계속 사용할 수 있다.
+대상 엔진은 ReturnToCage의 공식 Godot 4.8다. 가져오기는 PackedScene을 인스턴스화한 뒤 편집 가능한 노드를 찾는다. 기존 Godot Field Editor는 계속 사용할 수 있다.
 
 | 실제 게임 데이터 | 읽기 및 편집 | 보존 방식 |
 | --- | --- | --- |

@@ -2,9 +2,9 @@
 
 | 브랜치 | 프로젝트 디렉터리 | Godot | 작업 범위 |
 | --- | --- | --- | --- |
-| `master` | `return-to-cage` | 4.7.2 stable | 검증된 게임 및 Field Editor 변경 통합 |
-| `feature/field-editor` | `return-to-cage-editor` | 4.7.2 stable | Field Editor STEP 7 개선과 이후 편집 기능 개발 |
-| `feature/python-map-editor` | `return-to-cage-python-editor` | GUI·EXE는 독립 실행 · 향후 연동은 4.7.2 | ReturnToCage 내부 Python Map Editor |
+| `master` | `return-to-cage` | 4.8 stable | 검증된 게임 및 Field Editor 변경 통합 |
+| `feature/field-editor` | `return-to-cage-editor` | 4.8 stable | Field Editor STEP 7 개선과 이후 편집 기능 개발 |
+| `feature/python-map-editor` | `return-to-cage-python-editor` | GUI·EXE는 독립 실행 · 향후 연동은 4.8 | ReturnToCage 내부 Python Map Editor |
 | `upgrade/godot-4.8` | `return-to-cage-godot48` | 4.8 beta 4 | 엔진 호환성 및 전체 회귀 검증 |
 | `test/godot-4.8-beta4` | `return-to-cage-4.8` | 4.8 beta 4 | 최초 beta 4 검증과 커밋 `3c029cd`의 보존 |
 
@@ -31,7 +31,7 @@ master에서는 Field Editor worktree의 런처에 명시적으로 대상을 지
 
 ```powershell
 # return-to-cage-editor에서 실행
-python tools/launch_editor.py --configure --worktree ../return-to-cage --godot "<4.7.2 실행 파일>"
+python tools/launch_editor.py --configure --worktree ../return-to-cage --godot "<4.8 실행 파일>"
 python tools/launch_editor.py --worktree ../return-to-cage
 ```
 
@@ -39,7 +39,7 @@ python tools/launch_editor.py --worktree ../return-to-cage
 
 ## 검증 프로필과 CI
 
-독립 Python Map Editor의 소스는 이 저장소의 `tools/python_map_editor/`에 있다. Python 테스트, Qt GUI, Windows EXE 빌드와 실행은 경로 기반 [PY 전용 CI](../.github/workflows/python-map-editor.yml)에서 검사한다. 기능 브랜치 푸시는 이 CI를 사용한다. 향후 Godot 통합 코드가 함께 변경된 경우 master 대상 PR의 게임 검증과 관련 4.7.2 통합 검사를 실행한다. 설치·빌드·기존 별도 저장소의 이전 사항은 [Python Map Editor 가이드](python_map_editor.md)를 참조한다.
+독립 Python Map Editor의 소스는 이 저장소의 `tools/python_map_editor/`에 있다. Python 테스트, Qt GUI, Windows EXE 빌드와 실행은 경로 기반 [PY 전용 CI](../.github/workflows/python-map-editor.yml)에서 검사한다. 기능 브랜치 푸시는 이 CI를 사용한다. 향후 Godot 통합 코드가 함께 변경된 경우 master 대상 PR의 게임 검증과 관련 4.8 통합 검사를 실행한다. 설치·빌드·기존 별도 저장소의 이전 사항은 [Python Map Editor 가이드](python_map_editor.md)를 참조한다.
 
 | 프로필 | 명령 | 검사 범위 |
 | --- | --- | --- |
@@ -58,8 +58,9 @@ GitHub Actions에서 Field Editor 브랜치의 push와 이 브랜치를 대상�
 
 ## 병합 및 복구
 
-- Field Editor 변경은 4.7.2 Editor 검증을 거친다. Spawn Policy, PlayerSpawnManager, RegionDefinition Runtime, SceneRouter, Entry/Exit, 서버 권위 객체·동기화를 건드리면 해당 Runtime 및 ENet 검증을 추가한다. beta 4의 승인 상태는 Field Editor의 병합 조건에 포함되지 않는다.
+- Field Editor 변경은 4.8 Editor 검증을 거친다. Spawn Policy, PlayerSpawnManager, RegionDefinition Runtime, SceneRouter, Entry/Exit, 서버 권위 객체·동기화를 건드리면 해당 Runtime 및 ENet 검증을 추가한다. beta 4의 승인 상태는 Field Editor의 병합 조건에 포함되지 않는다.
 - 엔진 업그레이드는 전체 게이트의 승인과 master에서의 smoke test를 요구한다. beta 4는 현재 `BLOCKED`다. RC나 Stable은 `upgrade/godot-4.8-rc…` 같은 단기 검증 브랜치와 독립 worktree에서 공식 바이너리·템플릿·pin을 갱신하고 이전 로그를 보존한다.
+- 2026-12-19에 `claude/godot-4-8-upgrade-7d04fd` 브랜치에서 공용 pin(`.godot-version`, `project.godot` feature)을 공식 4.8 stable(`4.8.stable.official.6b1d9928d`)로 올렸다. 로컬 Windows에서 `tools/check_project.py`, 2·3인 restart/worlds/world-runtime/forest ENet E2E, 2인 local/authority/protocol E2E, Windows Release export가 통과했다. 위의 Engine Upgrade 전체 게이트(반복 실행, Rendered Editor, EXE 부팅)와 Python 에디터 Bridge 검사는 이 변경에서 실행하지 않았다.
 - Field Editor 변경이 master에 병합된 후에는 업그레이드 worktree에서 `git fetch origin`과 `git merge origin/master`로 동기화한다. 최신 게임 동작과 필요한 호환 코드 양쪽을 검토하고 Scene/Resource 충돌을 개별 확인한다. 충돌 해결 뒤 관련 회귀를 다시 실행한다.
 - 복구 조사는 작업 중인 디렉터리를 건드리지 않고 별도 worktree에서 `git worktree add --detach ../return-to-cage-rollback godot-4.7.2-rollback`으로 연다. 이전 공식 4.7.2 실행 파일을 지정한다. 복구 태그와 공유 브랜치 이력은 그대로 둔다.
 - `export_presets.cfg`, `world/adventure/test_region.tscn`, `data/content/regions/test_region.tres`는 2026-12-12부터 Git에 기록된 파일이다. 그 전의 보고서는 이들을 커밋하지 않는 로컬 파일로 다룬다. `test_region`은 정착지 출구가 연결되지 않은 시험용 지역이며 등록 콘텐츠 수(38개)에 포함된다.

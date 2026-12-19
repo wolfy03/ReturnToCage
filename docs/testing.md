@@ -156,7 +156,7 @@ revision·잘못된 동작).
 
 ## 환경과 공통 명령
 
-Godot 4.7.2를 사용한다. `.godot-version`과 project.godot의 4.7 feature가 일치하는지 실행 스크립트가 확인한다. Python 3.10 이상이 있으면 전체 검증을 한 번에 실행할 수 있다.
+Godot 4.8을 사용한다. `.godot-version`과 project.godot의 4.8 feature가 일치하는지 실행 스크립트가 확인한다. Python 3.10 이상이 있으면 전체 검증을 한 번에 실행할 수 있다.
 
 ```sh
 python tools/check_project.py --godot godot
@@ -165,7 +165,7 @@ python tools/check_project.py --godot godot
 Windows PowerShell 예시(설치 위치에 맞춰 변경):
 
 ```powershell
-$godotExe = 'C:\Tools\Godot\Godot_v4.7.2-stable_win64_console.exe'
+$godotExe = 'C:\Tools\Godot\Godot_v4.8-stable_win64_console.exe'
 python tools/check_project.py --godot $godotExe
 ```
 
@@ -318,7 +318,7 @@ release build(`tools/build_windows_demo.py`)는 검증 전후로 `git status`가
 만드는 `.gd.uid`가 커밋돼 있지 않으면 import 뒤에 untracked 파일이 생겨 "Release source is dirty"로
 실패하므로, 새 GDScript의 `.uid`는 반드시 같이 커밋한다(`tools/map_bridge/` 포함).
 
-러너는 실패 시 1을 반환한다. tools/check_project.py는 각 실행을 120초로 제한하고 종료 코드 외에도 SCRIPT ERROR, ERROR/WARNING, orphan/leak 경고와 성공 마커를 검사한다. GitHub Actions는 공식 Godot 4.7.2 Linux 바이너리로 같은 project check, 2-player valid/invalid 및 3-player valid process-restart E2E, 2/3-player individual-world E2E, 2/3-player world-runtime E2E를 실행한다. CI 원격 실행 결과는 실제 push 이후 별도로 확인해야 한다.
+러너는 실패 시 1을 반환한다. tools/check_project.py는 각 실행을 120초로 제한하고 종료 코드 외에도 SCRIPT ERROR, ERROR/WARNING, orphan/leak 경고와 성공 마커를 검사한다. GitHub Actions는 공식 Godot 4.8 Linux 바이너리로 같은 project check, 2-player valid/invalid 및 3-player valid process-restart E2E, 2/3-player individual-world E2E, 2/3-player world-runtime E2E를 실행한다. CI 원격 실행 결과는 실제 push 이후 별도로 확인해야 한다.
 
 ## 테스트 구성
 
@@ -550,9 +550,9 @@ does not count as input verification. Run it alone or with the full suite:
 
 ```sh
 godot --headless --path . res://tests/test_runner.tscn -- --disconnect-only
-python tools/check_project.py --godot <godot-4.7.2>
-python tools/test_multiplayer_disconnect.py --godot <godot-4.7.2>
-python tools/test_multiplayer_disconnect.py --godot <godot-4.7.2> --rendered
+python tools/check_project.py --godot <godot-4.8>
+python tools/test_multiplayer_disconnect.py --godot <godot-4.8>
+python tools/test_multiplayer_disconnect.py --godot <godot-4.8> --rendered
 ```
 
 The process harness keeps A, B and a replacement Host D alive throughout their

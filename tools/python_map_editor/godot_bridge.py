@@ -30,8 +30,8 @@ if not getattr(sys, "frozen", False):
 from traversal_process import ProcessScope
 
 PROTOCOL = 1
-VERSION = "4.7.2.stable.official.ed1daf0bf"
-RESULT_VERSION = "4.7.2-stable (official)"
+VERSION = "4.8.stable.official.6b1d9928d"
+RESULT_VERSION = "4.8-stable (official)"
 MAX_RESULT = 128 * 1024 * 1024
 ENGINE_ERROR = re.compile(r"(?m)^(?:SCRIPT ERROR:|ERROR:)|CowData was modified during destruction|ObjectDB instances leaked|resources still in use at exit")
 SKIP_DIRECTORIES = {"build", "docs", "validation", "venv", "__pycache__", "node_modules"}
@@ -306,7 +306,7 @@ class GodotSession:
             if code != 0 or versions != [VERSION]:
                 raise BridgeError("GODOT_VERSION_MISMATCH", f"expected {VERSION}; seen {versions}, exit {code}")
             self.version = versions[0]
-            self.progress("Godot 4.7.2 · 프로젝트 스냅샷 생성")
+            self.progress("Godot 4.8 · 프로젝트 스냅샷 생성")
             self.stage = local / "project"
             self.stage.mkdir()
             self.manifest = project_manifest(self.settings.project, self.cancel, self.stage)

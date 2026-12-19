@@ -78,7 +78,7 @@ KO = {
     "design_export_ready": "지원되는 지역 설계는 Godot 검증과 파일 쌍 게시를 사용할 수 있습니다.",
     "godot_scene_state": "Godot Scene", "publish_state": "게시",
     "godot_export_as": "새 프로젝트 폴더로 내보내기…", "godot_export_folder": "새 프로젝트 폴더 이름", "godot_validate": "Godot 내보내기 검증",
-    "godot_region": "지역 정의", "godot_required": "프로젝트, Godot 4.7.2 실행 파일, 작업 폴더를 지정하세요.",
+    "godot_region": "지역 정의", "godot_required": "프로젝트, Godot 4.8 실행 파일, 작업 폴더를 지정하세요.",
     "godot_no_regions": "ContentRegistry에서 지역 정의를 찾지 못했습니다.", "browse": "찾아보기",
     "godot_started": "Godot 작업 시작", "godot_canceling": "Godot 작업 취소 중…", "godot_pass": "Godot · PASS",
     "godot_publish_confirm": "검증 후 이 원본 Scene을 교체하시겠습니까?\n{path}",

@@ -115,10 +115,10 @@ need the Stage 5 build so each peer recognizes the expanded content and slots.
 ## Validation
 
 ```powershell
-python tools/check_project.py --godot <Godot-4.7.2>
-python tools/test_inventory_ui.py --godot <Godot-4.7.2> --rendered
-python tools/test_session_recovery.py --godot <Godot-4.7.2> --rendered
-python tools/build_windows_demo.py --godot <Godot-4.7.2> --rendered
+python tools/check_project.py --godot <Godot-4.8>
+python tools/test_inventory_ui.py --godot <Godot-4.8> --rendered
+python tools/test_session_recovery.py --godot <Godot-4.8> --rendered
+python tools/build_windows_demo.py --godot <Godot-4.8> --rendered
 ```
 
 The focused integration suite uses physical-key events and GUI hit-tested mouse

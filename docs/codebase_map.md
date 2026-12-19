@@ -434,7 +434,7 @@ Save v4. `shared` + `players[player_id]` 구조. `peer_id` 와 네트워크/런�
   [runtime_stabilization.md](runtime_stabilization.md).
 - `core/validation/command_watchdog.gd` — 명령 구동 probe(`session_recovery_probe.gd`)의 명령·idle 제한.
   probe의 `_process`에서만 구동하며 명령 수락 시 두 제한이 모두 다시 시작된다.
-- `.github/workflows/godot.yml` — push 시 같은 검사를 리눅스 Godot 4.7.2 로 실행.
+- `.github/workflows/godot.yml` — push 시 같은 검사를 리눅스 Godot 4.8 로 실행.
 
 ## 9. 현재 비어 있는 영역 (다음 작업 후보)
 

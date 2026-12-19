@@ -1,17 +1,17 @@
 # CLAUDE.md — ReturnToCage 작업 규칙
 
-Godot **4.7.2** 2D 횡스크롤 생존 RPG. 싱글 + 호스트 권위 멀티플레이(최대 4인).
+Godot **4.8** 2D 횡스크롤 생존 RPG. 싱글 + 호스트 권위 멀티플레이(최대 4인).
 이 파일은 이 저장소에서 작업할 때 **먼저 읽고 지켜야 할 규칙**이다. 구조 설명은
 [docs/codebase_map.md](docs/codebase_map.md), 설계 의도는 `docs/` 의 기존 문서를 따른다.
 
 ## 0. 시작 전 확인
 
-1. `.godot-version` = `4.7.2`, `project.godot` 의 `config/features` 에 `"4.7"`. 둘이
+1. `.godot-version` = `4.8`, `project.godot` 의 `config/features` 에 `"4.8"`. 둘이
    어긋나면 `tools/check_project.py` 가 즉시 실패한다. 엔진 버전은 임의로 올리지 않는다.
 2. 변경 전후로 아래를 돌린다. 실패한 상태로 커밋하지 않는다.
 
 ```sh
-python tools/check_project.py --godot <godot 4.7.2 실행 파일>
+python tools/check_project.py --godot <godot 4.8 실행 파일>
 ```
 
 3. 멀티플레이에 영향을 주는 변경이면 프로세스 분리 E2E까지 돌린다(순차 실행. 동시에

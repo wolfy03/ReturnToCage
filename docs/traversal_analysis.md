@@ -2,7 +2,7 @@
 
 ## 실행과 결과 읽기
 
-1. Godot 4.7.2에서 등록된 모험 지역 씬을 연다. Field Editor의 **Region Design**에서
+1. Godot 4.8에서 등록된 모험 지역 씬을 연다. Field Editor의 **Region Design**에서
    **Traversal & Reachability** 페이지를 선택한다.
 2. **Analyze Traversal**을 누른다. 연결된 RegionDefinition은 디스크와 일치해야 한다.
    저장하지 않은 Scene 편집은 현재 편집 트리의 별도 `.godot` 스냅샷으로 분석한다.
@@ -141,7 +141,7 @@ godot --headless --path . --export-release "Windows Desktop" /path/to/output/Ret
 Windows PowerShell 예시(엔진 설치 위치는 로컬 환경에 맞춘다):
 
 ```powershell
-$godotExe = 'C:\Tools\Godot\Godot_v4.7.2-stable_win64.exe'
+$godotExe = 'C:\Tools\Godot\Godot_v4.8-stable_win64.exe'
 python tools/test_field_editor.py --godot $godotExe --rendered
 & $godotExe --headless --path . res://tests/editor/traversal_tests.tscn
 ```

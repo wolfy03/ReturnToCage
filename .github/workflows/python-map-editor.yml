@@ -73,17 +73,17 @@ jobs:
             python -X utf8 tools/python_map_editor/main.py --smoke-report "build/map-editor-qa/source-region-reopen-$scale.json" --smoke-region-reopen $region
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      - name: Obtain and verify official Godot 4.7.2
+      - name: Obtain and verify official Godot 4.8
         id: godot
         run: |
-          $download = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.7.2.zip'
-          $engine = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.7.2'
-          Invoke-WebRequest 'https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip' -OutFile $download
-          if ((Get-FileHash -LiteralPath $download).Hash -ne '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953') {
+          $download = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.8.zip'
+          $engine = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.8'
+          Invoke-WebRequest 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip' -OutFile $download
+          if ((Get-FileHash -LiteralPath $download).Hash -ne 'a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001') {
             throw 'Godot Windows ZIP checksum mismatch'
           }
           Expand-Archive -LiteralPath $download -DestinationPath $engine
-          $godot = Join-Path $engine 'Godot_v4.7.2-stable_win64.exe'
+          $godot = Join-Path $engine 'Godot_v4.8-stable_win64.exe'
           Get-FileHash -LiteralPath $godot | Format-List Algorithm,Hash
           "RTC_VALIDATION_GODOT=$godot" >> $env:GITHUB_ENV
       - name: Sewer scene, resources, and traversal round-trips
@@ -142,17 +142,17 @@ jobs:
           cache-dependency-path: tools/python_map_editor/requirements.txt
       - name: Install pinned build dependencies
         run: python -m pip install -r tools/python_map_editor/requirements.txt
-      - name: Obtain and verify official Godot 4.7.2
+      - name: Obtain and verify official Godot 4.8
         id: godot
         run: |
-          $download = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.7.2.zip'
-          $engine = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.7.2'
-          Invoke-WebRequest 'https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip' -OutFile $download
-          if ((Get-FileHash -LiteralPath $download).Hash -ne '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953') {
+          $download = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.8.zip'
+          $engine = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.8'
+          Invoke-WebRequest 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip' -OutFile $download
+          if ((Get-FileHash -LiteralPath $download).Hash -ne 'a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001') {
             throw 'Godot Windows ZIP checksum mismatch'
           }
           Expand-Archive -LiteralPath $download -DestinationPath $engine
-          $godot = Join-Path $engine 'Godot_v4.7.2-stable_win64.exe'
+          $godot = Join-Path $engine 'Godot_v4.8-stable_win64.exe'
           Get-FileHash -LiteralPath $godot | Format-List Algorithm,Hash
           "RTC_VALIDATION_GODOT=$godot" >> $env:GITHUB_ENV
       - name: Obtain Microsoft ProcDump for optional crash capture
@@ -238,16 +238,16 @@ jobs:
         env:
           RTC_PROFILE: ${{ matrix.profile }}
         run: |
-          $download = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.7.2.zip'
-          $engine = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.7.2'
-          Invoke-WebRequest 'https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip' -OutFile $download
-          if ((Get-FileHash -LiteralPath $download).Hash -ne '731980f9608d61333e5baf54a2ef17210acc7a538446c0cb9969f002aca1e953') {
+          $download = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.8.zip'
+          $engine = Join-Path $env:RUNNER_TEMP 'godot-rtc-4.8'
+          Invoke-WebRequest 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip' -OutFile $download
+          if ((Get-FileHash -LiteralPath $download).Hash -ne 'a7e86c1dcbf8a1846f5f26c3d35a2bdd222459b5fc74c52f13f4422941e38001') {
             throw 'Godot Windows ZIP checksum mismatch'
           }
           Expand-Archive -LiteralPath $download -DestinationPath $engine
-          $godot = Join-Path $engine 'Godot_v4.7.2-stable_win64.exe'
+          $godot = Join-Path $engine 'Godot_v4.8-stable_win64.exe'
           $evidence = Join-Path $env:RUNNER_TEMP 'rtc-design-evidence'
-          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Godot_v4.7.2-stable_win64.exe'
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\Godot_v4.8-stable_win64.exe'
           $created = $false
           try {
             if (-not (Test-Path -LiteralPath $key)) {

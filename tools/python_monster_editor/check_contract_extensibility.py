@@ -8,7 +8,7 @@ checkout itself:
     2. break the new definition (unknown loot table), run again
        -> must fail in the registry contract for that enemy; legacy must still have no failure
 
-    python tools/python_monster_editor/check_contract_extensibility.py --godot <Godot 4.7.2> [--artifacts <dir>]
+    python tools/python_monster_editor/check_contract_extensibility.py --godot <Godot 4.8> [--artifacts <dir>]
 """
 
 import argparse
