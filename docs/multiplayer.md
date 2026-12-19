@@ -532,6 +532,22 @@ is the only sender. Clients never change quest or achievement state; they mirror
   killer's own kill statistic and no foreign achievement record; the restart probe requires the seeded
   kill statistic to survive Save v6 and the host restart and no foreign record on any client.
 
+### Same protocol, different content (STEP 6.2)
+
+Protocol v21 says how a record travels, not which quests exist. The supported case is two copies of the same content build.
+Measured over ENet between this build and STEP 6.1 (`tools/test_quest_v21_compat.py --content`):
+
+| Pair | What happens |
+|---|---|
+| New host, older client, no new quest accepted yet | The baseline is READY. Unknown achievement unlocks stay in the mirror as data and are never shown |
+| New host accepts a new quest while the older client is connected | The older client creates no state for it. STEP 6.1 ignores the live record without a message; this build ends its READY state with the reason |
+| Older client joins while a new quest is active (also after the host restored a save) | The whole baseline is refused. No shared, personal or achievement record is applied, commands are not sent, and the journal says that synchronization failed. Movement and expeditions go on |
+| Older host, new client | The client lists its own quests; the host answers "Unknown quest" and creates nothing. Quests both builds know still work |
+
+The host's own records do not change in any of these cases. Nothing detects the difference during the handshake. Doing so needs a
+content fingerprint in the join payload, which is a wire change and so a protocol version decision; it is proposed in the
+[STEP 6.2 report](quest_achievement_step6_2_content_report.md), not implemented.
+
 ## Quest and achievement intents (STEP 5-4, Protocol v21)
 
 A client asks; the host decides. `QuestIntentCommand` carries exactly six fields — `action`

@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="AchievementDefinition" load_steps=6 format=3]
+
+[ext_resource path="res://data/definitions/achievement_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/achievement_condition_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="KillBeetles"]
+script = ExtResource("2")
+condition_id = &"kill_beetles"
+kind = 0
+event_type = 1
+target_id = &"sewer_beetle"
+threshold = 5
+
+[sub_resource type="Resource" id="KillFrogs"]
+script = ExtResource("2")
+condition_id = &"kill_frogs"
+kind = 0
+event_type = 1
+target_id = &"frog"
+threshold = 2
+
+[sub_resource type="Resource" id="ReturnSuccessfully"]
+script = ExtResource("2")
+condition_id = &"return_successfully"
+kind = 0
+event_type = 6
+all_targets = true
+threshold = 3
+
+[resource]
+script = ExtResource("1")
+id = &"field_veteran"
+title = "Field Veteran"
+description = "Prove yourself against beetles and frogs, and keep coming home."
+category = 1
+conditions = Array[AchievementConditionDefinition]([SubResource("KillBeetles"), SubResource("KillFrogs"), SubResource("ReturnSuccessfully")])
+reward_item_ids = Array[StringName]([&"mushroom_stew"])
+reward_amounts = Array[int]([1])

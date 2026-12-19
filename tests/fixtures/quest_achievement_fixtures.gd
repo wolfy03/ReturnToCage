@@ -8,6 +8,21 @@ const T := QuestObjectiveDefinition.ObjectiveType
 const STAT := AchievementConditionDefinition.Kind.STAT_THRESHOLD
 const OCCURRED := AchievementConditionDefinition.Kind.EVENT_OCCURRED
 
+## Cases that state exactly which achievements one event unlocks run without the
+## shipped ones: call this first and put_back() with its result last. Shipped
+## content has its own tests (test_production_*).
+static func set_aside_achievements() -> Array[ContentDefinition]:
+	var shipped: Array[ContentDefinition] = []
+	for definition in ContentRegistry.all_definitions():
+		if definition is AchievementDefinition:
+			shipped.append(definition)
+			ContentRegistry._definitions.erase(definition.id)
+	return shipped
+
+static func put_back(definitions: Array[ContentDefinition]) -> void:
+	for definition in definitions:
+		ContentRegistry._definitions[definition.id] = definition
+
 static func objective(objective_id: StringName, type: int, target: StringName, amount: int = 1, stage: int = 0) -> QuestObjectiveDefinition:
 	var result := QuestObjectiveDefinition.new()
 	result.objective_id = objective_id

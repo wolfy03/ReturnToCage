@@ -326,7 +326,9 @@ func definition_ids(achievements: bool) -> Array[StringName]:
 	for definition in ContentRegistry.all_definitions():
 		if (achievements and definition is AchievementDefinition) or (not achievements and definition is QuestDefinition):
 			ids.append(definition.id)
-	ids.sort()
+	# By text: StringName sorts by its internal address, so a resident would list
+	# the same quests in another order on each run.
+	ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 	return ids
 
 func achievement_view(achievement_id: StringName) -> Dictionary:
@@ -617,7 +619,10 @@ func _receive_snapshot(payload: Dictionary) -> void:
 	if NetworkManager.is_server() or not baseline_complete:
 		return
 	var snapshot := QuestStateSnapshot.from_payload(payload, ContentRegistry, GameSession.get_local_player_id())
-	if snapshot.error_message.is_empty() and GameSession.apply_quest_network_snapshot(snapshot):
+	if not snapshot.error_message.is_empty():
+		# A record this build cannot read would leave the journal READY without it.
+		_set_sync_state(SyncState.FAILED, snapshot.error_message)
+	elif GameSession.apply_quest_network_snapshot(snapshot):
 		live_quest_applied.emit(snapshot.quest_id)
 
 @rpc("authority", "call_remote", "reliable")

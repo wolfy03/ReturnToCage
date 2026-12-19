@@ -37,16 +37,16 @@ ClimbableDefinition을 작성하고 LADDER/ROPE, speed_multiplier, alignment_tol
 
 GameStartDefinition은 초기 데이터와 respawn_policy/survival_config를 참조한다. RespawnPolicy는 체력·허기·갈증 부활 비율을 지정한다. 사망 드롭 생성 여부는 원정 난이도의 recovery_policy를 따른다.
 
-FacilityDefinition은 선행 시설/퀘스트, 각 레벨 비용과 해금 플래그를 선언한다. 선행 시설은 최소 레벨 1, 선행 퀘스트는 완료 상태가 필요하다. QuestDefinition은 objectives와 선행/후속 목록, repeatable을 지정한다. 후속 퀘스트는 보상 수령 후 시작하며 반복 퀘스트는 완료·수령 후 재시작할 수 있다.
+FacilityDefinition은 선행 시설/퀘스트, 각 레벨 비용과 해금 플래그를 선언한다. 선행 시설은 최소 레벨 1, 선행 퀘스트는 완료 상태가 필요하다. QuestDefinition은 objectives와 선행/후속 목록, repeatable을 지정한다. 후속 퀘스트는 보상 수령 후 열리며 반복 퀘스트는 완료·수령 후 재시작할 수 있다.
 
 RecipeDefinition은 입력/출력 Item ID와 수량, 시설 ID/레벨, unlock_flags를 선언한다. 정착지 HUD 또는 GameSession.craft()로 실행한다. 출력 공간까지 검사한 뒤 입력 제거와 출력을 한 번에 적용한다. 현재 최소 제작은 즉시 거래이며 craft_seconds를 사용하는 제작 대기열은 후속 확장 대상이다.
 
 비용/보상/전리품 배열 길이와 음수 수량, 선행 조건·목표의 Resource 타입을 검증한다. 주민은 아직 ResidentDefinition Registry가 없으므로 TALK_TO_NPC 대상은 시작 설정의 주민 ID로 검증한다. 발견 목표는 지역의 탈출 지점 ID로 검증한다.
 
-### 퀘스트·도전과제 정의 규칙 (STEP 3-1)
+### 퀘스트·도전과제 정의 규칙
 
-정의 필드와 검증만 있다. 회차·보고·NPC 수락·해금 지급·도전과제 집계는 아직 운영 경로에서 동작하지 않는다
-([단계 계획](quest_achievement_step3/README.md)). 기존 필드의 의미와 enum 정수값은 바뀌지 않았다.
+이 절은 콘텐츠 계약의 기준이다(이후의 편집 도구도 이 절을 따른다). 아래 필드는 모두 배포 세션에서 동작한다. 실제 콘텐츠와
+값은 [카탈로그](quest_achievement_content_catalog.md)에 있다. enum 정수값은 `.tres`와 저장에 쓰이므로 순서를 바꾸지 않는다.
 
 - **ID**: quest/achievement ID, `objective_id`, `condition_id`, 퀘스트 `unlock_flags` 는 소문자 snake_case
   (`[a-z_][a-z0-9_]*`). 배포한 ID 는 바꾸지 않는다 — 저장과 복제가 이 ID 로 진행량을 찾는다.
@@ -63,7 +63,8 @@ RecipeDefinition은 입력/출력 Item ID와 수량, 시설 ID/레벨, unlock_fl
   출시 후 보고 요건을 없애면 완료·미보고로 저장된 회차는 load 때 보고 충족으로 읽힌다(STEP 5.1, 경고만 남고 보상은 플레이어가
   수령해야 한다). 요건을 새로 켜면 저장된 완료 회차는 보고를 기다린다.
 - **삭제·복원**: 정의를 지우면 저장된 기록은 보존 영역으로 간다. 같은 ID 를 되살린 비반복 퀘스트는 보존 기록이 지급을
-  증명하면 같은 소유자가 다시 수락할 수 없다(보상 중복 방지). 반복 퀘스트는 1회차부터 다시 시작한다.
+  증명하면 같은 소유자가 다시 수락할 수 없다(보상 중복 방지). 활성 기록 없이 보존 기록만 남은 반복 퀘스트도 새로
+  시작하지 않는다(`archived_history_protected`): 1회차부터 다시 세면 이미 지급한 회차를 잃기 때문이다.
 - **해금 보상**: `unlock_region_ids`/`unlock_exit_ids`/`unlock_flags` 는 공유 세계 상태이므로 PARTY/WORLD 퀘스트만
   가질 수 있다. 퀘스트가 주는 flag 는 어떤 출구(`required_flags`), 지역 또는 레시피(`unlock_flags`)가 요구해야 한다.
 - **시설 선행**: `FacilityDefinition.prerequisite_quest_ids` 에 PERSONAL 퀘스트를 넣지 않는다(시설은 공유 진행만 읽는다).
@@ -103,6 +104,67 @@ RecipeDefinition은 입력/출력 Item ID와 수량, 시설 ID/레벨, unlock_fl
   이미 등록된 ID 를 가진 후보는 그 정의를 **교체**한다. 교체는 같은 정의 클래스여야 하며, 종류가 바뀌면(아이템 ID 가
   퀘스트가 되는 경우 등) 충돌한 ID 를 지목해 거절한다. 같은 종류의 교체라도 그 정의를 읽는 기존 콘텐츠가 깨질 수 있으므로,
   교체가 하나라도 있으면 배치 밖의 등록 정의 전체를 합성 문맥에서 다시 검증하고 오류에 교체된 ID 를 붙인다(STEP 4-0).
+
+#### 새 퀘스트를 만드는 순서
+
+1. `data/content/quests/<id>.tres`를 만든다. `sewer_route_survey.tres`(공유, 병렬 목표), `forest_pathfinder.tres`(단계형),
+   `moss_supply_request.tres`(개인 반복), `berry_supplies.tres`(EXPLICIT + 보고 NPC)가 본보기다. 등록 코드는 없다.
+2. **대상의 실제 출처를 확인한다.** 검증기는 ID의 종류만 본다. 채집·적·탈출 지점이 새 게임에서 들어갈 수 있는 지역 씬에
+   배치돼 있는지는 `test_production_quest_content`의 `_test_sources()`가 본다.
+3. 목표 집계를 문구와 맞춘다.
+   - 수락한 뒤의 사건만 센다. 이미 가진 아이템, 창고 이동, 버렸다가 다시 주운 아이템, 퀘스트·업적 보상은 세지 않는다.
+   - 목표에는 지역 제한이 없다. `berry`는 어느 지역에서 얻어도 세므로 "숲에서"라고 쓰지 않는다.
+   - 보상 수령은 목표 아이템을 가져가지 않는다. 납품·차감으로 읽히는 문구를 쓰지 않는다.
+   - 시설 목표는 남은 레벨이 있어야 끝난다. 이미 최대 레벨인 세계는 그 퀘스트를 끝낼 수 없다.
+4. 단계 순서를 실제 동선과 맞춘다. 뒤 단계의 사건은 미리 세지 않는다. 탈출 지점의 발견은 **원정마다 한 번**, 65px 안에 들어간
+   순간이다. 앞 단계를 하다가 먼저 지나치면 그 원정에서는 다시 나오지 않으므로 다음 원정에서 끝낼 수 있어야 한다.
+5. 범위를 고른다. PERSONAL은 본인의 처치·채집만 세고 개인 가방에 지급한다. PARTY/WORLD는 모두의 기여를 합치고 공용 창고에
+   한 번 지급한다. 해금은 PARTY/WORLD만 줄 수 있고 이미 해금된 세계에서는 아무것도 바꾸지 않는다.
+6. 후속 조건을 고른다. `prerequisite_quest_ids`는 **완료**, `follow_up_quest_ids`는 **보상 수령**이 조건이다. 둘 다 적으면
+   저널의 Prerequisites에도 보이고 수령까지 요구한다. 후속이 EXPLICIT/AUTO면 수령 즉시 시작하고, NPC면 주민에게 수락할 수
+   있게만 된다.
+7. 계약 표(`test_production_quest_content.gd`의 `CONTRACT`)와 카탈로그에 추가한다. 등록 수를 고정한 테스트 값도 올린다.
+
+시작 정책별로 수락이 나타나는 곳:
+
+| 정책 | 수락 | 쓸 때 |
+|---|---|---|
+| EXPLICIT | 승인된 모든 주민 대화 | 주민을 가리지 않는 의뢰. 보고 NPC는 따로 지정할 수 있다 |
+| NPC | `offer_npc_id`와의 대화만 | 이야기가 있는 의뢰 |
+| AUTO | 버튼 없음. 새 게임, 첫 개인 상태, 완료·수령 직후에 조건이 맞으면 시작 | 안내 퀘스트. 반복형 불가, load에서는 시작하지 않음 |
+
+반복 퀘스트의 회차(`run_id`)는 수락할 때마다 1 늘고 진행량은 비워진다. 완료·수령 누계는 유지된다. 수락·보고·수령 요청은 본 회차를
+함께 보내며, 다른 회차면 `run_changed`로 거절된다.
+
+#### 새 도전과제를 만드는 순서
+
+1. `data/content/achievements/<id>.tres`. 한 번의 사건은 `first_hunt.tres`, 누적은 `resource_collector.tres`, 복합은
+   `field_veteran.tres`, 숨김은 `emergency_escape.tres`를 본보기로 삼는다.
+2. 조건은 이벤트 타입 5~11도 쓸 수 있다. 귀환 씨앗은 귀환이 확정될 때만 USE_ITEM이 되므로 채널링 취소·피격은 세지 않는다.
+   SURVIVE_DURATION은 모든 원정의 합계이고 지역별 값이 없다 — 특정 지역처럼 쓰지 않는다(`expedition_survivor`).
+3. `hidden` 업적은 달성 전 목록에 `???`만 보이고 제목·설명·조건·진행·보상을 감춘다. 설치된 `.tres`는 읽을 수 있으므로 비밀은 아니다.
+4. 보상은 달성 시 자동 지급되지 않는다. `PENDING`으로 남고 소유자가 업적 일지에서 받는다. 가방이 부족하면 그대로 `PENDING`이다.
+5. 계약 표(`test_production_achievement_content.gd`)와 카탈로그에 추가한다.
+
+#### 배포 후 바꿀 수 있는 것과 없는 것
+
+- 바꿔도 되는 것: 제목, 설명, 목표 문구, 목록 순서.
+- 바꾸지 않는 것: 퀘스트·업적 ID, `objective_id`, `condition_id`, `scope`. 저장 기록이 이 값으로 연결된다.
+- 정의를 삭제하면 저장 기록은 보존 영역에 남는다. 수량 변경은 기존 진행을 새 수량으로 자르거나 다시 판정하므로 저장 fixture로 확인한다.
+- **기존 저장과 새 업적**: 통계는 정의가 없어도 저장된다. 검증된 저장을 불러와 세션을 교체한 직후, 저장된 모든 플레이어의 통계를
+  현재 정의와 한 번 비교한다. 이미 충족한 업적은 `REEVALUATION`으로 기록하고 Toast·사건·지급을 만들지 않는다. 보상은 `PENDING`이다.
+  통계가 없는 Save v1~v5에서 가방이나 시설 레벨로 과거를 추정하지 않는다.
+- **기존 저장과 새 퀘스트**: 자동으로 시작하지 않으며 정상 수락 조건을 따른다.
+- **콘텐츠 버전과 멀티플레이**: 같은 Protocol v21이라도 콘텐츠가 다르면 함께할 수 없다. 출시 기준은 같은 콘텐츠 빌드끼리의 접속이다.
+  모르는 퀘스트를 받은 쪽은 기준선 전체를 적용하지 않고 저널에 동기화 실패를 표시한다([multiplayer.md](multiplayer.md)).
+
+검증:
+
+```powershell
+godot --headless --path . res://core/validation/validate_content.tscn
+godot --headless --path . res://tests/test_runner.tscn -- --production-progression-only
+python tools/test_production_playthrough.py --godot <Godot 콘솔 실행 파일>
+```
 
 ### Crafting to the owner's bag
 

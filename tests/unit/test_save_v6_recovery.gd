@@ -17,6 +17,10 @@ const DRILL := &"test_v6_host_drill"
 var _paths: Array[String] = []
 
 func run(t: Node) -> void:
+	# These fixtures record statistics without the unlocks a live session would have
+	# earned with them. A committed load would add those (STEP 6.2), so the file
+	# round trip is checked without shipped achievements.
+	var shipped := F.set_aside_achievements()
 	NetworkManager.leave_game()
 	t.assert_true(GameSession.activate_offline_local_identity(), "v6 recovery tests start offline")
 	var world := F.quest(WORLD, [F.objective(&"collect_scrap", T.COLLECT_ITEM, &"rusty_scrap", 3)], QuestDefinition.Scope.WORLD)
@@ -40,6 +44,7 @@ func run(t: Node) -> void:
 	ContentRegistry._definitions.erase(DRILL)
 	NetworkManager.leave_game()
 	t.assert_true(GameSession.activate_offline_local_identity(), "v6 recovery tests restore the offline identity")
+	F.put_back(shipped)
 
 func _path(name: String) -> String:
 	var path := "user://save_v6_recovery_%s_%d_%d.json" % [name, Time.get_ticks_usec(), randi()]

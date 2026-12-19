@@ -9,6 +9,7 @@ const STAT := AchievementConditionDefinition.Kind.STAT_THRESHOLD
 const OCCURRED := AchievementConditionDefinition.Kind.EVENT_OCCURRED
 
 func run(t: Node) -> void:
+	var shipped := F.set_aside_achievements()
 	_test_stats_without_quests(t)
 	_test_composite_and_multiple(t)
 	_test_per_player(t)
@@ -16,6 +17,7 @@ func run(t: Node) -> void:
 	_test_reevaluation(t)
 	_test_hidden_presentation(t)
 	_test_shipped_path_records(t)
+	F.put_back(shipped)
 
 func _content(extra: Array[ContentDefinition] = []) -> Array[ContentDefinition]:
 	var result: Array[ContentDefinition] = []

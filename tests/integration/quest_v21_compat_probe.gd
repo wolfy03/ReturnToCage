@@ -162,7 +162,9 @@ func _interact(caption: String) -> bool:
 	for frame in 2:
 		await get_tree().process_frame
 	for button: Button in _screen._dialogue.find_children("*", "Button", true, false):
-		if button.text == caption and not button.disabled:
+		# Newer builds offer more than this quest.
+		if button.text == caption and not button.disabled \
+				and (button.get_parent().find_children("*", "Label", false, false)[0] as Label).text == (ContentRegistry.get_definition(QUEST) as QuestDefinition).title:
 			_screen._dialogue.ensure_control_visible(button)
 			await get_tree().process_frame
 			await InputProbe.click(self, button)

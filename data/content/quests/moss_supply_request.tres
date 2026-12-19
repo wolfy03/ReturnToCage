@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=4 format=3]
+
+[ext_resource path="res://data/definitions/quest_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/quest_objective_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="GatherMoss"]
+script = ExtResource("2")
+objective_id = &"gather_moss"
+type = 0
+target_id = &"moss_fiber"
+required_amount = 5
+description = "Gather new Moss Fiber"
+
+[resource]
+script = ExtResource("1")
+id = &"moss_supply_request"
+title = "Small Supplies"
+description = "Moss never goes to waste here. Bring in fresh fiber from any expedition; what you gather stays yours, and Milo keeps a water drop aside for the effort."
+scope = 0
+category = 1
+objectives = Array[QuestObjectiveDefinition]([SubResource("GatherMoss")])
+reward_item_ids = Array[StringName]([&"water_drop"])
+reward_amounts = Array[int]([1])
+repeatable = true
+start_policy = 1
+offer_npc_id = &"milo"

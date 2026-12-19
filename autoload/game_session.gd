@@ -168,6 +168,18 @@ func _install_achievement_system() -> void:
 func get_achievement_system() -> AchievementSystem:
 	return _achievement_system
 
+## The evaluation point for achievements that were added after a save was written
+## (STEP 6.2): a validated save has just replaced the session. Every saved
+## player's recorded statistics are compared once with the current definitions.
+## An unlock found here is REEVALUATION: no event, no signal, no toast, and a
+## reward waits as PENDING. Players without recorded statistics (Save v1-v5) are
+## skipped; possessions never stand in for events nobody recorded. Staging,
+## inspection and a refused load do not come here.
+func _reevaluate_saved_achievements() -> void:
+	for player_id: StringName in progression.personal_progression:
+		if progression.get_personal_progression(player_id).achievements != null:
+			_achievement_system.reevaluate_owner(player_id)
+
 ## AUTO quests are evaluated only at their defined points: a new game and a
 ## player's first personal state in this save world. Load, reconnect and backup
 ## recovery never evaluate, so nothing starts retroactively.
@@ -1883,6 +1895,7 @@ func apply_persistent_snapshot(snapshot: SessionSnapshot) -> bool:
 	session_id = snapshot.session_id
 	play_time_seconds = snapshot.play_time_seconds
 	_create_quest_system()
+	_reevaluate_saved_achievements()
 	_connect_model_signals()
 	# Installing an already validated detached snapshot is a lifecycle swap, not
 	# a gameplay command. Saved Host performs it while HOSTING_RESTORING has no

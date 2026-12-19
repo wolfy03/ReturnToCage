@@ -32,7 +32,7 @@ func _test_fixtures(t: Node) -> void:
 		t.assert_true(overlay.get_definition(achievement.id) == achievement, "overlay serves %s" % achievement.id)
 	t.assert_equal([hidden, rewarded], [1, 1], "fixtures include one hidden and one rewarded achievement")
 	t.assert_equal((overlay.get_definition(&"sewer_veteran") as AchievementDefinition).conditions.size(), 3, "composite achievement has three AND conditions")
-	t.assert_equal(ContentRegistry.all_definitions().size(), 38, "fixtures stay out of the production registry")
+	t.assert_equal(ContentRegistry.all_definitions().size(), 55, "fixtures stay out of the production registry")
 	overlay.free()
 
 func _test_condition_rules(t: Node) -> void:

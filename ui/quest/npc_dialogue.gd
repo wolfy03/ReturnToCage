@@ -28,7 +28,7 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 		return
 	QuestUIWidgets.label(_body, "What can I help you with?", true)
 	var related := 0
-	for row in rows:
+	for row in _by_relevance(rows, npc):
 		var offers_here := _offers_here(row, npc)
 		var can_accept: bool = offers_here and row.can_accept
 		# A quest names this resident, can be accepted or claimed here, or names no
@@ -53,6 +53,23 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 			_action(content, "Claim quest reward", QuestIntentCommand.Action.CLAIM, row, busy)
 	if related == 0:
 		QuestUIWidgets.label(_body, "No quests to discuss here.")
+
+## What this conversation can finish first, then what it can start (main quests
+## before side quests), then quests under way, then locked and finished ones.
+static func _by_relevance(rows: Array[Dictionary], npc: StringName) -> Array[Dictionary]:
+	var keys := {}
+	for row in rows:
+		var rank := 3
+		if row.report_available or row.claim_available:
+			rank = 0
+		elif row.can_accept and _offers_here(row, npc):
+			rank = 1
+		elif row.status in [&"IN_PROGRESS", &"REPORT_REQUIRED"]:
+			rank = 2
+		keys[row.id] = "%d:%d:%s" % [rank, row.category, row.id]
+	var ordered := rows.duplicate()
+	ordered.sort_custom(func(left: Dictionary, right: Dictionary) -> bool: return keys[left.id] < keys[right.id])
+	return ordered
 
 ## Where the start policy lets a resident offer this quest. row.can_accept is
 ## the eligibility answer; the authority decides both again.

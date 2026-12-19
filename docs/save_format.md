@@ -114,7 +114,8 @@ achievements:
 - **v5 출력.** `has_v5_export_blockers()`/`v5_unrepresentable_*`는 v6 writer를 막지 않는다. v5 형태의 flat export(`export_state`)만 이것으로 거절한다. protocol v21 퀘스트 snapshot은 v6 레코드를 그대로 싣으므로 이 경계를 쓰지 않는다.
 - **Host 경계 제거(STEP 5-3).** STEP 4 에서는 v20 으로 표현할 수 없는 활성 퀘스트 상태가 있는 save 를 Host Saved Game 과 serving host 의 Load 가 거절했다. protocol v21 은 회차·이력·보고 대기를 모두 싣으므로 이 거절은 없어졌다. 보존 기록은 wire 에 실리지 않고, 개인 도전과제는 소유자 peer 에게만 간다. 재접속한 플레이어는 자기 기록에 다시 연결되고 ready baseline 으로 자기 퀘스트·도전과제를 다시 받는다.
 - **legacy 규칙 보호.** 운영 `GameSession`은 STEP 5-2 부터 확장 규칙이다. legacy 규칙(`extended_rules = false`) 인스턴스가 만들 수 없는 상태를 v6 파일에서 읽으면 `QuestSystem.is_protected()`가 그 상태를 보호한다. 진행을 받지 않고 시작·수령을 거절하므로, legacy 규칙이 회차 이력을 초기화하거나 보고·수령 플래그를 덮지 못한다. 오프라인에서 읽고 다시 저장해도 그대로 남는다.
-- **부작용 없음.** 파일 load, 이관, backup 복구, 신원 검사는 달성 재평가, AUTO 시작, 완료 사건, 아이템 지급, 알림을 만들지 않는다.
+- **부작용 없음.** 파일 읽기·staging, 이관, backup 선택, 신원 검사는 달성 재평가, AUTO 시작, 완료 사건, 아이템 지급, 알림을 만들지 않는다.
+- **새 업적과 기존 통계(STEP 6.2).** 검증된 저장이 세션을 교체한 뒤 `GameSession`이 저장된 `stats`/`seen`을 현재 업적 정의와 한 번 비교한다. 새로 충족된 업적은 `cause = REEVALUATION`(보상이 있으면 `PENDING`)으로 `unlocked`에 추가되고 다음 저장에 기록된다. 통계와 기존 달성은 바꾸지 않는다. 형식은 v6 그대로다. 통계가 없는 v1–v5 이관본에서는 아무것도 추가하지 않는다.
 
 ### v5 → v6 이관
 

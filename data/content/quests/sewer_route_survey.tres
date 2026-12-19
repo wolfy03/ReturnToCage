@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=5 format=3]
+
+[ext_resource path="res://data/definitions/quest_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/quest_objective_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="ClearBeetles"]
+script = ExtResource("2")
+objective_id = &"clear_beetles"
+type = 1
+target_id = &"sewer_beetle"
+required_amount = 2
+description = "Defeat Sewer Beetles"
+
+[sub_resource type="Resource" id="SurveyLadder"]
+script = ExtResource("2")
+objective_id = &"survey_ladder"
+type = 2
+target_id = &"sewer_ladder"
+required_amount = 1
+description = "Find the escape ladder in the Old Drainage Route"
+
+[resource]
+script = ExtResource("1")
+id = &"sewer_route_survey"
+title = "Beyond the Drain"
+description = "Milo wants a safe way home for everyone who leaves the settlement. Thin out the beetles and find where the old drainage ladder leads."
+scope = 1
+category = 0
+objectives = Array[QuestObjectiveDefinition]([SubResource("ClearBeetles"), SubResource("SurveyLadder")])
+reward_item_ids = Array[StringName]([&"water_drop", &"berry"])
+reward_amounts = Array[int]([2, 2])
+follow_up_quest_ids = Array[StringName]([&"forest_pathfinder"])
+start_policy = 1
+offer_npc_id = &"milo"
+report_required = true
+report_npc_id = &"milo"
+unlock_region_ids = Array[StringName]([&"forest_region"])
+unlock_exit_ids = Array[StringName]([&"forest_gate"])

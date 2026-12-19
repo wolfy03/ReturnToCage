@@ -9,10 +9,12 @@ const H := preload("res://tests/fixtures/quest_domain_harness.gd")
 const T := QuestObjectiveDefinition.ObjectiveType
 
 func run(t: Node) -> void:
+	var shipped := F.set_aside_achievements()
 	_test_single_unlock(t)
 	_test_multiple_unlocks_one_event(t)
 	_test_claim_from_unlock_handler(t)
 	_test_reclaim_from_bag_handler(t)
+	F.put_back(shipped)
 
 func _rewarded(id: StringName, target: StringName, all_targets: bool = false) -> AchievementDefinition:
 	var definition := F.achievement(id, [F.condition(&"seen", F.OCCURRED, T.COLLECT_ITEM, target, 1, all_targets)])

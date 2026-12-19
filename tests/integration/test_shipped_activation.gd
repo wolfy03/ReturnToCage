@@ -13,6 +13,7 @@ var _ids: Array[StringName] = []
 var _paths: Array[String] = []
 
 func run(t: Node) -> void:
+	var shipped := F.set_aside_achievements()
 	NetworkManager.leave_game()
 	t.assert_true(GameSession.activate_offline_local_identity(), "activation tests start offline")
 	var auto_personal := F.simple_quest(&"test_auto_personal", QuestDefinition.Scope.PERSONAL)
@@ -25,7 +26,7 @@ func run(t: Node) -> void:
 		_ids.append(definition.id)
 	_test_consumer_per_generation(t)
 	_test_auto_points(t, auto_personal, auto_shared)
-	_test_live_unlock_and_no_load_reevaluation(t)
+	_test_live_unlock_and_load_reevaluation(t)
 	await _test_host_restore_consumer(t)
 	for path in _paths:
 		for suffix in ["", SaveManager.BACKUP_SUFFIX, SaveManager.TEMP_SUFFIX]:
@@ -35,6 +36,8 @@ func run(t: Node) -> void:
 		ContentRegistry._definitions.erase(id)
 	NetworkManager.leave_game()
 	t.assert_true(GameSession.activate_offline_local_identity(), "activation tests restore the offline identity")
+	GameSession.start_new_game()
+	F.put_back(shipped)
 	GameSession.start_new_game()
 
 func _path(name: String) -> String:
@@ -82,7 +85,7 @@ func _test_auto_points(t: Node, auto_personal: QuestDefinition, auto_shared: Que
 	t.assert_true(GameSession.get_local_personal_quest_states().has(auto_personal.id) and local == GameSession.get_local_player_id(),
 		"the local player's AUTO quest is untouched by another player's attach")
 
-func _test_live_unlock_and_no_load_reevaluation(t: Node) -> void:
+func _test_live_unlock_and_load_reevaluation(t: Node) -> void:
 	GameSession.start_new_game()
 	var local := GameSession.get_local_player_id()
 	var unlocked: Array[StringName] = []
@@ -97,12 +100,25 @@ func _test_live_unlock_and_no_load_reevaluation(t: Node) -> void:
 	var path := _path("reevaluation")
 	t.assert_true(SaveManager.save_game(path), "save the statistics")
 	var late := F.achievement(&"test_shipped_late", [F.condition(&"berries", F.STAT, T.COLLECT_ITEM, &"berry", 2)])
+	late.reward_item_ids = [&"berry"]
+	late.reward_amounts = [2]
 	ContentRegistry._definitions[late.id] = late
 	_ids.append(late.id)
+	var first := record.unlock_record(&"test_shipped_gatherer").unlocked_at_utc
+	var announced: Array[StringName] = []
+	var on_state := func(player: StringName, _revision: int) -> void: announced.append(player)
+	GameSession.achievement_state_changed.connect(on_state)
 	t.assert_true(SaveManager.load_game(path), "load after a satisfied definition was added")
+	GameSession.achievement_state_changed.disconnect(on_state)
+	# STEP 6.2 made a committed load the defined evaluation point (STEP 5-2 had none).
 	var loaded := GameSession.progression.get_personal_progression(local).achievements
-	t.assert_true(not loaded.is_unlocked(&"test_shipped_late") and loaded.stat(AchievementConditionDefinition.make_key(T.COLLECT_ITEM, &"berry")) == 3,
-		"loading never re-evaluates: the satisfied new achievement stays locked until a defined evaluation point")
+	var found := loaded.unlock_record(&"test_shipped_late")
+	t.assert_true(found != null and found.cause == AchievementState.Cause.REEVALUATION and found.reward_status == AchievementState.RewardStatus.PENDING,
+		"a committed load recognises recorded statistics: re-evaluated, reward left pending")
+	t.assert_equal([loaded.stat(AchievementConditionDefinition.make_key(T.COLLECT_ITEM, &"berry")), announced], [3, [] as Array[StringName]],
+		"and adds no event, payment or announcement")
+	t.assert_true(loaded.unlock_record(&"test_shipped_gatherer").unlocked_at_utc == first \
+		and loaded.unlock_record(&"test_shipped_gatherer").cause == AchievementState.Cause.LIVE_EVENT, "an earlier unlock keeps its record")
 
 func _test_host_restore_consumer(t: Node) -> void:
 	GameSession.start_new_game()

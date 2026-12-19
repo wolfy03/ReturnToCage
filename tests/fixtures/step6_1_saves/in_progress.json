@@ -1,0 +1,163 @@
+{
+  "format_version": 6,
+  "players": {
+    "player_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+      "personal_progression": {
+        "achievements": {
+          "seen": [
+            {
+              "all_targets": true,
+              "event_type": 0,
+              "target_id": ""
+            },
+            {
+              "all_targets": false,
+              "event_type": 0,
+              "target_id": "rusty_scrap"
+            }
+          ],
+          "stats": [
+            {
+              "all_targets": true,
+              "event_type": 0,
+              "target_id": "",
+              "value": 2
+            },
+            {
+              "all_targets": false,
+              "event_type": 0,
+              "target_id": "rusty_scrap",
+              "value": 2
+            }
+          ],
+          "unlocked": []
+        },
+        "archived_quests": [],
+        "quests": []
+      },
+      "player_state": {
+        "active_effects": [],
+        "equipment": {
+          "0": {
+            "durability": 60,
+            "instance_id": "twig_sword_a9d0eaa3e9912fdf8bd5c23895b8905e",
+            "item_id": "twig_sword",
+            "quantity": 1
+          }
+        },
+        "last_safe_position": [
+          180.0,
+          500.0
+        ],
+        "player_health": 100.0,
+        "player_inventory": {
+          "capacity": 12,
+          "slots": [
+            {
+              "index": 0,
+              "stack": {
+                "durability": -1,
+                "instance_id": "",
+                "item_id": "berry",
+                "quantity": 2
+              }
+            },
+            {
+              "index": 1,
+              "stack": {
+                "durability": -1,
+                "instance_id": "",
+                "item_id": "water_drop",
+                "quantity": 1
+              }
+            },
+            {
+              "index": 2,
+              "stack": {
+                "durability": -1,
+                "instance_id": "",
+                "item_id": "return_seed",
+                "quantity": 1
+              }
+            }
+          ]
+        },
+        "player_stats": {
+          "attack_power": 5.0,
+          "defense": 0.0,
+          "max_health": 100.0,
+          "max_stamina": 100.0,
+          "move_speed": 190.0,
+          "stamina_regen": 18.0
+        },
+        "protected_inventory": {
+          "capacity": 8,
+          "slots": []
+        },
+        "survival_state": {
+          "hunger": 100.0,
+          "progression_reduction": 0.0,
+          "thirst": 100.0
+        }
+      }
+    }
+  },
+  "saved_at": "2026-12-14T14:15:15",
+  "shared": {
+    "adventure": {
+      "death_drops": []
+    },
+    "difficulty": {
+      "difficulty_id": "normal",
+      "difficulty_overrides": {}
+    },
+    "progression": {
+      "archived_quests": [],
+      "discovered_escape_points": [],
+      "quests": [
+        {
+          "claimed_count": 0,
+          "completed": false,
+          "completion_count": 0,
+          "progress_by_objective_id": {
+            "collect_rusty_scrap": 2,
+            "upgrade_workbench": 0
+          },
+          "quest_id": "sewer_supplies",
+          "reported": false,
+          "reward_claimed": false,
+          "run_id": 1
+        }
+      ],
+      "unlocked_exits": [
+        "sewer_gate",
+        "forest_gate"
+      ],
+      "unlocked_flags": [],
+      "unlocked_regions": [
+        "sewer_region",
+        "forest_region"
+      ]
+    },
+    "session": {
+      "play_time_seconds": 0.0,
+      "session_id": "1797257715.061-126437805"
+    },
+    "settlement": {
+      "facility_levels": {
+        "workbench": 0
+      },
+      "pending_loot": [],
+      "resident_states": {
+        "milo": {
+          "state": "idle",
+          "unlocked": true
+        }
+      },
+      "settlement_storage": {
+        "capacity": 48,
+        "slots": []
+      }
+    }
+  }
+}

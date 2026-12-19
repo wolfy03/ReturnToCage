@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=4 format=3]
+
+[ext_resource path="res://data/definitions/quest_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/quest_objective_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="GatherBerries"]
+script = ExtResource("2")
+objective_id = &"gather_berries"
+type = 0
+target_id = &"berry"
+required_amount = 5
+description = "Gather new Wild Berries"
+
+[resource]
+script = ExtResource("1")
+id = &"berry_supplies"
+title = "Food for the Road"
+description = "A long road needs a full pouch. Gather fresh berries on your expeditions, then let Milo know you are stocked."
+scope = 0
+category = 1
+objectives = Array[QuestObjectiveDefinition]([SubResource("GatherBerries")])
+reward_item_ids = Array[StringName]([&"water_drop", &"mushroom_stew"])
+reward_amounts = Array[int]([1, 1])
+start_policy = 0
+report_required = true
+report_npc_id = &"milo"

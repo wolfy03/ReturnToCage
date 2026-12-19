@@ -47,7 +47,7 @@ func _test_shipped_compatibility(t: Node) -> void:
 	t.assert_true(extended.validate_definition(ContentRegistry).is_empty(), "Milo offer/report variant of sewer_supplies validates")
 	for enemy_id in [&"sewer_beetle", &"frog"]:
 		t.assert_true(not (ContentRegistry.get_definition(enemy_id) as EnemyDefinition).is_boss, "shipped enemy %s is not a boss" % enemy_id)
-	t.assert_equal(ContentRegistry.all_definitions().size(), 38, "no test content was registered")
+	t.assert_equal(ContentRegistry.all_definitions().size(), 55, "no test content was registered")
 
 func _test_targets_and_amounts(t: Node) -> void:
 	var cases := [

@@ -15,6 +15,7 @@ const P := GameplayEventDispatch.Phase
 var _ids: Array[StringName] = []
 
 func run(t: Node) -> void:
+	var shipped := F.set_aside_achievements()
 	_test_phase_boundaries(t)
 	_test_lifecycle_inside_drain(t)
 	_test_scenario_five(t)
@@ -25,6 +26,8 @@ func run(t: Node) -> void:
 	_test_reward_reentry_while_publishing(t)
 	_test_registration_and_reset(t)
 	_test_shipped_path_derives_completion(t)
+	F.put_back(shipped)
+	GameSession.start_new_game()
 
 func _session(definitions: Array[ContentDefinition]) -> AchievementSystem:
 	GameSession.start_new_game()

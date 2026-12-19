@@ -63,7 +63,11 @@ static func from_payload(payload: Dictionary, registry: Node, expected_personal_
 	result.revision = payload["revision"]
 	var raw_scope: int = payload["scope"]
 	var definition := registry.get_definition(result.quest_id) as QuestDefinition
-	if definition == null or raw_scope < QuestDefinition.Scope.PERSONAL or raw_scope > QuestDefinition.Scope.WORLD \
+	if definition == null:
+		# Same protocol, other content: the host ships a quest this build lacks.
+		result.error_message = "The host's quest content differs from this game (%s)" % String(result.quest_id).left(64)
+		return result
+	if raw_scope < QuestDefinition.Scope.PERSONAL or raw_scope > QuestDefinition.Scope.WORLD \
 			or raw_scope != int(definition.scope) or result.revision < 0:
 		result.error_message = "Invalid quest snapshot definition"
 		return result
