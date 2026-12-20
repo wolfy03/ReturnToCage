@@ -26,6 +26,29 @@ spawn_index = 2
 position = Vector2(304, 520)
 script = ExtResource("3")
 spawn_index = 3
+
+[node name="PlacementMarkers" type="Node2D" parent="."]
+
+[node name="Milo" type="Marker2D" parent="PlacementMarkers"]
+position = Vector2(300, 525)
+
+[node name="Workbench" type="Marker2D" parent="PlacementMarkers"]
+position = Vector2(540, 525)
+
+[node name="ResidentStart" type="Marker2D" parent="PlacementMarkers"]
+position = Vector2(340, 519)
+
+[node name="ResidentPatrol" type="Node2D" parent="PlacementMarkers"]
+
+[node name="NearMilo" type="Marker2D" parent="PlacementMarkers/ResidentPatrol"]
+position = Vector2(340, 530)
+
+[node name="NearWorkbench" type="Marker2D" parent="PlacementMarkers/ResidentPatrol"]
+position = Vector2(520, 530)
+
+[node name="FarSide" type="Marker2D" parent="PlacementMarkers/ResidentPatrol"]
+position = Vector2(620, 395)
+
 [node name="PlayerSpawnManager" type="Node" parent="."]
 script = ExtResource("2")
 settlement_spawn_policy = true

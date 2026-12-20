@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/field_mouse/field_mouse.png" id="1_mouse"]
+
+[sub_resource type="AtlasTexture" id="Idle"]
+atlas = ExtResource("1_mouse")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="Blink"]
+atlas = ExtResource("1_mouse")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="StepLeft"]
+atlas = ExtResource("1_mouse")
+region = Rect2(0, 126, 128, 128)
+
+[sub_resource type="AtlasTexture" id="StepRight"]
+atlas = ExtResource("1_mouse")
+region = Rect2(128, 126, 128, 128)
+
+[sub_resource type="SpriteFrames" id="MouseFrames"]
+animations = [{
+"frames": [
+{"duration": 26.0, "texture": SubResource("Idle")},
+{"duration": 1.0, "texture": SubResource("Blink")}
+],
+"loop": true,
+"name": &"idle",
+"speed": 10.0
+}, {
+"frames": [
+{"duration": 1.0, "texture": SubResource("StepLeft")},
+{"duration": 1.0, "texture": SubResource("Idle")},
+{"duration": 1.0, "texture": SubResource("StepRight")},
+{"duration": 1.0, "texture": SubResource("Idle")}
+],
+"loop": true,
+"name": &"walk",
+"speed": 6.0
+}]
+
+[node name="FieldMouse" type="AnimatedSprite2D"]
+texture_filter = 2
+position = Vector2(0, -4)
+scale = Vector2(0.4, 0.4)
+sprite_frames = SubResource("MouseFrames")
+animation = &"idle"
+autoplay = "idle"
