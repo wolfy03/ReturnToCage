@@ -665,7 +665,33 @@ v22↔v23 pairs are refused by version in both roles (measured with `tools/test_
   the definition, effect at most its duration and at most the cooldown. Any error drops the whole snapshot.
 - Presentation carries no private state (cost, cooldown, effect time, access) and is accepted only for the current world
   and revision. A client never runs an effect from it.
-- S7 only declares and validates these messages. Hosts do not yet send them and remote skill keys stay closed until S8.
+- S7 declared and validated these messages; S8 connects them (below).
+
+### Activation and owner synchronisation (player skills S8)
+
+`PlayerSkillReplicationService` (`core/boot.tscn` → `NetworkServices`) owns both sides.
+
+- **Host.** The host's own key and every remote request reach `_on_command()`. A request is handled only for a peer with a
+  connection serial (assigned when its world first becomes ready; a reconnect gets a new one). The sequence must grow and is
+  consumed per connection before any rule, so a duplicate, an older number or a refused number reused for another slot is
+  ignored, and actor replacement cannot rewind it. A malformed command is answered `INVALID_SLOT`. Then sender
+  (`valid_command_sender`), world readiness, session, connection, world and revision, and life (`life_id`) are compared —
+  an old session/connection is `INVALID_SESSION`, another world `INVALID_ACTOR`, a packet sent before a death `NOT_ALIVE` —
+  and `GameSession.try_use_skill()` decides once. The reply goes only to the requester; a success is presented to ready peers
+  of the same world only and the owner receives its whole state.
+- **Owner state.** Sent reliably to the owner only: on every world ready (join, mid-game join, re-entry, transitions —
+  this also corrects anything missed during a transition), after a use, and when the owner's skill signature changes
+  (a skill effect starts or ends, a cooldown finishes, access or cost changes), coalesced to one send per frame. Time passing
+  alone sends nothing. Stamina stays on `PlayerCombatRuntimeSnapshot`.
+- **Client.** A key press becomes a request only after the first owner state of this session and connection arrived and
+  while the local world is ready. A reply is accepted only for a request still pending on this connection; a world
+  assignment, a new connection or the end of the session discards pending requests. The owner state replaces the mirrored
+  cooldowns and the `skill:` effects as a whole (equipment, food and quests untouched, the `EffectRuntimeModel` and
+  `StatBlock` objects kept, so the equipment window and `preview_equipment_stats()` follow); it is applied again when a
+  private-state re-application replaces the effect model. The host's own player is authoritative and never mirrored.
+  The HUD counts down between corrections for display only. A presentation never runs an effect.
+- Verified over real ENet with `tools/test_multiplayer_skills.py --players 2|3|4` (2-4 processes; with 3-4 players one or
+  two players play in the Sewer while the host and B stay in the Settlement).
 
 ## Not synchronized yet
 

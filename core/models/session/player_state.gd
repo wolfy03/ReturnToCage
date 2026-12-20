@@ -9,6 +9,9 @@ var effects: EffectRuntimeModel
 ## Per-player skill cooldowns. Owned here (not by PlayerRuntimeState, which is
 ## rebuilt on every attach) so the remaining time follows the player_id.
 var skills: SkillState
+## Client only: when the owner skill state was last mirrored (Time msec), so the HUD
+## can count down between host corrections. Runtime only, never saved.
+var skill_mirror_received_msec: int = -1
 var _gear_sources: Dictionary[StringName, Array] = {}
 
 var stats: StatBlock = StatBlock.new()

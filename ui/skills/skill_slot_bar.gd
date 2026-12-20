@@ -141,20 +141,39 @@ func _view(slot: int) -> Dictionary:
 	var player_id := GameSession.get_player_id(bound_actor.peer_id)
 	if skill == null or state == null or player_id.is_empty():
 		return {}
-	var access := GameSession.resolve_skill_access(player_id, skill.id)
-	var view := {"skill": skill, "cost": access.stamina_cost, "active": 0, "cooldown": 0}
-	view.cooldown = int(ceilf(state.skills.remaining(skill.id)))
+	var granted: bool
+	var cost: float
+	# A client shows its owner state from the host; the host and offline read the
+	# authoritative answer. Between host corrections a client counts down for
+	# display only.
+	var elapsed := 0.0
+	if NetworkManager.is_authoritative_simulation():
+		var access := GameSession.resolve_skill_access(player_id, skill.id)
+		granted = access.granted
+		cost = access.stamina_cost
+	else:
+		var service := get_tree().get_first_node_in_group(&"player_skill_replication_service") as PlayerSkillReplicationService \
+			if is_inside_tree() else null
+		var mirrored := service.mirrored_slot(slot) if service != null else null
+		if mirrored == null:
+			return {}
+		granted = mirrored.granted
+		cost = mirrored.stamina_cost
+		if state.skill_mirror_received_msec >= 0:
+			elapsed = maxf(0.0, (Time.get_ticks_msec() - state.skill_mirror_received_msec) / 1000.0)
+	var view := {"skill": skill, "cost": cost, "active": 0, "cooldown": 0}
+	view.cooldown = int(ceilf(maxf(0.0, state.skills.remaining(skill.id) - elapsed)))
 	var effect: ActiveEffect = state.effects.active_effects.get(
 		StringName("%s/%s" % [SkillCooldownSaveCodec.effect_source(skill.id), skill.effect_id]))
 	if effect != null:
-		view.active = int(ceilf(effect.remaining))
-	if not access.granted:
+		view.active = int(ceilf(maxf(0.0, effect.remaining - elapsed)))
+	if not granted:
 		view.state = STATE_LOCKED
 	elif view.active > 0:
 		view.state = STATE_ACTIVE
 	elif view.cooldown > 0:
 		view.state = STATE_COOLDOWN
-	elif GameSession.get_player_stamina(bound_actor.peer_id) < access.stamina_cost:
+	elif GameSession.get_player_stamina(bound_actor.peer_id) < cost:
 		view.state = STATE_NO_STAMINA
 	else:
 		view.state = STATE_READY

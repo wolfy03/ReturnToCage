@@ -174,7 +174,7 @@ func _test_host_and_remote(t: Node) -> void:
 		var count_use := func(_peer_id: int, _result: SkillUseResult) -> void: used[0] += 1
 		GameSession.player_skill_used.connect(count_use)
 		for actor in [host, remote]:
-			t.assert_true(not actor.network_skill.accepts_local_requests(), "multiplayer actors do not accept skill keys yet")
+			t.assert_true(not actor.network_skill.accepts_local_requests(), "server runtime actors never accept skill keys")
 			var stamina_before: float = actor.combat.current_stamina()
 			actor.input.skill_requested.emit(1)
 			t.assert_true(actor.combat.current_stamina() == stamina_before \

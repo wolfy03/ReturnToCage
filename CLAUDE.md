@@ -27,6 +27,8 @@ python tools/test_multiplayer_world_runtime.py --godot <godot> --players 2
 python tools/test_multiplayer_world_runtime.py --godot <godot> --players 3
 python tools/test_multiplayer_forest.py       --godot <godot> --players 2
 python tools/test_multiplayer_forest.py       --godot <godot> --players 3
+python tools/test_multiplayer_skills.py       --godot <godot> --players 2
+python tools/test_multiplayer_skills.py       --godot <godot> --players 4
 ```
 
 ## 1. 절대 규칙 (기존 아키텍처가 강제하는 것)

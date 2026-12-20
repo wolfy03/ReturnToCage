@@ -29,6 +29,10 @@ func _ready() -> void:
 		preload("res://tests/unit/test_player_skill_protocol.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--skill-replication-only"):
+		await preload("res://tests/integration/test_skill_replication.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--skill-save-only"):
 		preload("res://tests/integration/test_save_v7_skill_cooldowns.gd").new().run(self)
 		_finish_tests()
@@ -315,6 +319,7 @@ func run_all() -> void:
 	preload("res://tests/integration/test_save_v7_skill_cooldowns.gd").new().run(self)
 	await preload("res://tests/integration/test_skill_service.gd").new().run(self)
 	await preload("res://tests/integration/test_skill_hud.gd").new().run(self)
+	await preload("res://tests/integration/test_skill_replication.gd").new().run(self)
 	_finish_tests()
 
 func _finish_tests() -> void:
