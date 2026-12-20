@@ -2,7 +2,7 @@ extends RefCounted
 
 func run(t: Node) -> void:
 	t.assert_equal(SaveManager.CURRENT_VERSION, 7, "indexed inventories are written as Save v7")
-	t.assert_equal(NetworkProtocol.VERSION, 22, "indexed owner snapshots use current protocol v22")
+	t.assert_equal(NetworkProtocol.VERSION, 23, "indexed owner snapshots use current protocol v23")
 	if not GameSession.player.inventory.has_method("to_slot_dict"):
 		t.assert_true(false, "inventory exposes indexed serialization")
 		return

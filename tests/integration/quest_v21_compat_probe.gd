@@ -3,11 +3,10 @@ extends Node
 ## runs inside the older checkouts, so it names no class or member they lack: the
 ## quest screen and the structured-result API are looked up at run time.
 ## Arguments: directory, role (host/client), port, host and client generation
-## (plain: v21 before structured results, structured: v21 STEP 5.2, gui: the
-## current protocol v22). A pair of the same protocol runs the quest journey; a
-## v21 peer and a v22 peer must be refused at the handshake, in either role,
-## because a v21 client waits for a baseline at every world change that a v22
-## host no longer sends.
+## (plain: v21 before structured results, structured: v21 STEP 5.2, v22base:
+## protocol v22 with the STEP 6.1 screen, gui: the current protocol v23). A pair
+## of the same protocol runs the quest journey; any older peer and the current
+## one must be refused at the handshake, in either role.
 
 const F := preload("res://tests/fixtures/quest_achievement_fixtures.gd")
 const InputProbe := preload("res://tests/integration/test_inventory_windows.gd")
@@ -43,7 +42,9 @@ func _run() -> void:
 	await get_tree().process_frame
 	_service = get_tree().get_first_node_in_group(&"quest_replication_service")
 	_screen = _boot.get_node_or_null("UILayer/QuestInterface")
-	if not _check((_screen != null) == (_kind() == "gui") and _service.has_method("supports_intent_results") == (_kind() != "plain"),
+	# v22base (protocol v22, STEP 6.1 screen) also has the quest screen; only the
+	# current build (gui) speaks protocol v23.
+	if not _check((_screen != null) == (_kind() in ["gui", "v22base"]) and _service.has_method("supports_intent_results") == (_kind() != "plain"),
 			"this checkout is the generation it claims: " + _kind()):
 		return
 	var passed := false

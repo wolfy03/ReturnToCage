@@ -31,6 +31,13 @@ signal player_attack_presented_received(
 )
 signal player_dodge_command_received(peer_id: int, sequence: int, direction: float)
 signal player_dodge_presented_received(peer_id: int, sequence: int, direction: float, duration_seconds: float)
+## Skill channel (protocol v23, S7). The host receives a parsed command (also a
+## malformed one, so its sequence can be consumed); a client receives only
+## validated results, its own state and same-world presentations.
+signal player_skill_command_received(peer_id: int, command: PlayerSkillCommand)
+signal player_skill_result_received(result: PlayerSkillResult)
+signal player_skill_state_received(snapshot: PlayerSkillStateSnapshot)
+signal player_skill_presented_received(event: PlayerSkillPresentation)
 signal player_hurt_presented_received(peer_id: int, sequence: int, duration_seconds: float)
 signal player_respawn_received(world_id: StringName, peer_id: int, position: Vector2)
 signal enemy_spawn_received(world_id: StringName, payload: Dictionary)
@@ -90,12 +97,16 @@ var _rejected_disconnect_hook_for_test: Callable = Callable()
 var _local_profile: LocalPlayerProfile
 
 var _notification_channel: GameplayNotificationChannel
+var _skill_channel: PlayerSkillChannel
 
 func _ready() -> void:
 	_ensure_local_profile()
 	_notification_channel = GameplayNotificationChannel.new()
 	_notification_channel.name = GameplayNotificationChannel.NODE_NAME
 	add_child(_notification_channel)
+	_skill_channel = PlayerSkillChannel.new()
+	_skill_channel.name = PlayerSkillChannel.NODE_NAME
+	add_child(_skill_channel)
 	multiplayer.peer_connected.connect(_on_transport_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_transport_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
@@ -600,6 +611,71 @@ func _request_player_dodge(sequence: int, direction: float) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if sender > 1 and has_peer(sender) and GameSession.has_player(sender) and is_peer_world_ready(sender):
 		player_dodge_command_received.emit(sender, sequence, direction)
+
+# Skill channel (protocol v23, S7) ---------------------------------------------
+# The RPCs live on PlayerSkillChannel (child node) so this node's RPC table, and
+# with it the clean refusal of older peers, stays unchanged. The sender of a
+# request is the connection, never a field. A result goes only to its
+# requester, the owner state only to the peer authenticated as that player_id,
+# and a presentation only to ready peers of the user's world.
+
+func submit_player_skill(command: PlayerSkillCommand) -> bool:
+	if command == null or is_server() or not is_session_connected() or not is_local_world_ready():
+		return false
+	_skill_channel._request.rpc_id(1, command.to_payload())
+	return true
+
+func _on_player_skill_request(sender: int, payload: Variant) -> void:
+	if not is_host_session_ready():
+		return
+	if sender > 1 and has_peer(sender) and GameSession.has_player(sender):
+		player_skill_command_received.emit(sender, PlayerSkillCommand.from_payload(payload))
+
+func send_player_skill_result(peer_id: int, result: PlayerSkillResult) -> bool:
+	if not is_server() or result == null or peer_id <= 1 or not players.has(peer_id) or not can_send_to_peer(peer_id):
+		return false
+	_skill_channel._receive_result.rpc_id(peer_id, result.to_payload())
+	return true
+
+func _receive_player_skill_result(payload: Variant) -> void:
+	if is_server() or not _session_entered:
+		return
+	var result := PlayerSkillResult.from_payload(payload, ContentRegistry)
+	if result.error_message.is_empty():
+		player_skill_result_received.emit(result)
+
+func send_player_skill_state(snapshot: PlayerSkillStateSnapshot) -> bool:
+	if not is_server() or snapshot == null or snapshot.player_id.is_empty():
+		return false
+	var peer_id := peer_id_for_player(snapshot.player_id)
+	if peer_id <= 1 or not players.has(peer_id) or not can_send_to_peer(peer_id):
+		return false
+	_skill_channel._receive_state.rpc_id(peer_id, snapshot.to_payload())
+	return true
+
+func _receive_player_skill_state(payload: Variant) -> void:
+	if is_server() or not _session_entered:
+		return
+	var snapshot := PlayerSkillStateSnapshot.from_payload(payload, ContentRegistry, local_profile_player_id())
+	if snapshot.error_message.is_empty():
+		player_skill_state_received.emit(snapshot)
+
+func broadcast_player_skill_presentation(source_peer_id: int, skill_id: StringName, sequence: int) -> void:
+	if not is_host_session_ready() or not ContentRegistry.get_definition(skill_id) is SkillDefinition or sequence <= 0:
+		return
+	var world_id := GameSession.get_peer_world_id(source_peer_id)
+	for peer_id in ready_remote_peer_ids(world_id):
+		var ready: PeerWorldReadyState = world_ready_peers.get(peer_id)
+		_skill_channel._receive_presented.rpc_id(peer_id,
+			PlayerSkillPresentation.make(world_id, ready.revision, source_peer_id, skill_id, sequence).to_payload())
+	var local_world := GameSession.get_local_player_world()
+	if local_world != null and local_world.world_id == world_id and is_local_world_ready():
+		player_skill_presented_received.emit(PlayerSkillPresentation.make(world_id, local_world.revision, source_peer_id, skill_id, sequence))
+
+func _receive_player_skill_presented(payload: Variant) -> void:
+	var event := PlayerSkillPresentation.from_payload(payload, ContentRegistry)
+	if event.error_message.is_empty() and _accept_current_world_packet(event.world_id, event.world_revision):
+		player_skill_presented_received.emit(event)
 
 func broadcast_player_dodge(
 	source_peer_id: int, sequence: int, direction: float, duration_seconds: float

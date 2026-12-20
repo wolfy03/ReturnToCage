@@ -36,6 +36,40 @@ Godot `4.8.stable.official.6b1d9928d`의 헤드리스 검증 결과는 다음과
 S1은 정적 정의만 검증한다. 실제 입력·발동·쿨다운 진행·저장 복원·HUD·별도 프로세스 간 스킬 동기화는 후속 단계에서 검증한다.
 수치와 설명 문구의 일치 여부는 자동 검사하지 않으므로 밸런스 변경 시 한영 설명도 함께 검토한다.
 
+## 플레이어 스킬 프로토콜 (S7, Protocol v23)
+
+```powershell
+& $Godot --headless --path . res://tests/test_runner.tscn -- --skill-protocol-only
+python tools/test_quest_v21_compat.py --godot $Godot     # v21·v22 세대와 혼합 쌍 거절, 현재 쌍의 퀘스트 여정
+```
+
+`tests/unit/test_player_skill_protocol.gd`(80개 단언):
+
+- 명령: 왕복, 슬롯 0·3·실수, 문자열·0·범위 초과 sequence, 빈·긴·숫자 세션, connection 0, 음수 revision·생명, 빈·대문자·긴 월드,
+  비용·퍽 같은 추가 필드, 생명 누락을 거절한다. 형식이 틀린 명령도 sequence를 돌려줘 호스트가 먼저 소비할 수 있다.
+- 결과: 왕복과 코드 복원, INVALID_SLOT 형태, 미지·음수·문자열 코드, 슬롯과 다른 스킬, NaN·음수·무한 비용, sequence 0, 추가 필드 거절.
+- 소유자 상태: 완전한 상태 수락·왕복, 다른 소유자·빈 소유자 거절, 슬롯 누락·중복·초과·범위 밖, 콘텐츠와 다른 스킬, 음수·NaN·무한,
+  정의 초과 쿨다운·지속 초과 효과·쿨다운보다 긴 효과, 음수 비용, 숫자 granted, 형식 오류, revision·connection 0, 빈 세션, 추가
+  필드 거절. `capture()`는 세션을 바꾸지 않고 유효한 상태를 만든다.
+- 표현: 왕복, 키 5개뿐이고 비용·쿨다운·효과·player_id·권한이 없음, 스킬이 아닌 ID·peer 0·sequence 0·음수 revision·잘못된
+  월드·비공개 필드 거절.
+- 수신 측: 클라이언트 세션이 아니면 유효한 패킷도 신호를 내지 않고, 오프라인 요청·비호스트 결과 전송은 거절된다.
+
+구버전 연결: 처음에는 RPC를 `NetworkManager`에 추가했는데 v22 쌍에서 "rpc node checksum failed"로 거절 메시지(`_reject_handshake`)
+조차 전달되지 않았다. RPC를 `PlayerSkillChannel` 자식 노드로 옮겨 `NetworkManager` RPC 수를 41개로 유지한 뒤 v22↔v23 양방향이
+버전으로 거절됐다. 호환 도구에 v22base 혼합 쌍을 추가하고 프로브가 v22base 세대를 알아보게 했다(같은 콘텐츠 모드는 현재 쌍만 남음).
+
+| 검사 | 변경 전 `45f4b15`(S6) | S7 |
+|---|---:|---:|
+| S7 단독 검사 | 미등록 | 80개 단언 통과 |
+| 전체 검사 | 9,701개 단언 | 9,781개 단언 통과 |
+| 재시작 쓰기 / 읽기 | 1개 / 25개 | 1개 / 25개 통과 |
+| 콘텐츠·번역·스프라이트·60프레임 부팅·`git diff --check` | 통과 | 통과 |
+| 멀티플레이 E2E 9종 | 통과 | 순차 실행 전부 통과 |
+| 세대 호환(현재 쌍, v21 plain·structured, v22base 양방향) | — | 7쌍 전부 통과 |
+
+미검증: 이 단계는 메시지를 선언·검증만 한다. 호스트 전송·클라이언트 적용·원격 입력은 S8.
+
 ## 플레이어 스킬 HUD (S6)
 
 ```powershell

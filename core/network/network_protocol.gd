@@ -28,7 +28,12 @@ extends RefCounted
 # once per connection and session instead of at every world change, and keeps
 # live updates flowing while the peer loads another world. A v21 client would
 # wait for a per-world batch that never comes, so the generations do not mix.
-const VERSION := 22
+# v23 adds the fixed-slot skill channel (player skills S7): a reliable
+# PlayerSkillCommand (slot + sequence + session/connection/world/life context),
+# a requester-only PlayerSkillResult, the owner-only PlayerSkillStateSnapshot
+# and a same-world PlayerSkillPresentation. No earlier shape changes, but a v22
+# peer has none of these RPCs, so the generations do not mix.
+const VERSION := 23
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

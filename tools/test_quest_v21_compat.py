@@ -3,9 +3,9 @@
 The older generations are checked out from this repository's history into temporary worktrees, so a pair
 runs the real old source in the pinned editor binary. Released EXE pairs are a separate release check.
 
-The current code speaks protocol v22 (one quest/achievement baseline per connection). The current pair runs
-the whole quest journey; every pair of a v21 generation with the current one must be refused at the handshake
-in both roles, since a v21 client would wait for a per-world baseline a v22 host no longer sends.
+The current code speaks protocol v23 (v22's one quest/achievement baseline per connection plus the skill
+channel). The current pair runs the whole quest journey; every pair of an older generation (v21, v22) with the
+current one must be refused at the handshake in both roles.
 """
 import argparse
 import json
@@ -32,10 +32,12 @@ REVISIONS = {
     # content-only partner, speaks v21 and is now refused at the handshake.
     "v22base": "73df4411ca2830f7b68d6d6bed7c0c554a490e8d",
 }
-# Same protocol, different content: the current checkout against the last v22 build without the STEP 6.2 content.
-CONTENT_PAIRS = [("gui", "gui"), ("gui", "v22base"), ("v22base", "gui")]
-# gui = the current checkout (v22); a mixed-protocol pair is expected to be refused.
-PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain")]
+# Same protocol, different content. Protocol v23 has no build without the STEP 6.2 content, so only the
+# current pair remains; v22base is now a mixed-protocol partner in PAIRS.
+CONTENT_PAIRS = [("gui", "gui")]
+# gui = the current checkout (v23); a mixed-protocol pair is expected to be refused.
+PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain"),
+         ("gui", "v22base"), ("v22base", "gui")]
 
 
 def import_project(godot, root, kind, revision, directory, timeout=400):

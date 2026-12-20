@@ -641,6 +641,32 @@ tears the tree down. A Windows release host that quit with a connected editor cl
 (0xC0000005) after a passing export validation; that race could not be reproduced on Linux, so the
 Windows export validation in CI is the regression check.
 
+## Player skill messages (player skills S7, Protocol v23)
+
+`NetworkProtocol.VERSION` is **23**. v23 keeps every v22 RPC and payload and adds the fixed-slot skill channel, so a v22
+peer (and the v21 generations) is refused at the handshake in either role. `tools/test_quest_v21_compat.py` now pairs the
+current build with the v22 build as a mixed-protocol pair; its same-content mode has only the current pair left. Save is v7.
+
+The four RPCs live on `PlayerSkillChannel` (`/root/NetworkManager/PlayerSkills`), not on `NetworkManager`. Adding them to
+`NetworkManager` changed its RPC checksum, and then a v22 peer could not even receive `_reject_handshake` ("rpc node
+checksum failed"): the refusal was not clean. With `NetworkManager`'s RPC table unchanged (41 methods, as in v22), the
+v22↔v23 pairs are refused by version in both roles (measured with `tools/test_quest_v21_compat.py`).
+
+| Message | Direction | Shape (all fields required, no others) |
+|---|---|---|
+| `PlayerSkillCommand` (`PlayerSkills._request`, reliable, any_peer) | client -> host | `slot` (1/2), `sequence` (1..2^31-1), `session_id`, `connection` (host serial from the owner state), `world_id`, `world_revision`, `life_id` |
+| `PlayerSkillResult` (`PlayerSkills._receive_result`) | host -> requester only | `sequence`, `slot`, `code` (`SkillUseResult.Code`), `skill_id` (must match the slot's content, empty only for `INVALID_SLOT`), `stamina_cost` (finite, >= 0) |
+| `PlayerSkillStateSnapshot` (`PlayerSkills._receive_state`) | host -> owner only | `session_id`, `player_id` (must be the receiver's profile), `connection`, `revision` (> 0), `slots`: exactly one entry per fixed slot `{slot, skill_id, stamina_cost, granted, cooldown, effect}` |
+| `PlayerSkillPresentation` (`PlayerSkills._receive_presented`) | host -> ready peers of the user's world | `world_id`, `world_revision`, `peer_id`, `skill_id`, `sequence` |
+
+- The sender of a request is `multiplayer.get_remote_sender_id()`; nothing in the payload names a player, a cost, an effect
+  or a perk. A malformed command is still delivered parsed so the host can consume its `sequence` first (S8).
+- Owner state values are checked as a whole: slot set, content IDs per slot, finite non-negative numbers, cooldown at most
+  the definition, effect at most its duration and at most the cooldown. Any error drops the whole snapshot.
+- Presentation carries no private state (cost, cooldown, effect time, access) and is accepted only for the current world
+  and revision. A client never runs an effect from it.
+- S7 only declares and validates these messages. Hosts do not yet send them and remote skill keys stay closed until S8.
+
 ## Not synchronized yet
 
 Stage 2 player presentation roster recovery is described in
