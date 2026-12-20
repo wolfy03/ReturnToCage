@@ -49,6 +49,19 @@ HUD_ITEM_STACK,,{item} x{quantity},{item} x{quantity}
 HUD_STATUS_LINE,,{message} | Difficulty: {difficulty} | Workbench Lv.{level} | Buffs: {buffs},{message} | 난이도: {difficulty} | 작업대 Lv.{level} | 효과: {buffs}
 HUD_EFFECT_EQUIPPED,,{effect} equipped,{effect} 장착 중
 HUD_EFFECT_REMAINING,,{effect} {seconds}s,{effect} {seconds}초
+HUD_SKILL_SLOT,,[{key}] {name} · Stamina {cost} · {status},[{key}] {name} · 기력 {cost} · {status}
+HUD_SKILL_READY,,Ready,사용 가능
+HUD_SKILL_LOCKED,,Locked,잠김
+HUD_SKILL_ACTIVE,,Active {active}s,지속 {active}초
+HUD_SKILL_ACTIVE_COOLDOWN,,Active {active}s · Cooldown {cooldown}s,지속 {active}초 · 대기 {cooldown}초
+HUD_SKILL_COOLDOWN,,Cooldown {cooldown}s,대기 {cooldown}초
+HUD_SKILL_NO_STAMINA,,Low stamina,기력 부족
+HUD_SKILL_USED,,{name}!,{name} 발동!
+HUD_SKILL_REFUSED_LOCKED,,Skill is locked,잠긴 스킬입니다
+HUD_SKILL_REFUSED_COOLDOWN,,Not ready yet,아직 대기 중입니다
+HUD_SKILL_REFUSED_NO_STAMINA,,Not enough stamina,기력이 부족합니다
+HUD_SKILL_REFUSED_BUSY,,Can't use now,지금은 쓸 수 없습니다
+HUD_SKILL_REFUSED_UNAVAILABLE,,Skill unavailable,스킬을 쓸 수 없습니다
 HUD_PAUSE_UNAVAILABLE,,Pause is unavailable during multiplayer,멀티플레이 중에는 일시정지할 수 없습니다
 HUD_PAUSED,,Paused,일시정지됨
 HUD_RESUMED,,Resumed,재개됨

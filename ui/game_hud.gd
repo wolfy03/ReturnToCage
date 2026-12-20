@@ -22,6 +22,8 @@ var bound_player: PlayerActor
 var _refresh_remaining: float = 0.0
 var _binding_generation: int = 0
 var inventory_presenter: InventoryPresenter
+## The two fixed skill slots (S6), bound with the local player.
+var skill_bar: SkillSlotBar
 
 func _has_active_game() -> bool:
 	return GameSession.phase != GameSession.Phase.MENU and not GameSession.session_id.is_empty()
@@ -78,6 +80,9 @@ func _build_ui() -> void:
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(spacer)
+	skill_bar = SkillSlotBar.new()
+	skill_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	root.add_child(skill_bar)
 	detail_panel = PanelContainer.new(); detail_panel.visible = true; root.add_child(detail_panel)
 	var details := HBoxContainer.new(); detail_panel.add_child(details)
 	inventory_label = Label.new(); inventory_label.custom_minimum_size = Vector2(260, 115); inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; details.add_child(inventory_label)
@@ -191,6 +196,8 @@ func _bind_player(player: PlayerActor) -> void:
 		if bound_player.survival.survival_changed.is_connected(_on_survival_changed):
 			bound_player.survival.survival_changed.disconnect(_on_survival_changed)
 	bound_player = player
+	if skill_bar != null:
+		skill_bar.bind(player)
 	prompt_label.text = ""
 	return_bar.visible = false
 	return_bar.value = 0.0

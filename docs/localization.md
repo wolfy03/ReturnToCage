@@ -77,6 +77,14 @@
 PROMPT SIGN SYSTEM REASON NPC ENEMY FACILITY REGION EXIT EFFECT SKILL DIFFICULTY`. 키를 바꾸면 그 키를 쓰는 코드와
 씬도 같은 커밋에서 바꾼다.
 
+### 스킬 슬롯 HUD (S6)
+
+`ui/skills/skill_slot_bar.gd`는 줄마다 `HUD_SKILL_SLOT`(`{key}`, `{name}`, `{cost}`, `{status}`)를 쓰고 `{status}` 에는
+`HUD_SKILL_READY / LOCKED / ACTIVE / ACTIVE_COOLDOWN / COOLDOWN / NO_STAMINA` 중 하나를 번역해 넣는다. 거절 사유는
+`HUD_SKILL_REFUSED_LOCKED / COOLDOWN / NO_STAMINA / BUSY / UNAVAILABLE`, 성공 확인은 `HUD_SKILL_USED`다. 스킬 이름은
+`ContentText`로 읽는다. 언어가 바뀌면 `NOTIFICATION_TRANSLATION_CHANGED`에서 다시 그리고 떠 있던 사유는 지운다.
+`SkillUseResult` 코드는 문자열을 갖지 않으며 번역은 HUD만 한다.
+
 ## 아직 번역되지 않는 텍스트 (서비스·네트워크 메시지)
 
 `GameSession.last_message`, `CommandResult.message`, `InventoryResult`, `NetworkManager.last_error`,
