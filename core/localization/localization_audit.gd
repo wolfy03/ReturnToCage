@@ -15,7 +15,7 @@ const TRANSLATION_PATH := "res://localization/translations.%s.translation"
 const PREFIXES := [
 	"UI", "MENU", "HUD", "SETTINGS", "LANGUAGE", "IDENTITY", "MULTIPLAYER", "QUEST", "ACHIEVEMENT", "DIALOGUE",
 	"INVENTORY", "EQUIPMENT", "ITEM", "STAT", "PROMPT", "SIGN", "SYSTEM", "REASON", "NPC", "ENEMY", "FACILITY",
-	"REGION", "EXIT", "EFFECT", "DIFFICULTY",
+	"REGION", "EXIT", "EFFECT", "SKILL", "DIFFICULTY",
 ]
 ## Keys looked up by a composed name, not a literal.
 const DYNAMIC_PREFIXES := ["REASON_"]

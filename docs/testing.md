@@ -2,6 +2,40 @@
 
 게임의 공식 검증 대상은 Windows x86-64의 공식 Godot Windows 엔진, Compatibility와 Forward+, 오프라인 및 호스트 포함 2~4인 ENet, Windows 배포 EXE다. Linux와 WSL 게임 실행은 지원 범위 밖이다. 과거 Linux 검증 실패의 기록과 독립 Python 편집 도구 테스트는 유지한다. Godot CI는 Windows 소스 검증을 출시 체인의 선행 조건으로 사용한다.
 
+## 플레이어 액티브 스킬 정의 (S1)
+
+Windows에서 `$Godot`을 Godot 4.8 콘솔 실행 파일 경로로 지정한다. 테스트 전용 PowerShell에서 사용자 경로를 분리해 실행한다.
+
+```powershell
+$root = Join-Path $env:TEMP ("rtc-s1-" + [guid]::NewGuid().ToString("N"))
+$env:APPDATA = Join-Path $root "appdata"
+$env:LOCALAPPDATA = Join-Path $root "local"
+New-Item -ItemType Directory -Path $env:APPDATA,$env:LOCALAPPDATA | Out-Null
+& $Godot --version
+python tools/check_project.py --godot $Godot
+& $Godot --headless --path . res://tests/test_runner.tscn -- --skill-definitions-only
+git diff --check
+```
+
+`tests/unit/test_skill_definition.gd`는 실제 두 슬롯의 ID·기본 사용권·비용·시간·효과를 검사한다.
+복제한 리소스와 별도 레지스트리로 슬롯 중복·범위 오류·누락, 효과 누락·다른 타입·잘못된 스탯과 정책,
+비유한 수·0·음수, 영구 효과와 재사용 대기 시간을 넘는 효과를 검사한다. 효과만 교체한 배치도
+기존 스킬을 다시 검사하며, 지속 시간과 재사용 대기 시간이 같으면 허용한다. 배치 검증 전후의 등록 목록과 원본 값을 비교한다.
+
+Godot `4.8.stable.official.6b1d9928d`의 헤드리스 검증 결과는 다음과 같다.
+
+| 검사 | 변경 전 `78a9986` | S1 |
+|---|---:|---:|
+| 콘텐츠 | 56개 | 60개 |
+| 한영 번역 키 | 400개 | 408개, 미사용 0개 |
+| 스킬 단독 검사 | 미등록 | 40개 단언 통과 |
+| 전체 검사 | 9,306개 단언 | 9,350개 단언 통과 |
+| 재시작 쓰기 / 읽기 | 1개 / 25개 | 1개 / 25개 통과 |
+| 스프라이트 검증, 60프레임 부팅, `git diff --check` | 통과 | 통과 |
+
+S1은 정적 정의만 검증한다. 실제 입력·발동·쿨다운 진행·저장 복원·HUD·별도 프로세스 간 스킬 동기화는 후속 단계에서 검증한다.
+수치와 설명 문구의 일치 여부는 자동 검사하지 않으므로 밸런스 변경 시 한영 설명도 함께 검토한다.
+
 ## 퀘스트 이벤트 회귀
 
 `--event-transactions-only`는 현재 처리 중인 마지막 사건의 저장 차단, 상태 소비자와 관찰자 순서, 재진입 FIFO, 모델 교체, 보상·후속 퀘스트 저장을 검증한다. `--event-benchmark-only`는 선택 실행이며 사건별 처리 시간, 최대 대기 깊이, WeakRef 해제 및 Godot 메모리·객체 지표를 출력한다.

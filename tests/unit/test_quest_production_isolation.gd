@@ -9,6 +9,7 @@ const F := preload("res://tests/fixtures/quest_achievement_fixtures.gd")
 const T := QuestObjectiveDefinition.ObjectiveType
 
 func run(t: Node) -> void:
+	var before := ContentRegistry.all_definitions()
 	NetworkManager.leave_game()
 	GameSession.start_new_game()
 	t.assert_true(GameSession._quest_system.extended_rules, "GameSession builds the quest system with extended rules")
@@ -69,4 +70,4 @@ func run(t: Node) -> void:
 		ContentRegistry._definitions.erase(id)
 	GameSession.start_new_game()
 	t.assert_true(SaveManager.can_save().success, "a new game is saveable again")
-	t.assert_equal(ContentRegistry.all_definitions().size(), 56, "temporary quests removed")
+	t.assert_equal(ContentRegistry.all_definitions(), before, "temporary quests removed")

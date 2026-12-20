@@ -61,7 +61,8 @@
 - **콘텐츠 이름·설명은 `ContentText`** 로 읽는다(`display_name`/`title`/`description` 직접 표시 금지).
   키는 종류와 id 에서 만든다: `ITEM_<ID>_NAME/_DESC`, `QUEST_<ID>_TITLE/_DESC`, `QUEST_<ID>_OBJ_<OBJECTIVE_ID>`,
   `ACHIEVEMENT_<ID>_TITLE/_DESC`, `ENEMY_<ID>_NAME`, `FACILITY_<ID>_NAME/_DESC`, `REGION_<ID>_NAME/_DESC/_GEAR`,
-  `EXIT_<ID>_NAME/_PROMPT`, `EFFECT_<ID>_NAME/_DESC`, `DIFFICULTY_<ID>_NAME`, 주민은 `NPC_<ID>_NAME`.
+  `EXIT_<ID>_NAME/_PROMPT`, `EFFECT_<ID>_NAME/_DESC`, `SKILL_<ID>_NAME/_DESC`, `DIFFICULTY_<ID>_NAME`, 주민은 `NPC_<ID>_NAME`.
+  ID 전체를 유지하므로 질주의 스킬 이름 키는 `SKILL_SKILL_SPRINT_NAME`, 효과 이름 키는 `EFFECT_EFFECT_SKILL_SPRINT_NAME`이다.
   `.tres` 의 영어 문구는 그대로 원본이고, CSV 의 `en` 값은 그것과 같아야 한다(검사가 강제).
   키가 없는 콘텐츠(테스트 전용 정의 등)는 작성된 문구가 그대로 보인다.
 - **상호작용 프롬프트**는 `InteractionTarget.prompt` 에 키, `prompt_args` 에 값을 둔다. `StringName` 값은
@@ -73,7 +74,7 @@
 
 키 형식은 `^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$`, 첫 단어는 용도 접두사다:
 `UI MENU HUD SETTINGS LANGUAGE IDENTITY MULTIPLAYER QUEST ACHIEVEMENT DIALOGUE INVENTORY EQUIPMENT ITEM STAT
-PROMPT SIGN SYSTEM REASON NPC ENEMY FACILITY REGION EXIT EFFECT DIFFICULTY`. 키를 바꾸면 그 키를 쓰는 코드와
+PROMPT SIGN SYSTEM REASON NPC ENEMY FACILITY REGION EXIT EFFECT SKILL DIFFICULTY`. 키를 바꾸면 그 키를 쓰는 코드와
 씬도 같은 커밋에서 바꾼다.
 
 ## 아직 번역되지 않는 텍스트 (서비스·네트워크 메시지)

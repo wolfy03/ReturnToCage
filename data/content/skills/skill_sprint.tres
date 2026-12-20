@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/skill_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"skill_sprint"
+display_name = "Sprint"
+description = "Increase movement speed by 45 for 4 seconds."
+slot = 1
+granted_by_default = true
+stamina_cost = 20.0
+cooldown_seconds = 12.0
+effect_id = &"effect_skill_sprint"

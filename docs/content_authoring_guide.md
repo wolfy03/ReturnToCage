@@ -4,7 +4,7 @@
 
 정적 데이터는 data/content 아래 `.tres`로 추가하고 안정적인 snake_case id를 부여한다. 현재 수량·내구도·효과 시간·회수 여부는 런타임 모델에만 기록한다. 새 콘텐츠를 추가한 뒤 `godot --headless --path . res://core/validation/validate_content.tscn`을 실행한다.
 
-화면에 보이는 이름·설명(아이템·퀘스트·목표·업적·적·시설·지역·출구·효과·난이도)은 `.tres`에 영어로 쓰고,
+화면에 보이는 이름·설명(아이템·퀘스트·목표·업적·적·시설·지역·출구·효과·스킬·난이도)은 `.tres`에 영어로 쓰고,
 `localization/translations.csv`에 id 규약 키(`ITEM_<ID>_NAME`, `QUEST_<ID>_OBJ_<OBJECTIVE_ID>` 등)로 모든 언어를
 추가한 뒤 다시 import한다. CSV의 `en` 값은 `.tres` 원문과 같아야 하며, id를 바꾸면 키도 바꾼다.
 `godot --headless --path . res://core/validation/validate_localization.tscn`이 누락·불일치를 잡는다. 규약은
@@ -15,6 +15,20 @@
 ItemDefinition의 중첩·무게·보호·허기/갈증 회복과 effects를 지정한다. EffectDefinition의 kind는 능력치 변경, 주기 회복, 주기 피해다. 주기 효과는 tick_interval_seconds마다 magnitude × stacks를 적용한다. duration_seconds 0은 시간 만료가 없는 효과다. REPLACE는 중첩과 tick 타이머를 초기화하고 REFRESH는 지속시간을 갱신한다. STACK은 max_stacks까지 중첩한다. 음식은 food_slot이 같은 기존 효과를 교체한다.
 
 EquipmentDefinition.stat_modifiers는 가산 능력치, equip_effects는 장착 중 지속 효과다. 내구도 0이면 둘 다 적용하지 않고 무기 공격도 거부한다. `WeaponDefinition.attack_combo`의 각 `AttackDefinition` step에는 `startup_seconds`/`active_seconds`/`recovery_seconds`와 `range`, `hitbox_size`, `hitbox_offset`, `knockback`, semantic `presentation_key`를 작성한다. `presentation_key`는 texture/animation 경로가 아니며 `presentation/player/player_animation_profile.tres`의 `AttackAnimationBinding`과 연결된다. `range`는 근접 reach metadata이자 projectile 이동 거리이며 실제 근접 판정은 양수 rectangle `hitbox_size`와 local `hitbox_offset`이 정한다. 두 값은 같을 필요가 없다. offset과 knockback은 공격자 기준이라 facing에 따라 x만 반전되고 y는 그대로다. knockback은 zero와 음수 x/y도 허용한다. `WeaponDefinition.attack_range`와 단일 `attack_definition`은 없다. `target_factions`와 `hit_effects`는 WeaponDefinition에 남는다. PROJECTILE은 ProjectileAttack을 루트로 하는 attack_scene이 필수다. CollisionShape2D와 Hurtbox를 감지하는 collision_mask(현재 Hurtbox 레이어 값 2)를 설정한다. tests/fixtures/projectile_attack.tscn은 최소 구성 예다. 전략 확장은 CombatComponent.strategies에 AttackStrategy 구현을 등록한다. SpriteFrames 제작 규약은 `docs/character_animation_assets.md`를 따른다.
+
+## 플레이어 액티브 스킬 (S1)
+
+`data/content/skills/`의 `SkillDefinition`은 `effect_id`로 `data/content/effects/`의 전용 효과를 참조한다.
+다음 값은 정적 정의다. S1에는 키 입력과 발동 처리가 없다.
+
+| 슬롯 | 스킬 ID | 기본 사용권 | 기력 비용 | 재사용 대기 | 효과 ID | 능력치 변화 |
+|---|---|---|---:|---:|---|---|
+| 1 | `skill_sprint` | 허용 | 20 | 12초 | `effect_skill_sprint` | 4초간 `move_speed` +45 |
+| 2 | `skill_guard` | 잠김 | 25 | 18초 | `effect_skill_guard` | 5초간 `defense` +4 |
+
+- `validate_all()`과 `validate_batch()`는 각각 전체 목록과 후보를 덮어쓴 목록에서 슬롯 1과 2가 정확히 한 번씩 나오는지 검사한다. `ContentRegistry.get_skill_by_slot(slot)`은 범위 밖이거나 비어 있거나 중복된 슬롯에 `null`을 반환한다.
+- `stamina_cost`와 `cooldown_seconds`는 유한한 양수다. 효과는 슬롯별 대상 능력치에 `STAT_MODIFIER / ADD / REFRESH`를 사용한다. `duration_seconds`는 유한하고 0보다 크며 재사용 대기 시간 이하여야 한다.
+- 스킬과 효과의 이름과 설명을 각각 번역한다. 수치를 조정할 때는 설명에 들어간 수치도 두 언어에서 확인한다.
 
 ## 지역, 출입구, 탈출 지점
 

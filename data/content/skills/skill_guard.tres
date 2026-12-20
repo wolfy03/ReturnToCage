@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/skill_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"skill_guard"
+display_name = "Guard Stance"
+description = "Increase defense by 4 for 5 seconds."
+slot = 2
+granted_by_default = false
+stamina_cost = 25.0
+cooldown_seconds = 18.0
+effect_id = &"effect_skill_guard"

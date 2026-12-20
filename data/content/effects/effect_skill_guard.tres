@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EffectDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/effect_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"effect_skill_guard"
+display_name = "Guard Stance"
+description = "Defense is increased by 4."
+kind = 0
+target_stat = &"defense"
+operation = 0
+magnitude = 4.0
+duration_seconds = 5.0
+stack_policy = 1
+max_stacks = 1

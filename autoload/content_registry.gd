@@ -59,6 +59,17 @@ func get_definition(id: StringName) -> ContentDefinition:
 func get_item(id: StringName) -> ItemDefinition:
 	return _definitions.get(id) as ItemDefinition
 
+func get_skill_by_slot(slot: int) -> SkillDefinition:
+	if not SkillDefinition.SLOT_STATS.has(slot):
+		return null
+	var skill: SkillDefinition
+	for definition in _definitions.values():
+		if definition is SkillDefinition and definition.slot == slot:
+			if skill != null:
+				return null
+			skill = definition
+	return skill
+
 func has_id(id: StringName) -> bool:
 	return _definitions.has(id)
 
@@ -76,7 +87,7 @@ func validate_all() -> PackedStringArray:
 		errors.append("Missing or invalid DifficultyDefinition: normal under %s" % CONTENT_ROOT)
 	for definition in _definitions.values():
 		errors.append_array(definition.validate_definition(self))
-	errors.append_array(QuestAchievementGraphValidator.validate(all_definitions()))
+	errors.append_array(_validate_set(all_definitions()))
 	return errors
 
 ## Validates candidates as if they were registered: each candidate is checked
@@ -118,8 +129,26 @@ func validate_batch(resources: Array[ContentDefinition]) -> PackedStringArray:
 				continue
 			for error in definition.validate_definition(context):
 				errors.append("registered %s breaks when the batch replaces %s: %s" % [definition.id, replaced_ids, error])
-	errors.append_array(QuestAchievementGraphValidator.validate(context.all_definitions()))
+	errors.append_array(_validate_set(context.all_definitions()))
 	context.free()
+	return errors
+
+static func _validate_set(definitions: Array[ContentDefinition]) -> PackedStringArray:
+	var errors := QuestAchievementGraphValidator.validate(definitions)
+	var slots: Dictionary[int, StringName] = {}
+	for definition in definitions:
+		if not definition is SkillDefinition:
+			continue
+		var slot: int = definition.slot
+		if not SkillDefinition.SLOT_STATS.has(slot):
+			errors.append("%s: invalid skill slot %d" % [definition.id, slot])
+		elif slots.has(slot):
+			errors.append("duplicate skill slot %d: %s and %s" % [slot, slots[slot], definition.id])
+		else:
+			slots[slot] = definition.id
+	for slot: int in SkillDefinition.SLOT_STATS:
+		if not slots.has(slot):
+			errors.append("missing required skill slot %d" % slot)
 	return errors
 
 static func _definition_kind(definition: ContentDefinition) -> String:

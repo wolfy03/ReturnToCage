@@ -30,6 +30,7 @@ func _test_enum_contract(t: Node) -> void:
 		t.assert_true(not QuestObjectiveDefinition.is_valid_identifier(id), "identifier rejected: %s" % id)
 
 func _test_shipped_compatibility(t: Node) -> void:
+	var before := ContentRegistry.all_definitions()
 	var shipped := ContentRegistry.get_definition(&"sewer_supplies") as QuestDefinition
 	t.assert_true(shipped != null and shipped.validate_definition(ContentRegistry).is_empty(), "shipped sewer_supplies validates")
 	t.assert_equal([shipped.scope, shipped.start_policy, shipped.report_required, shipped.repeatable],
@@ -47,7 +48,7 @@ func _test_shipped_compatibility(t: Node) -> void:
 	t.assert_true(extended.validate_definition(ContentRegistry).is_empty(), "Milo offer/report variant of sewer_supplies validates")
 	for enemy_id in [&"sewer_beetle", &"frog"]:
 		t.assert_true(not (ContentRegistry.get_definition(enemy_id) as EnemyDefinition).is_boss, "shipped enemy %s is not a boss" % enemy_id)
-	t.assert_equal(ContentRegistry.all_definitions().size(), 56, "no test content was registered")
+	t.assert_equal(ContentRegistry.all_definitions(), before, "no test content was registered")
 
 func _test_targets_and_amounts(t: Node) -> void:
 	var cases := [

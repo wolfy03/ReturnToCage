@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EffectDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/effect_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"effect_skill_sprint"
+display_name = "Sprint"
+description = "Movement speed is increased by 45."
+kind = 0
+target_stat = &"move_speed"
+operation = 0
+magnitude = 45.0
+duration_seconds = 4.0
+stack_policy = 1
+max_stacks = 1

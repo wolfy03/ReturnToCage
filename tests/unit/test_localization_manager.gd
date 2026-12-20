@@ -110,6 +110,8 @@ func _test_content_text(t: Node) -> void:
 	t.assert_equal(ContentText.objective(quest, quest.objectives[0]), "하수도에서 녹슨 고철 확보하기", "objective text follows the language")
 	t.assert_equal(ContentText.npc_name(&"milo"), "마일로", "resident names follow the language")
 	t.assert_equal(ContentText.name_of(&"forest_region"), "숲길", "any content id resolves to its name")
+	t.assert_equal(ContentText.name_of(&"skill_sprint"), "질주", "skill names follow the language")
+	t.assert_equal(ContentText.name_of(&"effect_skill_guard"), "수비 태세", "skill effects have Korean names")
 	var target := InteractionTarget.new()
 	target.prompt = "PROMPT_GATHER"
 	target.prompt_args = {"item": &"berry", "quantity": 2}
@@ -118,6 +120,8 @@ func _test_content_text(t: Node) -> void:
 	t.assert_equal(target.display_prompt(), "Gather Wild Berry x2", "and again after a language change")
 	target.free()
 	t.assert_equal(ContentText.display_name(berry), berry.display_name, "English text matches the authored text")
+	t.assert_equal(ContentText.name_of(&"skill_guard"), "Guard Stance", "skill names switch back to English")
+	t.assert_equal(ContentText.name_of(&"effect_skill_sprint"), "Sprint", "skill effects have English names")
 	var unlisted := berry.duplicate() as ItemDefinition
 	unlisted.id = &"unlisted_test_item"
 	unlisted.display_name = "Unlisted"
