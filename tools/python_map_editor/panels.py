@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 
 from objects import DocumentError, OBJECT_TYPES, validate_texture
 from strings import tr
+from terrain_atlas import BUILTIN_ROOT
 from viewport import LIBRARY_MIME
 
 ROLE = Qt.ItemDataRole.UserRole
@@ -74,7 +75,9 @@ class LibraryPanel(QWidget):
         layout.addWidget(self.search)
         layout.addWidget(self.brush_theme)
         layout.addWidget(self.tree)
-        self.set_paths(())
+        # Offer actual decoration images even when no project has been selected.
+        folder = BUILTIN_ROOT / "assets/decorations"
+        self.set_paths([p.relative_to(BUILTIN_ROOT).as_posix() for p in sorted(folder.rglob("*.png"))])
 
     @property
     def asset(self):
@@ -135,7 +138,8 @@ class LibraryPanel(QWidget):
                 if preview.isNull():
                     preview = QPixmap(24, 16)
                     preview.fill(QColor("#ac8cbb"))
-                item.setIcon(0, QIcon(preview))
+                item.setIcon(0, QIcon(preview.scaled(64, 64, Qt.AspectRatioMode.KeepAspectRatio,
+                                                    Qt.TransformationMode.SmoothTransformation)))
             bottom = self.tree.visualItemRect(item).bottom() if item else point.y()
             point.setY(max(point.y() + 1, bottom + 1))
 

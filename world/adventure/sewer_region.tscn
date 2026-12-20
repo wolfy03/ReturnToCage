@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 [ext_resource path="res://world/adventure/adventure_region.gd" type="Script" id="1"]
 [ext_resource path="res://world/region_point.gd" type="Script" id="2"]
 [ext_resource path="res://gameplay/components/climbable_area_2d.gd" type="Script" id="3"]
@@ -10,6 +10,7 @@
 [ext_resource path="res://world/multiplayer/loot_spawn_manager.gd" type="Script" id="9"]
 [ext_resource path="res://world/multiplayer/enemy_spawn_manager.gd" type="Script" id="10"]
 [ext_resource path="res://world/adventure/field_enemy_spawn_point.gd" type="Script" id="11"]
+[ext_resource type="Script" path="res://world/adventure/gather/gather_visuals.gd" id="gather_art"]
 [ext_resource path="res://world/adventure/field_gather_point.gd" type="Script" id="12"]
 [ext_resource type="Script" path="res://world/adventure/field_platform.gd" id="13_platform"]
 [ext_resource type="Texture2D" path="res://assets/terrain/sewer_concrete.png" id="14_concrete"]
@@ -231,6 +232,11 @@ spawn_id = &"sewer_beetle_a"
 enemy_id = &"sewer_beetle"
 
 [node name="GatherPoints" type="Node2D" parent="."]
+script = ExtResource("gather_art")
+scenes_by_item = Dictionary[StringName, String]({
+&"rusty_scrap": "res://world/adventure/gather/rusty_scrap.tscn",
+&"berry": "res://world/adventure/gather/berry.tscn"
+})
 
 [node name="ScrapCacheA" type="Marker2D" parent="GatherPoints"]
 position = Vector2(430, 395)
@@ -248,6 +254,7 @@ amount = 2
 
 [node name="BerryDrop" type="Marker2D" parent="GatherPoints"]
 position = Vector2(1070, 405)
+scale = Vector2(1, 1.1333333)
 script = ExtResource("12")
 interaction_id = &"berry_drop"
 item_id = &"berry"

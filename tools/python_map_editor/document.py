@@ -16,7 +16,7 @@ from region_design import RegionDesign
 from source_region import GodotSource
 
 SUFFIX = ".rtcmap"
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 TERRAIN_VERSION = 5
 MAX_FILE_BYTES = 32 * 1024 * 1024
 MIN_EXTENT = 64
@@ -85,6 +85,10 @@ def encode(document):
         if document.design.enemy_spawns is None:
             # A draft that does not manage enemy spawns keeps its earlier schema byte for byte.
             del data["design"]["enemy_spawns"]
+        else:
+            data.update(schema_version=6, source=data.get("source"))
+        if document.design.gather_points is None:
+            del data["design"]["gather_points"]
         else:
             data.update(schema_version=SCHEMA_VERSION, source=data.get("source"))
     payload = (json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n").encode("utf-8")
@@ -164,12 +168,12 @@ def _migrate_v3(data):
     return {**_migrate_v2(data), "source": source}
 
 
-def _decode_v4(data, *, allow_draft=False, enemy_spawns=False):
+def _decode_v4(data, *, allow_draft=False, enemy_spawns=False, gather_points=False):
     if data.keys() != _V2_FIELDS | {"source", "design"}:
         raise DocumentError("unrecognized or missing V4 draft fields")
     design_data = data.pop("design")
     design = (None if allow_draft and design_data is None
-              else RegionDesign.from_data(design_data, enemy_spawns=enemy_spawns))
+              else RegionDesign.from_data(design_data, enemy_spawns=enemy_spawns, gather_points=gather_points))
     source = data.pop("source")
     return {**_migrate_v2(data), "design": design,
             "source": GodotSource.from_data(source) if source is not None else None}
@@ -183,7 +187,11 @@ def _decode_v6(data):
     return _decode_v4(data, allow_draft=True, enemy_spawns=True)
 
 
-_MIGRATIONS = {1: _migrate_v1, 2: _migrate_v2, 3: _migrate_v3, 4: _decode_v4, 5: _decode_v5, 6: _decode_v6}
+def _decode_v7(data):
+    return _decode_v4(data, enemy_spawns=None, gather_points=True)
+
+
+_MIGRATIONS = {1: _migrate_v1, 2: _migrate_v2, 3: _migrate_v3, 4: _decode_v4, 5: _decode_v5, 6: _decode_v6, 7: _decode_v7}
 
 
 def _draft_path(path):

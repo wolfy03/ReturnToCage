@@ -48,6 +48,35 @@ def edit_region(window, fixture, require):
     window.undo.undo()
     require(not window.view.markers and window.draft.design is None, "undo wizard removed the generated layout")
     window.undo.redo()
+    # The packaged app must show the actual scene sprites without a project or Godot.
+    slot = window.view.markers[window.draft.design.spawn_points[0].id]
+    require(slot.sprites[0].pixmap().width() == 256 and slot.sprites[0].transform().m11() == 0.35,
+            "offline player slots use the hamster idle frame at game scale")
+    require(not window.view.textures.lookup("assets/decorations/forest/bush.png").isNull(),
+            "offline forest decoration uses the bundled PNG")
+    for kind, height in (("frog", 64), ("sewer_beetle", 48)):
+        window.enemy_palette.setCurrentText(kind)
+        window._add_marker("place_enemy", (375, 320))
+        actor = window.view.markers[window.view.marker_id]
+        require(actor.sprites[0].pixmap().size().toTuple() == (64, height),
+                f"offline {kind} spawn shows one game frame")
+        window.undo.undo()
+    window.tool_actions["place_gather"].trigger()
+    previews = (("tree_bark", 410, (432, 564)), ("clean_pebble", 780, (56, 20)),
+                ("berry", 610, (68, 38)), ("moss_fiber", 940, (64, 32)),
+                ("rusty_scrap", 250, (72, 34)))
+    for item, x, expected in previews:
+        window.gather_palette.setCurrentIndex(window.gather_palette.findData(item))
+        window.view.fit_map()
+        QTest.mouseClick(window.view.viewport(), Qt.MouseButton.LeftButton,
+                         pos=window.view.mapFromScene(QPointF(x, 530)))
+        marker = window.view.markers[window.view.marker_id]
+        bounds = marker.sprites[0].mapRectToScene(marker.sprites[0].boundingRect())
+        require((bounds.width(), bounds.height()) == expected and bounds.bottom() == 535,
+                f"{item} sprite matches game dimensions and platform top")
+    for _ in previews:
+        window.undo.undo()
+    require(window.draft.design.gather_points is None, "undo removes the preview sprites and restores the draft")
     for mode, x, y in (("place_entry", 340, 160), ("place_escape", 590, 180), ("place_spawn", 690, 220)):
         window.tool_actions[mode].trigger()
         window.view.fit_map()
@@ -59,9 +88,21 @@ def edit_region(window, fixture, require):
     window.destination.setCurrentText("offline_region")
     window.entry_target.setCurrentText(entry.point_id)
     window._add_connection()
+    background = window.view.map_scene.environment
+    window.environment_path.setText("res://world/environment/presets/forest_environment.tres")
+    window._save_environment()
+    require(background.active and len(background.layers) == 3,
+            "offline forest preview loads all three game layers")
+    window.undo.undo()
+    require(not background.active, "undo clears the forest preview")
     window.environment_path.setText("res://world/environment/presets/sewer_environment.tres")
     window.environment_color.setText("#113355")
     window._save_environment()
+    require(background.active and len(background.layers) == 1 and background.layers[0].cover,
+            "offline sewer preview uses the game wall texture")
+    window.background_action.trigger()
+    require(not background.active, "background can be hidden while editing")
+    window.background_action.trigger()
     window.validation_action.trigger()
     require(window._python_state == window._external_state == PASS
             and window._export_state == window._runtime_state == window._physics_state == window._overall_state == NOT_EVALUATED,
@@ -135,6 +176,7 @@ def reopen_region(window, path):
     assert document.design.connections[0].entry_id == "offline_region_entry"
     assert document.design.connections[0].exit_id == "offline_region_exit"
     assert document.design.environment.loading_color == "#113355"
+    assert window.view.map_scene.environment.active
     assert [item.properties.terrain.theme_id for item in document.objects] == ["sewer_concrete", "forest_ground"]
     assert all(window.view.textures.terrain.lookup(window.view.textures.terrain_root, item.properties.terrain)
                for item in document.objects)

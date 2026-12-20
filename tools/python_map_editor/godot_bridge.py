@@ -34,7 +34,7 @@ VERSION = "4.8.stable.official.6b1d9928d"
 RESULT_VERSION = "4.8-stable (official)"
 MAX_RESULT = 128 * 1024 * 1024
 ENGINE_ERROR = re.compile(r"(?m)^(?:SCRIPT ERROR:|ERROR:)|CowData was modified during destruction|ObjectDB instances leaked|resources still in use at exit")
-SKIP_DIRECTORIES = {"build", "docs", "validation", "venv", "__pycache__", "node_modules"}
+SKIP_DIRECTORIES = {"build", "docs", "venv", "__pycache__", "node_modules"}
 SKIP_ROOT_FILES = {"export_presets.cfg", "AGENTS.md"}
 
 
@@ -76,6 +76,8 @@ def safe_child(root, relative, suffix):
 
 def excluded(relative):
     return (any(part.startswith(".") or part in SKIP_DIRECTORIES for part in relative.parts)
+            # Top-level validation contains reports. core/validation is runtime code.
+            or relative.parts[:1] == ("validation",)
             or relative.as_posix() in SKIP_ROOT_FILES
             or relative.parts[:2] in (("tools", "python_map_editor"), ("tools", "map_bridge")))
 
@@ -492,7 +494,8 @@ class GodotSession:
         contract_keys = ("scene_hash", "region_hash", "scene_uid", "region_uid", "scene_state", "definition_state")
         verified = self.call("validate_v4_export", region_path="res://" + region_path,
                              expected={key: expected[key] for key in contract_keys},
-                             enemy_spawns=document.design.enemy_spawns is not None)
+                             enemy_spawns=document.design.enemy_spawns is not None,
+                             gather_points=document.design.gather_points is not None)
         marker_ids = {item.id for item in document.design.markers}
         object_bindings = {key: value for key, value in verified["bindings"].items() if key not in marker_ids}
         _verify_objects(document.objects, verified["objects"], object_bindings)
@@ -524,7 +527,10 @@ class GodotSession:
 def _verify_design(expected, actual):
     if (expected.enemy_spawns is None) != (actual.enemy_spawns is None):
         raise BridgeError("EXPORT_FAILED", "Reloaded enemy spawn ownership differs from the draft.")
-    for desired, loaded in ((expected.region_points, actual.region_points), (expected.spawn_points, actual.spawn_points),
+    if (expected.gather_points is None) != (actual.gather_points is None):
+        raise BridgeError("EXPORT_FAILED", "Reloaded gather point ownership differs from the draft.")
+    for desired, loaded in ((expected.gather_points or (), actual.gather_points or ()),
+                            (expected.region_points, actual.region_points), (expected.spawn_points, actual.spawn_points),
                             (expected.enemy_spawns or (), actual.enemy_spawns or ())):
         rows = {item.id: item for item in loaded}
         if set(rows) != {item.id for item in desired}:

@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://world/region_point.gd" id="7"]
 [ext_resource type="Script" path="res://world/adventure/field_enemy_spawn_point.gd" id="8"]
 [ext_resource type="Script" path="res://world/adventure/field_gather_point.gd" id="9"]
+[ext_resource type="Script" path="res://world/adventure/gather/gather_visuals.gd" id="gather_art"]
 [ext_resource type="Script" path="res://world/adventure/field_decoration.gd" id="10"]
 [ext_resource type="PackedScene" path="res://world/adventure/field_platform.tscn" id="11"]
 [ext_resource type="Texture2D" path="res://assets/terrain/forest_grass_dirt.png" id="t_G"]
@@ -223,6 +224,13 @@ spawn_id = &"forest_frog_east"
 enemy_id = &"frog"
 
 [node name="GatherPoints" type="Node2D" parent="."]
+script = ExtResource("gather_art")
+scenes_by_item = Dictionary[StringName, String]({
+&"berry": "res://world/adventure/gather/berry.tscn",
+&"moss_fiber": "res://world/adventure/gather/moss_fiber.tscn",
+&"tree_bark": "res://world/adventure/gather/tree_bark.tscn",
+&"clean_pebble": "res://world/adventure/gather/clean_pebble.tscn"
+})
 
 [node name="BerryBush" type="Marker2D" parent="GatherPoints"]
 position = Vector2(640, 457)
@@ -243,6 +251,67 @@ position = Vector2(2190, 316)
 script = ExtResource("9")
 interaction_id = &"forest_berry_overlook"
 item_id = &"berry"
+
+[node name="TrailOak" type="Marker2D" parent="GatherPoints"]
+position = Vector2(420, 505)
+script = ExtResource("9")
+interaction_id = &"forest_bark_trail"
+item_id = &"tree_bark"
+amount = 2
+
+[node name="WestPebbles" type="Marker2D" parent="GatherPoints"]
+position = Vector2(820, 515)
+script = ExtResource("9")
+interaction_id = &"forest_pebbles_west"
+item_id = &"clean_pebble"
+amount = 2
+
+[node name="HollowOak" type="Marker2D" parent="GatherPoints"]
+position = Vector2(1046, 545)
+scale = Vector2(-0.88, 1.12)
+script = ExtResource("9")
+interaction_id = &"forest_bark_hollow"
+item_id = &"tree_bark"
+amount = 2
+
+[node name="BankPebbles" type="Marker2D" parent="GatherPoints"]
+position = Vector2(1337, 515)
+scale = Vector2(-1, 1)
+script = ExtResource("9")
+interaction_id = &"forest_pebbles_bank"
+item_id = &"clean_pebble"
+amount = 2
+
+[node name="RootOak" type="Marker2D" parent="GatherPoints"]
+position = Vector2(1595, 505)
+scale = Vector2(1.1, 1.18)
+script = ExtResource("9")
+interaction_id = &"forest_bark_root"
+item_id = &"tree_bark"
+amount = 2
+
+[node name="LogPebbles" type="Marker2D" parent="GatherPoints"]
+position = Vector2(1850, 515)
+script = ExtResource("9")
+interaction_id = &"forest_pebbles_log"
+item_id = &"clean_pebble"
+amount = 2
+
+[node name="EastOak" type="Marker2D" parent="GatherPoints"]
+position = Vector2(2135, 505)
+scale = Vector2(-1, 1)
+script = ExtResource("9")
+interaction_id = &"forest_bark_east"
+item_id = &"tree_bark"
+amount = 2
+
+[node name="EastPebbles" type="Marker2D" parent="GatherPoints"]
+position = Vector2(2315, 515)
+scale = Vector2(-1, 1)
+script = ExtResource("9")
+interaction_id = &"forest_pebbles_east"
+item_id = &"clean_pebble"
+amount = 2
 
 [node name="RegionPoints" type="Node2D" parent="."]
 

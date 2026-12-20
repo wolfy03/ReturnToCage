@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+[ext_resource path="res://data/definitions/item_definition.gd" type="Script" id="1"]
+[ext_resource type="Texture2D" path="res://assets/decorations/forest/gather/loose_bark.png" id="2"]
+[resource]
+script = ExtResource("1")
+id = &"tree_bark"
+display_name = "Tree Bark"
+description = "A light strip of bark peeled from the foot of a forest oak."
+icon = ExtResource("2")
+category = 0
+max_stack = 50
+weight = 0.1
+base_value = 2
+tags = Array[StringName]([&"resource", &"wood"])

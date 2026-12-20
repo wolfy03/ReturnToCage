@@ -174,6 +174,7 @@ class MainWindow(GodotMixin, ValidationMixin, RegionMixin, EditingMixin, QMainWi
         view_menu = self.menuBar().addMenu(tr("view"))
         self._build_editing_actions(toolbar, view_menu)
         self._region_actions()
+        toolbar.addAction(self.tool_actions["place_gather"])
         self.validation_action = self._action("validate_python", self._validate_python)
         view_menu.addAction(self.validation_action)
         toolbar.addSeparator()
@@ -191,6 +192,10 @@ class MainWindow(GodotMixin, ValidationMixin, RegionMixin, EditingMixin, QMainWi
                             checked=self.settings.value("view/grid", True, type=bool))
         self.view.set_grid_visible(grid.isChecked())
         view_menu.addAction(grid)
+        self.background_action = self._action("game_background", self.view.set_background_visible, "Ctrl+Shift+B",
+                                              checked=self.settings.value("view/background", True, type=bool))
+        self.view.set_background_visible(self.background_action.isChecked())
+        view_menu.addAction(self.background_action)
         view_menu.addSeparator()
         for dock in (self.library_dock, self.layers_dock, self.structure_dock, self.inspector_dock, self.output_dock,
                      self.region_dock, self.validation_dock):
@@ -263,6 +268,7 @@ class MainWindow(GodotMixin, ValidationMixin, RegionMixin, EditingMixin, QMainWi
     def _install_draft(self, document, path=None, disk_hash=None):
         self.draft, self.path, self.disk_hash = document, path, disk_hash
         self.saved_source = document.source
+        self.view.map_scene.environment.invalidate()
         self.undo.clear()
         self._apply_metadata((document.region_id, document.display_name, document.width, document.height))
         self._sync_objects()
@@ -379,6 +385,7 @@ class MainWindow(GodotMixin, ValidationMixin, RegionMixin, EditingMixin, QMainWi
         self.settings.setValue("window/geometry", self.saveGeometry())
         self.settings.setValue("window/docks", self.saveState())
         self.settings.setValue("view/grid", self.view.map_scene.show_grid)
+        self.settings.setValue("view/background", self.background_action.isChecked())
         self.settings.setValue("view/snap", self.view.snap_enabled)
         self.settings.sync()
         super().closeEvent(event)

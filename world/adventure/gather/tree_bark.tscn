@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/decorations/forest/gather/oak.png" id="oak"]
+[ext_resource type="Texture2D" path="res://assets/decorations/forest/gather/loose_bark.png" id="bark"]
+
+[node name="BarkSite" type="Node2D"]
+
+[node name="Oak" type="Sprite2D" parent="."]
+texture_filter = 1
+z_index = -12
+position = Vector2(0, -252)
+scale = Vector2(3, 3)
+texture = ExtResource("oak")
+modulate = Color(0.80, 0.86, 0.84, 1)
+
+[node name="Harvest" type="Sprite2D" parent="."]
+texture_filter = 1
+z_index = -2
+position = Vector2(0, -5)
+texture = ExtResource("bark")
+
+[node name="Glint" type="Polygon2D" parent="Harvest"]
+position = Vector2(11, -14)
+polygon = PackedVector2Array(0, -6, 1, -1, 5, 0, 1, 1, 0, 6, -1, 1, -5, 0, -1, -1)
+color = Color(1, 0.95, 0.68, 1)

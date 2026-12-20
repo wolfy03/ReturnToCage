@@ -161,6 +161,21 @@ def validate_region(document, index=None, project=None, enemies=()):
                 elif row.enemy_id not in known:
                     add(FAIL, "enemy_reference", row.enemy_id, target)
 
+        if design.gather_points is not None:
+            from region_design import discover_items
+            known = set(discover_items(project))
+            ids = Counter(row.interaction_id for row in design.gather_points)
+            for row in design.gather_points:
+                target = f"marker:{row.id}"
+                if ids[row.interaction_id] > 1 or point_counts["ESCAPE", row.interaction_id]:
+                    add(FAIL, "duplicate_gather_id", row.interaction_id, target)
+                if not in_bounds(row.position):
+                    add(FAIL, "outside_bounds", row.id, target)
+                if project is None:
+                    add(NOT_EVALUATED, "gather_unchecked", row.item_id, target, domain=RUNTIME)
+                elif row.item_id not in known:
+                    add(FAIL, "gather_reference", row.item_id, target)
+
         env = design.environment
         if env.path:
             if project and not _asset_exists(project, env.path.removeprefix("res://")):

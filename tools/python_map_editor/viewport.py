@@ -7,7 +7,10 @@ from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPainterPathStroker, QPen
 from PySide6.QtWidgets import QGraphicsItem, QGraphicsScene, QGraphicsView
 
+from environment_preview import EnvironmentPreview, environment_path
 from graphics import ObjectItem, TextureCache
+from actor_preview import MarkerSprite
+from climb_preview import ClimbPreview, fixed_climbs
 from marker_item import MarkerItem
 from objects import HANDLES, MAX_OBJECTS, MIN_SIZE, rotate, snap
 
@@ -19,6 +22,7 @@ class MapScene(QGraphicsScene):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.bounds = QRectF()
+        self.environment = EnvironmentPreview()
 
     def set_bounds(self, width, height):
         self.bounds = QRectF(0, 0, width, height)
@@ -33,7 +37,14 @@ class MapScene(QGraphicsScene):
     def drawBackground(self, painter, rect):
         painter.fillRect(rect, QColor("#171b24"))
         inside = rect.intersected(self.bounds)
-        painter.fillRect(inside, QColor("#202631"))
+        background = self.environment.active
+        if background:
+            # Use the whole camera, never the dirty rectangle from a dragged item.
+            view = self.parent()
+            visible = view.mapToScene(view.viewport().rect()).boundingRect() if view else rect
+            self.environment.draw(painter, visible, self.bounds, rect)
+        else:
+            painter.fillRect(inside, QColor("#202631"))
         if self.show_grid:
             scale = painter.worldTransform().m11()
             stride = self.grid_size * (4 if scale < 0.45 else 1)
@@ -43,7 +54,7 @@ class MapScene(QGraphicsScene):
                         for x0 in range(x, math.ceil(inside.right()), stride) if x0 >= inside.left()]
             horizontal = [QLineF(inside.left(), y0, inside.right(), y0)
                           for y0 in range(y, math.ceil(inside.bottom()), stride) if y0 >= inside.top()]
-            painter.setPen(QPen(QColor("#323b4a"), 0))
+            painter.setPen(QPen(QColor(23, 32, 47, 55) if background else QColor("#323b4a"), 0))
             painter.drawLines(vertical + horizontal)
         painter.setPen(QPen(QColor("#66bda9"), 0))
         painter.drawRect(self.bounds)
@@ -158,10 +169,14 @@ class MapView(CanvasView):
     def __init__(self):
         super().__init__()
         self.textures = TextureCache()
+        self.region_id = ""
         self.objects = {}
         self.markers = {}
         self.marker_id = ""
         self.ladder = None
+        self.fixed_climbs = ()
+        self.climb_key = None
+        self.zoom_changed.connect(self._position_badges)
         self.issue_position = None
         self.tool = "select"
         self.snap_enabled = True
@@ -171,8 +186,30 @@ class MapView(CanvasView):
         self.viewport().setAcceptDrops(True)
         self.map_scene.selectionChanged.connect(self.viewport().update)
 
+    def _sync_environment(self, design, source):
+        path = environment_path(design, source, self.region_id)
+        if self.map_scene.environment.configure(self.textures.root, path):
+            self.viewport().update()
+
+    def set_background_visible(self, visible):
+        self.map_scene.environment.visible = visible
+        self.viewport().update()
+
+    def scrollContentsBy(self, dx, dy):
+        super().scrollContentsBy(dx, dy)
+        # Repaint all parallax layers on camera moves, but keep partial updates for edits.
+        if self.map_scene.environment.active:
+            self.viewport().update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.map_scene.environment.active:
+            self.viewport().update()
+
     def sync_document(self, document, selection):
         self.cancel_gesture()
+        self.region_id = document.region_id
+        self._sync_environment(document.design, document.source)
         scene = self.map_scene
         old = scene.blockSignals(True)
         try:
@@ -197,26 +234,46 @@ class MapView(CanvasView):
     def selected_ids(self):
         return frozenset(item.model.id for item in self.map_scene.selectedItems() if isinstance(item, ObjectItem))
 
-    def sync_markers(self, design, selection=""):
+    def sync_markers(self, design, selection="", source=None):
         self.cancel_gesture()
+        self._sync_environment(design, source)
+        # Position comes from the edited marker. Only the basis is inherited.
+        bases = {row.id: row.world_transform[:4] for row in source.bindings} if source else {}
         models = {row.id: row for row in design.markers} if design else {}
         for key in self.markers.keys() - models.keys():
-            self.map_scene.removeItem(self.markers.pop(key))
+            removed = self.markers.pop(key)
+            removed.clear_sprites()
+            self.map_scene.removeItem(removed)
         for key, model in models.items():
             if key not in self.markers:
                 self.markers[key] = MarkerItem(model)
                 self.map_scene.addItem(self.markers[key])
             self.markers[key].set_model(model)
+            self.markers[key].sync_sprites(self.textures, bases.get(key, (1, 0, 0, 1)))
+        self._position_badges(self.zoom)
+        key = (self.textures.terrain_root, source.scene_hash if source else None)
+        if key != self.climb_key:
+            self.climb_key = key
+            for item in self.fixed_climbs:
+                self.map_scene.removeItem(item)
+            self.fixed_climbs = fixed_climbs(self.textures.terrain_root, source)
+            for item in self.fixed_climbs:
+                self.map_scene.addItem(item)
         if self.ladder is not None:
             self.map_scene.removeItem(self.ladder)
             self.ladder = None
         if design and design.template_ladder:
-            self.ladder = self.map_scene.addSimpleText("↕ ladder_default")
-            self.ladder.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
-            self.ladder.setBrush(QColor("#e8cb8c"))
-            self.ladder.setPos(*design.template_ladder)
-            self.ladder.setZValue(1000)
+            self.ladder = ClimbPreview(design.template_ladder, -37, 80)
+            self.map_scene.addItem(self.ladder)
         self.select_marker(selection)
+
+    def _position_badges(self, zoom):
+        players = {m.model.position for m in self.markers.values() if m.spawn and m.sprites}
+        for item in self.markers.values():
+            if item.spawn:
+                item.set_badge_offset(16 * zoom if item.sprites else 0)
+            elif item.point and item.model.kind == "ENTRY":
+                item.set_badge_offset(-34 * zoom if item.model.position in players else 0)
 
     def select_marker(self, key):
         if self.marker_id in self.markers:
@@ -282,12 +339,18 @@ class MapView(CanvasView):
         position = event.position().toPoint()
         point = self.mapToScene(position)
         mode = self.tool
-        if mode in ("place_entry", "place_escape", "place_spawn", "place_enemy"):
+        if mode in ("place_entry", "place_escape", "place_spawn", "place_enemy", "place_gather"):
             self.marker_placed.emit(mode, self.snapped(point).toTuple())
             event.accept()
             return
         if mode == "select":
-            marker = next((item for item in self.items(position) if isinstance(item, MarkerItem)), None)
+            hits = self.items(position)
+            marker = next((item for item in hits if isinstance(item, MarkerItem)), None)
+            visible = next((item for item in hits if isinstance(item, (ObjectItem, MarkerSprite))), None)
+            # An actor can stand on top of a gather site. Prefer the visible
+            # actor to an invisible anchor, retaining explicit editor handles.
+            if isinstance(visible, MarkerSprite) and (marker is None or marker.gather or marker.enemy):
+                marker = self.markers[visible.marker_id]
             self.select_marker(marker.model.id if marker else "")
             if marker:
                 self.gesture = {"mode": "marker", "start": position, "anchor": point,

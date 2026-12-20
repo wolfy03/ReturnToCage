@@ -132,7 +132,7 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
         authored = window.draft.design.enemy_spawns
         offered = {window.enemy_palette.itemText(index) for index in range(window.enemy_palette.count())}
         require(authored and {row.enemy_id for row in authored} == {"sewer_beetle"} and {"frog", "sewer_beetle"} <= offered
-                and read_document_version(window.draft) == 6,
+                and read_document_version(window.draft) == 7,
                 "frozen V6 import read the Sewer enemy spawns and the registry's enemy list")
         window.tool_actions["place_enemy"].trigger()
         require(window.region_dock.isVisible() and window.enemy_palette.isVisibleTo(window) and window.enemy_palette.isEnabled(),
@@ -150,6 +150,18 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
         placed = window.draft.design.enemy_spawns[-1]
         require(len(window.draft.design.enemy_spawns) == len(authored) + 1 and placed.enemy_id == "frog"
                 and placed.spawn_id == "frog_spawn_1" and placed.enabled, "real mouse and keyboard input placed a frog spawn")
+        gather_before = window.draft.design.gather_points
+        window.tool_actions["place_gather"].trigger()
+        window.gather_palette.setCurrentIndex(window.gather_palette.findData("tree_bark"))
+        QTest.mouseClick(window.view.viewport(), Qt.MouseButton.LeftButton,
+                         pos=window.view.mapFromScene(QPointF(260, 500)))
+        window.tool_actions["select"].trigger()
+        window.gather_amount.setValue(4)
+        window._save_marker()
+        gather = window.draft.design.gather_points[-1]
+        require(len(window.draft.design.gather_points) == len(gather_before) + 1
+                and gather.item_id == "tree_bark" and gather.amount == 4
+                and len(window.view.markers[gather.id].sprites) == 2, "V7 gather placed and edited with sprite")
         checkpoint("packaged V6 enemy publication requested")
         window.godot_export_action.trigger()
         wait_job()
@@ -160,7 +172,7 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
         enemy_path = report.parent / "하수구 Enemy 배치.rtcmap"
         window.save_document(enemy_path)
         published = window.draft
-        require(read_document_version(published) == 6 and not window.dirty, "V6 enemy draft saved")
+        require(read_document_version(published) == 7 and not window.dirty, "V7 region draft saved")
         checkpoint("packaged V6 enemy reload requested")
         window.godot_import_design_action.trigger()
         wait_job()
@@ -170,6 +182,10 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
                 and all(reloaded[row.spawn_id].enemy_id == row.enemy_id and reloaded[row.spawn_id].position == row.position
                         for row in authored),
                 "published frog and the authored beetles reloaded from Godot")
+        require(gather in window.draft.design.gather_points
+                and all(row in window.draft.design.gather_points for row in gather_before)
+                and "gather_visuals.gd" in scene.read_text(encoding="utf-8"),
+                "V7 gather data and art bindings reloaded from Godot")
         window.open_document(enemy_path)
         require(window.draft.design.enemy_spawns == published.design.enemy_spawns and window.draft.source == published.source,
                 "V6 enemy draft reopened unchanged")

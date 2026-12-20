@@ -1,0 +1,4 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://tests/editor/forest_gather_probe.gd" id="1"]
+[node name="ForestGatherProbe" type="Node"]
+script = ExtResource("1")

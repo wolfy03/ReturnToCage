@@ -8,7 +8,7 @@ from threading import Event
 
 from document import decode, encode
 from godot_bridge import BridgeError, GodotSession, ProjectSettings
-from region_design import EnemySpawn
+from region_design import EnemySpawn, GatherPoint
 from terrain_atlas import discover_themes
 
 FOREST = "data/content/regions/forest_region.tres"
@@ -39,7 +39,7 @@ def main():
         draft, original = session.import_region(FOREST, design=True)
         assert draft.region_id == "forest_region" and draft.design is not None
         payload = encode(draft)
-        assert json.loads(payload)["schema_version"] == 6 and decode(payload) == draft
+        assert json.loads(payload)["schema_version"] == 7 and decode(payload) == draft
         authored = {row.spawn_id: row for row in draft.design.enemy_spawns}
         assert {key: (row.enemy_id, row.enabled) for key, row in authored.items()} == {
             "forest_beetle_ledge": ("sewer_beetle", True), "forest_frog_hollow": ("frog", True),
@@ -67,9 +67,16 @@ def main():
 
         # A draft saved before Schema V6 knows no enemy markers. It still stages, as V5,
         # and the bridge leaves every FieldEnemySpawnPoint exactly as authored.
-        enemy_ids = {row.id for row in draft.design.enemy_spawns}
+        gather_ids = {row.id for row in draft.design.gather_points}
+        assert len(gather_ids) == 11
+        v6_source = replace(draft.source, bindings=tuple(b for b in draft.source.bindings if b.id not in gather_ids))
+        v6 = replace(draft, source=v6_source, design=replace(draft.design, gather_points=None))
+        assert json.loads(encode(v6))["schema_version"] == 6 and decode(encode(v6)) == v6
+        _, v6_receipt = session.stage_design(v6)
+        assert v6_receipt["scene_hash"] == original["scene_hash"]
+        enemy_ids = {row.id for row in draft.design.enemy_spawns} | gather_ids
         legacy_source = replace(draft.source, bindings=tuple(item for item in draft.source.bindings if item.id not in enemy_ids))
-        legacy = replace(draft, source=legacy_source, design=replace(draft.design, enemy_spawns=None))
+        legacy = replace(draft, source=legacy_source, design=replace(draft.design, enemy_spawns=None, gather_points=None))
         assert json.loads(encode(legacy))["schema_version"] == 5 and b"enemy_spawns" not in encode(legacy)
         staged_legacy, legacy_receipt = session.stage_design(legacy)
         assert staged_legacy.design.enemy_spawns is None
@@ -129,7 +136,33 @@ def main():
         assert receipt["node_count"] == original["node_count"]
         assert receipt["scene_uid"] == draft.source.scene_uid and receipt["region_uid"] == draft.source.region_uid
         assert spawned.objects == draft.objects and spawned.design.region_points == draft.design.region_points
-        assert json.loads(encode(spawned))["schema_version"] == 6 and decode(encode(spawned)) == spawned
+        assert json.loads(encode(spawned))["schema_version"] == 7 and decode(encode(spawned)) == spawned
+        session.assert_source_unchanged()
+    # Exercise the scripted GatherPoints parent, preserving flipped and scaled markers.
+    with GodotSession(settings, Event(), print) as session:
+        draft, original = session.import_region(FOREST, design=True)
+        rows = {p.interaction_id: p for p in draft.design.gather_points}
+        oak = rows["forest_bark_hollow"]
+        assert oak.item_id == "tree_bark" and oak.amount == 2
+        for bad, code in ((replace(oak, item_id="nonexistent_resource"), "RESOURCE_MISSING"),
+                          (replace(oak, interaction_id="forest_trail"), "INVALID_DOCUMENT")):
+            try:
+                session.stage_design(replace(draft, design=replace(draft.design, gather_points=(bad,))))
+            except BridgeError as error:
+                assert error.code == code, error
+            else:
+                raise AssertionError(f"accepted invalid gather point: {bad}")
+        rows.pop("forest_pebbles_east")
+        rows[oak.interaction_id] = replace(oak, interaction_id="edited_oak", position=(1050, 545),
+                                           amount=5, item_id="clean_pebble", enabled=False)
+        added = GatherPoint("gather_added", "new_bark", "tree_bark", (1880, 505), 3)
+        wanted = (*rows.values(), added)
+        staged, receipt = session.stage_design(replace(draft, design=replace(draft.design, gather_points=wanted)))
+        assert {p.id: p for p in staged.design.gather_points} == {p.id: p for p in wanted}
+        assert staged.design.enemy_spawns == draft.design.enemy_spawns
+        assert receipt["node_count"] == original["node_count"]
+        assert decode(encode(staged)) == staged
+        assert receipt["runtime"]["overall"] in ("PASS", "PASS_WITH_WARNINGS")
         session.assert_source_unchanged()
     print("FOREST REGION BRIDGE PASS")
 

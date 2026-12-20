@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/decorations/sewer/gather/rusty_scrap.png" id="scrap"]
+
+[node name="ScrapSite" type="Node2D"]
+
+[node name="Harvest" type="Sprite2D" parent="."]
+texture_filter = 1
+z_index = -2
+position = Vector2(0, 17)
+texture = ExtResource("scrap")
+
+[node name="Glint" type="Polygon2D" parent="Harvest"]
+position = Vector2(14, -12)
+polygon = PackedVector2Array(0, -5, 1, -1, 5, 0, 1, 1, 0, 5, -1, 1, -5, 0, -1, -1)
+color = Color(1, 0.96, 0.75, 1)

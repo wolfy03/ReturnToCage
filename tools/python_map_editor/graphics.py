@@ -1,13 +1,11 @@
 """Graphics adapters for immutable map objects."""
 
-from pathlib import Path
-
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImageReader, QPen, QPixmap
 from PySide6.QtWidgets import QGraphicsItem, QGraphicsRectItem
 
 from objects import MIN_SIZE, validate_texture
-from terrain_atlas import BUILTIN_ROOT
+from terrain_atlas import BUILTIN_ROOT, project_file
 from terrain_renderer import TerrainCache, draw_terrain
 
 
@@ -15,6 +13,9 @@ class TextureCache:
     def __init__(self):
         self.root = None
         self.images = {}
+        self.frames = {}
+        self.gather_scenes = {}
+        self.enemy_files = {}
         self.terrain = TerrainCache()
 
     @property
@@ -28,27 +29,35 @@ class TextureCache:
         return self._load(path)[1]
 
     def _load(self, path):
-        if not path or self.root is None:
+        if not path:
             return QPixmap(), (64, 64)
-        if path not in self.images:
+        key = (self.root, path)
+        if key not in self.images:
             validate_texture(path)
             image, dimensions = QPixmap(), (64, 64)
-            try:
-                target = (self.root / Path(path)).resolve(strict=True)
-                if target.is_relative_to(self.root) and target.is_file():
-                    reader = QImageReader(str(target), b"PNG")
+            roots = [self.root] if self.root else []
+            if path.startswith("assets/") and BUILTIN_ROOT not in roots:
+                roots.append(BUILTIN_ROOT)
+            for root in roots:
+                try:
+                    reader = QImageReader(str(project_file(root, path)), b"PNG")
                     size = reader.size()
                     if size.isValid():
                         dimensions = (max(MIN_SIZE, size.width()), max(MIN_SIZE, size.height()))
-                        if max(size.width(), size.height()) > 512:
-                            reader.setScaledSize(size.scaled(QSize(512, 512), Qt.AspectRatioMode.KeepAspectRatio))
+                        # Atlas regions are in source pixels, never crop a thumbnail.
                         image = QPixmap.fromImage(reader.read())
-            except (OSError, RuntimeError, ValueError):
-                pass
-            if len(self.images) >= 128:
-                self.images.pop(next(iter(self.images)))
-            self.images[path] = image, dimensions
-        return self.images[path]
+                        if not image.isNull():
+                            break
+                except (OSError, RuntimeError, ValueError):
+                    continue
+            pixels = image.width() * image.height()
+            budget = 32 * 1024 * 1024  # about 128 MiB at 32 bits per pixel
+            used = sum(p.width() * p.height() for p, _ in self.images.values())
+            while self.images and (len(self.images) >= 128 or used + pixels > budget):
+                old, _ = self.images.pop(next(iter(self.images)))
+                used -= old.width() * old.height()
+            self.images[key] = image, dimensions
+        return self.images[key]
 
 
 class ObjectItem(QGraphicsRectItem):
@@ -94,16 +103,18 @@ class ObjectItem(QGraphicsRectItem):
                 painter.drawLine(rect.topLeft(), rect.bottomRight())
                 painter.drawLine(rect.topRight(), rect.bottomLeft())
         elif image.isNull():
-            fill = "#41666b" if platform else "#564766"
+            fill = "#37565a" if platform else "#564766"
             painter.fillRect(rect, QColor(fill))
             if not platform:
                 painter.setPen(QPen(QColor("#b49ac7"), 0))
                 painter.drawLine(rect.topLeft(), rect.bottomRight())
                 painter.drawLine(rect.topRight(), rect.bottomLeft())
         else:
+            painter.setRenderHint(painter.RenderHint.SmoothPixmapTransform)
             painter.drawPixmap(rect, image, QRectF(image.rect()))
-        painter.setPen(QPen(QColor("#d7fff4" if self.isSelected() else "#81baa9" if platform else "#ac8cbb"), 0))
-        painter.drawRect(rect)
-        if model.properties.one_way:
-            painter.drawLine(rect.topLeft(), rect.topRight())
+        if self.isSelected():
+            painter.setPen(QPen(QColor("#d7fff4"), 0))
+            painter.drawRect(rect)
+            if model.properties.one_way:
+                painter.drawLine(rect.topLeft(), rect.topRight())
 

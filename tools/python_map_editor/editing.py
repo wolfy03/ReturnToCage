@@ -144,7 +144,14 @@ class EditingMixin:
         self.view.textures.root = root
         self._invalidate_validation()
         self.view.textures.images.clear()
+        self.view.textures.frames.clear()
+        self.view.textures.gather_scenes.clear()
+        self.view.textures.enemy_files.clear()
+        self.view.map_scene.environment.invalidate()
         self.view.textures.terrain.slices.clear()
+        for marker in self.view.markers.values():
+            marker.clear_sprites()
+        self.view.sync_markers(self.draft.design, self.view.marker_id, self.draft.source)
         self.terrain_themes, errors = discover_themes(root)
         self.library.set_themes(self.terrain_themes)
         for error in errors:

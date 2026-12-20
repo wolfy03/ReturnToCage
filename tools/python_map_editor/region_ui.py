@@ -4,16 +4,19 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QUndoCommand
+from PySide6.QtGui import QIcon, QUndoCommand
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QInputDialog, QLabel, QLineEdit,
     QListWidget, QPushButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget,
 )
 
+from actor_preview import actor_frame
+from gather_preview import GATHER_ICONS, gather_icon
 from objects import MAX_GEOMETRY, DocumentError
 from placement_presets import capture_preset, load_preset
 from region_design import (
-    SPAWN_SLOTS, Connection, EnemySpawn, RegionDesign, RegionEnvironment, RegionPoint, SpawnPoint, discover_enemies, unique_spawn_id,
+    SPAWN_SLOTS, Connection, EnemySpawn, GatherPoint, RegionDesign, RegionEnvironment, RegionPoint, SpawnPoint,
+    enemy_sources, discover_items, gather_ground_position, unique_gather_id, unique_spawn_id,
 )
 from region_index import INDEXED, NOT_INDEXED, IndexedRegion
 from strings import tr
@@ -39,6 +42,29 @@ def _button(label, callback):
     return button
 
 
+def _resource_combo():
+    combo = QComboBox()
+    combo.setEditable(True)
+    combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    combo.setMinimumContentsLength(14)
+    return combo
+
+
+def _resource_id(combo):
+    # A chosen label has a translated prefix. Typed values are raw project IDs.
+    if combo.currentIndex() >= 0 and combo.currentText() == combo.itemText(combo.currentIndex()):
+        return combo.currentData()
+    return combo.currentText().strip()
+
+
+def _choose_resource(combo, item):
+    index = combo.findData(item)
+    combo.setCurrentIndex(index)
+    if index < 0:
+        combo.setEditText(item)
+
+
 class RegionMixin:
     def _build_region_dock(self):
         self.region_index = {}
@@ -56,6 +82,14 @@ class RegionMixin:
         self.enemy_palette.lineEdit().setMaxLength(64)
         palette = QFormLayout()
         palette.addRow(tr("enemy_palette"), self.enemy_palette)
+        self.gather_palette = _resource_combo()
+        self.gather_palette.setToolTip(tr("gather_hint"))
+        self.gather_palette.setObjectName("gather_palette")
+        palette.addRow(tr("gather_palette"), self.gather_palette)
+        self.gather_snap = QCheckBox(tr("gather_snap"))
+        self.gather_snap.setToolTip(tr("gather_snap_tip"))
+        self.gather_snap.setChecked(True)
+        palette.addRow("", self.gather_snap)
         marker_layout.addLayout(palette)
         self.marker_list = QListWidget()
         self.marker_list.currentRowChanged.connect(self._marker_clicked)
@@ -77,8 +111,16 @@ class RegionMixin:
         self.enemy_spawn_id = QLineEdit()
         self.enemy_spawn_id.setMaxLength(64)
         self.enemy_enabled = QCheckBox()
+        self.gather_item = _resource_combo()
+        self.gather_id = QLineEdit()
+        self.gather_id.setMaxLength(64)
+        self.gather_amount = QSpinBox()
+        self.gather_amount.setRange(1, 2_147_483_647)
+        self.gather_enabled = QCheckBox()
         for key, field in (("point_id", self.point_name), ("enemy_id", self.enemy_id),
-                           ("enemy_spawn_id", self.enemy_spawn_id), ("x", self.marker_x), ("y", self.marker_y),
+                           ("enemy_spawn_id", self.enemy_spawn_id),
+                           ("gather_item", self.gather_item), ("gather_id", self.gather_id),
+                           ("gather_amount", self.gather_amount), ("gather_enabled", self.gather_enabled), ("x", self.marker_x), ("y", self.marker_y),
                            ("requires_landing", self.landing), ("spawn_slot", self.slot),
                            ("enemy_enabled", self.enemy_enabled)):
             form.addRow(tr(key), field)
@@ -130,7 +172,7 @@ class RegionMixin:
     def _region_actions(self):
         menu = self.menuBar().addMenu(tr("region"))
         menu.addAction(self.wizard_action)
-        for key in ("place_entry", "place_escape", "place_spawn", "place_enemy"):
+        for key in ("place_entry", "place_escape", "place_spawn", "place_enemy", "place_gather"):
             action = self._action(key, lambda enabled, key=key: self._select_region_tool(key) if enabled else None,
                                   checked=False)
             self.tool_group.addAction(action)
@@ -143,12 +185,16 @@ class RegionMixin:
 
     def _select_region_tool(self, key):
         self._set_tool(key)
-        if key == "place_enemy":
+        if key in ("place_enemy", "place_gather"):
             # Show where the enemy kind is chosen; the choice stays put while placing.
             self.region_dock.show()
             self.region_dock.raise_()
             self.region_tabs.setCurrentIndex(0)
-            self.enemy_palette.setFocus(Qt.FocusReason.OtherFocusReason)
+            palette = self.gather_palette if key == "place_gather" else self.enemy_palette
+            if key == "place_gather":
+                self._refresh_gather_choices()
+                self.statusBar().showMessage(tr("gather_hint"), 7000)
+            palette.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _capture_placement(self):
         models = sorted(self._selected_models(), key=lambda item: item.id)
@@ -210,12 +256,18 @@ class RegionMixin:
         self.marker_list.blockSignals(True)
         self.marker_list.clear()
         for row in self.marker_rows:
-            if isinstance(row, EnemySpawn):
+            if isinstance(row, GatherPoint):
+                label = tr("item_" + row.item_id, row.item_id)
+                text = f"{tr('gather')} · {label} ×{row.amount} · {row.interaction_id}"
+                if not row.enabled:
+                    text += f" · {tr('enemy_disabled')}"
+            elif isinstance(row, EnemySpawn):
                 text = f"{tr('enemy_spawn')} · {row.enemy_id} · {row.spawn_id}" + ("" if row.enabled else f" · {tr('enemy_disabled')}")
             else:
                 text = f"{row.kind} · {row.point_id}" if isinstance(row, RegionPoint) else f"{tr('spawn_slot')} {row.spawn_index + 1}"
             self.marker_list.addItem(text)
         self._refresh_enemy_choices()
+        self._refresh_gather_choices()
         self.marker_list.blockSignals(False)
         self._populate_connections()
         previous_exit = self.exit_id.currentText()
@@ -230,7 +282,9 @@ class RegionMixin:
                                    if self.draft.design is not None else tr("design_import_preserved") if self.draft.source else "")
         self.design_notice.setVisible(bool(self.design_notice.text()))
         self._refresh_region_choices()
-        self.view.sync_markers(self.draft.design, selection)
+        self.view.sync_markers(self.draft.design, selection, self.draft.source)
+        if self.marker_list.currentItem() is not None:
+            self.marker_list.scrollToItem(self.marker_list.currentItem())
 
     def _marker_clicked(self, index):
         if index >= 0:
@@ -244,6 +298,7 @@ class RegionMixin:
         self.marker_list.setCurrentRow(index)
         self.marker_list.blockSignals(False)
         self.marker_form.setEnabled(index >= 0)
+        self.marker_form.setVisible(index >= 0)
         if index < 0:
             return
         row = self.marker_rows[index]
@@ -251,21 +306,31 @@ class RegionMixin:
         enemy = isinstance(row, EnemySpawn)
         self.marker_form.layout().setRowVisible(self.point_name, point)
         self.marker_form.layout().setRowVisible(self.landing, point)
-        self.marker_form.layout().setRowVisible(self.slot, not point and not enemy)
+        gather = isinstance(row, GatherPoint)
+        self.marker_form.layout().setRowVisible(self.slot, isinstance(row, SpawnPoint))
+        for field in (self.gather_item, self.gather_id, self.gather_amount, self.gather_enabled):
+            self.marker_form.layout().setRowVisible(field, gather)
         for field in (self.enemy_id, self.enemy_spawn_id, self.enemy_enabled):
             self.marker_form.layout().setRowVisible(field, enemy)
+        self.marker_x.setValue(row.position[0])
+        self.marker_y.setValue(row.position[1])
+        if gather:
+            self.region_dock.show()
+            self.region_dock.raise_()
+            self.region_tabs.setCurrentIndex(0)
+            _choose_resource(self.gather_item, row.item_id)
+            self.gather_id.setText(row.interaction_id)
+            self.gather_amount.setValue(row.amount)
+            self.gather_enabled.setChecked(row.enabled)
+            return
         if enemy:
             self.enemy_id.setCurrentText(row.enemy_id)
             self.enemy_spawn_id.setText(row.spawn_id)
             self.enemy_enabled.setChecked(row.enabled)
-            self.marker_x.setValue(row.position[0])
-            self.marker_y.setValue(row.position[1])
             return
         self.point_name.setText(row.point_id if point else "")
         self.landing.setChecked(point and row.requires_landing)
         self.slot.setValue(1 if point else row.spawn_index + 1)
-        self.marker_x.setValue(row.position[0])
-        self.marker_y.setValue(row.position[1])
 
     def _place_marker(self, mode, position):
         try:
@@ -279,6 +344,15 @@ class RegionMixin:
 
     def _add_marker(self, mode, position):
         design = self._design()
+        if mode == "place_gather":
+            if design.gather_points is None and self.draft.source is not None:
+                raise DocumentError(tr("gather_reimport"))
+            item = _resource_id(self.gather_palette)
+            if self.gather_snap.isChecked():
+                position = gather_ground_position(position, item, self.draft.objects)
+            row = GatherPoint(self._new_id("gather"), unique_gather_id(item, design), item, position, 2)
+            self._change_design(replace(design, gather_points=(*(design.gather_points or ()), row)), row.id)
+            return
         if mode == "place_enemy":
             if design.enemy_spawns is None and self.draft.source is not None:
                 # The linked Scene may already hold enemy markers this draft never read.
@@ -310,7 +384,8 @@ class RegionMixin:
         row = next((row for row in self.marker_rows if row.id == key), None)
         if row is None:
             return
-        field = ("enemy_spawns" if isinstance(row, EnemySpawn)
+        field = ("gather_points" if isinstance(row, GatherPoint)
+                 else "enemy_spawns" if isinstance(row, EnemySpawn)
                  else "region_points" if isinstance(row, RegionPoint) else "spawn_points")
         design = self._design()
         updated = tuple(replace(item, **values) if item.id == key else item for item in getattr(design, field))
@@ -318,6 +393,11 @@ class RegionMixin:
 
     def _move_marker(self, key, position):
         try:
+            row = next((row for row in self.marker_rows if row.id == key), None)
+            if isinstance(row, GatherPoint) and self.gather_snap.isChecked():
+                bindings = self.draft.source.bindings if self.draft.source else ()
+                scale_y = next((b.world_transform[3] for b in bindings if b.id == key), 1)
+                position = gather_ground_position(position, row.item_id, self.draft.objects, scale_y)
             self._replace_marker(key, position=position)
         except DocumentError as error:
             self._edit_error(error)
@@ -327,7 +407,10 @@ class RegionMixin:
         row = next((row for row in self.marker_rows if row.id == key), None)
         if row is None:
             return
-        if isinstance(row, EnemySpawn):
+        if isinstance(row, GatherPoint):
+            change = {"item_id": _resource_id(self.gather_item), "interaction_id": self.gather_id.text().strip(),
+                      "amount": self.gather_amount.value(), "enabled": self.gather_enabled.isChecked()}
+        elif isinstance(row, EnemySpawn):
             change = {"enemy_id": self.enemy_id.currentText().strip(), "spawn_id": self.enemy_spawn_id.text().strip(),
                       "enabled": self.enemy_enabled.isChecked()}
         else:
@@ -345,20 +428,42 @@ class RegionMixin:
         if key:
             design = self._design()
             enemies = design.enemy_spawns
+            gathers = design.gather_points
             self._change_design(replace(design, region_points=tuple(row for row in design.region_points if row.id != key),
                                         spawn_points=tuple(row for row in design.spawn_points if row.id != key),
+                                        gather_points=None if gathers is None else tuple(row for row in gathers if row.id != key),
                                         enemy_spawns=None if enemies is None else tuple(row for row in enemies if row.id != key)))
+
+    def _refresh_gather_choices(self):
+        placed = {row.item_id for row in self._design().gather_points or ()}
+        known = set(discover_items(self.view.textures.terrain_root))
+        first = tuple(GATHER_ICONS)
+        choices = (*first, *sorted((placed | known) - set(first)))
+        for combo in (self.gather_palette, self.gather_item):
+            current = _resource_id(combo) or first[0]
+            combo.blockSignals(True)
+            combo.clear()
+            for item in choices:
+                name = tr("item_" + item, "")
+                combo.addItem(QIcon(gather_icon(item, self.view.textures)), f"{name} · {item}" if name else item, item)
+            _choose_resource(combo, current)
+            combo.blockSignals(False)
 
     def _refresh_enemy_choices(self):
         """Offer the project's enemies and those already placed; any ID may still be typed."""
         placed = {row.enemy_id for row in self._design().enemy_spawns or ()}
-        known = set(discover_enemies(self.view.textures.terrain_root)) | set(getattr(self, "_enemy_catalog", ()))
+        textures = self.view.textures
+        files = enemy_sources(textures.terrain_root)
+        textures.enemy_files[textures.terrain_root] = files
+        known = set(files) | set(getattr(self, "_enemy_catalog", ()))
         choices = sorted(placed | known)
         for combo, fallback in ((self.enemy_palette, choices[0] if choices else ""), (self.enemy_id, "")):
             current = combo.currentText()
             combo.blockSignals(True)
             combo.clear()
-            combo.addItems(choices)
+            for enemy in choices:
+                frame = actor_frame(self.view.textures, enemy)
+                combo.addItem(QIcon(frame.image) if frame else QIcon(), enemy)
             # Keep the highlighted item in step with the text, so the arrow keys
             # continue from the kind that is actually shown.
             wanted = current or fallback

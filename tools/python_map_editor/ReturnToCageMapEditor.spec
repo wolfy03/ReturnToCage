@@ -8,10 +8,21 @@ bridge = source.parent / "map_bridge"
 bridge_files = [(str(path), str(Path("map_bridge") / path.relative_to(bridge).parent))
                 for path in sorted(bridge.rglob("*"))
                 if path.is_file() and path.suffix != ".uid" and "__pycache__" not in path.parts]
+project = source.parent.parent
+# PNGs can also be placed as standalone decorations. Preserve the same res:// paths
+# in the offline bundle, including the data used to resolve character frames.
+preview_files = [(str(path), str(path.parent.relative_to(project)))
+                 for pattern in ("assets/**/*.png", "assets/characters/**/*sprite_frames.tres",
+                                 "data/content/enemies/*.tres", "gameplay/actors/enemies/*.tscn",
+                                 "presentation/enemy/profiles/*.tres", "presentation/player/player_animation_profile.tres",
+                                 "world/environment/presets/forest_environment.tres",
+                                 "world/environment/presets/sewer_environment.tres",
+                                 "world/adventure/sewer_region.tscn", "world/adventure/gather/*.tscn")
+                 for path in sorted(project.glob(pattern)) if "assets/terrain" not in path.as_posix()]
 analysis = Analysis(
     [str(source / "main.py")],
     pathex=[str(source), str(source.parent)],
-    datas=[*bridge_files,
+    datas=[*bridge_files, *preview_files,
            (str(source.parent.parent / "assets" / "terrain"), "assets/terrain")],
 )
 # Qt6Core uses Windows' unsuffixed ICU exports. A vendor ICU DLL collected
