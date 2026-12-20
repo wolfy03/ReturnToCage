@@ -36,6 +36,52 @@ Godot `4.8.stable.official.6b1d9928d`의 헤드리스 검증 결과는 다음과
 S1은 정적 정의만 검증한다. 실제 입력·발동·쿨다운 진행·저장 복원·HUD·별도 프로세스 간 스킬 동기화는 후속 단계에서 검증한다.
 수치와 설명 문구의 일치 여부는 자동 검사하지 않으므로 밸런스 변경 시 한영 설명도 함께 검토한다.
 
+## 플레이어 스킬 최종 인수 검증 (S9)
+
+재현 명령(각각 새 임시 `APPDATA`/`LOCALAPPDATA`, 순차 실행):
+
+```powershell
+python tools/check_project.py --godot $Godot
+& $Godot --headless --path . res://tests/test_runner.tscn -- --skill-playthrough-only
+# CLAUDE.md 0절의 재시작·월드·서버 런타임·숲 검사 9종
+python tools/test_multiplayer_skills.py --godot $Godot --players 2
+python tools/test_multiplayer_skills.py --godot $Godot --players 3
+python tools/test_multiplayer_skills.py --godot $Godot --players 4
+& $Godot --path . --resolution 1280x720  res://tests/integration/skill_hud_capture_probe.tscn -- --shots <dir>
+& $Godot --path . --resolution 1920x1080 res://tests/integration/skill_hud_capture_probe.tscn -- --shots <dir>
+```
+
+- `tests/integration/test_skill_playthrough.gd`(36개 단언, 실제 정착지·하수구 씬, 액터 물리는 실제 clock, 세션 시간은 고정 delta):
+  음식(이동 속도 ×1.15)과 조끼(방어 +2)를 둔 채 공격 중 질주 BUSY → 공격 종료 후 질주(음식 속도 위에 더해지고 음식 유지) →
+  장비창 미리보기가 질주 속도와 모자 방어를 함께 계산 → 하수구 진입 후 쿨다운 11초·새 액터 질주 속도 → 효과 종료 후 음식 속도 복귀 →
+  회피 중 BUSY → 12초 뒤 재사용(1회 지불) → 사망 중 쿨다운 정지 → 정착지 부활(라우터 경로)에서 이어짐 → 정착지 저장 → 새 게임(빈
+  쿨다운) → 로드 후 쿨다운·효과·음식·조끼 복원. 운영 콘텐츠의 수비 태세는 잠김이고 부활 뒤에도 LOCKED.
+- 실제 ENet(`test_multiplayer_skills.py`): 호스트·원격 모두 퍽 없이 질주, 요청자만 1회 지불, 중복·재사용 번호 무시, 효과 종료 교정.
+  4인은 호스트·B가 정착지, C·D가 하수구로 나뉘어 C·D가 동시에 사용하고 각 월드 안에서만 표현을 받는다. 각 클라이언트가 자기
+  HUD(`SkillSlotBar`)를 만들어 소유자 상태로 질주 진행 중(대기 11~12초)·수비 태세 잠김을 표시하는지 확인한다. 개인 비용·쿨다운은
+  소유자 상태로만 가고(단위 검사에서 수신 범위 확인) 표현 이벤트에는 없다.
+- 실제 화면(Windows 창, 두 해상도 `SKILL HUD CAPTURE PASS`): S6 화면에 더해 하수구 귀환 채널(Q) 화면과 퀘스트 일지(K) 화면을
+  저장했다. 귀환 막대는 상단 가운데라 슬롯 줄과 겹치지 않고(검사), 퀘스트 일지는 모달로 슬롯을 덮는다. 숫자 키·잠금·남은 시간·
+  한영 표시는 S6 캡처와 같이 확인했다.
+- 테스트 전용 권한: `GameSession.set_skill_access_override_for_tests()`는 테스트에서만 호출되고 운영 콘텐츠는
+  `skill_sprint` 허용·`skill_guard` 잠김 그대로다.
+
+| 검사 | 변경 전 `2ff6c91`(S8) | S9 |
+|---|---:|---:|
+| S9 단독 검사 | 미등록 | 36개 단언 통과 |
+| 전체 검사 | 9,830개 단언 | 9,866개 단언 통과(러너 약 76초) |
+| 콘텐츠 / 번역 | 60개 / 421개 | 60개 / 421개, 미사용 0개 |
+| 재시작 쓰기 / 읽기 | 1개 / 25개 | 1개 / 25개 통과 |
+| 스프라이트·60프레임 부팅·`git diff --check` | 통과 | 통과 |
+| 멀티플레이 E2E 9종 | 통과 | 순차 실행 전부 통과 |
+| 스킬 ENet 2·3·4인(클라이언트 HUD 포함) | 통과 | 전부 통과 |
+| 실제 화면 1280×720 / 1920×1080 | 통과 | 통과(원정·일지 화면 추가) |
+
+미실행·위험(인수 보류 항목 없음): 실제 소켓 재접속·중간 합류의 교정은 단위 검사와 최초 동기화로 확인했다. 원격 화면의 실제 창
+캡처는 하지 않았고 헤드리스 프로브의 HUD 상태로 대신했다. 배포 EXE 쌍 검증(`build_windows_demo.py`)은 돌리지 않았다.
+**인계:** 별자리 퍽 P5에서 수비 태세 사용권과 질주 비용 감소를 `resolve_skill_access()`에 연결한 뒤 두 스킬(싱글·호스트·원격,
+HUD 비용·잠금 표시, 소유자 상태의 granted/cost 갱신)을 다시 검증해야 한다.
+
 ## 플레이어 스킬 멀티플레이 (S8)
 
 ```powershell

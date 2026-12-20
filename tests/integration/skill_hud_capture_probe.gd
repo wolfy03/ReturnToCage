@@ -70,6 +70,30 @@ func _run() -> void:
 	LocalizationManager.set_language("en", false)
 	await _frames(5)
 	_check_inside(bar, size)
+	# Expedition: the return channel bar and the quest journal on top of the slots.
+	var actor := _actor()
+	actor.global_position = Vector2(865, 510)
+	actor.velocity = Vector2.ZERO
+	if not NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region").success \
+			or not await _wait(func() -> bool: return SceneRouter.current_world_id() == &"adventure:sewer_region" and _actor() != null and _actor().is_on_floor(), 600):
+		_finish("the Sewer did not load")
+		return
+	await _frames(20)
+	_check(bar.bound_actor == _actor() and bar.slot_state(2) == SkillSlotBar.STATE_LOCKED, "the bar follows the Sewer actor")
+	await InputProbe.key(self, KEY_Q, 113)
+	await _frames(20)
+	var return_bar: ProgressBar = hud.return_bar
+	_check(return_bar.visible, "the return channel bar is shown")
+	_check(not return_bar.get_global_rect().intersects(bar.get_global_rect()), "the return bar and the skill slots do not overlap")
+	_check_inside(bar, size)
+	await _shot("%s_07_sewer_return_channel_en" % tag)
+	await _wait(func() -> bool: return SceneRouter.current_world_id() == &"settlement" and _actor() != null, 600)
+	await _frames(20)
+	await InputProbe.key(self, KEY_K, 107)
+	await _frames(15)
+	await _shot("%s_08_quest_journal_en" % tag)
+	await InputProbe.key(self, KEY_K, 107)
+	await _frames(5)
 	_finish("")
 
 func _actor() -> PlayerActor:

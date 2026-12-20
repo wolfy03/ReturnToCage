@@ -33,6 +33,10 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_skill_replication.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--skill-playthrough-only"):
+		await preload("res://tests/integration/test_skill_playthrough.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--skill-save-only"):
 		preload("res://tests/integration/test_save_v7_skill_cooldowns.gd").new().run(self)
 		_finish_tests()
@@ -320,6 +324,7 @@ func run_all() -> void:
 	await preload("res://tests/integration/test_skill_service.gd").new().run(self)
 	await preload("res://tests/integration/test_skill_hud.gd").new().run(self)
 	await preload("res://tests/integration/test_skill_replication.gd").new().run(self)
+	await preload("res://tests/integration/test_skill_playthrough.gd").new().run(self)
 	_finish_tests()
 
 func _finish_tests() -> void:

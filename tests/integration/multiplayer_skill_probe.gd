@@ -140,6 +140,10 @@ func _run_host_scenario() -> void:
 		return
 	if not _check(float(use.cooldown) > 10.0 and float(use.cooldown) <= 12.0 and bool(use.effect), "B mirrors its own cooldown and effect"):
 		return
+	var hud: Dictionary = use.hud
+	if not _check(hud.state1 == String(SkillSlotBar.STATE_ACTIVE) and hud.state2 == String(SkillSlotBar.STATE_LOCKED) \
+			and int(hud.seconds1[1]) >= 11 and int(hud.seconds1[1]) <= 12, "B's HUD shows the running sprint and the locked guard: %s" % hud):
+		return
 	if not await _wait_until(func() -> bool: return _presented.any(func(entry: Dictionary) -> bool: return entry.peer == b), 3.0):
 		_fail("the same-world host did not see B's sprint")
 		return
@@ -233,10 +237,18 @@ func _command(command: String) -> void:
 				_fail("no sprint result arrived")
 				return
 			await get_tree().create_timer(0.3).timeout
+			# The HUD view of a client is built from the host's owner state.
+			var bar := SkillSlotBar.new()
+			add_child(bar)
+			bar.bind(actor)
+			bar.refresh()
+			var hud := {"state1": String(bar.slot_state(1)), "state2": String(bar.slot_state(2)), "seconds1": bar.slot_seconds(1)}
+			bar.queue_free()
 			_confirm.rpc_id(1, command, {
 				"code": _results[_result_count], "results": _result_count - before,
 				"cooldown": GameSession.player.skills.remaining(SPRINT),
 				"effect": GameSession.player.effects.active_effects.has(_effect_key()),
+				"hud": hud,
 			})
 		"REPLAY":
 			var before := _result_count
