@@ -226,6 +226,25 @@ relay 연결은 반복 호출에 안전하다. 외부 객체 교체용 compatibi
   guard가 거짓인 미러에서는 `start()`와 `tick()`이 아무것도 바꾸지 않으므로 클라이언트가 스스로 만료를
   선언하지 못한다. 소유자 동기화 경로는 S7·S8에서 만든다.
 
+## 플레이어 스킬 발동 (S4)
+
+`GameSession`이 `SkillService`(`core/services/skill_service.gd`, `RefCounted`)를 하나 둔다. 입력·HUD·RPC는 없다.
+
+- `resolve_skill_access(player_id, skill_id) -> SkillAccess`: `valid`, `granted`, 최종 `stamina_cost`. 지금은 정의의
+  `granted_by_default`와 `stamina_cost`를 그대로 쓰며 상태를 바꾸지 않는다. P5 퍽은 같은 조회에 합친다. 테스트는
+  `set_skill_access_override_for_tests(Callable)`로만 권한을 바꾼다(운영 콘텐츠 불변).
+- `try_use_skill(actor, slot) -> SkillUseResult`: 슬롯 → 진행 중 커밋 → 액터 유효성 → 시뮬레이션 권위 → 액터가 그
+  플레이어의 `PlayerState`·현재 권위 액터(`NetworkManager.authoritative_actor`)인지 → 생명(`ALIVE`, `has_current_life()`)
+  → 세션 ID·`SETTLEMENT`/`ADVENTURE`·플레이어 월드 → 월드 대조(멀티플레이는 항상, 오프라인은 액터에 `world_id`가 있을 때)
+  → `IDLE`이고 피격·회피·등반·귀환 채널·예약 입력 없음 → 사용권 → 쿨다운 → 효과·비용·쿨다운 콘텐츠 → 스태미나 순으로
+  검사한다. 공중 사용은 허용한다. 코드는 `INVALID_SLOT / INVALID_CONTENT / NO_AUTHORITY / INVALID_ACTOR /
+  INVALID_SESSION / NOT_ALIVE / BUSY / LOCKED / COOLDOWN / NO_STAMINA / OK`이며 결과에 슬롯·스킬 ID·최종 비용이 있다.
+- **한 번의 커밋.** 검사가 끝난 뒤 `StatBlock.begin_update()` 안에서 `CombatComponent.spend_stamina()` → 쿨다운 시작 →
+  `apply_effect(definition, NONE, "skill:<skill_id>", false, skill_id)`를 한 번씩 하고 `end_update()`로 스탯 통지를
+  모아 보낸다. 커밋 중에는 `can_read_committed_gameplay_state()`/`can_replace_gameplay_state()`가 거짓이라 저장·로드가
+  거절되고, 다시 들어온 발동은 `BUSY`다. 성공한 뒤에만 `GameSession.player_skill_used(peer_id, result)`가 한 번 나간다.
+  거절은 스태미나·쿨다운·효과·예약 입력·행동 상태를 바꾸지 않는다. 스태미나 재생은 기존 물리 tick이 맡는다.
+
 ## 명령의 확장 지점
 
 사망 손실·부활은 DeathResolutionService, 출입구는 ExitService, 선행 조건은

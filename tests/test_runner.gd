@@ -17,6 +17,10 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_skill_cooldown_session.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--skill-service-only"):
+		await preload("res://tests/integration/test_skill_service.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--skill-save-only"):
 		preload("res://tests/integration/test_save_v7_skill_cooldowns.gd").new().run(self)
 		_finish_tests()
@@ -300,6 +304,7 @@ func run_all() -> void:
 	await preload("res://tests/integration/test_session_stability.gd").new().run(self)
 	await preload("res://tests/integration/test_skill_cooldown_session.gd").new().run(self)
 	preload("res://tests/integration/test_save_v7_skill_cooldowns.gd").new().run(self)
+	await preload("res://tests/integration/test_skill_service.gd").new().run(self)
 	_finish_tests()
 
 func _finish_tests() -> void:

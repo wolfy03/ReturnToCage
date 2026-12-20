@@ -23,6 +23,9 @@ signal difficulty_changed(id: StringName)
 signal phase_changed
 signal player_died(peer_id: int, result: RespawnResult)
 signal player_respawned(peer_id: int, result: RespawnResult)
+## A skill activation was committed (S4). Emitted once, after the cost, the
+## cooldown and the effect all exist; never for a refused request.
+signal player_skill_used(peer_id: int, result: SkillUseResult)
 signal player_health_changed(peer_id: int, health: float, max_health: float)
 signal player_life_changed(peer_id: int, life_id: int, life_phase: int)
 # Emitted when a replicated combat snapshot changes a mirrored PlayerRuntimeState.
@@ -89,6 +92,7 @@ const SURVIVAL_BATCH_SECONDS := 10
 var _survival_carry: Dictionary[StringName, Array] = {}
 var _settlement_command_service: SettlementCommandService
 var _player_item_command_service: PlayerItemCommandService
+var _skill_service: SkillService
 
 func _ready() -> void:
 	_create_models()
@@ -729,10 +733,36 @@ func has_pending_gameplay_events() -> bool:
 	return _gameplay_events.has_pending()
 
 func can_read_committed_gameplay_state() -> bool:
-	return _return_commit != ReturnCommit.APPLYING and _gameplay_events.can_read_committed_state()
+	return _return_commit != ReturnCommit.APPLYING and _gameplay_events.can_read_committed_state() \
+		and not _skills().is_committing()
 
 func can_replace_gameplay_state() -> bool:
-	return _return_commit == ReturnCommit.IDLE and _gameplay_events.phase == GameplayEventDispatch.Phase.IDLE
+	return _return_commit == ReturnCommit.IDLE and _gameplay_events.phase == GameplayEventDispatch.Phase.IDLE \
+		and not _skills().is_committing()
+
+func _skills() -> SkillService:
+	if _skill_service == null:
+		_skill_service = SkillService.new(ContentRegistry, self)
+	return _skill_service
+
+## Whether `player_id` may use `skill_id` and its final stamina cost (S4).
+## Side-effect free; the HUD and constellation perks read the same answer.
+func resolve_skill_access(player_id: StringName, skill_id: StringName) -> SkillAccess:
+	return _skills().resolve_access(player_id, skill_id)
+
+## Host-side activation of the skill in `slot` for `actor` (S4). While the
+## commit runs, save, load and a second activation are refused; the
+## player_skill_used event follows only a success.
+func try_use_skill(actor: PlayerActor, slot: int) -> SkillUseResult:
+	var result := _skills().try_use(actor, slot)
+	if result.success:
+		player_skill_used.emit(actor.peer_id, result)
+	return result
+
+## Test seam: Callable(access: SkillAccess) -> void adjusts the answer of
+## resolve_skill_access(). Pass an empty Callable to remove it.
+func set_skill_access_override_for_tests(override: Callable) -> void:
+	_skills().set_access_override_for_tests(override)
 
 func publish_after_gameplay_events(callback: Callable) -> void:
 	_gameplay_events.publish_after_events(callback)
