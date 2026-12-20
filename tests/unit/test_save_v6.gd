@@ -125,7 +125,7 @@ func _test_round_trip(t: Node, path: String) -> void:
 	var exported := GameSession.export_persistent_state()
 	t.assert_true(SaveManager.save_game(path), "Save v6 writes the full quest and achievement state")
 	var first := _read(path)
-	t.assert_equal(first.format_version, 6.0, "the file is format 6")
+	t.assert_equal(first.format_version, 7.0, "the file is format 7")
 	var shared: Dictionary = first.shared.progression
 	t.assert_equal(shared.quests.map(func(record: Dictionary) -> String: return record.quest_id), ["sewer_supplies", String(WORLD)],
 		"shared quests are written sorted by id")
@@ -157,7 +157,7 @@ func _test_round_trip(t: Node, path: String) -> void:
 	var again_text := FileAccess.get_file_as_string(again).replace(String(_read(again).saved_at), "")
 	t.assert_equal(again_text, first_text, "the rewritten file is byte-identical apart from saved_at")
 	var migrated := SaveManager.migrate(first)
-	t.assert_equal(migrated, first, "migrating a v6 file changes nothing")
+	t.assert_equal(migrated, first, "migrating a current-format file changes nothing")
 	var state := GameSession.progression.get_personal_progression(StringName(local)).achievements
 	t.assert_equal([state.revision, state.published_revision], [0, 0], "runtime revisions restart and are not saved")
 
@@ -296,7 +296,7 @@ func _test_rejections(t: Node, path: String) -> void:
 		"duplicate item instance": func(d: Dictionary) -> void:
 			var slots: Array = d.players[b].player_state.player_inventory.slots
 			slots.append({"index": int(d.players[b].player_state.player_inventory.capacity) - 1, "stack": weapon.duplicate(true)}),
-		"future version": func(d: Dictionary) -> void: d.format_version = 7,
+		"future version": func(d: Dictionary) -> void: d.format_version = SaveManager.CURRENT_VERSION + 1,
 	}
 	t.assert_true(not weapon.is_empty(), "the rejection table has an item instance to duplicate")
 	for name in cases:
@@ -344,7 +344,7 @@ func _test_legacy_files(t: Node) -> void:
 			"v%d keeps the paid sewer_supplies run" % version)
 		t.assert_equal(GameSession.get_local_player_id(), local, "v%d loads under the local profile owner" % version)
 		t.assert_true(SaveManager.save_game(path), "v%d session saves as v6" % version)
-		t.assert_equal(_read(path).format_version, 6.0, "v%d primary is now v6" % version)
+		t.assert_equal(_read(path).format_version, 7.0, "v%d primary is now v7" % version)
 		t.assert_equal(FileAccess.get_file_as_string(SaveManager.backup_path(path)), original, "v%d original bytes are the backup" % version)
 		var resaved := GameSession.export_persistent_state()
 		t.assert_true(SaveManager.load_game(path), "the v6 written from v%d reloads" % version)

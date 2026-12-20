@@ -258,7 +258,7 @@ class RestartProbe:
             self.require(record.get("label") == label, f"host Save binds client {label} by persistent player_id")
         save_path = Path(host["profile"]["user_path"]) / "return_to_cage_save.json"
         save_data = json.loads(save_path.read_text(encoding="utf-8"))
-        self.require(save_data.get("format_version") == 6, "process seed uses Save v6")
+        self.require(save_data.get("format_version") == 7, "process seed uses Save v7")
         self.require(len(save_data.get("players", {})) == self.args.players, "Save v6 player count matches process topology")
         forbidden = ("peer_id", "peer_to_player", "player_to_peer", "world_ready_peers")
         serialized = json.dumps(save_data)

@@ -1620,6 +1620,10 @@ func export_state() -> Dictionary:
 	# Production saves use export_persistent_state() exclusively.
 	if not can_read_committed_gameplay_state() or progression.has_v5_export_blockers():
 		return {}
+	# The flat format has no cooldowns. Refuse instead of keeping a skill effect
+	# while silently dropping the cooldown that limits its reuse.
+	if not player.skills.active_skill_ids().is_empty():
+		return {}
 	var result: Dictionary = {"session_id": session_id, "play_time_seconds": play_time_seconds}
 	result.merge(player.to_save_dict())
 	result.merge(settlement.to_save_dict())
@@ -1628,7 +1632,7 @@ func export_state() -> Dictionary:
 	result.merge(adventure.to_save_dict())
 	return result
 
-# Save v6 boundary. Network peer IDs and runtime attachment state are
+# Save v7 boundary (v6 plus skill cooldowns). Network peer IDs and runtime attachment state are
 # intentionally absent; every canonical attached or detached player is keyed by
 # the persistent logical player ID. Quest run history, reports, archived records
 # and achievements are all representable, so nothing is refused for its shape;
@@ -1639,8 +1643,10 @@ func export_persistent_state() -> Dictionary:
 	var saved_players: Dictionary = {}
 	for player_id in persistent_player_ids():
 		var state: PlayerState = _player_states_by_id[player_id]
+		var player_state := state.to_save_dict(true)
+		player_state[SkillCooldownSaveCodec.FIELD] = SkillCooldownSaveCodec.to_save(state.skills)
 		saved_players[String(player_id)] = {
-			"player_state": state.to_save_dict(true),
+			"player_state": player_state,
 			"personal_progression": progression.personal_to_save_dict_v6(player_id),
 		}
 	return {

@@ -3,7 +3,7 @@ extends Node
 signal save_finished(success: bool, message: String)
 signal load_finished(success: bool, message: String)
 
-const CURRENT_VERSION := 6
+const CURRENT_VERSION := 7
 ## The last format before quest run history and achievements: the version whose
 ## readers still repair legacy slot layouts, and the shape of a v20-era record.
 const LAST_V5_VERSION := 5
@@ -345,7 +345,7 @@ func _stage(migrated: Dictionary, player_id: StringName, legacy: bool, migration
 # original file must be v4 or later. v1-v3 had one anonymous player.
 func _identity_version_error(candidate: Dictionary) -> String:
 	if int(candidate.format_version) < 4 or int(candidate.format_version) > CURRENT_VERSION:
-		return "Identity recovery requires a Save v4, v5 or v6 file"
+		return "Identity recovery requires a Save v4 or later file"
 	return ""
 
 func _candidate_result(file_path: String, source: SaveSource) -> Dictionary:
@@ -543,7 +543,7 @@ func migrate(envelope: Dictionary) -> Dictionary:
 	return migrate_with_warnings(envelope).data
 
 ## The migration and its diagnostics: {"data": envelope or {}, "warnings"}.
-## A v6 input is returned as a deep copy, unchanged.
+## A v7 input is returned as a deep copy, unchanged.
 func migrate_with_warnings(envelope: Dictionary) -> Dictionary:
 	var warnings := PackedStringArray()
 	var failed := {"data": {}, "warnings": warnings}
@@ -570,6 +570,8 @@ func migrate_with_warnings(envelope: Dictionary) -> Dictionary:
 				var step := SaveV6Migration.migrate(result, ContentRegistry, _objective_order_overrides)
 				result = step.data
 				warnings.append_array(step.warnings)
+			6:
+				result = _migrate_v6_to_v7(result)
 			_:
 				return failed
 		if result.is_empty():
@@ -663,6 +665,19 @@ func _migrate_v4_to_v5(envelope: Dictionary) -> Dictionary:
 		return {}
 	envelope.shared.settlement.settlement_storage = storage
 	envelope.format_version = 5
+	return envelope
+
+## Save v6 -> v7 (S3): skill cooldowns did not exist before v7, so every player
+## record starts with none. A v6 file cannot hold a skill effect either, and the
+## strict v7 reader rejects one that claims a skill source without a cooldown.
+func _migrate_v6_to_v7(envelope: Dictionary) -> Dictionary:
+	if not envelope.get("players") is Dictionary:
+		return {}
+	for record in envelope.players.values():
+		if not record is Dictionary or not record.get("player_state") is Dictionary:
+			return {}
+		record.player_state[SkillCooldownSaveCodec.FIELD] = []
+	envelope.format_version = 7
 	return envelope
 
 func _index_legacy_inventory(raw: Variant, configured_capacity: int) -> Dictionary:

@@ -217,7 +217,8 @@ relay 연결은 반복 호출에 안전하다. 외부 객체 교체용 compatibi
 - **유지되는 경우.** 같은 `player_id`의 재연결은 `_player_states_by_id`의 같은 `PlayerState`를 붙이므로 잔여 시간이
   이어진다. 월드 이동과 액터 교체는 `PlayerState`를 바꾸지 않는다.
 - **비우는 경우.** `PlayerState.reset()`과 `restore()`는 쿨다운을 비운다. 새 게임과 세션 종료는 레지스트리를 비우고 새
-  `PlayerState`를 만들며, 은퇴한 상태는 더 이상 tick 되지 않는다. 저장 v6에는 아직 쿨다운이 없다(S3).
+  `PlayerState`를 만들며, 은퇴한 상태는 더 이상 tick 되지 않는다. `restore()` 자체는 쿨다운을 읽지 않는다.
+  Save v7은 효과 복원 뒤 `SkillCooldownSaveCodec`이 `SkillState.restore()`로 채운다(S3, [저장 형식](save_format.md)).
 - **신호와 재시작.** `cooldown_started`는 수락된 `start()`마다, `cooldown_finished`는 0에 도달한 tick에서 한 번
   나간다. 항목은 신호 전에 지운다. 쿨다운 중인 스킬의 `start()`는 거절하며 시간을 늘리거나 줄이지 않는다.
   0 이하·NaN·무한대 입력은 무시한다. `reset()`은 만료가 아니므로 `cooldown_finished`를 보내지 않는다.

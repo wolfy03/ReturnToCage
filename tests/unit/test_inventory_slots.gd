@@ -345,7 +345,7 @@ func _test_save_and_wire_limits(t: Node) -> void:
 	t.assert_equal(mirror.inventory.capacity, GameSession.player.inventory.capacity, "mirror capacity replaces occupied old tail safely")
 	t.assert_true(mirror.inventory.to_slot_dict() == GameSession.player.inventory.to_slot_dict(), "v19 replicates exact source coordinates")
 	t.assert_equal(_totals(mirror.inventory), _totals(GameSession.player.inventory), "wire limitation does not lose or duplicate quantities")
-	t.assert_equal(SaveManager.CURRENT_VERSION, 6, "Save uses v6")
+	t.assert_equal(SaveManager.CURRENT_VERSION, 7, "Save uses v7")
 	t.assert_equal(NetworkProtocol.VERSION, 22, "Protocol uses v22")
 	t.assert_equal(LocalPlayerProfile.PROFILE_VERSION, 1, "Profile remains v1")
 	GameSession.start_new_game()

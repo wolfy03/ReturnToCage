@@ -36,6 +36,44 @@ Godot `4.8.stable.official.6b1d9928d`의 헤드리스 검증 결과는 다음과
 S1은 정적 정의만 검증한다. 실제 입력·발동·쿨다운 진행·저장 복원·HUD·별도 프로세스 간 스킬 동기화는 후속 단계에서 검증한다.
 수치와 설명 문구의 일치 여부는 자동 검사하지 않으므로 밸런스 변경 시 한영 설명도 함께 검토한다.
 
+## 플레이어 스킬 저장 (S3, Save v7)
+
+```powershell
+& $Godot --headless --path . res://tests/test_runner.tscn -- --skill-save-only
+```
+
+`tests/integration/test_save_v7_skill_cooldowns.gd`는 실제 `user://` 파일로 검사한다(임시 사용자 경로, 끝나면 primary·
+`.bak`·`.tmp`·`.corrupt`를 지운다). S4 발동이 아직 없으므로 `skill:<id>` 출처 효과와 쿨다운을 직접 걸어 사용을 모사한다.
+
+- 코덱: NaN·무한대·음수·배열 아님·텍스트가 아닌 ID를 거절하고 거절 시 상태를 바꾸지 않는다. ID 순으로 쓴다.
+- 새 게임은 빈 `skill_cooldowns`를 쓴다. 쿨다운이 없을 때만 v5 형태 flat export를 허용한다.
+- 질주 2초 뒤 정착지 저장 → 파일에 효과 2초·쿨다운 10초, 스태미나·peer·sequence 없음 → 새 게임 → 로드 → 효과 2초·
+  쿨다운 10초·이동 속도 +45, 조기 재사용 불가 → 2초 뒤 효과 종료·쿨다운 8초.
+- 분리된 두 번째 플레이어의 쿨다운·효과 저장과 복원, 로컬 플레이어와의 분리.
+- v6 파일: 경고 없이 v7로 이관되고 모든 플레이어가 빈 쿨다운으로 시작, 이관 입력 불변, 로드 후 v7로 재저장.
+  `skill:` 효과를 가진 v6 파일은 거절.
+- 거절 18종(필드 누락·배열 아님·레코드 형식·키 누락·미지 필드·빈/중복/미등록/비스킬 ID·텍스트·0·음수·상한 초과 시간,
+  효과보다 짧은 쿨다운, 쿨다운 없는 스킬 효과, 다른 스킬의 효과 ID, 미등록 스킬 출처): 로드 실패, live 세션·파일 불변.
+- 손상된 primary(범위 밖 쿨다운, 읽을 수 없는 JSON) + 정상 backup → backup 복구와 그 쿨다운·효과 복원.
+- 원정 중 저장 거부와 파일 미생성.
+- 쿨다운 reader를 건너뛰는 변형에서 46건이 실패해 검출을 확인했다.
+
+기존 현재 버전 기대값(`CURRENT_VERSION`·`format_version` 6)은 7로 갱신했다: `tests/test_runner.gd`,
+`tests/stability_tests.gd`, `tests/unit/test_save_v4.gd`·`test_save_v6.gd`·`test_save_v6_recovery.gd`·
+`test_save_v6_migration_fixtures.gd`·`test_save_migration.gd`·`test_inventory_persistence.gd`·`test_inventory_slots.gd`·
+`test_player_animation_presentation.gd`, `tests/integration/multiplayer_probe.gd`, `tools/test_multiplayer_restart.py`.
+미래 버전 거절 사례는 `CURRENT_VERSION + 1`로 바꿨다. v1–v6 fixture는 그대로다.
+
+| 검사 | 변경 전 `ccb9846`(S2) | S3 |
+|---|---:|---:|
+| S3 단독 검사 | 미등록 | 116개 단언 통과 |
+| 전체 검사 | 9,440개 단언 | 9,556개 단언 통과 |
+| 재시작 쓰기 / 읽기 | 1개 / 25개 | 1개 / 25개 통과 |
+| 콘텐츠·번역·스프라이트·60프레임 부팅·`git diff --check` | 통과 | 통과 |
+| 멀티플레이 E2E 9종 | 통과 | 순차 실행 전부 통과(재시작 probe는 Save v7 확인) |
+
+미검증·위험: 실제 발동(S4)으로 만든 상태의 저장은 S4 이후 다시 확인한다. 구버전 빌드는 v7 파일을 미래 버전으로 거절한다.
+
 ## 플레이어 스킬 쿨다운 (S2)
 
 S1과 같은 임시 사용자 경로에서 실행한다. S2 단독 검사는 단위·통합 두 파일을 함께 돌린다.

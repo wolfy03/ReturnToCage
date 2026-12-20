@@ -179,7 +179,7 @@ func _test_failed_save_keeps_original(t: Node, compatible: String) -> void:
 			"no backup or temporary is left after a failure at %s" % operation)
 		t.assert_equal(GameSession.export_persistent_state(), live, "the live session is unchanged by a failure at %s" % operation)
 	t.assert_true(SaveManager.save_game(path), "the next save succeeds")
-	t.assert_equal(_read(path).format_version, 6.0, "the primary is v6")
+	t.assert_equal(_read(path).format_version, 7.0, "the primary is v7")
 	t.assert_equal(FileAccess.get_file_as_string(SaveManager.backup_path(path)), original, "the v5 bytes are the backup")
 
 func _test_identity_and_candidates(t: Node, compatible: String) -> void:
@@ -188,7 +188,7 @@ func _test_identity_and_candidates(t: Node, compatible: String) -> void:
 	var expected_ids: Array[StringName] = [local, REMOTE_B]
 	expected_ids.sort_custom(func(left: StringName, right: StringName) -> bool: return String(left) < String(right))
 	t.assert_equal([inspection.status, inspection.candidates, inspection.format_version],
-		[SaveManager.IdentityInspectionStatus.MULTIPLE_CANDIDATES, expected_ids, 6], "a v6 save is an identity source")
+		[SaveManager.IdentityInspectionStatus.MULTIPLE_CANDIDATES, expected_ids, SaveManager.CURRENT_VERSION], "a current-format save is an identity source")
 	t.assert_true(SaveManager.validate_identity_candidate(REMOTE_B, compatible, inspection).success, "the inspected v6 candidate stages")
 	var changed := _path("changed")
 	_write(changed, FileAccess.get_file_as_string(compatible))

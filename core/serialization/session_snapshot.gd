@@ -132,6 +132,15 @@ static func build_persistent(
 				return snapshot
 		var state := PlayerState.new(resolver)
 		snapshot.warnings.append_array(state.restore(player_data, start, instances, legacy_repairs))
+		# Save v7 (S3): cooldowns are read strictly after the effects they are
+		# cross-checked against. Every older input was migrated to an empty list.
+		if version >= 7:
+			var cooldown_error := SkillCooldownSaveCodec.read(
+				player_data.get(SkillCooldownSaveCodec.FIELD, null), state.skills, state.effects, registry, String(player_id)
+			)
+			if not cooldown_error.is_empty():
+				snapshot.fatal_error = cooldown_error
+				return snapshot
 		# Persistent loads resume in settlement. Every detached player must be safe
 		# to attach later without restoring a dead scene runtime.
 		if state.health <= 0.0:

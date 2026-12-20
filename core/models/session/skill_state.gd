@@ -75,5 +75,16 @@ func tick(delta: float) -> void:
 func reset() -> void:
 	_remaining.clear()
 
+## Replace every entry with validated saved values (S3). A lifecycle swap like
+## reset(): no signal is emitted. Returns false and keeps the current entries if
+## any ID is empty or any value is not a finite positive number.
+func restore(values: Dictionary[StringName, float]) -> bool:
+	for skill_id in values:
+		var seconds: float = values[skill_id]
+		if skill_id.is_empty() or not is_finite(seconds) or seconds <= 0.0:
+			return false
+	_remaining = values.duplicate()
+	return true
+
 func _can_mutate() -> bool:
 	return not _mutation_guard.is_valid() or bool(_mutation_guard.call())

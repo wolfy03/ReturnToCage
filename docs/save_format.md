@@ -1,9 +1,9 @@
-# 저장 형식 v6
+# 저장 형식 v7
 
-기본 경로는 `user://return_to_cage_save.json`이다. Save v6(`SaveManager.CURRENT_VERSION = 6`, STEP 4)은 v5의 envelope를 그대로 두고 퀘스트 회차 이력, 도전과제, 비활성 보존 기록을 더했다. transient ENet 연결 상태와 persistent domain state를 분리하는 원칙은 같다. 읽기는 v1–v6, 쓰기는 v6만 한다.
+기본 경로는 `user://return_to_cage_save.json`이다. Save v6(STEP 4)은 v5의 envelope를 그대로 두고 퀘스트 회차 이력, 도전과제, 비활성 보존 기록을 더했다. Save v7(`SaveManager.CURRENT_VERSION = 7`, 플레이어 스킬 S3)은 v6에 플레이어별 스킬 쿨다운(`player_state.skill_cooldowns`)만 더했다. transient ENet 연결 상태와 persistent domain state를 분리하는 원칙은 같다. 읽기는 v1–v7, 쓰기는 v7만 한다. 아래에서 "v6 레코드"·"엄격한 v6 reader"는 v7에서도 그대로인 퀘스트·도전과제 형식을 가리킨다.
 
 ```text
-format_version: 6
+format_version: 7
 saved_at
 shared
   session
@@ -17,6 +17,7 @@ shared
 players
   <persistent player_id>
     player_state
+      skill_cooldowns[] {skill_id, remaining} 스킬 ID 순 (v7)
     personal_progression
       quests[]          그 플레이어의 PERSONAL 퀘스트 (v6 레코드)
       archived_quests[]
@@ -57,6 +58,27 @@ Migration은 입력 envelope를 deep-copy한 뒤 순차 수행한다.
 v3에는 PERSONAL progression이 없으므로 migration은 빈 personal quest collection을 만든다. 임시 player ID를 발급해 migration하지 않는다. Local profile identity를 확보하지 못하면 migration을 실패시킨다. 기존 v1/v2 fixture는 수정하지 않고 v5까지 실제 load하는 회귀 테스트에 사용한다. 미래 버전과 malformed version은 거부한다.
 
 5. v5 → v6 (`SaveV6Migration`, STEP 4): 아래 "v5 → v6 이관" 참고.
+6. v6 → v7 (S3): 모든 player record의 `player_state.skill_cooldowns`를 빈 배열로 만든다. 다른 값은 그대로다. v7 입력은 깊은 복사만 한다.
+
+### v7 스킬 쿨다운 (S3)
+
+`SkillCooldownSaveCodec`이 `GameSession.export_persistent_state()`와 `SessionSnapshot.build_persistent()` 양쪽을 맡는다.
+형식은 `[{"skill_id": "skill_sprint", "remaining": 8.0}]`이고 스킬 ID 순으로 쓴다. 남은 초만 저장하며 스태미나,
+peer ID, 네트워크 sequence는 쓰지 않는다. 스킬이 건 효과는 기존 `active_effects`에 `source_id = "skill:<skill_id>"`로
+남고 기존 효과 경로로 복원된다. 따라서 질주 2초 뒤 정착지에서 저장한 파일은 효과 2초·쿨다운 10초로 복원된다.
+
+v7 reader는 효과를 복원한 뒤 쿨다운을 엄격하게 읽는다. 다음은 **손상**이며 그 후보 전체를 거절한다(live 세션은 유지되고
+기존 primary → backup 선택이 그대로 적용된다).
+
+- `skill_cooldowns` 누락·배열 아님, 레코드가 Dictionary 아님, `skill_id`/`remaining` 누락, 그 밖의 필드.
+- 빈·중복·미등록 ID, `SkillDefinition`이 아닌 ID.
+- 숫자가 아니거나 비유한·0 이하·정의의 `cooldown_seconds` 초과 시간.
+- `skill:` 출처 효과의 스킬이 없거나, 효과 ID가 그 스킬의 `effect_id`와 다르거나, 그 스킬의 쿨다운이 없거나 효과 잔여
+  시간보다 짧은 경우. 두 시간은 S2의 같은 게이트로 함께 줄어들므로 정상 세션에서는 항상 쿨다운이 효과 이상이다.
+
+v6 이하 파일은 효과에 `skill:` 출처가 있을 수 없다. 그런 파일은 이관 후 쿨다운이 비어 있으므로 위 규칙으로 거절된다.
+v5 형태의 flat export(`export_state`)에는 쿨다운 자리가 없으므로, 쿨다운이 하나라도 남아 있으면 효과만 남기고 쿨다운을
+잃지 않도록 내보내기를 거절한다. 보존 퀘스트 기록의 `source_format_version`은 레코드 형식 버전이라 v7 파일에서도 6이다.
 
 ### v6 퀘스트 레코드
 
@@ -144,9 +166,9 @@ STEP 3 fixture 16개(`tests/fixtures/save_v6_migration_cases.json`)는 실제 v5
 
 ## Primary/Backup 후보 선정과 저장 트랜잭션
 
-`SaveManager.resolve_save_candidate(path)`가 Load, `prepare_load()`, Host Saved Game, identity inspection/validation/recovery의 유일한 파일 선택 경로다. 후보는 primary `path`와 backup `path.bak` 둘뿐이며 `.tmp`, `.bak.rollback`, `.corrupt`는 어떤 경우에도 후보가 아니다. 각 후보는 존재 → 읽기 → JSON parse → Dictionary → `format_version`(1–6 정수) → v1–v6 migration → `GameSession.prepare_persistent_restore()` full staging 순서로 검증한다. 슬롯 호환 보정(`legacy_repairs`)은 원본 버전이 v5 미만일 때만 켠다. v5 파일은 퀘스트만 이관되고 슬롯은 예전처럼 엄격하게 읽는다. Full staging은 save 안의 **모든** player record를 복원하므로(첫 번째 player ID로 probe) 결과가 요청 identity와 무관하다. 즉 primary가 이 검증을 통과하면 local profile player가 없거나 다른 사람의 identity만 있어도 primary가 선택되고, 그 identity 오류는 그대로 보고된다. backup으로 다른 identity를 자동 선택하지 않는다. Primary가 없거나 검증에 실패할 때만 backup을 같은 파이프라인으로 검증하며, 그것도 실패하면 load는 실패하고 live `GameSession`은 변경되지 않는다.
+`SaveManager.resolve_save_candidate(path)`가 Load, `prepare_load()`, Host Saved Game, identity inspection/validation/recovery의 유일한 파일 선택 경로다. 후보는 primary `path`와 backup `path.bak` 둘뿐이며 `.tmp`, `.bak.rollback`, `.corrupt`는 어떤 경우에도 후보가 아니다. 각 후보는 존재 → 읽기 → JSON parse → Dictionary → `format_version`(1–7 정수) → v1–v7 migration → `GameSession.prepare_persistent_restore()` full staging 순서로 검증한다. 슬롯 호환 보정(`legacy_repairs`)은 원본 버전이 v5 미만일 때만 켠다. v5 파일은 퀘스트만 이관되고 슬롯은 예전처럼 엄격하게 읽는다. Full staging은 save 안의 **모든** player record를 복원하므로(첫 번째 player ID로 probe) 결과가 요청 identity와 무관하다. 즉 primary가 이 검증을 통과하면 local profile player가 없거나 다른 사람의 identity만 있어도 primary가 선택되고, 그 identity 오류는 그대로 보고된다. backup으로 다른 identity를 자동 선택하지 않는다. Primary가 없거나 검증에 실패할 때만 backup을 같은 파이프라인으로 검증하며, 그것도 실패하면 load는 실패하고 live `GameSession`은 변경되지 않는다.
 
-Backup으로 load에 성공하면 결과(`last_load_result`, `prepare_load()`의 `source`/`recovered_from_backup`/`primary_error`/`notice`)와 메시지에 `Primary save is missing or corrupted. A valid backup was found.`가 포함되고, 같은 문장이 `GameSession.last_message`로 HUD status에 표시된다. Load와 Host Saved Game은 복구 후 파일을 쓰지 않는다. 복구된 세션은 다음 정상 Save 때 기존 정책대로 primary로 기록된다. v1–v5 파일을 읽거나 이관하는 것도 파일을 쓰지 않는다. 다음 정상 Save가 v6 primary를 설치하면, 유효했던 구버전 primary의 원본 bytes가 그대로 `.bak`이 된다. 실패한 v6 저장은 구버전 primary bytes와 live 세션을 바꾸지 않는다(`test_save_v6_recovery.gd`).
+Backup으로 load에 성공하면 결과(`last_load_result`, `prepare_load()`의 `source`/`recovered_from_backup`/`primary_error`/`notice`)와 메시지에 `Primary save is missing or corrupted. A valid backup was found.`가 포함되고, 같은 문장이 `GameSession.last_message`로 HUD status에 표시된다. Load와 Host Saved Game은 복구 후 파일을 쓰지 않는다. 복구된 세션은 다음 정상 Save 때 기존 정책대로 primary로 기록된다. v1–v5 파일을 읽거나 이관하는 것도 파일을 쓰지 않는다. 다음 정상 Save가 v7 primary를 설치하면, 유효했던 구버전 primary의 원본 bytes가 그대로 `.bak`이 된다. 실패한 v6 저장은 구버전 primary bytes와 live 세션을 바꾸지 않는다(`test_save_v6_recovery.gd`).
 
 Writer(`save_game`)는 다음 불변식을 지킨다.
 
@@ -160,7 +182,7 @@ Writer(`save_game`)는 다음 불변식을 지킨다.
 
 **디스크 내구성의 한계.** `FileAccess.flush()`는 Godot/C 버퍼를 운영체제로 넘길 뿐 `fsync`가 아니며, rename 이후 디렉터리 entry도 fsync하지 않는다. 따라서 위 보장은 프로세스 crash, 강제 종료, 개별 파일 작업 실패에 대한 것이다. 정전이나 OS crash 시에는 OS가 아직 디스크에 쓰지 않은 내용이 사라지거나 rename 순서가 재배열될 수 있어 primary/backup이 모두 비거나 잘린 상태가 될 수 있다. 이 경우 loader는 손상을 검출해 실패를 보고할 뿐 데이터를 복원하지 못한다. Godot 4.7 API에는 파일·디렉터리 fsync가 없어 이 단계에서는 문서화된 잔여 위험으로 남긴다.
 
-Identity recovery backend는 Load와 같은 후보 선정 정책으로 고른 Save의 원본 버전이 v4–v6일 때 `players` key를 persistent identity candidate로 읽는다. Inspection은 후보 Save를 detached `SessionSnapshot`으로 full staging해 검증하고 candidate를 문자열 사전순으로 반환하지만 Save, profile, live `GameSession`을 변경하지 않는다. 결과에는 출처(`source`: primary/backup)와 파일 내용 fingerprint가 포함되며, AppRoot는 이 값을 `recover_identity_from_save(..., expected)`에 그대로 넘긴다. 그 사이 Save가 바뀌었거나 다른 파일이 선택되면 복구를 거절하고 dialog를 다시 inspection으로 채운다. 빈 `players`는 candidate 0개인 정상 Save가 아니라 invalid Save다. Legacy v1–v3은 identity source로 사용하지 않는다. 선택된 ID를 실제로 복구할 때는 같은 후보를 다시 확인하고 모든 shared/player state, global item instance registry, death drop, quest를 기존 `SessionSnapshot`에 full staging한 뒤에만 `NetworkManager`의 identity commit 경계를 호출한다.
+Identity recovery backend는 Load와 같은 후보 선정 정책으로 고른 Save의 원본 버전이 v4 이상일 때 `players` key를 persistent identity candidate로 읽는다. Inspection은 후보 Save를 detached `SessionSnapshot`으로 full staging해 검증하고 candidate를 문자열 사전순으로 반환하지만 Save, profile, live `GameSession`을 변경하지 않는다. 결과에는 출처(`source`: primary/backup)와 파일 내용 fingerprint가 포함되며, AppRoot는 이 값을 `recover_identity_from_save(..., expected)`에 그대로 넘긴다. 그 사이 Save가 바뀌었거나 다른 파일이 선택되면 복구를 거절하고 dialog를 다시 inspection으로 채운다. 빈 `players`는 candidate 0개인 정상 Save가 아니라 invalid Save다. Legacy v1–v3은 identity source로 사용하지 않는다. 선택된 ID를 실제로 복구할 때는 같은 후보를 다시 확인하고 모든 shared/player state, global item instance registry, death drop, quest를 기존 `SessionSnapshot`에 full staging한 뒤에만 `NetworkManager`의 identity commit 경계를 호출한다.
 
 `LocalPlayerProfile`은 profile file validation과 transactional persistence를 담당하고 mutable object로 일반 production caller에 노출되지 않는다. `NetworkManager`가 active local logical identity와 commit precondition을 소유하며, `SaveManager`는 Save inspection/staging과 commit 요청만 orchestration한다. Profile recovery 성공은 live Save snapshot을 암묵적으로 적용하지 않으며, startup gate가 별도 offline identity activation을 완료한 뒤 menu action을 연다.
 
