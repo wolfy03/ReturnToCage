@@ -1,8 +1,12 @@
 extends Node2D
 
 const PARK_VISUALS_SCENE := "res://world/settlement/settlement_park_visuals.tscn"
+const MILO_VISUAL_SCENE := "res://world/settlement/milo.tscn"
+const RESIDENT_VISUAL_SCENE := "res://world/settlement/field_mouse.tscn"
+const WORKBENCH_TEXTURE := "res://assets/decorations/settlement/workbench.png"
 const FLOOR_SIZE := Vector2(1500, 70)
 const LEDGE_SIZE := Vector2(240, 24)
+const CENTERED_LABEL_WIDTH := 280.0
 
 ## Presentation-only background preset. Kept as a plain path so the scene never
 ## references background textures directly and the server runtime never loads them.
@@ -27,14 +31,14 @@ func _ready() -> void:
 		_create_environment()
 	var floor_body := WorldHelpers.add_platform(self, Vector2(700, 570), FLOOR_SIZE, Color("435047"))
 	var ledge_body := WorldHelpers.add_platform(self, Vector2(650, 425), LEDGE_SIZE, Color("596451"))
+	var milo_position := to_local($PlacementMarkers/Milo.global_position)
+	var workbench_position := to_local($PlacementMarkers/Workbench.global_position)
 	WorldHelpers.add_label(self, "SIGN_SETTLEMENT", Vector2(38, 38), Color("294530"))
-	WorldHelpers.add_label(self, "SIGN_MILO", Vector2(255, 455))
-	WorldHelpers.add_label(self, "SIGN_WORKBENCH", Vector2(500, 465))
 	WorldHelpers.add_label(self, "SIGN_SEWER", Vector2(800, 455))
 	WorldHelpers.add_label(self, "SIGN_FOREST", Vector2(976, 455))
 	WorldHelpers.add_label(self, "SIGN_FIELD_GATE", Vector2(1110, 455), Color("a7a7a7"))
-	_create_npc()
-	_create_facility()
+	_create_facility(workbench_position)
+	_create_npc(milo_position)
 	_create_exits()
 	_create_save_post()
 	if not server_runtime_mode:
@@ -84,9 +88,15 @@ func _remove_runtime_duplicate_services() -> void:
 			remove_child(service)
 			service.free()
 
-func _create_npc() -> void:
-	var target := WorldHelpers.add_interaction(self, &"milo", "PROMPT_TALK_TO", Vector2(300, 525), Vector2(42, 62), Color("a8b37b"), 3)
+func _create_npc(milo_position: Vector2) -> void:
+	var target := WorldHelpers.add_interaction(self, &"milo", "PROMPT_TALK_TO", milo_position, Vector2(42, 62), Color("a8b37b"), 3)
 	target.prompt_args = {"npc": &"milo"}
+	if not server_runtime_mode:
+		var milo_scene := load(MILO_VISUAL_SCENE) as PackedScene
+		target.add_child(milo_scene.instantiate())
+		_hide_placeholder(target)
+		_center_label(WorldHelpers.add_label(target, "SIGN_MILO", Vector2(0, -70)))
+
 	# A conversation is a request: the host approves TALK and then the one quest
 	# step this player's view allows. Runtime actors take no local input, so the
 	# server runtime copy of Milo is only the host's reach check.
@@ -101,24 +111,75 @@ func _create_npc() -> void:
 			service.request_npc_conversation(&"milo", &"sewer_supplies")
 	)
 	var resident := ResidentAgent.new()
-	resident.position = Vector2(340, 530)
-	resident.configure([Vector2(340,530), Vector2(520,530), Vector2(620,395)])
+	resident.position = to_local($PlacementMarkers/ResidentStart.global_position)
+	var patrol_points: Array[Vector2] = []
+	for point in $PlacementMarkers/ResidentPatrol.get_children():
+		if point is Marker2D:
+			patrol_points.append(point.global_position)
+	resident.configure(patrol_points)
 	var shape := CollisionShape2D.new()
 	var rectangle := RectangleShape2D.new(); rectangle.size = Vector2(22,32); shape.shape = rectangle
 	resident.add_child(shape)
-	var visual := Polygon2D.new(); visual.polygon = PackedVector2Array([-12,-14,12,-14,12,14,-12,14]); visual.color = Color("b2a17f"); resident.add_child(visual)
+	if not server_runtime_mode:
+		var visual := load(RESIDENT_VISUAL_SCENE) as PackedScene
+		resident.add_child(visual.instantiate())
 	add_child(resident)
+	# Both bodies use the terrain layer. Exempt only the resident/player pair.
+	child_entered_tree.connect(func(child: Node) -> void:
+		if child is PlayerActor:
+			resident.add_collision_exception_with(child)
+			child.add_collision_exception_with(resident)
+	)
+	child_exiting_tree.connect(func(child: Node) -> void:
+		if child is PlayerActor:
+			resident.remove_collision_exception_with(child)
+			child.remove_collision_exception_with(resident)
+	)
 
-func _create_facility() -> void:
+func _create_facility(workbench_position: Vector2) -> void:
 	var level: int = GameSession.settlement.facility_levels.get(&"workbench", 0)
-	var data := (ContentRegistry.get_definition(&"workbench") as FacilityDefinition).get_level_data(level)
+	var definition := ContentRegistry.get_definition(&"workbench") as FacilityDefinition
+	var data := definition.get_level_data(level)
 	var color := data.appearance_color if data != null else Color("795548")
-	var target := WorldHelpers.add_interaction(self, &"workbench", "PROMPT_UPGRADE_WORKBENCH", Vector2(540, 525), Vector2(90 + level * 24, 52 + level * 10), color, 2)
+	var target := WorldHelpers.add_interaction(self, &"workbench", "PROMPT_UPGRADE_WORKBENCH", workbench_position, Vector2(90 + level * 24, 52 + level * 10), color, 2)
+	if not server_runtime_mode:
+		_create_workbench_visual(target, definition)
 	target.activated.connect(func(_actor: Node) -> void:
 		var service := get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
 		if service != null:
 			service.request_upgrade_facility(&"workbench")
 	)
+
+func _create_workbench_visual(target: InteractionTarget, definition: FacilityDefinition) -> void:
+	var sprite := Sprite2D.new()
+	sprite.name = "WorkbenchVisual"
+	sprite.texture = load(WORKBENCH_TEXTURE) as Texture2D
+	sprite.hframes = 2
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sprite.scale = Vector2(0.36, 0.31)
+	# Both frames share a baseline 113 texture pixels below the frame center.
+	sprite.position.y = 10.0 - 113.0 * sprite.scale.y
+	target.add_child(sprite)
+	_hide_placeholder(target)
+	var label := _center_label(WorldHelpers.add_label(target, "SIGN_WORKBENCH", Vector2.ZERO))
+	var refresh := _refresh_workbench.bind(target, definition, sprite, label)
+	GameSession.settlement_state_changed.connect(refresh.unbind(1))
+	refresh.call()
+
+## A caption centered over its parent at any length, so it stays centered when
+## the language (and so the text width) changes.
+static func _center_label(label: Label) -> Label:
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.size.x = CENTERED_LABEL_WIDTH
+	label.position.x = -CENTERED_LABEL_WIDTH * 0.5
+	return label
+
+func _refresh_workbench(target: InteractionTarget, definition: FacilityDefinition, sprite: Sprite2D, label: Label) -> void:
+	var level: int = GameSession.settlement.facility_levels.get(&"workbench", 0)
+	# The nearby interaction offers only upgrades. Retire its prompt at the cap.
+	target.enabled = level < definition.max_level
+	sprite.frame = 1 if level > 0 else 0
+	label.position.y = -85.0 if level > 0 else -60.0
 
 func _create_exits() -> void:
 	var sewer_data := ContentRegistry.get_definition(&"sewer_gate") as SettlementExitDefinition

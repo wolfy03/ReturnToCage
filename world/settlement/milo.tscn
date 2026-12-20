@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/milo/milo_idle.png" id="1_milo"]
+
+[sub_resource type="AtlasTexture" id="Idle"]
+atlas = ExtResource("1_milo")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="Blink"]
+atlas = ExtResource("1_milo")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="SpriteFrames" id="MiloFrames"]
+animations = [{
+"frames": [
+{"duration": 33.0, "texture": SubResource("Idle")},
+{"duration": 1.0, "texture": SubResource("Blink")}
+],
+"loop": true,
+"name": &"idle",
+"speed": 10.0
+}]
+
+[node name="MiloVisual" type="AnimatedSprite2D"]
+texture_filter = 2
+position = Vector2(-2, -14)
+scale = Vector2(0.4, 0.4)
+sprite_frames = SubResource("MiloFrames")
+animation = &"idle"
+autoplay = "idle"
