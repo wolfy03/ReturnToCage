@@ -105,8 +105,14 @@ func _process(delta: float) -> void:
 		if phase in [Phase.SETTLEMENT, Phase.ADVENTURE]:
 			for peer_id in players:
 				var runtime := get_player_runtime(peer_id)
-				if runtime != null and runtime.life_phase == PlayerRuntimeState.LifePhase.ALIVE:
-					players[peer_id].effects.tick(delta)
+				var state: PlayerState = players[peer_id]
+				# Effects and skill cooldowns share one gate, evaluated once per
+				# player per frame, and advance by the same delta. The pause flag
+				# is checked here because only EffectRuntimeModel.tick() reads it.
+				if runtime != null and runtime.life_phase == PlayerRuntimeState.LifePhase.ALIVE \
+						and not state.effects.paused:
+					state.effects.tick(delta)
+					state.skills.tick(delta)
 		_accumulate_survival(delta)
 	for active_world_session in _adventure_sessions_by_world.values():
 		(active_world_session as AdventureSession).elapsed_seconds += delta

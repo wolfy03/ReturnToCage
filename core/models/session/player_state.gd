@@ -6,6 +6,9 @@ signal item_state_changed(revision: int)
 signal private_state_changed
 
 var effects: EffectRuntimeModel
+## Per-player skill cooldowns. Owned here (not by PlayerRuntimeState, which is
+## rebuilt on every attach) so the remaining time follows the player_id.
+var skills: SkillState
 var _gear_sources: Dictionary[StringName, Array] = {}
 
 var stats: StatBlock = StatBlock.new()
@@ -31,6 +34,7 @@ var _item_mutation_guard: Callable
 
 func _init(resolver: Callable, mutation_guard: Callable = Callable()) -> void:
 	_item_mutation_guard = mutation_guard
+	skills = SkillState.new(Callable(self, "_can_mutate_domain"))
 	inventory = InventoryModel.new(0, resolver, Callable(self, "_can_mutate_items"))
 	equipment = EquipmentModel.new(resolver, Callable(self, "_can_mutate_items"))
 	inventory.changed.connect(_on_item_model_changed)
@@ -47,6 +51,7 @@ func reset(start: GameStartDefinition, registry: Node, fresh_grant: bool = false
 	stats = StatBlock.new()
 	stats.base_values = start.player_stats.duplicate()
 	_reset_effects()
+	skills.reset()
 	survival = SurvivalState.new()
 	survival.reset(start)
 	health = start.player_health
@@ -75,6 +80,9 @@ func restore(data: Dictionary, start: GameStartDefinition, instances: Dictionary
 	stats = StatBlock.new()
 	stats.base_values = start.player_stats.duplicate()
 	_reset_effects()
+	# Save v6 has no cooldown records yet (S3). A restore never inherits the
+	# cooldowns of whatever this object held before.
+	skills.reset()
 	errors.append_array(stats.restore(SaveData.dictionary(data, "player_stats", errors)))
 	if stats.value(&"max_health") <= 0.0:
 		stats.set_base(&"max_health", start.player_stats[&"max_health"])

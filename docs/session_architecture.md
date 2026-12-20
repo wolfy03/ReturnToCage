@@ -6,7 +6,7 @@
 
 | 모델 | 추가할 데이터와 책임 |
 | --- | --- |
-| `PlayerState` (`GameSession.player`) | `stats`, `inventory`, `equipment`, `protected_inventory`, `survival`, `health`, `last_safe_position`, `effects`. 초기화와 플레이어 저장 필드 복원 |
+| `PlayerState` (`GameSession.player`) | `stats`, `inventory`, `equipment`, `protected_inventory`, `survival`, `health`, `last_safe_position`, `effects`, `skills`. 초기화와 플레이어 저장 필드 복원 |
 | `SettlementState` (`settlement`) | `storage`, `facility_levels`, `resident_states`, `pending_loot`. 주민 값은 `ResidentState`이며 정착지 저장을 담당 |
 | `ProgressionState` (`progression`) | `shared_quest_states`, `PersonalProgressionState[player_id]`, 지역·출구·플래그 해금, 발견한 탈출 지점. `QuestDefinition` 자체는 복제하지 않음 |
 | `AdventureState` (`adventure`) | `active_session`, `death_drops`. 활성 원정은 runtime-only이며 death drop은 stable owner player ID와 함께 복원 |
@@ -200,6 +200,30 @@ canonical PlayerState를 반환한다. 새 코드는 `GameSession.player`, `sett
 relay 연결은 반복 호출에 안전하다. 외부 객체 교체용 compatibility setter는 제거했다.
 새 코드는 모델 객체를 교체하지 말고 InventoryModel API로 내용을 변경한다.
 기존 여덟 GameSession 시그널은 유지한다.
+
+## 플레이어 스킬 쿨다운 (S2)
+
+`PlayerState.skills`(`SkillState`, `RefCounted`)가 플레이어별 스킬 쿨다운의 잔여 초를 `StringName` 스킬 ID별로
+소유한다. 쿨다운 길이는 `SkillDefinition.cooldown_seconds`에서 읽어 `start(id, seconds)`에 넘기며 공유 `.tres`에는
+잔여 시간을 쓰지 않는다. `PlayerRuntimeState`는 연결마다 다시 만들어지므로 쿨다운을 두지 않는다. 액터 타이머·새 autoload도 없다.
+
+- **진행 조건.** `GameSession._process(delta)`가 효과와 같은 게이트를 플레이어마다 한 번 평가해 같은 `delta`로
+  `effects.tick()`과 `skills.tick()`을 한 번씩 호출한다. 게이트는 권위 시뮬레이션, 비어 있지 않은 세션 ID,
+  `SETTLEMENT`/`ADVENTURE`, 연결된 `players`, `LifePhase.ALIVE`, `effects.paused == false`다. `paused`는
+  `EffectRuntimeModel.tick()`만 내부에서 읽으므로 게이트에서 명시적으로 확인한다.
+- **멈추는 경우.** 분리(`detach_player`)된 플레이어는 `players`에 없고, 사망·부활 대기는 `ALIVE`가 아니다. 오프라인
+  `complete_respawn()`은 효과 정지를 풀어도 생명이 `RESPAWNING`이므로 `arm_player_life()` 뒤에만 다시 흐른다.
+  메뉴 단계와 비권위 미러에서도 흐르지 않는다.
+- **유지되는 경우.** 같은 `player_id`의 재연결은 `_player_states_by_id`의 같은 `PlayerState`를 붙이므로 잔여 시간이
+  이어진다. 월드 이동과 액터 교체는 `PlayerState`를 바꾸지 않는다.
+- **비우는 경우.** `PlayerState.reset()`과 `restore()`는 쿨다운을 비운다. 새 게임과 세션 종료는 레지스트리를 비우고 새
+  `PlayerState`를 만들며, 은퇴한 상태는 더 이상 tick 되지 않는다. 저장 v6에는 아직 쿨다운이 없다(S3).
+- **신호와 재시작.** `cooldown_started`는 수락된 `start()`마다, `cooldown_finished`는 0에 도달한 tick에서 한 번
+  나간다. 항목은 신호 전에 지운다. 쿨다운 중인 스킬의 `start()`는 거절하며 시간을 늘리거나 줄이지 않는다.
+  0 이하·NaN·무한대 입력은 무시한다. `reset()`은 만료가 아니므로 `cooldown_finished`를 보내지 않는다.
+- **권위.** `SkillState`는 `PlayerState`의 변경 guard(`GameSession.can_mutate_authoritative_state`)를 공유한다.
+  guard가 거짓인 미러에서는 `start()`와 `tick()`이 아무것도 바꾸지 않으므로 클라이언트가 스스로 만료를
+  선언하지 못한다. 소유자 동기화 경로는 S7·S8에서 만든다.
 
 ## 명령의 확장 지점
 

@@ -12,6 +12,11 @@ func _ready() -> void:
 		preload("res://tests/unit/test_skill_definition.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--skill-cooldowns-only"):
+		preload("res://tests/unit/test_skill_state.gd").new().run(self)
+		await preload("res://tests/integration/test_skill_cooldown_session.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--localization-only"):
 		preload("res://tests/unit/test_localization_manager.gd").new().run(self)
 		await preload("res://tests/integration/test_localization_ui.gd").new().run(self)
@@ -198,6 +203,7 @@ func run_all() -> void:
 	preload("res://tests/unit/test_quest_achievement_graph.gd").new().run(self)
 	preload("res://tests/unit/test_content_batch_replacement.gd").new().run(self)
 	preload("res://tests/unit/test_skill_definition.gd").new().run(self)
+	preload("res://tests/unit/test_skill_state.gd").new().run(self)
 	preload("res://tests/unit/test_quest_objective_stages.gd").new().run(self)
 	preload("res://tests/unit/test_quest_run_history.gd").new().run(self)
 	preload("res://tests/unit/test_quest_report_and_reward.gd").new().run(self)
@@ -288,6 +294,7 @@ func run_all() -> void:
 	await preload("res://tests/unit/test_multiplayer_lifecycle.gd").new().run(self)
 	await preload("res://tests/integration/test_multiplayer_combat_loot.gd").new().run(self)
 	await preload("res://tests/integration/test_session_stability.gd").new().run(self)
+	await preload("res://tests/integration/test_skill_cooldown_session.gd").new().run(self)
 	_finish_tests()
 
 func _finish_tests() -> void:
