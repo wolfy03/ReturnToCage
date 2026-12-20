@@ -32,6 +32,7 @@ const PLAYER_VISUAL_SCENE_PATH := "res://presentation/player/player_visual.tscn"
 @onready var network: NetworkPlayerComponent = %Network
 @onready var network_combat: NetworkCombatComponent = %NetworkCombat
 @onready var network_dodge: NetworkDodgeComponent = %NetworkDodge
+@onready var network_skill: NetworkSkillComponent = %NetworkSkill
 @onready var presentation_anchor: Node2D = %PresentationAnchor
 @onready var item_drop_point: Marker2D = %ItemDropPoint
 @export var peer_id: int = GameSession.LOCAL_SINGLEPLAYER_PEER_ID
@@ -118,6 +119,8 @@ func _ready() -> void:
 		)
 	)
 	network_dodge.configure(self, input)
+	# Skill keys (S5): offline local authority only until the S8 network path.
+	network_skill.configure(self, input)
 	network_dodge.dodge_presented.connect(func(
 		_peer_id: int, sequence: int, replicated_direction: float, duration_seconds: float
 	) -> void:

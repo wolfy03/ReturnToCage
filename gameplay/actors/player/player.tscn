@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource path="res://gameplay/actors/player/player.gd" type="Script" id="1"]
 [ext_resource path="res://gameplay/components/player_input_component.gd" type="Script" id="2"]
@@ -16,6 +16,7 @@
 [ext_resource path="res://gameplay/components/player_hurt_component.gd" type="Script" id="14"]
 [ext_resource path="res://gameplay/components/player_dodge_component.gd" type="Script" id="15"]
 [ext_resource path="res://gameplay/components/network_dodge_component.gd" type="Script" id="16"]
+[ext_resource path="res://gameplay/components/network_skill_component.gd" type="Script" id="20"]
 [ext_resource path="res://data/combat/player_dodge.tres" type="Resource" id="17"]
 [ext_resource path="res://gameplay/components/combat_input_buffer_component.gd" type="Script" id="18"]
 [ext_resource path="res://data/combat/player_input_buffer.tres" type="Resource" id="19"]
@@ -65,6 +66,10 @@ script = ExtResource("12")
 [node name="NetworkDodge" type="Node" parent="."]
 unique_name_in_owner = true
 script = ExtResource("16")
+
+[node name="NetworkSkill" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("20")
 
 [node name="Health" type="Node" parent="."]
 unique_name_in_owner = true

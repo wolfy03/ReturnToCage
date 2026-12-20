@@ -6,6 +6,7 @@ signal gameplay_input_blocked_changed(blocked: bool)
 const GAMEPLAY_ACTIONS := [
 	&"move_left", &"move_right", &"move_up", &"move_down",
 	&"jump", &"primary_attack", &"dodge", &"interact", &"use_quick_item",
+	&"use_skill_1", &"use_skill_2",
 ]
 
 var _held_actions: Dictionary[StringName, bool] = {}
