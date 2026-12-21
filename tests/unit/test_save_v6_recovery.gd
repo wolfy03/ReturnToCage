@@ -179,7 +179,7 @@ func _test_failed_save_keeps_original(t: Node, compatible: String) -> void:
 			"no backup or temporary is left after a failure at %s" % operation)
 		t.assert_equal(GameSession.export_persistent_state(), live, "the live session is unchanged by a failure at %s" % operation)
 	t.assert_true(SaveManager.save_game(path), "the next save succeeds")
-	t.assert_equal(_read(path).format_version, 7.0, "the primary is v7")
+	t.assert_equal(_read(path).format_version, 8.0, "the primary is v8")
 	t.assert_equal(FileAccess.get_file_as_string(SaveManager.backup_path(path)), original, "the v5 bytes are the backup")
 
 func _test_identity_and_candidates(t: Node, compatible: String) -> void:

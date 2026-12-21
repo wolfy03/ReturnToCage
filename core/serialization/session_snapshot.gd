@@ -49,6 +49,15 @@ static func build(data: Dictionary, start: GameStartDefinition, registry: Node) 
 		snapshot.warnings.append("settlement resume health recovered from 0 to 1")
 	return snapshot
 
+## The Save v8 personal section holds exactly the v6 keys plus "perks".
+static func _v8_personal_error(data: Dictionary, label: String) -> String:
+	for key in data:
+		if not key is String or (not ProgressionState.V6_PERSONAL_KEYS.has(key) and key != PerkSaveCodec.FIELD):
+			return "Unknown field in Save v8 personal progression of %s: %s" % [label, key]
+	if not data.has(PerkSaveCodec.FIELD):
+		return "Missing field in Save v8 personal progression of %s: %s" % [label, PerkSaveCodec.FIELD]
+	return ""
+
 static func build_persistent(
 	data: Dictionary,
 	start: GameStartDefinition,
@@ -150,11 +159,33 @@ static func build_persistent(
 		snapshot.settlement.append_restore_overflow(state.inventory.take_restore_overflow())
 		snapshot.settlement.append_restore_overflow(state.protected_inventory.take_restore_overflow())
 		if strict_v6:
-			var personal_read: Array = snapshot.progression.restore_personal_v6(player_id, record["personal_progression"], registry)
+			var personal_data: Dictionary = record["personal_progression"]
+			# Save v8 (P4) adds "perks" to the personal section. The v6 reader keeps
+			# its strict three-key check: the whole section is checked here and only
+			# those three fields are handed on.
+			if version >= 8:
+				var section_error := _v8_personal_error(personal_data, String(player_id))
+				if not section_error.is_empty():
+					snapshot.fatal_error = section_error
+					return snapshot
+				personal_data = {}
+				for key in ProgressionState.V6_PERSONAL_KEYS:
+					# A missing key stays missing: the v6 reader reports it as malformed.
+					if record["personal_progression"].has(key):
+						personal_data[key] = record["personal_progression"][key]
+			var personal_read: Array = snapshot.progression.restore_personal_v6(player_id, personal_data, registry)
 			snapshot.warnings.append_array(personal_read[0])
 			if not String(personal_read[1]).is_empty():
 				snapshot.fatal_error = personal_read[1]
 				return snapshot
+			if version >= 8:
+				var personal := snapshot.progression.get_personal_progression(player_id)
+				var perks_read := PerkSaveCodec.read(record["personal_progression"][PerkSaveCodec.FIELD],
+					personal.achievements, registry, String(player_id))
+				if not String(perks_read[1]).is_empty():
+					snapshot.fatal_error = perks_read[1]
+					return snapshot
+				personal.perks.restore(perks_read[0])
 		else:
 			snapshot.warnings.append_array(snapshot.progression.restore_personal(
 				player_id, record["personal_progression"], registry

@@ -3,7 +3,7 @@ extends Node
 signal save_finished(success: bool, message: String)
 signal load_finished(success: bool, message: String)
 
-const CURRENT_VERSION := 7
+const CURRENT_VERSION := 8
 ## The last format before quest run history and achievements: the version whose
 ## readers still repair legacy slot layouts, and the shape of a v20-era record.
 const LAST_V5_VERSION := 5
@@ -572,6 +572,8 @@ func migrate_with_warnings(envelope: Dictionary) -> Dictionary:
 				warnings.append_array(step.warnings)
 			6:
 				result = _migrate_v6_to_v7(result)
+			7:
+				result = _migrate_v7_to_v8(result)
 			_:
 				return failed
 		if result.is_empty():
@@ -678,6 +680,19 @@ func _migrate_v6_to_v7(envelope: Dictionary) -> Dictionary:
 			return {}
 		record.player_state[SkillCooldownSaveCodec.FIELD] = []
 	envelope.format_version = 7
+	return envelope
+
+## Save v7 -> v8 (P4): perks did not exist before v8, so every player record —
+## attached or not — starts with no invested ranks. Achievements, quests,
+## archives, inventories and skill cooldowns pass through unchanged.
+func _migrate_v7_to_v8(envelope: Dictionary) -> Dictionary:
+	if not envelope.get("players") is Dictionary:
+		return {}
+	for record in envelope.players.values():
+		if not record is Dictionary or not record.get("personal_progression") is Dictionary:
+			return {}
+		record.personal_progression[PerkSaveCodec.FIELD] = []
+	envelope.format_version = 8
 	return envelope
 
 func _index_legacy_inventory(raw: Variant, configured_capacity: int) -> Dictionary:

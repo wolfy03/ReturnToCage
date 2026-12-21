@@ -233,7 +233,7 @@ func _test_saved_activation(t: Node, actor: PlayerActor) -> void:
 	var envelope := GameSession.export_persistent_state()
 	envelope["format_version"] = SaveManager.CURRENT_VERSION
 	var snapshot := GameSession.prepare_persistent_restore(envelope)
-	t.assert_equal(snapshot.fatal_error, "", "a real activation stages as Save v7")
+	t.assert_equal(snapshot.fatal_error, "", "a real activation stages as the current Save format")
 	if snapshot.fatal_error.is_empty():
 		var effect: ActiveEffect = snapshot.player.effects.active_effects.get(_effect_key(_sprint))
 		t.assert_true(effect != null and effect.remaining == 2.0 and snapshot.player.skills.remaining(_sprint.id) == 10.0,

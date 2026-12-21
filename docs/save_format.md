@@ -1,9 +1,9 @@
-# 저장 형식 v7
+# 저장 형식 v8
 
-기본 경로는 `user://return_to_cage_save.json`이다. Save v6(STEP 4)은 v5의 envelope를 그대로 두고 퀘스트 회차 이력, 도전과제, 비활성 보존 기록을 더했다. Save v7(`SaveManager.CURRENT_VERSION = 7`, 플레이어 스킬 S3)은 v6에 플레이어별 스킬 쿨다운(`player_state.skill_cooldowns`)만 더했다. transient ENet 연결 상태와 persistent domain state를 분리하는 원칙은 같다. 읽기는 v1–v7, 쓰기는 v7만 한다. 아래에서 "v6 레코드"·"엄격한 v6 reader"는 v7에서도 그대로인 퀘스트·도전과제 형식을 가리킨다.
+기본 경로는 `user://return_to_cage_save.json`이다. Save v6(STEP 4)은 v5의 envelope를 그대로 두고 퀘스트 회차 이력, 도전과제, 비활성 보존 기록을 더했다. Save v7(플레이어 스킬 S3)은 v6에 플레이어별 스킬 쿨다운(`player_state.skill_cooldowns`)을, Save v8(`SaveManager.CURRENT_VERSION = 8`, 별자리 퍽 P4)은 개인 퍽 등급(`personal_progression.perks`)을 더했다. transient ENet 연결 상태와 persistent domain state를 분리하는 원칙은 같다. 읽기는 v1–v8, 쓰기는 v8만 한다. 아래에서 "v6 레코드"·"엄격한 v6 reader"는 v7에서도 그대로인 퀘스트·도전과제 형식을 가리킨다.
 
 ```text
-format_version: 7
+format_version: 8
 saved_at
 shared
   session
@@ -22,6 +22,7 @@ players
       quests[]          그 플레이어의 PERSONAL 퀘스트 (v6 레코드)
       archived_quests[]
       achievements      {stats[], seen[], unlocked[]}
+      perks[]           {perk_id, rank} 별 ID 순 (v8)
 ```
 
 `shared.progression`에는 PARTY/WORLD 퀘스트와 공용 unlock이 들어간다. `players[player_id].personal_progression`에는 그 플레이어의 PERSONAL 퀘스트와 도전과제가 들어간다. 레코드의 소유자는 필드가 아니라 레코드가 놓인 위치(공유 영역 또는 부모 `player_id`)가 정한다. `player_state`는 stats, health, survival, effects, last-safe position, inventory, protected inventory, equipment를 기존 typed model의 저장 API로 직렬화한다. `peer_id`, world-ready 상태, command sequence, actor/runtime ID, replication revision/cache는 저장하지 않는다.
@@ -58,7 +59,25 @@ Migration은 입력 envelope를 deep-copy한 뒤 순차 수행한다.
 v3에는 PERSONAL progression이 없으므로 migration은 빈 personal quest collection을 만든다. 임시 player ID를 발급해 migration하지 않는다. Local profile identity를 확보하지 못하면 migration을 실패시킨다. 기존 v1/v2 fixture는 수정하지 않고 v5까지 실제 load하는 회귀 테스트에 사용한다. 미래 버전과 malformed version은 거부한다.
 
 5. v5 → v6 (`SaveV6Migration`, STEP 4): 아래 "v5 → v6 이관" 참고.
-6. v6 → v7 (S3): 모든 player record의 `player_state.skill_cooldowns`를 빈 배열로 만든다. 다른 값은 그대로다. v7 입력은 깊은 복사만 한다.
+6. v6 → v7 (S3): 모든 player record의 `player_state.skill_cooldowns`를 빈 배열로 만든다. 다른 값은 그대로다.
+7. v7 → v8 (P4): 모든 player record(접속하지 않은 플레이어 포함)의 `personal_progression.perks`를 빈 배열로 만든다. 업적·퀘스트·보관
+   기록·인벤토리·스킬 쿨다운은 그대로다. v8 입력은 깊은 복사만 한다.
+
+### v8 퍽 등급 (P4)
+
+`PerkSaveCodec`이 `GameSession.export_persistent_state()`와 `SessionSnapshot.build_persistent()` 양쪽을 맡는다. 형식은
+`[{"perk_id": "perk_first_breath", "rank": 1}]`, 별 ID 순이고 0등급은 쓰지 않는다. 파생 스탯, 총점·잔여점, 해금 스킬 목록, UI 위치,
+런타임 revision은 저장하지 않는다(포인트는 업적에서 매번 계산한다).
+
+v8 개인 섹션은 v6의 세 키(`quests`, `archived_quests`, `achievements`)와 `perks`만 허용한다. `ProgressionState.V6_PERSONAL_KEYS`와
+`_v6_section_error()`는 그대로 세 키만 허용하며, v8 읽기가 전체 키를 먼저 검사한 뒤 세 키만 복제해 `restore_personal_v6()`에 넘긴다.
+그다음 업적이 읽힌 상태에서 퍽을 검사한다. 다음은 그 저장 후보 전체의 오류다(기존 세션 유지, 정상 백업 선택):
+
+- `perks` 누락·배열 아님, 레코드 형식·필드 누락·추가 필드, 빈·중복·미등록 ID, `PerkDefinition`이 아닌 ID.
+- 정수가 아니거나 1 미만·최대 등급 초과 등급, 선행 등급을 채우지 못한 기록, 업적이 주는 총점을 넘는 지출.
+
+한 파일의 플레이어 중 하나라도 오류면 파일 전체가 거절되므로 일부 플레이어만 적용되는 일이 없다. 나중에 별 ID를 지우거나
+비용·선행 관계를 바꾸면 기존 투자자를 위한 명시적 변환과 환급 규칙을 함께 마련해야 한다(이 읽기는 보정하지 않는다).
 
 ### v7 스킬 쿨다운 (S3)
 

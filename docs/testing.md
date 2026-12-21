@@ -36,6 +36,41 @@ Godot `4.8.stable.official.6b1d9928d`의 헤드리스 검증 결과는 다음과
 S1은 정적 정의만 검증한다. 실제 입력·발동·쿨다운 진행·저장 복원·HUD·별도 프로세스 간 스킬 동기화는 후속 단계에서 검증한다.
 수치와 설명 문구의 일치 여부는 자동 검사하지 않으므로 밸런스 변경 시 한영 설명도 함께 검토한다.
 
+## 별자리 퍽 저장 (P4, Save v8)
+
+```powershell
+& $Godot --headless --path . res://tests/test_runner.tscn -- --perk-save-only
+```
+
+`tests/integration/test_save_v8_perks.gd`(99개 단언, 실제 `user://` 파일, 끝나면 primary·백업·임시 파일 삭제):
+
+- 새 플레이어 1점, 업적 2개로 A·C·E 구매 → 저장 파일에 ID 순 등급만(파생 잔액·총점·revision·스탯 없음) → 새 게임(빈 등급) →
+  로드 후 A·C·E와 0점, 업적 유지.
+- v7 파일(업적 2개)은 경고 없이 v8로 이관되고 모든 플레이어가 빈 퍽으로 시작, 입력 불변, 로드 후 투자 0·잔액 3. v6 파일은 v7(쿨다운)
+  → v8(퍽) 순서로 바뀌고 업적이 그대로 지나가며, 로드·재저장 뒤 v8로 다시 읽어도 3점.
+- 접속하지 않은(분리된) 두 번째 플레이어의 등급 저장·복원과 로컬 플레이어와의 분리.
+- 거절 18종(없는·별이 아닌·중복 ID, 소수·0·음수·최대 초과·문자열 등급, 필드 누락·추가, 배열 아님, `perks` 섹션 누락, 개인 섹션
+  추가 필드, `achievements` 누락, 선행 누락, 초과 지출, 업적이 줄어 생긴 초과 지출): 로드 실패, live 세션·파일 불변.
+- 두 번째 플레이어만 손상된 파일은 전체가 거절되어 첫 플레이어만 적용되는 일이 없다.
+- 손상(초과 지출) primary + 정상 백업은 백업으로 복구, 둘 다 깨지면 로드 실패·세션 유지.
+- 수정한 결함: v8 개인 섹션에서 `achievements`가 빠진 파일이 스크립트 오류를 냈다. 이제 v6 읽기가 형식 오류로 거절한다(기존 v6 거절
+  테스트가 발견).
+
+현재 버전 기대값 7 → 8: `tests/test_runner.gd`, `tests/stability_tests.gd`, `tests/unit/test_save_v4.gd`·`test_save_v6.gd`·
+`test_save_v6_recovery.gd`·`test_save_v6_migration_fixtures.gd`·`test_save_migration.gd`·`test_inventory_persistence.gd`·
+`test_inventory_slots.gd`·`test_player_animation_presentation.gd`, `tests/integration/multiplayer_probe.gd`, `tools/test_multiplayer_restart.py`.
+S3 테스트는 `CURRENT_VERSION`을 읽도록 바꿨다.
+
+| 검사 | 변경 전 `9ed0c92`(P3) | P4 |
+|---|---:|---:|
+| P4 단독 검사 | 미등록 | 99개 단언 통과 |
+| 전체 검사 | 10,004개 단언 | 10,103개 단언 통과 |
+| 재시작 쓰기 / 읽기 | 1개 / 25개 | 1개 / 25개 통과 |
+| 콘텐츠·번역·스프라이트·60프레임 부팅·`git diff --check` | 통과 | 통과 |
+| 멀티플레이 E2E 9종 + 스킬 ENet 2·3·4인 | 통과 | 순차 실행 전부 통과(재시작 probe는 Save v8 확인) |
+
+미검증: 퍽 효과(스탯·스킬)는 아직 적용되지 않는다(P5). 구버전 빌드는 v8 파일을 미래 버전으로 거절한다.
+
 ## 별자리 퍽 포인트와 구매 규칙 (P3)
 
 `tests/unit/test_perk_service.gd`(42개 단언, `--perk-only`에 포함, 분리된 모델):

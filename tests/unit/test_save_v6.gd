@@ -125,7 +125,7 @@ func _test_round_trip(t: Node, path: String) -> void:
 	var exported := GameSession.export_persistent_state()
 	t.assert_true(SaveManager.save_game(path), "Save v6 writes the full quest and achievement state")
 	var first := _read(path)
-	t.assert_equal(first.format_version, 7.0, "the file is format 7")
+	t.assert_equal(first.format_version, 8.0, "the file is format 8")
 	var shared: Dictionary = first.shared.progression
 	t.assert_equal(shared.quests.map(func(record: Dictionary) -> String: return record.quest_id), ["sewer_supplies", String(WORLD)],
 		"shared quests are written sorted by id")
@@ -344,7 +344,7 @@ func _test_legacy_files(t: Node) -> void:
 			"v%d keeps the paid sewer_supplies run" % version)
 		t.assert_equal(GameSession.get_local_player_id(), local, "v%d loads under the local profile owner" % version)
 		t.assert_true(SaveManager.save_game(path), "v%d session saves as v6" % version)
-		t.assert_equal(_read(path).format_version, 7.0, "v%d primary is now v7" % version)
+		t.assert_equal(_read(path).format_version, 8.0, "v%d primary is now v8" % version)
 		t.assert_equal(FileAccess.get_file_as_string(SaveManager.backup_path(path)), original, "v%d original bytes are the backup" % version)
 		var resaved := GameSession.export_persistent_state()
 		t.assert_true(SaveManager.load_game(path), "the v6 written from v%d reloads" % version)

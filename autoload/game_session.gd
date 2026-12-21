@@ -1686,7 +1686,7 @@ func export_state() -> Dictionary:
 	result.merge(adventure.to_save_dict())
 	return result
 
-# Save v7 boundary (v6 plus skill cooldowns). Network peer IDs and runtime attachment state are
+# Save v8 boundary (v6, v7 skill cooldowns, v8 perk ranks). Network peer IDs and runtime attachment state are
 # intentionally absent; every canonical attached or detached player is keyed by
 # the persistent logical player ID. Quest run history, reports, archived records
 # and achievements are all representable, so nothing is refused for its shape;
@@ -1699,9 +1699,12 @@ func export_persistent_state() -> Dictionary:
 		var state: PlayerState = _player_states_by_id[player_id]
 		var player_state := state.to_save_dict(true)
 		player_state[SkillCooldownSaveCodec.FIELD] = SkillCooldownSaveCodec.to_save(state.skills)
+		var personal := progression.personal_to_save_dict_v6(player_id)
+		var personal_state := progression.get_personal_progression(player_id)
+		personal[PerkSaveCodec.FIELD] = PerkSaveCodec.to_save(personal_state.perks if personal_state != null else null)
 		saved_players[String(player_id)] = {
 			"player_state": player_state,
-			"personal_progression": progression.personal_to_save_dict_v6(player_id),
+			"personal_progression": personal,
 		}
 	return {
 		"shared": {

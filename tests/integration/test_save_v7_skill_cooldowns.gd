@@ -100,7 +100,7 @@ func _test_round_trip(t: Node) -> String:
 	var path := _path("round_trip")
 	t.assert_true(SaveManager.save_game(path), "a settlement save after a 2 s old sprint succeeds")
 	var saved := _read(path)
-	t.assert_equal(saved.format_version, 7.0, "the file is Save v7")
+	t.assert_equal(saved.format_version, float(SaveManager.CURRENT_VERSION), "the file is the current Save format")
 	var record := _local_record(saved)
 	t.assert_equal(record[SkillCooldownSaveCodec.FIELD], [{"skill_id": String(_sprint.id), "remaining": 10.0}], "the file holds 10 s of cooldown")
 	var saved_effects: Array = record.active_effects.filter(func(raw: Dictionary) -> bool: return raw.source_id == String(SkillCooldownSaveCodec.effect_source(_sprint.id)))
@@ -151,7 +151,7 @@ func _test_legacy_files(t: Node, path: String) -> void:
 			func(raw: Dictionary) -> bool: return not String(raw.source_id).begins_with(SkillCooldownSaveCodec.EFFECT_SOURCE_PREFIX))
 	var migration := SaveManager.migrate_with_warnings(v6)
 	t.assert_equal(migration.warnings, PackedStringArray(), "a v6 file migrates without warnings")
-	t.assert_equal(migration.data.format_version, 7, "a v6 file migrates to v7")
+	t.assert_equal(migration.data.format_version, SaveManager.CURRENT_VERSION, "a v6 file migrates to the current format")
 	for record in migration.data.players.values():
 		t.assert_equal(record.player_state[SkillCooldownSaveCodec.FIELD], [], "every migrated player starts without cooldowns")
 	t.assert_true(not v6.players.values()[0].player_state.has(SkillCooldownSaveCodec.FIELD), "migration does not change its input")
@@ -161,7 +161,7 @@ func _test_legacy_files(t: Node, path: String) -> void:
 	t.assert_true(SaveManager.load_game(v6_path), "a v6 file loads")
 	t.assert_equal(GameSession.player.skills.active_skill_ids(), [] as Array[StringName], "a v6 file loads without cooldowns")
 	t.assert_true(SaveManager.save_game(v6_path), "the loaded v6 session saves")
-	t.assert_equal(_read(v6_path).format_version, 7.0, "the rewritten file is v7")
+	t.assert_equal(_read(v6_path).format_version, float(SaveManager.CURRENT_VERSION), "the rewritten file is the current format")
 
 	var smuggled := current.duplicate(true)
 	smuggled.format_version = 6

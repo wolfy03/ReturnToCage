@@ -87,7 +87,7 @@ func _test_payload_validation(t: Node) -> void:
 	t.assert_true(not NetworkManager.valid_hurt_presentation(0, INF), "infinite HURT duration is rejected")
 	t.assert_true(not NetworkManager.valid_hurt_presentation(0, 0.0), "zero HURT duration is rejected")
 	t.assert_equal(NetworkProtocol.VERSION, 23, "gameplay intent wire expansion uses current protocol v23")
-	t.assert_equal(SaveManager.CURRENT_VERSION, 7, "presentation runtime uses current Save v7")
+	t.assert_equal(SaveManager.CURRENT_VERSION, 8, "presentation runtime uses current Save v8")
 	GameSession.start_new_game()
 	var save_text := JSON.stringify(GameSession.export_persistent_state())
 	t.assert_true(not save_text.contains("animation"), "Save v4 contains no animation state")

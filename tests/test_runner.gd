@@ -37,6 +37,10 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_skill_playthrough.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--perk-save-only"):
+		preload("res://tests/integration/test_save_v8_perks.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--perk-only"):
 		preload("res://tests/unit/test_perk_definition.gd").new().run(self)
 		preload("res://tests/unit/test_perk_graph.gd").new().run(self)
@@ -334,6 +338,7 @@ func run_all() -> void:
 	await preload("res://tests/integration/test_skill_hud.gd").new().run(self)
 	await preload("res://tests/integration/test_skill_replication.gd").new().run(self)
 	await preload("res://tests/integration/test_skill_playthrough.gd").new().run(self)
+	preload("res://tests/integration/test_save_v8_perks.gd").new().run(self)
 	_finish_tests()
 
 func _finish_tests() -> void:
@@ -456,7 +461,7 @@ func test_quest_and_facility() -> void:
 func test_save_migration_and_round_trip() -> void:
 	var old := {"format_version": 1, "game_state": {}}
 	var migrated := SaveManager.migrate(old)
-	assert_equal(migrated.get("format_version"), 7, "save v1 migrates through v2/v3/v4/v5/v6 to v7")
+	assert_equal(migrated.get("format_version"), 8, "save v1 migrates through v2/v3/v4/v5/v6 and v7 to v8")
 	GameSession.start_new_game()
 	GameSession.settlement.storage.add_item(&"rusty_scrap", 7)
 	GameSession.settlement.set_facility_level(&"workbench", 1)
@@ -725,7 +730,7 @@ func test_legacy_save_compatibility() -> void:
 	var original: Dictionary = old.duplicate(true)
 	var migrated: Dictionary = SaveManager.migrate(old)
 	assert_equal(old, original, "migration never mutates caller envelope")
-	assert_equal(migrated["format_version"], 7, "sequential v1 migration reaches v7")
+	assert_equal(migrated["format_version"], 8, "sequential v1 migration reaches v8")
 	var local_id := String(NetworkManager.local_profile_player_id())
 	assert_equal(migrated["shared"]["difficulty"]["difficulty_overrides"], {}, "v1 migration adds overrides")
 	assert_equal(migrated["players"][local_id]["player_state"]["protected_inventory"]["slots"], [], "v1 migration adds protected inventory")
