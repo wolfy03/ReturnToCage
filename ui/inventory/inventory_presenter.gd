@@ -231,6 +231,17 @@ func _close_front_item_window() -> bool:
 	front.hide_window()
 	return true
 
+func apply_ui_scale() -> void:
+	inventory_window.fit_to_viewport()
+	equipment_window.fit_to_viewport()
+	# Keep the default side-by-side layout when the bag grows.
+	if not inventory_window.visible and not equipment_window.visible:
+		var bag := inventory_window.get_global_rect()
+		var gear := equipment_window.get_global_rect()
+		if bag.intersects(gear) and gear.position.x > bag.position.x:
+			equipment_window.position.x = bag.end.x + 16.0
+			equipment_window.fit_to_viewport()
+
 func _toggle(window: ItemWindowFrame) -> void:
 	if window.visible:
 		window.hide_window()

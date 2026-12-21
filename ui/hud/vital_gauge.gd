@@ -7,6 +7,7 @@ const STAMINA := preload("res://ui/hud/stamina.svg")
 
 var bar := ProgressBar.new()
 var amount := Label.new()
+var _readout := BoxContainer.new()
 
 func _init(caption: String, icon: Texture2D, color: Color) -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
@@ -22,15 +23,14 @@ func _init(caption: String, icon: Texture2D, color: Color) -> void:
 	column.size_flags_horizontal = SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 4)
 	add_child(column)
-	var row := HBoxContainer.new()
-	column.add_child(row)
+	column.add_child(_readout)
 	var title := Label.new()
 	title.text = caption
 	title.add_theme_color_override("font_color", color.lightened(0.42))
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
-	row.add_child(title)
+	_readout.add_child(title)
 	amount.add_theme_color_override("font_color", Color("fff8e7"))
-	row.add_child(amount)
+	_readout.add_child(amount)
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 14
 	bar.step = 0.0
@@ -49,6 +49,12 @@ func _init(caption: String, icon: Texture2D, color: Color) -> void:
 	bar.add_theme_stylebox_override("fill", fill)
 	column.add_child(bar)
 	bar.draw.connect(_draw_ticks)
+
+func set_compact(compact: bool) -> void:
+	if _readout.vertical == compact:
+		return
+	_readout.vertical = compact
+	_readout.add_theme_constant_override("separation", 0 if compact else 4)
 
 func _draw_ticks() -> void:
 	for i in range(1, 10):

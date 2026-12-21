@@ -11,6 +11,7 @@ const WINDOW_SIZES: Array[Vector2i] = [
 	Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2240, 945), Vector2i(2560, 1080),
 	Vector2i(2560, 1440), Vector2i(2560, 1600), Vector2i(3440, 1440), Vector2i(3840, 2160),
 ]
+const UI_SCALES := [80, 90, 100, 110, 120]
 const FRAME_LIMITS := [0, 30, 60, 90, 120, 144, 165, 240]
 const BUSES := ["Master", "Ambience", "Effects"]
 
@@ -27,6 +28,7 @@ static var window_size := Vector2i.ZERO
 static var full_resolution := FullResolution.NATIVE
 static var vsync := true
 static var fps_limit := 0
+static var ui_scale := 100
 static var _initialized := false
 
 static func initialize() -> void:
@@ -51,6 +53,8 @@ static func apply_config(file: ConfigFile) -> void:
 	var preset: Variant = file.get_value("display", "full_resolution", FullResolution.NATIVE)
 	full_resolution = preset if preset is int and preset in FullResolution.values() else FullResolution.NATIVE
 	vsync = _flag(file, "display", "vsync", true)
+	var percent: Variant = file.get_value("display", "ui_scale", 100)
+	ui_scale = percent if percent is int and percent in UI_SCALES else 100
 	var limit: Variant = file.get_value("display", "fps_limit", 0)
 	fps_limit = limit if limit is int and limit in FRAME_LIMITS else 0
 	apply_display(true)
@@ -186,5 +190,6 @@ static func save() -> bool:
 	file.set_value("display", "full_resolution", full_resolution)
 	file.set_value("display", "vsync", vsync)
 	file.set_value("display", "fps_limit", fps_limit)
+	file.set_value("display", "ui_scale", ui_scale)
 	KeyBindings.store_keys(file)
 	return file.save(LocalizationManager.settings_path) == OK

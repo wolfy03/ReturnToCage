@@ -22,6 +22,8 @@ var _quests: QuestInterface
 var _perks: ConstellationWindow
 var _network: MultiplayerPanel
 var _main_menu: Control
+var _navigation: Control
+var _strip := HBoxContainer.new()
 var _backdrop := ColorRect.new()
 var _panel := PanelContainer.new()
 var _center := CenterContainer.new()
@@ -74,11 +76,29 @@ func _ready() -> void:
 	notice.add_theme_color_override("font_color", Color("a7dfbe"))
 	column.add_child(notice)
 	_build_tabs()
-	get_viewport().size_changed.connect(_center_item)
+	_panel.minimum_size_changed.connect(apply_ui_scale, CONNECT_DEFERRED)
+	get_viewport().size_changed.connect(_center_item, CONNECT_DEFERRED)
+
+func apply_ui_scale() -> void:
+	if not is_inside_tree():
+		return
+	UiScale.fit(_navigation, _strip.get_combined_minimum_size() + Vector2(12, 0))
+	var minimum := _panel.get_combined_minimum_size()
+	var top := 60.0 * _navigation.scale.y
+	var bottom := _hotbar_height() if current == Page.SKILLS else 0.0
+	UiScale.fit(_backdrop, minimum, top + bottom + 8.0)
+	_center.offset_top = top / _backdrop.scale.y
+	_center.offset_bottom = -bottom / _backdrop.scale.y
+	_center.offset_right = 0
+	if current == Page.SYSTEM and is_instance_valid(_network):
+		# Shift only enough to clear the connection panel at the right edge.
+		var right := (_network.left_edge() - 10.0) / _backdrop.scale.x
+		_center.offset_right = minf(0.0, 2.0 * right - minimum.x - _backdrop.size.x)
 
 func _build_tabs() -> void:
-	var strip := HBoxContainer.new()
-	add_child(strip)
+	_navigation = UiScale.wrap(self)
+	var strip := _strip
+	_navigation.add_child(strip)
 	strip.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	strip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	strip.offset_top = 10
@@ -188,13 +208,13 @@ func select(page: int) -> void:
 	_changing = true
 	_leave_page()
 	current = page
-	_center.offset_bottom = -SkillSlotBar.BAR_SIZE.y if page == Page.SKILLS else 0.0
 	_update_network()
 	tabs[page].button_pressed = true
 	tabs[page].grab_focus()
 	for id in pages:
 		pages[id].visible = id == page
 	_panel.visible = pages.has(page)
+	apply_ui_scale()
 	_backdrop.visible = _panel.visible or page in [Page.GEAR, Page.BAG]
 	if _quests != null:
 		_quests.set_status_open(true)
@@ -219,10 +239,21 @@ func select(page: int) -> void:
 				close.call_deferred()
 	_changing = false
 
+func _hotbar_height() -> float:
+	# Allow for the HUD's bottom padding and a gap above the drop targets.
+	return (SkillSlotBar.BAR_SIZE.y + 14.0) * LocalSettings.ui_scale / 100.0
+
 func _center_item() -> void:
 	if _frame != null:
-		_frame.position = ((get_viewport().get_visible_rect().size - _frame.size * _frame.scale) * 0.5 + Vector2(0, -12 if current == Page.BAG else 30)).round()
 		_frame.fit_to_viewport()
+		var bounds := get_viewport().get_visible_rect().size
+		var top := 60.0 * _navigation.scale.y
+		var bottom := bounds.y
+		if current == Page.BAG:
+			bottom -= _hotbar_height()
+		var factor := minf(_frame.scale.y, (bottom - top) / _frame.size.y)
+		_frame.scale = Vector2.ONE * factor
+		_frame.position = ((Vector2(bounds.x, bottom + top) - _frame.size * factor) * 0.5).round()
 
 func _page_closed(owners: Array) -> void:
 	if not _changing and current in owners:

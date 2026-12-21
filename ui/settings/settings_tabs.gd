@@ -4,6 +4,7 @@ extends VBoxContainer
 ## The HUD inserts its session-only rules above the local gameplay options.
 
 signal bindings_changed
+signal ui_scale_changed
 
 enum Page { GAMEPLAY, AUDIO, DISPLAY, KEYS, LANGUAGE }
 const TITLES := ["SETTINGS_GAMEPLAY", "SETTINGS_AUDIO", "SETTINGS_DISPLAY", "SETTINGS_KEYS", "SETTINGS_LANGUAGE"]
@@ -35,6 +36,7 @@ var display_mode := OptionButton.new()
 var resolution := OptionButton.new()
 var vsync := CheckButton.new()
 var limit := OptionButton.new()
+var ui_scale := OptionButton.new()
 var bindings: Dictionary[StringName, Button] = {}
 var reset := Button.new()
 var _listening: StringName = &""
@@ -87,6 +89,10 @@ func _ready() -> void:
 		limit.add_item("SETTINGS_UNLIMITED" if fps == 0 else str(fps))
 	limit.item_selected.connect(_apply.unbind(1))
 	_row(Page.DISPLAY, "SETTINGS_LIMIT", limit)
+	for percent: int in LocalSettings.UI_SCALES:
+		ui_scale.add_item("SETTINGS_SCALE_DEFAULT" if percent == 100 else "%d%%" % percent, percent)
+	ui_scale.item_selected.connect(_select_ui_scale)
+	_row(Page.DISPLAY, "SETTINGS_UI_SCALE", ui_scale)
 	_resolution_hint = _note(pages[Page.DISPLAY], "SETTINGS_WINDOW_HINT")
 	_build_keys()
 	_row(Page.LANGUAGE, "SETTINGS_LANGUAGE", language_option)
@@ -252,6 +258,7 @@ func refresh() -> void:
 	_refresh_resolutions()
 	vsync.set_pressed_no_signal(LocalSettings.vsync)
 	limit.select(LocalSettings.FRAME_LIMITS.find(LocalSettings.fps_limit))
+	ui_scale.select(ui_scale.get_item_index(LocalSettings.ui_scale))
 	for button in _preview_buttons:
 		button.disabled = LocalSettings.muted
 	for i in sliders.size():
@@ -307,6 +314,11 @@ func _refresh_resolutions() -> void:
 
 func _format_size(size: Vector2i) -> String:
 	return "%d × %d" % [size.x, size.y]
+
+func _select_ui_scale(index: int) -> void:
+	LocalSettings.ui_scale = ui_scale.get_item_id(index)
+	ui_scale_changed.emit()
+	_save()
 
 func _select_display_mode(index: int) -> void:
 	LocalSettings.display_mode = display_mode.get_item_id(index) as LocalSettings.DisplayMode

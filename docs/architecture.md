@@ -106,6 +106,9 @@ PlayerInputComponent는 Input Map에서 수평·수직 축을 제공한다. Move
 전체 화면은 MODE_EXCLUSIVE_FULLSCREEN을 사용한다. 테두리 없는 창은 화면을 채울 때 MODE_FULLSCREEN을 사용하고,
 작은 크기에서는 MODE_WINDOWED에서 borderless를 켠다. 전체 화면에서는 모니터 출력 설정을 유지하고
 Godot 창의 콘텐츠 배율 모드와 화면 비율을 조합해 기본 해상도·게임 기준 해상도와 16:9 표시를 지원한다.
+UI 크기는 화면 모드와 독립적으로 저장한다. UiScale은 화면을 채우는 Control의 배율에 맞춰 앵커를 역으로 조절한다.
+메뉴·HUD·일지에 적용하며, 이동 가능한 아이템 창은 자체 배치 계산에서 배율과 가용 공간을 함께 고려한다.
+월드 카메라와 렌더링 해상도는 UI 크기 변경의 영향을 받지 않는다.
 환경음과 효과음은 각각 Ambience와 Effects 버스를 거쳐 Master로 보낸다.
 저장·불러오기와 원정 규칙은 기존 세션 UI가 게임플레이 탭에 추가하며 개인 설정으로 저장하지 않는다.
 

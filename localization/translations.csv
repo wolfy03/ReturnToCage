@@ -74,6 +74,8 @@ SETTINGS_FULLSCREEN,,Fullscreen,전체 화면
 SETTINGS_BORDERLESS,,Borderless window,테두리 없는 창 모드
 SETTINGS_BORDERLESS_HINT,,Native resolution fills the screen. Smaller windows are centered without a title bar.,기본 해상도에서는 화면을 채웁니다. 더 작은 크기를 고르면 제목 표시줄 없이 화면 가운데에 표시됩니다.
 SETTINGS_VSYNC,,Vertical sync,수직 동기화
+SETTINGS_UI_SCALE,,UI scale,UI 크기
+SETTINGS_SCALE_DEFAULT,,100% (Default),100% (기본)
 SETTINGS_LIMIT,,Frame rate limit (FPS),최대 프레임 수 (FPS)
 SETTINGS_UNLIMITED,,Unlimited,제한 없음
 SETTINGS_LEFT,,Move left,왼쪽 이동

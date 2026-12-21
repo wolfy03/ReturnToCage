@@ -134,6 +134,9 @@ func _build() -> void:
 	_dialogue.build()
 	_dialogue.action_requested.connect(_submit)
 
+func apply_ui_scale() -> void:
+	UiScale.fit(_root)
+
 func _key_text(action: StringName) -> String:
 	var events := InputMap.action_get_events(action)
 	return "" if events.is_empty() else events[0].as_text()

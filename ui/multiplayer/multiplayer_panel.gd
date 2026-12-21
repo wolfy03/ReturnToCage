@@ -6,6 +6,7 @@ signal host_saved_requested
 signal join_requested(address: String)
 signal disconnect_requested
 
+var _root: Control
 var _panel := PanelContainer.new()
 var _full := true
 var _playing := false
@@ -29,7 +30,8 @@ const STATE_KEYS := [
 
 func _ready() -> void:
 	layer = 40
-	add_child(_panel)
+	_root = UiScale.wrap(self)
+	_root.add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_panel.offset_left = -310
 	_panel.offset_right = -18
@@ -70,6 +72,12 @@ func _ready() -> void:
 		autoload_signals.add(source_signal, refresh)
 	autoload_signals.connect_all()
 	refresh()
+
+func apply_ui_scale() -> void:
+	UiScale.fit(_root)
+
+func left_edge() -> float:
+	return _panel.get_global_rect().position.x
 
 func set_display_mode(full: bool, playing: bool) -> void:
 	_full = full

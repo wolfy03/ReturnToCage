@@ -44,14 +44,18 @@ func _on_visibility_changed() -> void:
 
 func fit_to_viewport() -> void:
 	var bounds := get_viewport_rect().size
-	var factor := minf(1.0, minf((bounds.x - 16.0) / size.x, (bounds.y - 16.0) / size.y))
+	var factor := minf(LocalSettings.ui_scale / 100.0, minf((bounds.x - 16.0) / size.x, (bounds.y - 16.0) / size.y))
 	scale = Vector2.ONE * maxf(0.1, factor)
+	_clamp_position()
+
+func _clamp_position() -> void:
+	var bounds := get_viewport_rect().size
 	position = position.clamp(Vector2(8, 8), (bounds - size * scale - Vector2(8, 8)).max(Vector2(8, 8)))
 
 func _on_title_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		_dragging = true
-		_drag_offset = get_global_mouse_position() - position
+		_drag_offset = title_bar.get_global_transform() * event.position - position
 		get_parent().move_child(self, -1)
 		title_bar.accept_event()
 
@@ -60,7 +64,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion:
 		position = event.position - _drag_offset
-		fit_to_viewport()
+		_clamp_position()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		_dragging = false

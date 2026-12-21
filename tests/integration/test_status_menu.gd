@@ -23,6 +23,7 @@ func run(t: Node) -> void:
 	var perks := app.get_node("%ConstellationWindow") as ConstellationWindow
 	await InputProbe.key(t, KEY_TAB)
 	t.assert_true(not menu.visible, "Tab does not open a game page on the title screen")
+	await _exercise_title_scale(t, app)
 	await InputProbe.click(t, app.new_game_button)
 	for frame in 120:
 		if is_instance_valid(hud.bound_player):
@@ -100,6 +101,26 @@ func run(t: Node) -> void:
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
 
+func _exercise_title_scale(t: Node, app: AppRoot) -> void:
+	var old_path := LocalizationManager.settings_path
+	LocalizationManager.settings_path = "user://test_title_scale_%d.cfg" % Time.get_ticks_usec()
+	var panel := app.settings_panel
+	await InputProbe.click(t, app.get_node("%SettingsButton"))
+	await InputProbe.click(t, panel.tabs.tabs[SettingsTabs.Page.DISPLAY])
+	var picker := panel.tabs.ui_scale
+	t.assert_true(picker.is_visible_in_tree(), "title display offers UI size")
+	for percent: int in [120, 100]:
+		picker.select(picker.get_item_index(percent))
+		picker.item_selected.emit(picker.selected)
+		await InputProbe._frames(t)
+		t.assert_true(is_equal_approx(panel.overlay.scale.x, percent / 100.0), "title settings scale immediately")
+		if percent == 120:
+			await _shot(t, "scale_title")
+	await InputProbe.click(t, panel.close_button)
+	t.assert_true(not panel.is_open(), "title settings close after scaling")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(LocalizationManager.settings_path))
+	LocalizationManager.settings_path = old_path
+
 func _exercise_settings(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 	var old_path := LocalizationManager.settings_path
 	LocalizationManager.settings_path = "user://test_system_%d.cfg" % Time.get_ticks_usec()
@@ -130,6 +151,7 @@ func _exercise_settings(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 				settings.limit.item_selected.emit(3)
 				t.assert_equal(Engine.max_fps, 90, "frame limit applies")
 				await _exercise_resolution(t, settings)
+				await _exercise_ui_scale(t, app, hud)
 			SettingsTabs.Page.KEYS:
 				await InputProbe.click(t, settings.bindings[&"jump"])
 				await InputProbe.key(t, KEY_I)
@@ -158,6 +180,67 @@ func _exercise_settings(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 	LocalSettings.apply_config(ConfigFile.new())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(LocalizationManager.settings_path))
 	LocalizationManager.settings_path = old_path
+
+func _exercise_ui_scale(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
+	var menu: StatusMenu = hud.status_menu
+	var settings: SettingsTabs = hud.settings
+	var picker := settings.ui_scale
+	var bounds := t.get_viewport().get_visible_rect()
+	var initial := settings.get_global_rect().size
+	var window_size := t.get_window().size
+	var zoom := (hud.bound_player.get_node("Camera2D") as Camera2D).zoom
+	t.assert_equal(picker.get_selected_id(), 100, "UI scale defaults to 100%")
+	for percent: int in [80, 120, 100]:
+		var index := picker.get_item_index(percent)
+		picker.select(index)
+		picker.item_selected.emit(index)
+		await InputProbe._frames(t)
+		var rect := settings.get_global_rect()
+		t.assert_equal(LocalSettings.ui_scale, percent, "UI scale applies immediately")
+		t.assert_true(is_equal_approx(rect.size.x, initial.x * percent / 100.0), "settings scale %d" % percent)
+		t.assert_true(bounds.encloses(rect) and not rect.intersects(app.multiplayer_panel._panel.get_global_rect()), "settings fit beside network panel at %d" % percent)
+		t.assert_true(bounds.grow(1).encloses(hud.detail_panel.get_global_rect()), "HUD stays inside screen at %d" % percent)
+		t.assert_equal(t.get_window().size, window_size, "UI scale leaves resolution alone")
+		t.assert_equal((hud.bound_player.get_node("Camera2D") as Camera2D).zoom, zoom, "UI scale leaves camera alone")
+		if percent == 100:
+			break
+		await _shot(t, "scale_%d" % percent)
+		var saved := ConfigFile.new()
+		t.assert_true(saved.load(LocalizationManager.settings_path) == OK and saved.get_value("display", "ui_scale") == percent, "UI scale saved")
+		await InputProbe.click(t, menu.tabs[Page.BAG])
+		var bag: InventoryWindow = hud.inventory_presenter.inventory_window
+		t.assert_true(bag.visible and not bag.get_global_rect().intersects(hud.skill_bar.get_global_rect()), "scaled bag leaves shortcuts accessible")
+		await _shot(t, "bag_%d" % percent)
+		var before := bag.get_global_rect()
+		await InputProbe._drag(t, bag.title_bar, bag.title_bar.get_global_rect().get_center() - Vector2(60, 0))
+		t.assert_true(bag.position.x < before.position.x and bag.get_global_rect().size.is_equal_approx(before.size), "dragging a scaled bag preserves its size")
+		await InputProbe.click(t, menu.tabs[Page.SKILLS])
+		t.assert_true(not menu._panel.get_global_rect().intersects(hud.skill_bar.get_global_rect()), "scaled skill list leaves shortcuts accessible")
+		await _shot(t, "skills_%d" % percent)
+		var bar: SkillSlotBar = hud.skill_bar
+		await InputProbe._drag(t, hud.skill_entries[3], bar.cards[2].get_global_rect().get_center())
+		t.assert_equal(GameSession.player.hotbar.key_for(&"skill_fireball"), 2, "scaled skill drag reaches target")
+		await InputProbe._drag(t, bar.cards[2], bar.cards[4].get_global_rect().get_center())
+		t.assert_equal(GameSession.player.hotbar.key_for(&"skill_fireball"), 4, "scaled hotbar drag reaches target")
+		t.assert_equal(GameSession.player.hotbar.key_for(&"skill_heal"), 2, "scaled swap restores Heal")
+		if percent == 120:
+			for page in [Page.PERKS, Page.QUESTS, Page.CRAFT]:
+				await InputProbe.click(t, menu.tabs[page])
+				t.assert_equal(menu.current, page, "scaled navigation selects page %d" % page)
+				await _shot(t, "large_%d" % page)
+			await InputProbe.key(t, KEY_ESCAPE)
+			LocalSettings.show_amounts = true
+			hud._update_vitals_label()
+			await InputProbe._frames(t)
+			t.assert_true(bounds.grow(1).encloses(hud.detail_panel.get_global_rect()), "large gauges and amounts fit")
+			t.assert_true(bar.get_global_rect().size.x >= SkillSlotBar.BAR_SIZE.x * 1.15, "large gauges leave room for larger shortcuts")
+			await _shot(t, "large_hud")
+			LocalSettings.show_amounts = false
+			hud._update_vitals_label()
+			await InputProbe.click(t, hud.status_button)
+		await InputProbe.click(t, menu.tabs[Page.SYSTEM])
+		await InputProbe.click(t, settings.tabs[SettingsTabs.Page.DISPLAY])
+		t.assert_true(picker.is_visible_in_tree(), "scaled menu remains clickable")
 
 func _exercise_resolution(t: Node, settings: SettingsTabs) -> void:
 	var bounds := Vector2i(1920, 1040)

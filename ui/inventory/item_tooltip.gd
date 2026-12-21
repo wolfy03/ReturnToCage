@@ -100,7 +100,7 @@ func _place() -> void:
 	if not is_inside_tree():
 		return
 	var bounds := get_viewport_rect().size
-	var factor := minf(1.0, minf((bounds.x - 16.0) / size.x, (bounds.y - 16.0) / size.y))
+	var factor := minf(LocalSettings.ui_scale / 100.0, minf((bounds.x - 16.0) / size.x, (bounds.y - 16.0) / size.y))
 	scale = Vector2.ONE * maxf(0.1, factor)
 	var origin := get_global_mouse_position()
 	if is_instance_valid(_anchor) and _anchor.is_visible_in_tree():

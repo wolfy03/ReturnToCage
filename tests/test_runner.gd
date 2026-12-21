@@ -895,6 +895,7 @@ func test_restart_persistence(write_phase: bool) -> void:
 		LocalSettings.vsync = false
 		LocalSettings.display_mode = LocalSettings.DisplayMode.BORDERLESS
 		LocalSettings.borderless_size = Vector2i(1280, 720)
+		LocalSettings.ui_scale = 110
 		LocalSettings.window_size = Vector2i(1600, 900)
 		LocalSettings.full_resolution = LocalSettings.FullResolution.BASE
 		LocalSettings.set_volume("Effects", 42)
@@ -905,6 +906,7 @@ func test_restart_persistence(write_phase: bool) -> void:
 		assert_true(not LocalSettings.show_amounts and not LocalSettings.vsync and LocalSettings.volumes["Effects"] == 42, "restart restores presentation options")
 		assert_equal(LocalSettings.display_mode, LocalSettings.DisplayMode.BORDERLESS, "restart restores display mode")
 		assert_equal(LocalSettings.borderless_size, Vector2i(1280, 720), "separate borderless size")
+		assert_equal(LocalSettings.ui_scale, 110, "restart restores UI scale")
 		assert_equal(LocalSettings.window_size, Vector2i(1600, 900), "restart restores window size")
 		assert_equal(LocalSettings.full_resolution, LocalSettings.FullResolution.BASE, "fullscreen resolution saved separately")
 		assert_equal(KeyBindings.primary(&"use_skill_1"), KEY_Z, "restart restores physical hotkey")

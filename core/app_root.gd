@@ -52,6 +52,10 @@ func _ready() -> void:
 	%LoadGameButton.pressed.connect(_load_game)
 	recover_identity_button.pressed.connect(_open_recovery_dialog)
 	%SettingsButton.pressed.connect(settings_panel.open)
+	settings_panel.tabs.ui_scale_changed.connect(_apply_ui_scale)
+	%GameHUD.settings.ui_scale_changed.connect(_apply_ui_scale)
+	get_viewport().size_changed.connect(_apply_ui_scale)
+	_apply_ui_scale()
 	settings_panel.tabs.bindings_changed.connect(_refresh_bindings)
 	%GameHUD.settings.bindings_changed.connect(_refresh_bindings)
 	_refresh_bindings()
@@ -374,6 +378,17 @@ func _clear_error() -> void:
 func _render_error() -> void:
 	error_label.text = LocalizationManager.text(_error_message, _error_args) \
 			if LocalizationManager.is_key(_error_message) else _error_message
+
+func _apply_ui_scale() -> void:
+	if not is_inside_tree():
+		return
+	UiScale.fit(menu)
+	UiScale.fit(identity_dialog.overlay)
+	UiScale.fit(settings_panel.overlay)
+	multiplayer_panel.apply_ui_scale()
+	%QuestInterface.apply_ui_scale()
+	%ConstellationWindow.apply_ui_scale()
+	%GameHUD.apply_ui_scale()
 
 func _refresh_bindings() -> void:
 	%GameHUD.refresh_bindings()

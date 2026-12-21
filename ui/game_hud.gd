@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+var _hud_root: Control
+var _hud_row := HBoxContainer.new()
 var top := VBoxContainer.new()
 var status_menu: StatusMenu
 var status_button: Button
@@ -87,8 +89,26 @@ func _update_hotbar_editing() -> void:
 		status_menu.notice.hide()
 		_refresh_skill_titles()
 
+func apply_ui_scale() -> void:
+	_fit_hud()
+	status_menu.apply_ui_scale()
+	inventory_presenter.apply_ui_scale()
+
+func _fit_hud() -> void:
+	if not is_inside_tree():
+		return
+	# Stack amounts below their captions before reducing the requested zoom.
+	var compact := _hud_root.get_viewport_rect().size.x * 100.0 / LocalSettings.ui_scale < 1200.0
+	var spacing := 7 if compact else 14
+	if _hud_row.get_theme_constant("separation") != spacing:
+		_hud_row.add_theme_constant_override("separation", spacing)
+	for gauge in [health_gauge, mana_gauge, stamina_gauge]:
+		gauge.set_compact(compact)
+	UiScale.fit(_hud_root, detail_panel.get_combined_minimum_size() + Vector2(2, 0))
+
 func _build_ui() -> void:
-	add_child(top)
+	_hud_root = UiScale.wrap(self)
+	_hud_root.add_child(top)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -111,7 +131,8 @@ func _build_ui() -> void:
 		label.add_theme_color_override("font_outline_color", Color("0a1114e6"))
 
 	detail_panel = PanelContainer.new()
-	add_child(detail_panel)
+	_hud_root.add_child(detail_panel)
+	detail_panel.minimum_size_changed.connect(_fit_hud, CONNECT_DEFERRED)
 	detail_panel.theme = ItemUIStyle.make_theme()
 	detail_panel.theme.default_font_size = 15
 	detail_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -125,7 +146,7 @@ func _build_ui() -> void:
 	frame.shadow_size = 8
 	frame.shadow_color = Color("080b0d80")
 	detail_panel.add_theme_stylebox_override("panel", frame)
-	var row := HBoxContainer.new()
+	var row := _hud_row
 	row.add_theme_constant_override("separation", 14)
 	detail_panel.add_child(row)
 	status_button = Button.new()

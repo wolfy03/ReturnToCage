@@ -127,6 +127,9 @@ func _text(parent: Control, font_size: int) -> Label:
 	parent.add_child(label)
 	return label
 
+func apply_ui_scale() -> void:
+	UiScale.fit(_modal)
+
 func is_open() -> bool:
 	return _open
 
