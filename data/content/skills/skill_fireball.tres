@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/skill_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"skill_fireball"
+display_name = "Fireball"
+description = "Fire a ball of flame forward for 30 damage to the first enemy hit."
+slot = 3
+granted_by_default = true
+mana_cost = 20.0
+cooldown_seconds = 2.0
+projectile_damage = 30.0
+projectile_speed = 520.0
+projectile_range = 560.0

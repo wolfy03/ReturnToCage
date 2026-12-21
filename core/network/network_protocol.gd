@@ -41,7 +41,8 @@ extends RefCounted
 # PlayerItemStateSnapshot always carries the owner's current mana, and the
 # shared content gains potion items and recipes. Same-version peers are not
 # compared by content, so a v24 build, which has neither, is refused here.
-const VERSION := 25
+# v26 adds Fireball to the owner skill state and replicates its launch pose.
+const VERSION := 26
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

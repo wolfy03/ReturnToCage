@@ -7,8 +7,14 @@ func run(t: Node) -> void:
 	t.assert_true(sprint != null and guard != null, "both fixed slots resolve")
 	if sprint == null or guard == null:
 		return
-	t.assert_true(ContentRegistry.get_skill_by_slot(0) == null and ContentRegistry.get_skill_by_slot(3) == null,
-		"no skill outside the two slots")
+	t.assert_true(ContentRegistry.get_skill_by_slot(0) == null and ContentRegistry.get_skill_by_slot(4) == null,
+		"no skill outside the three slots")
+	var fireball := ContentRegistry.get_skill_by_slot(3)
+	t.assert_true(fireball != null and fireball.id == &"skill_fireball" and fireball.granted_by_default, "Fireball is available from the start")
+	for field in [&"mana_cost", &"projectile_speed", &"projectile_range", &"projectile_damage"]:
+		var broken := fireball.duplicate() as SkillDefinition
+		broken.set(field, 0.0)
+		_expect(t, ContentRegistry.validate_batch([broken]), "%s must be finite and positive" % field)
 	_check_skill(t, sprint, [&"skill_sprint", true, 20.0, 12.0, &"effect_skill_sprint", &"move_speed", 45.0, 4.0])
 	_check_skill(t, guard, [&"skill_guard", false, 25.0, 18.0, &"effect_skill_guard", &"defense", 4.0, 5.0])
 	_test_slots(t, sprint, guard)
@@ -33,9 +39,9 @@ func _test_slots(t: Node, sprint: SkillDefinition, guard: SkillDefinition) -> vo
 	extra.id = &"test_extra_skill"
 	_expect(t, ContentRegistry.validate_batch([extra]), "duplicate skill slot 1")
 	var misplaced := guard.duplicate() as SkillDefinition
-	misplaced.slot = 3
+	misplaced.slot = 4
 	var errors := ContentRegistry.validate_batch([misplaced])
-	_expect(t, errors, "invalid skill slot 3")
+	_expect(t, errors, "invalid skill slot 4")
 	_expect(t, errors, "missing required skill slot 2")
 
 	# Exercise the normal load path on a private registry without changing the autoload.

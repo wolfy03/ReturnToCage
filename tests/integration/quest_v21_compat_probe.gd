@@ -4,7 +4,7 @@ extends Node
 ## quest screen and the structured-result API are looked up at run time.
 ## Arguments: directory, role (host/client), port, host and client generation
 ## (plain: v21 before structured results, structured: v21 STEP 5.2, v22base:
-## protocol v22 with the STEP 6.1 screen, gui: the current protocol v23). A pair
+## protocol v22 with the STEP 6.1 screen, v23base to v25base, gui: current v26). A pair
 ## of the same protocol runs the quest journey; any older peer and the current
 ## one must be refused at the handshake, in either role.
 
@@ -42,9 +42,8 @@ func _run() -> void:
 	await get_tree().process_frame
 	_service = get_tree().get_first_node_in_group(&"quest_replication_service")
 	_screen = _boot.get_node_or_null("UILayer/QuestInterface")
-	# v22base (protocol v22, STEP 6.1 screen) also has the quest screen; only the
-	# current build (gui) speaks protocol v23.
-	if not _check((_screen != null) == (_kind() in ["gui", "v22base", "v23base", "v24base"]) and _service.has_method("supports_intent_results") == (_kind() != "plain"),
+	# All builds from v22 onward have the quest screen.
+	if not _check((_screen != null) == (_kind() in ["gui", "v22base", "v23base", "v24base", "v25base"]) and _service.has_method("supports_intent_results") == (_kind() != "plain"),
 			"this checkout is the generation it claims: " + _kind()):
 		return
 	var passed := false

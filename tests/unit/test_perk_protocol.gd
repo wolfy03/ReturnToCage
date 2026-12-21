@@ -5,7 +5,7 @@ const OWNER: StringName = &"player_11111111111111111111111111111111"
 const OTHER: StringName = &"player_22222222222222222222222222222222"
 
 func run(t: Node) -> void:
-	t.assert_equal(NetworkProtocol.VERSION, 25, "perk messages travel unchanged in protocol v25")
+	t.assert_equal(NetworkProtocol.VERSION, 26, "perk messages travel unchanged in protocol v26")
 	_test_intent(t)
 	_test_result(t)
 	_test_state(t)
@@ -100,6 +100,7 @@ func _test_skill_state_revision(t: Node) -> void:
 		"slots": [
 			{"slot": 1, "skill_id": "skill_sprint", "stamina_cost": 15.0, "granted": true, "cooldown": 0.0, "effect": 0.0},
 			{"slot": 2, "skill_id": "skill_guard", "stamina_cost": 25.0, "granted": true, "cooldown": 0.0, "effect": 0.0},
+			{"slot": 3, "skill_id": "skill_fireball", "stamina_cost": 0.0, "granted": true, "cooldown": 0.0, "effect": 0.0},
 		],
 	}
 	t.assert_equal(PlayerSkillStateSnapshot.from_payload(payload, ContentRegistry, OWNER).perk_revision, 4, "the skill owner state carries its perk revision")

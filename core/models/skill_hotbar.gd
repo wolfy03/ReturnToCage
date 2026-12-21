@@ -15,7 +15,7 @@ func _init() -> void:
 func reset() -> void:
 	_ids.resize(KEYS.size())
 	_ids.fill(&"")
-	for slot: int in SkillDefinition.SLOT_STATS:
+	for slot: int in SkillDefinition.SLOTS:
 		var skill := ContentRegistry.get_skill_by_slot(slot)
 		if skill != null:
 			_ids[slot - 1] = skill.id

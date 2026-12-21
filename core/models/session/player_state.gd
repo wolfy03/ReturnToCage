@@ -262,6 +262,10 @@ func _disconnect_effect_callbacks() -> void:
 			effects.stats.stat_changed.disconnect(_on_persistent_stat_changed)
 
 func _on_persistent_stat_changed(stat_id: StringName, _value: float) -> void:
+	# Mana shares the owner-only bag snapshot with potion use. Spell casts
+	# also advance its revision so an older snapshot cannot undo a payment.
+	if stat_id == &"mana":
+		_on_item_model_changed()
 	if stat_id == &"max_health":
 		set_health(health)
 

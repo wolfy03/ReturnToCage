@@ -13,6 +13,10 @@ var world_revision: int = -1
 var peer_id: int = 0
 var skill_id: StringName = &""
 var sequence: int = -1
+## Only a projectile carries the host's launch pose. Movement updates can
+## arrive on a different channel, after the caster has already turned.
+var origin := Vector2.ZERO
+var facing := 0.0
 var error_message: String = ""
 
 static func make(p_world_id: StringName, p_world_revision: int, p_peer_id: int, p_skill_id: StringName,
@@ -26,8 +30,12 @@ static func make(p_world_id: StringName, p_world_revision: int, p_peer_id: int, 
 	return event
 
 func to_payload() -> Dictionary:
-	return {"world_id": String(world_id), "world_revision": world_revision, "peer_id": peer_id,
+	var data := {"world_id": String(world_id), "world_revision": world_revision, "peer_id": peer_id,
 		"skill_id": String(skill_id), "sequence": sequence}
+	if facing != 0.0:
+		data.origin = origin
+		data.facing = facing
+	return data
 
 static func from_payload(payload: Variant, registry: Node) -> PlayerSkillPresentation:
 	var event := PlayerSkillPresentation.new()
@@ -35,9 +43,6 @@ static func from_payload(payload: Variant, registry: Node) -> PlayerSkillPresent
 		event.error_message = "Skill presentation payload must be a Dictionary"
 		return event
 	var data := payload as Dictionary
-	if data.size() != KEYS.size():
-		event.error_message = "Skill presentation has unexpected fields"
-		return event
 	for key in KEYS:
 		if not data.has(key):
 			event.error_message = "Skill presentation is missing %s" % key
@@ -50,9 +55,21 @@ static func from_payload(payload: Variant, registry: Node) -> PlayerSkillPresent
 			or data.peer_id <= 0 or data.sequence <= 0 or data.sequence > PlayerSkillCommand.MAX_SEQUENCE:
 		event.error_message = "Skill presentation context is out of range"
 		return event
-	if registry == null or not registry.get_definition(StringName(data.skill_id)) is SkillDefinition:
+	var skill := registry.get_definition(StringName(data.skill_id)) as SkillDefinition if registry != null else null
+	if skill == null:
 		event.error_message = "Skill presentation names no skill"
 		return event
+	var projectile := skill.slot == SkillDefinition.FIREBALL_SLOT
+	if data.size() != KEYS.size() + (2 if projectile else 0):
+		event.error_message = "Skill presentation has unexpected fields"
+		return event
+	if projectile:
+		if not data.get("origin") is Vector2 or not data.origin.is_finite() \
+				or not data.get("facing") is float or absf(data.facing) != 1.0:
+			event.error_message = "Invalid skill projectile pose"
+			return event
+		event.origin = data.origin
+		event.facing = data.facing
 	event.world_id = StringName(data.world_id)
 	event.world_revision = data.world_revision
 	event.peer_id = data.peer_id

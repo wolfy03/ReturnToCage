@@ -88,6 +88,8 @@ func try_use(actor: PlayerActor, slot: int) -> SkillUseResult:
 		return SkillUseResult.make(SkillUseResult.Code.LOCKED, slot, skill.id, cost)
 	if state.skills.is_cooling_down(skill.id):
 		return SkillUseResult.make(SkillUseResult.Code.COOLDOWN, slot, skill.id, cost)
+	if skill.slot == SkillDefinition.FIREBALL_SLOT:
+		return _cast_fireball(actor, state, skill)
 	var effect := _registry.get_definition(skill.effect_id) as EffectDefinition
 	if effect == null or not is_finite(cost) or cost < 0.0 \
 			or not is_finite(skill.cooldown_seconds) or skill.cooldown_seconds <= 0.0:
@@ -111,3 +113,21 @@ func try_use(actor: PlayerActor, slot: int) -> SkillUseResult:
 		push_error("Skill %s passed validation but could not be committed" % skill.id)
 		return SkillUseResult.make(SkillUseResult.Code.INVALID_CONTENT, slot, skill.id, cost)
 	return SkillUseResult.make(SkillUseResult.Code.OK, slot, skill.id, cost)
+
+func _cast_fireball(actor: PlayerActor, state: PlayerState, skill: SkillDefinition) -> SkillUseResult:
+	if not skill.validate_definition(_registry).is_empty():
+		return SkillUseResult.make(SkillUseResult.Code.INVALID_CONTENT, skill.slot, skill.id)
+	if state.mana < skill.mana_cost:
+		return SkillUseResult.make(SkillUseResult.Code.NO_MANA, skill.slot, skill.id)
+	_committing = true
+	state.stats.begin_update()
+	var previous := state.mana
+	state.stats.set_base(&"mana", previous - skill.mana_cost)
+	var started := state.skills.start(skill.id, skill.cooldown_seconds)
+	if started:
+		Fireball.launch(actor, skill, actor.global_position, actor.facing, true)
+	else:
+		state.stats.set_base(&"mana", previous)
+	state.stats.end_update()
+	_committing = false
+	return SkillUseResult.make(SkillUseResult.Code.OK if started else SkillUseResult.Code.INVALID_CONTENT, skill.slot, skill.id)

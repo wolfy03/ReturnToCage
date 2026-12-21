@@ -718,13 +718,22 @@ func broadcast_player_skill_presentation(source_peer_id: int, skill_id: StringNa
 	if not is_host_session_ready() or not ContentRegistry.get_definition(skill_id) is SkillDefinition or sequence <= 0:
 		return
 	var world_id := GameSession.get_peer_world_id(source_peer_id)
+	var event := PlayerSkillPresentation.make(world_id, 0, source_peer_id, skill_id, sequence)
+	var skill := ContentRegistry.get_definition(skill_id) as SkillDefinition
+	if skill.slot == SkillDefinition.FIREBALL_SLOT:
+		var actor := authoritative_actor(source_peer_id)
+		if actor == null:
+			return
+		event.origin = actor.global_position
+		event.facing = -1.0 if actor.facing < 0.0 else 1.0
 	for peer_id in ready_remote_peer_ids(world_id):
 		var ready: PeerWorldReadyState = world_ready_peers.get(peer_id)
-		_skill_channel._receive_presented.rpc_id(peer_id,
-			PlayerSkillPresentation.make(world_id, ready.revision, source_peer_id, skill_id, sequence).to_payload())
+		event.world_revision = ready.revision
+		_skill_channel._receive_presented.rpc_id(peer_id, event.to_payload())
 	var local_world := GameSession.get_local_player_world()
 	if local_world != null and local_world.world_id == world_id and is_local_world_ready():
-		player_skill_presented_received.emit(PlayerSkillPresentation.make(world_id, local_world.revision, source_peer_id, skill_id, sequence))
+		event.world_revision = local_world.revision
+		player_skill_presented_received.emit(event)
 
 func _receive_player_skill_presented(payload: Variant) -> void:
 	var event := PlayerSkillPresentation.from_payload(payload, ContentRegistry)

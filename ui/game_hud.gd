@@ -212,7 +212,7 @@ func _build_pages() -> void:
 	var hint := _label(skills, "HUD_SKILL_DRAG", 15)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", ItemUIStyle.MUTED)
-	for slot: int in SkillDefinition.SLOT_STATS:
+	for slot: int in SkillDefinition.SLOTS:
 		var definition := ContentRegistry.get_skill_by_slot(slot)
 		if definition == null:
 			continue

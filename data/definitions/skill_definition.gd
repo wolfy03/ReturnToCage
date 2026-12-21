@@ -1,6 +1,8 @@
 class_name SkillDefinition
 extends ContentDefinition
 
+const FIREBALL_SLOT := 3
+const SLOTS: Array[int] = [1, 2, FIREBALL_SLOT]
 const SLOT_STATS := {1: &"move_speed", 2: &"defense"}
 
 @export var display_name: String = ""
@@ -8,6 +10,10 @@ const SLOT_STATS := {1: &"move_speed", 2: &"defense"}
 @export var slot: int = 0
 @export var granted_by_default: bool = false
 @export var stamina_cost: float = 0.0
+@export var mana_cost: float = 0.0
+@export var projectile_damage: float = 0.0
+@export var projectile_speed: float = 0.0
+@export var projectile_range: float = 0.0
 @export var cooldown_seconds: float = 0.0
 @export var effect_id: StringName
 
@@ -15,10 +21,20 @@ func validate_definition(registry: Node) -> PackedStringArray:
 	var errors := super.validate_definition(registry)
 	if display_name.strip_edges().is_empty() or description.strip_edges().is_empty():
 		errors.append("%s: skill needs a display name and description" % id)
-	if not is_finite(stamina_cost) or stamina_cost <= 0.0:
-		errors.append("%s: stamina_cost must be finite and positive" % id)
 	if not is_finite(cooldown_seconds) or cooldown_seconds <= 0.0:
 		errors.append("%s: cooldown_seconds must be finite and positive" % id)
+	if slot == FIREBALL_SLOT:
+		if not effect_id.is_empty() or stamina_cost != 0.0:
+			errors.append("%s: fireball cannot apply a stat buff or spend stamina" % id)
+		for field in [&"mana_cost", &"projectile_damage", &"projectile_speed", &"projectile_range"]:
+			var value: float = get(field)
+			if not is_finite(value) or value <= 0.0:
+				errors.append("%s: %s must be finite and positive" % [id, field])
+		return errors
+	if not is_finite(stamina_cost) or stamina_cost <= 0.0:
+		errors.append("%s: stamina_cost must be finite and positive" % id)
+	if mana_cost != 0.0:
+		errors.append("%s: buff skills cannot spend mana" % id)
 	var effect := registry.get_definition(effect_id) as EffectDefinition
 	if effect == null:
 		errors.append("%s: missing or invalid EffectDefinition %s" % [id, effect_id])

@@ -24,6 +24,7 @@ var _network: MultiplayerPanel
 var _main_menu: Control
 var _backdrop := ColorRect.new()
 var _panel := PanelContainer.new()
+var _center := CenterContainer.new()
 var _changing := false
 var _frame: ItemWindowFrame
 var _original_position: Vector2
@@ -41,11 +42,10 @@ func _ready() -> void:
 	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_backdrop.theme = ItemUIStyle.make_theme()
 	_backdrop.theme.default_font_size = 16
-	var center := CenterContainer.new()
-	_backdrop.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.offset_top = 60
-	center.add_child(_panel)
+	_backdrop.add_child(_center)
+	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_center.offset_top = 60
+	_center.add_child(_panel)
 	_panel.custom_minimum_size.x = 640
 	var surface := ItemUIStyle.box(Color("192725"), ItemUIStyle.ACCENT, 2)
 	surface.content_margin_left = 26
@@ -188,6 +188,7 @@ func select(page: int) -> void:
 	_changing = true
 	_leave_page()
 	current = page
+	_center.offset_bottom = -SkillSlotBar.BAR_SIZE.y if page == Page.SKILLS else 0.0
 	_update_network()
 	tabs[page].button_pressed = true
 	tabs[page].grab_focus()

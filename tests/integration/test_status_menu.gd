@@ -293,6 +293,10 @@ func _exercise_hotbar(t: Node, hud: CanvasLayer) -> void:
 	for key in SkillHotbar.KEYS:
 		t.assert_true(t.get_viewport().get_visible_rect().encloses(bar.cards[key].get_global_rect()), "slot %d fits" % key)
 		t.assert_equal(InputMap.action_get_events(LocalInputContext.SKILL_ACTIONS[key - 1])[0].physical_keycode, KEY_1 + key - 1, "physical key %d" % key)
+	t.assert_true(layout.key_for(&"skill_fireball") == 3 and bar.slot_text(3).contains("마나 20"), "a new character sees Fireball on 3")
+	await InputProbe._drag(t, hud.skill_entries[3], bar.cards[4].get_global_rect().get_center())
+	t.assert_true(layout.key_for(&"skill_fireball") == 4 and layout.entry_at(3) == null, "the spell moves to a custom key")
+	await _shot(t, "fireball_slots")
 	await InputProbe._drag(t, hud.skill_entries[1], bar.cards[8].get_global_rect().get_center())
 	t.assert_equal(layout.key_for(&"skill_sprint"), 8, "dragging the skill list to 8 moves Sprint")
 	t.assert_true(bar.slot_state(1) == SkillSlotBar.STATE_NONE and bar.slot_text(8).contains("질주"), "1 is empty and 8 shows Sprint")
@@ -317,12 +321,53 @@ func _exercise_hotbar(t: Node, hud: CanvasLayer) -> void:
 	await InputProbe.key(t, KEY_8)
 	t.assert_true(GameSession.player.skills.active_skill_ids().is_empty(), "the editor blocks gameplay hotkeys")
 
+func _exercise_fireball(t: Node, hud: CanvasLayer) -> void:
+	LocalizationManager.set_language("ko", false)
+	var actor: PlayerActor = hud.bound_player
+	var bar: SkillSlotBar = hud.skill_bar
+	var state := actor.player_state()
+	var stamina := actor.combat.current_stamina()
+	state.stats.set_base(&"mana", 19)
+	await InputProbe.key(t, KEY_4)
+	t.assert_true(bar.slot_state(4) == SkillSlotBar.STATE_NO_MANA and bar.feedback_kind == &"refused" and state.mana == 19 \
+		and state.skills.remaining(&"skill_fireball") == 0 and not t.get_tree().has_group(&"fireballs"), "insufficient mana spends nothing")
+	GameSession.last_message = ""
+	state.stats.set_base(&"mana", 100)
+	actor.facing = 1.0
+	var targets: Array[EnemyAgent] = []
+	for distance in [320, 415]:
+		var enemy := preload("res://gameplay/actors/enemies/sewer_beetle.tscn").instantiate() as EnemyAgent
+		enemy.setup_enemy(ContentRegistry.get_definition(&"sewer_beetle"), distance, true, actor.world_id)
+		actor.get_parent().add_child(enemy)
+		enemy.global_position = actor.global_position + Vector2(distance, 5)
+		enemy.set_physics_process(false)
+		enemy.health.max_health = 60.0
+		enemy.health.current_health = 60.0
+		targets.append(enemy)
+	await InputProbe._frames(t)
+	await InputProbe.key(t, KEY_4)
+	t.assert_true(state.mana == 80 and actor.combat.current_stamina() == stamina and bar.slot_state(4) == SkillSlotBar.STATE_COOLDOWN,
+		"a remapped cast spends 20 mana, no stamina and starts cooldown")
+	for frame in 20:
+		await t.get_tree().physics_frame
+	await _shot(t, "fireball_flight")
+	await InputProbe.key(t, KEY_4)
+	t.assert_true(state.mana == 80 and t.get_tree().get_nodes_in_group(&"fireballs").size() <= 1, "a second press during cooldown cannot spawn a second shot")
+	for frame in 28:
+		await t.get_tree().physics_frame
+	t.assert_true(targets[0].health.current_health == 30 and targets[1].health.current_health == 60 \
+		and targets[0].last_damage_player_id == GameSession.get_local_player_id(), "only the first enemy takes 30 fire damage attributed to the caster")
+	for enemy in targets:
+		enemy.queue_free()
+	LocalizationManager.set_language("en", false)
+
 func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
 	var bar: SkillSlotBar = hud.skill_bar
 	await InputProbe.key(t, KEY_1)
 	t.assert_true(GameSession.player.skills.active_skill_ids().is_empty(), "an empty key triggers nothing")
 	await InputProbe.key(t, KEY_3)
 	t.assert_equal(bar.feedback_kind, &"refused", "the remapped Guard is still locked")
+	await _exercise_fireball(t, hud)
 	await InputProbe.key(t, KEY_8)
 	t.assert_equal(bar.slot_state(8), SkillSlotBar.STATE_ACTIVE, "the number row activates the mapped skill")
 	var layout := GameSession.player.hotbar
@@ -340,6 +385,8 @@ func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
 	await InputProbe._frames(t)
 	t.assert_true(bar.slot_seconds(8)[1] > 0 and bar.slot_state(3) == SkillSlotBar.STATE_LOCKED, "loaded cooldown and lock follow the assigned skills")
 	t.assert_true(bar.cards[5]._status.text == "×12" and bar.slot_state(7) == SkillSlotBar.STATE_DEPLETED, "restored bar reads the loaded bag including empty types")
+	t.assert_true(GameSession.player.mana == 80 and GameSession.player.hotbar.key_for(&"skill_fireball") == 4 \
+		and GameSession.player.skills.remaining(&"skill_fireball") > 0, "save restores the mana payment, Fireball key and remaining cooldown")
 	await _shot(t, "restored")
 	GameSession.player.inventory.add_item(&"water_drop", 2)
 	await InputProbe._frames(t)

@@ -50,7 +50,7 @@ static func capture(p_session_id: String, p_player_id: StringName, p_connection:
 	snapshot.revision = p_revision
 	var personal := GameSession.progression.get_personal_progression(p_player_id) if GameSession != null else null
 	snapshot.perk_revision = personal.perks.revision if personal != null else 0
-	for slot: int in SkillDefinition.SLOT_STATS.keys():
+	for slot: int in SkillDefinition.SLOTS:
 		var skill := registry.get_skill_by_slot(slot) as SkillDefinition
 		if skill == null or state == null:
 			continue
@@ -111,7 +111,7 @@ static func _read(snapshot: PlayerSkillStateSnapshot, payload: Variant, registry
 		return "Skill state belongs to another player"
 	if data.connection <= 0 or data.revision <= 0 or data.revision > MAX_REVISION or data.perk_revision < 0:
 		return "Skill state context is out of range"
-	var expected_slots: Array = SkillDefinition.SLOT_STATS.keys()
+	var expected_slots: Array = SkillDefinition.SLOTS
 	if (data.slots as Array).size() != expected_slots.size():
 		return "Skill state slot count is wrong"
 	var read: Dictionary[int, SlotState] = {}
@@ -157,6 +157,10 @@ static func _slot_error(raw: Variant, registry: Node) -> String:
 	var skill := registry.get_skill_by_slot(entry.slot) as SkillDefinition if registry != null else null
 	if skill == null or entry.skill_id != String(skill.id):
 		return "Skill state slot does not match the content"
+	if skill.slot == SkillDefinition.FIREBALL_SLOT:
+		if float(entry.stamina_cost) != 0.0 or float(entry.effect) != 0.0 or float(entry.cooldown) > skill.cooldown_seconds:
+			return "Invalid projectile skill state"
+		return ""
 	var effect := registry.get_definition(skill.effect_id) as EffectDefinition
 	if float(entry.stamina_cost) > PlayerSkillResult.MAX_COST or float(entry.cooldown) > skill.cooldown_seconds \
 			or effect == null or float(entry.effect) > effect.duration_seconds or float(entry.effect) > float(entry.cooldown):

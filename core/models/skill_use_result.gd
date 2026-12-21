@@ -26,6 +26,7 @@ enum Code {
 	COOLDOWN,
 	## Not enough stamina for the final cost.
 	NO_STAMINA,
+	NO_MANA,
 }
 
 var success: bool = false
@@ -35,6 +36,7 @@ var skill_id: StringName = &""
 ## The final cost: paid when success is true, otherwise what would have been
 ## charged (0 when the skill could not be resolved).
 var stamina_cost: float = 0.0
+var mana_cost: float = 0.0
 
 static func make(p_code: Code, p_slot: int, p_skill_id: StringName = &"", p_cost: float = 0.0) -> SkillUseResult:
 	var result := SkillUseResult.new()
@@ -43,6 +45,9 @@ static func make(p_code: Code, p_slot: int, p_skill_id: StringName = &"", p_cost
 	result.slot = p_slot
 	result.skill_id = p_skill_id
 	result.stamina_cost = p_cost
+	var skill := ContentRegistry.get_skill_by_slot(p_slot)
+	if skill != null and skill.id == p_skill_id:
+		result.mana_cost = skill.mana_cost
 	return result
 
 func code_name() -> StringName:

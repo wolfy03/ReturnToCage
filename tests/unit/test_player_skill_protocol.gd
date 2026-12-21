@@ -26,7 +26,7 @@ func _test_command(t: Node) -> void:
 		"an adventure world ID is allowed")
 	var cases := {
 		"not a dictionary": [],
-		"slot 0": {"slot": 0}, "slot 3": {"slot": 3}, "slot as float": {"slot": 1.0},
+		"slot 0": {"slot": 0}, "slot 4": {"slot": 4}, "slot as float": {"slot": 1.0},
 		"text sequence": {"sequence": "5"}, "sequence 0": {"sequence": 0}, "huge sequence": {"sequence": 0x80000000},
 		"empty session": {"session_id": ""}, "long session": {"session_id": "x".repeat(65)}, "session as number": {"session_id": 7},
 		"connection 0": {"connection": 0}, "negative revision": {"world_revision": -1}, "negative life": {"life_id": -1},
@@ -53,7 +53,7 @@ func _test_result(t: Node) -> void:
 	var round_trip := PlayerSkillResult.from_payload(good.to_payload(), ContentRegistry)
 	t.assert_equal([round_trip.error_message, round_trip.to_payload()], ["", good.to_payload()], "a result survives the round trip")
 	t.assert_equal(round_trip.to_use_result().code, SkillUseResult.Code.COOLDOWN, "a result converts back to the typed code")
-	var invalid_slot := PlayerSkillResult.from_use(6, SkillUseResult.make(SkillUseResult.Code.INVALID_SLOT, 3))
+	var invalid_slot := PlayerSkillResult.from_use(6, SkillUseResult.make(SkillUseResult.Code.INVALID_SLOT, 4))
 	t.assert_equal(PlayerSkillResult.from_payload(invalid_slot.to_payload(), ContentRegistry).error_message, "", "an invalid-slot answer is well formed")
 	var cases := {
 		"unknown code": {"code": 99}, "negative code": {"code": -1}, "code as text": {"code": "OK"},
@@ -71,6 +71,7 @@ func _state_payload() -> Dictionary:
 		"slots": [
 			{"slot": 1, "skill_id": "skill_sprint", "stamina_cost": 20.0, "granted": true, "cooldown": 8.0, "effect": 0.0},
 			{"slot": 2, "skill_id": "skill_guard", "stamina_cost": 25.0, "granted": false, "cooldown": 0.0, "effect": 0.0},
+			{"slot": 3, "skill_id": "skill_fireball", "stamina_cost": 0.0, "granted": true, "cooldown": 0.0, "effect": 0.0},
 		],
 	}
 
@@ -87,7 +88,8 @@ func _test_state(t: Node) -> void:
 		"missing slot": func(d: Dictionary) -> void: (d.slots as Array).remove_at(1),
 		"duplicate slot": func(d: Dictionary) -> void: d.slots[1] = (d.slots[0] as Dictionary).duplicate(),
 		"extra slot": func(d: Dictionary) -> void: (d.slots as Array).append({"slot": 3, "skill_id": "skill_sprint", "stamina_cost": 1.0, "granted": true, "cooldown": 0.0, "effect": 0.0}),
-		"slot out of range": func(d: Dictionary) -> void: d.slots[1].slot = 3,
+		"slot out of range": func(d: Dictionary) -> void: d.slots[1].slot = 4,
+		"projectile cannot buff": func(d: Dictionary) -> void: d.slots[2].effect = 1.0,
 		"wrong skill": func(d: Dictionary) -> void: d.slots[0].skill_id = "skill_guard",
 		"negative cooldown": func(d: Dictionary) -> void: d.slots[0].cooldown = -1.0,
 		"NaN cooldown": func(d: Dictionary) -> void: d.slots[0].cooldown = NAN,
@@ -129,6 +131,13 @@ func _test_state(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_presentation(t: Node) -> void:
+	var shot := PlayerSkillPresentation.make(&"settlement", 2, 42, &"skill_fireball", 7)
+	shot.origin = Vector2(145, 515)
+	shot.facing = -1.0
+	var mapped := PlayerSkillPresentation.from_payload(shot.to_payload(), ContentRegistry)
+	t.assert_true(mapped.error_message.is_empty() and mapped.origin == shot.origin and mapped.facing == -1.0, "the host supplies the launch pose")
+	shot.facing = 0.0
+	t.assert_true(not PlayerSkillPresentation.from_payload(shot.to_payload(), ContentRegistry).error_message.is_empty(), "a projectile requires a launch pose")
 	var good := PlayerSkillPresentation.make(&"adventure:sewer_region", 3, 42, &"skill_sprint", 9)
 	var parsed := PlayerSkillPresentation.from_payload(good.to_payload(), ContentRegistry)
 	t.assert_equal([parsed.error_message, parsed.to_payload()], ["", good.to_payload()], "a presentation survives the round trip")

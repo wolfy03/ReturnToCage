@@ -27,6 +27,7 @@ func run(t: Node) -> void:
 	t.add_child(layer)
 	var actor := await _spawn(t, layer)
 	_test_access(t)
+	await _test_fireball(t, actor)
 	_test_sprint_cycle(t, actor)
 	_test_refusals(t, actor)
 	_test_busy(t, actor)
@@ -79,6 +80,48 @@ func _test_access(t: Node) -> void:
 	t.assert_true(not GameSession.resolve_skill_access(&"", _sprint.id).valid, "an empty player has no access")
 	t.assert_equal(GameSession.export_persistent_state(), before, "resolving access changes nothing")
 
+func _test_fireball(t: Node, actor: PlayerActor) -> void:
+	_reset(actor)
+	var state := actor.player_state()
+	state.stats.set_base(&"mana", 20)
+	actor.combat.combat_runtime.apply_values(0.0, 100.0)
+	actor.facing = -1
+	var wall := StaticBody2D.new()
+	var collision := CollisionShape2D.new()
+	var rectangle := RectangleShape2D.new()
+	rectangle.size = Vector2(2, 100)
+	collision.shape = rectangle
+	wall.add_child(collision)
+	actor.get_parent().add_child(wall)
+	wall.global_position = actor.global_position + Vector2(-80, 0)
+	await t.get_tree().physics_frame
+	var cast := GameSession.try_use_skill(actor, 3)
+	t.assert_true(cast.success and cast.mana_cost == 20 and state.mana == 0 and actor.combat.current_stamina() == 0,
+		"exact mana and zero stamina can cast Fireball")
+	var shot := t.get_tree().get_first_node_in_group(&"fireballs") as Fireball
+	if shot != null:
+		shot.set_physics_process(false)
+		actor.facing = 1
+		shot._physics_process(0.5)
+		var traveled := actor.global_position.x - shot.global_position.x
+		t.assert_true(traveled >= 65 and traveled <= 80 and shot._burst >= 0, "left shot holds its facing and cannot tunnel through a thin wall")
+		shot.queue_free()
+	else:
+		t.assert_true(false, "a successful spell launches a projectile")
+	wall.queue_free()
+	state.skills.tick(2.0)
+	state.inventory.add_item(&"mana_potion", 1)
+	t.assert_true(actor.consume_item(&"mana_potion") and state.mana == 40, "a potion replenishes spent mana")
+	t.assert_true(GameSession.try_use_skill(actor, 3).success, "cast again when cooldown finishes")
+	var next := t.get_tree().get_nodes_in_group(&"fireballs").back() as Fireball
+	if next != null:
+		next._physics_process(2.0)
+		t.assert_true(next.is_queued_for_deletion() and is_equal_approx(next.global_position.x - actor.global_position.x, 560.0),
+			"an unobstructed projectile expires at its configured range")
+	await t.get_tree().process_frame
+	state.stats.set_base(&"mana", 100)
+	_reset(actor)
+
 func _test_sprint_cycle(t: Node, actor: PlayerActor) -> void:
 	_reset(actor)
 	var state := actor.player_state()
@@ -116,7 +159,7 @@ func _test_refusals(t: Node, actor: PlayerActor) -> void:
 	t.assert_equal([locked.success, locked.code, locked.slot, locked.skill_id, locked.stamina_cost], [false, Code.LOCKED, 2, _guard.id, 25.0],
 		"slot 2 is locked by default")
 	t.assert_equal(_snapshot(actor), before, "a locked use changes nothing")
-	for slot in [0, 3, -1]:
+	for slot in [0, 4, -1]:
 		t.assert_equal(GameSession.try_use_skill(actor, slot).code, Code.INVALID_SLOT, "slot %d has no skill" % slot)
 	actor.combat.combat_runtime.apply_values(19.0, 100.0)
 	before = _snapshot(actor)

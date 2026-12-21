@@ -151,6 +151,9 @@ HUD_EFFECT_REMAINING,,{effect} {seconds}s,{effect} {seconds}초
 HUD_HOTBAR_ITEM,,[{key}] {name} ×{quantity},[{key}] {name} ×{quantity}
 HUD_HOTBAR_DEPLETED,,None left in your main bag.,기본 가방에 남은 수량이 없습니다.
 HUD_HOTBAR_USED,,Used {name},{name} 사용
+HUD_MAGIC_SLOT,,[{key}] {name} · Mana {cost} · {status},[{key}] {name} · 마나 {cost} · {status}
+HUD_MAGIC_READY,,MP {cost},마나 {cost}
+HUD_SKILL_NO_MANA,,Low mana,마나 부족
 HUD_SKILL_SLOT,,[{key}] {name} · Stamina {cost} · {status},[{key}] {name} · 기력 {cost} · {status}
 HUD_SKILL_READY,,Ready,사용 가능
 HUD_SKILL_LOCKED,,Locked,잠김
@@ -469,6 +472,8 @@ PERK_PERK_PLUMAGE_DESC,,Defense +1 per rank.,등급마다 방어력 +1.
 PERK_PERK_PLUMAGE_NAME,,Plumage,깃털 갑옷
 PERK_PERK_WINGBEAT_DESC,,Attack power +1 per rank.,등급마다 공격력 +1.
 PERK_PERK_WINGBEAT_NAME,,Wingbeat,날갯짓
+SKILL_SKILL_FIREBALL_DESC,,Fire a ball of flame forward for 30 damage to the first enemy hit.,전방으로 불덩이를 쏴 처음 맞은 적에게 피해를 30 줍니다.
+SKILL_SKILL_FIREBALL_NAME,,Fireball,파이어볼
 SKILL_SKILL_GUARD_DESC,,Increase defense by 4 for 5 seconds.,5초 동안 방어력이 4 증가합니다.
 SKILL_SKILL_GUARD_NAME,,Guard Stance,수비 태세
 SKILL_SKILL_SPRINT_DESC,,Increase movement speed by 45 for 4 seconds.,4초 동안 이동 속도가 45 증가합니다.

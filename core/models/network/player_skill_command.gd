@@ -85,7 +85,7 @@ static func _payload_error(data: Dictionary) -> String:
 			return "Skill command %s must be a string" % key
 	if data.sequence <= 0 or data.sequence > MAX_SEQUENCE:
 		return "Skill command sequence is out of range"
-	if not SkillDefinition.SLOT_STATS.has(data.slot):
+	if not SkillDefinition.SLOTS.has(data.slot):
 		return "Skill command slot is out of range"
 	if (data.session_id as String).is_empty() or (data.session_id as String).length() > MAX_SESSION_LENGTH:
 		return "Skill command session is malformed"

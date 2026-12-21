@@ -25,9 +25,11 @@ const STATE_LOCKED := &"locked"
 const STATE_READY := &"ready"
 const STATE_ACTIVE := &"active"
 const STATE_COOLDOWN := &"cooldown"
+const STATE_NO_MANA := &"no_mana"
 const STATE_NO_STAMINA := &"no_stamina"
 
 const ICONS := {
+	&"skill_fireball": preload("res://ui/hud/fireball.svg"),
 	&"skill_sprint": preload("res://ui/hud/sprint.svg"),
 	&"skill_guard": preload("res://ui/hud/guard.svg"),
 }
@@ -205,10 +207,14 @@ func refresh() -> void:
 				status = LocalizationManager.text("HUD_SKILL_TIMERS", {"active": view.active, "cooldown": view.cooldown})
 			STATE_READY:
 				color = Color("90e4b6")
-				status += " · %.0f" % view.cost
+				if view.skill.mana_cost > 0:
+					color = Color("7fceff")
+					status = LocalizationManager.text("HUD_MAGIC_READY", {"cost": "%.0f" % view.cost})
+				else:
+					status += " · %.0f" % view.cost
 			STATE_COOLDOWN:
 				color = ItemUIStyle.ACCENT
-			STATE_NO_STAMINA:
+			STATE_NO_STAMINA, STATE_NO_MANA:
 				color = REFUSED_COLOR
 		cards[slot].display(ContentText.display_name(view.skill), ICONS.get(view.skill.id),
 				status, color, view.state == STATE_LOCKED, text + "\n" + ContentText.description(view.skill))
@@ -243,7 +249,7 @@ func _slot_text(slot: int, view: Dictionary) -> String:
 		return LocalizationManager.text("HUD_HOTBAR_ITEM", {
 			"key": KeyBindings.caption(LocalInputContext.SKILL_ACTIONS[slot - 1]), "name": ContentText.display_name(view.item), "quantity": view.quantity,
 		})
-	return LocalizationManager.text("HUD_SKILL_SLOT", {
+	return LocalizationManager.text("HUD_MAGIC_SLOT" if view.skill.mana_cost > 0 else "HUD_SKILL_SLOT", {
 		"key": KeyBindings.caption(LocalInputContext.SKILL_ACTIONS[slot - 1]) if slot > 0 else LocalizationManager.text("HUD_SKILL_UNBOUND"),
 		"name": ContentText.display_name(view.skill), "cost": "%.0f" % view.cost, "status": _status(view),
 	})
@@ -258,6 +264,8 @@ func _status(view: Dictionary) -> String:
 				if view.cooldown > 0 else LocalizationManager.text("HUD_SKILL_ACTIVE", {"active": view.active})
 		STATE_COOLDOWN:
 			status = LocalizationManager.text("HUD_SKILL_COOLDOWN", {"cooldown": view.cooldown})
+		STATE_NO_MANA:
+			status = LocalizationManager.text("HUD_SKILL_NO_MANA")
 		STATE_NO_STAMINA:
 			status = LocalizationManager.text("HUD_SKILL_NO_STAMINA")
 		_:
@@ -299,6 +307,8 @@ func _skill_view(skill: SkillDefinition) -> Dictionary:
 		cost = mirrored.stamina_cost
 		if state.skill_mirror_received_msec >= 0:
 			elapsed = maxf(0.0, (Time.get_ticks_msec() - state.skill_mirror_received_msec) / 1000.0)
+	if skill.mana_cost > 0:
+		cost = skill.mana_cost
 	var view := {"skill": skill, "cost": cost, "active": 0, "cooldown": 0}
 	view.cooldown = int(ceilf(maxf(0.0, state.skills.remaining(skill.id) - elapsed)))
 	var effect: ActiveEffect = state.effects.active_effects.get(
@@ -311,7 +321,9 @@ func _skill_view(skill: SkillDefinition) -> Dictionary:
 		view.state = STATE_ACTIVE
 	elif view.cooldown > 0:
 		view.state = STATE_COOLDOWN
-	elif GameSession.get_player_stamina(bound_actor.peer_id) < cost:
+	elif state.mana < skill.mana_cost:
+		view.state = STATE_NO_MANA
+	elif skill.mana_cost == 0 and GameSession.get_player_stamina(bound_actor.peer_id) < cost:
 		view.state = STATE_NO_STAMINA
 	else:
 		view.state = STATE_READY
@@ -339,6 +351,8 @@ static func refusal_text(code: SkillUseResult.Code) -> String:
 			return LocalizationManager.text("HUD_SKILL_REFUSED_LOCKED")
 		SkillUseResult.Code.COOLDOWN:
 			return LocalizationManager.text("HUD_SKILL_REFUSED_COOLDOWN")
+		SkillUseResult.Code.NO_MANA:
+			return LocalizationManager.text("HUD_SKILL_NO_MANA")
 		SkillUseResult.Code.NO_STAMINA:
 			return LocalizationManager.text("HUD_SKILL_REFUSED_NO_STAMINA")
 		SkillUseResult.Code.BUSY:

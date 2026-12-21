@@ -60,7 +60,7 @@ func get_item(id: StringName) -> ItemDefinition:
 	return _definitions.get(id) as ItemDefinition
 
 func get_skill_by_slot(slot: int) -> SkillDefinition:
-	if not SkillDefinition.SLOT_STATS.has(slot):
+	if not SkillDefinition.SLOTS.has(slot):
 		return null
 	var skill: SkillDefinition
 	for definition in _definitions.values():
@@ -143,13 +143,13 @@ static func _validate_set(definitions: Array[ContentDefinition]) -> PackedString
 		if not definition is SkillDefinition:
 			continue
 		var slot: int = definition.slot
-		if not SkillDefinition.SLOT_STATS.has(slot):
+		if not SkillDefinition.SLOTS.has(slot):
 			errors.append("%s: invalid skill slot %d" % [definition.id, slot])
 		elif slots.has(slot):
 			errors.append("duplicate skill slot %d: %s and %s" % [slot, slots[slot], definition.id])
 		else:
 			slots[slot] = definition.id
-	for slot: int in SkillDefinition.SLOT_STATS:
+	for slot: int in SkillDefinition.SLOTS:
 		if not slots.has(slot):
 			errors.append("missing required skill slot %d" % slot)
 	return errors
