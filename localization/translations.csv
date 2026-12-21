@@ -1,6 +1,19 @@
 keys,?plural,en,ko
 LANGUAGE_NATIVE_NAME,,English,한국어
 UI_CANCEL,,Cancel,취소
+UI_PERK_AVAILABLE,,Can be invested,투자할 수 있습니다
+UI_PERK_COST,,Cost: {cost},비용: {cost}점
+UI_PERK_EFFECT_COST,,{skill} costs {amount} less stamina,{skill} 기력 비용 {amount} 감소
+UI_PERK_EFFECT_STAT,,{stat} +{amount},{stat} {amount} 증가
+UI_PERK_EFFECT_UNLOCK,,Unlocks {skill},{skill} 사용 가능
+UI_PERK_MAX,,Maximum rank,최대 등급
+UI_PERK_NEEDS,,Needs {name} rank {rank} (now {current}),{name} {rank}등급 필요 (현재 {current})
+UI_PERK_NEXT,,Next: {effect},다음: {effect}
+UI_PERK_NO_POINTS,,Not enough points,포인트가 부족합니다
+UI_PERK_NOTHING,,nothing yet,아직 없음
+UI_PERK_NOW,,Now: {effect},현재: {effect}
+UI_PERK_POINTS,,Points: {available} / {total},포인트: {available} / {total}
+UI_PERK_RANK,,Rank {rank} / {max},등급 {rank} / {max}
 UI_CLOSE,,Close,닫기
 UI_SAVE,,Save,저장
 UI_LOAD,,Load,불러오기

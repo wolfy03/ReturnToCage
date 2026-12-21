@@ -1,0 +1,112 @@
+class_name ConstellationMap
+extends Control
+## The star map of one constellation (P8). One transform (to_map) places both
+## the prerequisite lines drawn in _draw() and the centers of the star buttons,
+## so a line always ends in its star. Lines are drawn behind the buttons and
+## show how far each prerequisite is met: the solid part is the held fraction of
+## the required rank, the rest is dashed.
+
+signal star_pressed(perk_id: StringName)
+
+const MARGIN := 0.08
+const MET := Color(1.0, 0.84, 0.42, 0.95)
+const UNMET := Color(0.62, 0.66, 0.78, 0.7)
+
+var constellation: ConstellationDefinition
+var stars: Dictionary[StringName, ConstellationStar] = {}
+## [from perk, to perk, required rank, held rank] for each drawn line.
+var edges: Array[Array] = []
+
+func _init() -> void:
+	clip_contents = true
+	resized.connect(_layout)
+
+func configure(p_constellation: ConstellationDefinition) -> void:
+	constellation = p_constellation
+	for child in get_children():
+		child.queue_free()
+	stars.clear()
+	for perk_id in constellation.perk_ids():
+		var star := ConstellationStar.new()
+		star.perk_id = perk_id
+		star.name = String(perk_id)
+		star.pressed.connect(func() -> void: star_pressed.emit(perk_id))
+		add_child(star)
+		stars[perk_id] = star
+	_layout()
+
+## Normalized (0..1) to local map position, with a margin around the stars.
+func to_map(point: Vector2) -> Vector2:
+	var inner := Rect2(size * MARGIN, size * (1.0 - 2.0 * MARGIN))
+	return inner.position + point * inner.size
+
+func star_center(perk_id: StringName) -> Vector2:
+	var star: ConstellationStar = stars.get(perk_id)
+	return star.position + star.size / 2.0 if star != null else Vector2.INF
+
+func update_edges(rank_of: Callable) -> void:
+	edges.clear()
+	if constellation == null:
+		return
+	for perk_id in constellation.perk_ids():
+		var perk := ContentRegistry.get_definition(perk_id) as PerkDefinition
+		if perk == null:
+			continue
+		for prerequisite in perk.prerequisites:
+			if stars.has(prerequisite.perk_id):
+				edges.append([prerequisite.perk_id, perk_id, prerequisite.min_rank, int(rank_of.call(prerequisite.perk_id))])
+	queue_redraw()
+
+func _layout() -> void:
+	if constellation == null:
+		return
+	for perk_id in stars:
+		var star := stars[perk_id]
+		star.position = to_map(constellation.star_positions[perk_id]) - star.size / 2.0
+	_assign_neighbors()
+	queue_redraw()
+
+## Arrow keys move to the nearest star in that direction (within a 60 degree cone,
+## else the nearest in that half-plane), so every star is reachable by keyboard.
+func _assign_neighbors() -> void:
+	var directions := {SIDE_LEFT: Vector2.LEFT, SIDE_RIGHT: Vector2.RIGHT, SIDE_TOP: Vector2.UP, SIDE_BOTTOM: Vector2.DOWN}
+	for perk_id in stars:
+		var star := stars[perk_id]
+		var from: Vector2 = constellation.star_positions[perk_id]
+		for side in directions:
+			var best: ConstellationStar = null
+			var best_score := INF
+			for other_id in stars:
+				if other_id == perk_id:
+					continue
+				var delta: Vector2 = constellation.star_positions[other_id] - from
+				var along := delta.dot(directions[side])
+				if along <= 0.0:
+					continue
+				var score := delta.length() * (1.0 if along / delta.length() >= 0.5 else 3.0)
+				if score < best_score:
+					best_score = score
+					best = stars[other_id]
+			var path := star.get_path_to(best) if best != null else NodePath(".")
+			match side:
+				SIDE_LEFT: star.focus_neighbor_left = path
+				SIDE_RIGHT: star.focus_neighbor_right = path
+				SIDE_TOP: star.focus_neighbor_top = path
+				SIDE_BOTTOM: star.focus_neighbor_bottom = path
+
+func _draw() -> void:
+	if constellation == null:
+		return
+	if constellation.id == &"constellation_homebird":
+		HomebirdBackdrop.draw(self, Rect2(Vector2.ZERO, size), Callable(self, "to_map"))
+	for edge in edges:
+		var from := star_center(edge[0])
+		var to := star_center(edge[1])
+		if not from.is_finite() or not to.is_finite():
+			continue
+		var fraction := clampf(float(edge[3]) / float(edge[2]), 0.0, 1.0)
+		var split := from.lerp(to, fraction)
+		if fraction > 0.0:
+			draw_line(from, split, MET, 4.0, true)
+		if fraction < 1.0:
+			draw_dashed_line(split, to, UNMET, 2.0, 8.0, true, true)

@@ -85,6 +85,14 @@ PROMPT SIGN SYSTEM REASON NPC ENEMY FACILITY REGION EXIT EFFECT SKILL DIFFICULTY
 `ContentText`로 읽는다. 언어가 바뀌면 `NOTIFICATION_TRANSLATION_CHANGED`에서 다시 그리고 떠 있던 사유는 지운다.
 `SkillUseResult` 코드는 문자열을 갖지 않으며 번역은 HUD만 한다.
 
+### 별자리 화면 (P8)
+
+`ui/perks/constellation_view.gd`는 `UI_PERK_POINTS`(`{available}`, `{total}`), `UI_PERK_RANK`(`{rank}`, `{max}`), `UI_PERK_NOW`·
+`UI_PERK_NEXT`(`{effect}`), `UI_PERK_COST`(`{cost}`), `UI_PERK_MAX`, `UI_PERK_NEEDS`(`{name}`, `{rank}`, `{current}`),
+`UI_PERK_NO_POINTS`, `UI_PERK_AVAILABLE`, `UI_PERK_NOTHING`와 효과 문구 `UI_PERK_EFFECT_STAT`(`{stat}`, `{amount}`, 스탯 이름은
+기존 `STAT_*`), `UI_PERK_EFFECT_UNLOCK`·`UI_PERK_EFFECT_COST`(`{skill}`, `{amount}`)를 쓴다. 별자리·별 이름과 설명은 `ContentText`로
+읽고, 언어가 바뀌면 `NOTIFICATION_TRANSLATION_CHANGED`에서 다시 그린다. 제목·포인트 줄은 줄바꿈하지 않는다.
+
 ## 아직 번역되지 않는 텍스트 (서비스·네트워크 메시지)
 
 `GameSession.last_message`, `CommandResult.message`, `InventoryResult`, `NetworkManager.last_error`,

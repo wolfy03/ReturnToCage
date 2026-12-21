@@ -37,6 +37,10 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_skill_playthrough.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--constellation-view-only"):
+		await preload("res://tests/integration/test_constellation_view.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--perk-replication-only"):
 		preload("res://tests/unit/test_perk_protocol.gd").new().run(self)
 		await preload("res://tests/integration/test_perk_replication.gd").new().run(self)
@@ -356,6 +360,7 @@ func run_all() -> void:
 	await preload("res://tests/integration/test_perk_effects.gd").new().run(self)
 	await preload("res://tests/integration/test_perk_purchase.gd").new().run(self)
 	await preload("res://tests/integration/test_perk_replication.gd").new().run(self)
+	await preload("res://tests/integration/test_constellation_view.gd").new().run(self)
 	_finish_tests()
 
 func _finish_tests() -> void:

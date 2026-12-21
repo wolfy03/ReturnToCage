@@ -36,6 +36,33 @@ Godot `4.8.stable.official.6b1d9928d`의 헤드리스 검증 결과는 다음과
 S1은 정적 정의만 검증한다. 실제 입력·발동·쿨다운 진행·저장 복원·HUD·별도 프로세스 간 스킬 동기화는 후속 단계에서 검증한다.
 수치와 설명 문구의 일치 여부는 자동 검사하지 않으므로 밸런스 변경 시 한영 설명도 함께 검토한다.
 
+## 별자리 지도 읽기 전용 (P8)
+
+```powershell
+& $Godot --headless --path . res://tests/test_runner.tscn -- --constellation-view-only
+& $Godot --path . --resolution 1280x720  res://tests/integration/constellation_capture_probe.tscn -- --shots <dir>
+& $Godot --path . --resolution 1920x1080 res://tests/integration/constellation_capture_probe.tscn -- --shots <dir>
+```
+
+- `tests/integration/test_constellation_view.gd`(37개 단언, 분리된 데이터 A 1·B 1·C 0, 3점 중 1점 남음): 별 6개와 선 6개, 지도가 폭·높이의
+  대부분, 버튼 중심 = 같은 변환의 좌표, 방향키 이웃으로 A에서 여섯 별 모두 도달. 선 달성도: B→F 1/1, B→D 1/2, C→F 0/1. 별 모양:
+  A 최대, B 투자+가능, C 가능, F 잠김. 첫 열람은 A, 같은 플레이어 재열람은 마지막 선택(F), 다른 플레이어는 A. F 선택 시
+  "Needs Plumage rank 1 (now 0)", B의 현재·다음 효과와 비용. 선택·클릭은 등급·revision·포인트를 바꾸지 않는다. 한국어 이름 전환.
+- 실제 화면(`ui/perks/constellation_preview.tscn` 미리보기, 두 해상도 `CONSTELLATION CAPTURE PASS`): 한영 × 첫숨·긴 호흡·가벼운 발·
+  수비 태세 선택 화면 저장. 별·선 개수, 별이 지도 안, 화면이 창 안, 상세 글자 잘림 없음, 헤더 한 줄, 지도 높이 60% 이상을 검사한다.
+  첫 캡처에서 포인트 줄이 글자마다 줄바꿈되어 지도가 밀린 것을 발견해 헤더 줄바꿈을 껐다. 사람이 확인한 결과: 배경 하늘과 새 실루엣
+  위에 별·연결선(충족 실선, 부분 충족은 실선+점선, 미충족 점선)이 정렬되고, 잠금·구매 가능 링·투자 등급·선택 링이 구분된다.
+
+| 검사 | 변경 전 `1387d10`(P7) | P8 |
+|---|---:|---:|
+| P8 단독 검사 | 미등록 | 37개 단언 통과 |
+| 전체 검사 | 10,264개 단언 | 10,301개 단언 통과 |
+| 번역 키 | 435개 | 448개, 미사용 0개 |
+| 재시작 쓰기 / 읽기, 콘텐츠, 스프라이트, 60프레임 부팅, `git diff --check` | 통과 | 통과 |
+| 실제 화면 1280×720 / 1920×1080 (한영) | — | 통과 |
+
+화면만 추가했으므로 멀티플레이 E2E는 실행하지 않았다. 창 열기·구매는 P9.
+
 ## 별자리 퍽 동기화 (P7, Protocol v24)
 
 ```powershell
