@@ -2,9 +2,9 @@ class_name SkillService
 extends RefCounted
 ## Host-side activation of the fixed slot skills (S4).
 ##
-## try_use() validates everything first and then commits once: stamina is paid
-## once, the cooldown starts and the skill effect is applied under the source
-## "skill:<skill_id>", inside one StatBlock update so stat listeners run only
+## try_use() validates everything first and then commits once: stamina or mana
+## is paid, the cooldown starts and the skill takes effect inside one
+## StatBlock update so stat listeners run only
 ## after the whole activation exists. A request made while a commit is running
 ## is refused as BUSY, and GameSession refuses save/load during it, so no
 ## listener can store or repeat a half-applied activation.
@@ -88,8 +88,8 @@ func try_use(actor: PlayerActor, slot: int) -> SkillUseResult:
 		return SkillUseResult.make(SkillUseResult.Code.LOCKED, slot, skill.id, cost)
 	if state.skills.is_cooling_down(skill.id):
 		return SkillUseResult.make(SkillUseResult.Code.COOLDOWN, slot, skill.id, cost)
-	if skill.slot == SkillDefinition.FIREBALL_SLOT:
-		return _cast_fireball(actor, state, skill)
+	if skill.is_spell():
+		return _cast_spell(actor, state, skill)
 	var effect := _registry.get_definition(skill.effect_id) as EffectDefinition
 	if effect == null or not is_finite(cost) or cost < 0.0 \
 			or not is_finite(skill.cooldown_seconds) or skill.cooldown_seconds <= 0.0:
@@ -114,9 +114,14 @@ func try_use(actor: PlayerActor, slot: int) -> SkillUseResult:
 		return SkillUseResult.make(SkillUseResult.Code.INVALID_CONTENT, slot, skill.id, cost)
 	return SkillUseResult.make(SkillUseResult.Code.OK, slot, skill.id, cost)
 
-func _cast_fireball(actor: PlayerActor, state: PlayerState, skill: SkillDefinition) -> SkillUseResult:
+func _cast_spell(actor: PlayerActor, state: PlayerState, skill: SkillDefinition) -> SkillUseResult:
 	if not skill.validate_definition(_registry).is_empty():
 		return SkillUseResult.make(SkillUseResult.Code.INVALID_CONTENT, skill.slot, skill.id)
+	if skill.slot == SkillDefinition.HEAL_SLOT:
+		if actor.health.current_health <= 0.0 or state.health <= 0.0:
+			return SkillUseResult.make(SkillUseResult.Code.NOT_ALIVE, skill.slot, skill.id)
+		if actor.health.current_health >= actor.health.max_health:
+			return SkillUseResult.make(SkillUseResult.Code.HEALTH_FULL, skill.slot, skill.id)
 	if state.mana < skill.mana_cost:
 		return SkillUseResult.make(SkillUseResult.Code.NO_MANA, skill.slot, skill.id)
 	_committing = true
@@ -125,7 +130,12 @@ func _cast_fireball(actor: PlayerActor, state: PlayerState, skill: SkillDefiniti
 	state.stats.set_base(&"mana", previous - skill.mana_cost)
 	var started := state.skills.start(skill.id, skill.cooldown_seconds)
 	if started:
-		Fireball.launch(actor, skill, actor.global_position, actor.facing, true)
+		if skill.slot == SkillDefinition.HEAL_SLOT:
+			actor.health.heal(skill.heal_amount)
+			if actor.presentation_enabled:
+				HealBurst.play(actor)
+		else:
+			Fireball.launch(actor, skill, actor.global_position, actor.facing, true)
 	else:
 		state.stats.set_base(&"mana", previous)
 	state.stats.end_update()

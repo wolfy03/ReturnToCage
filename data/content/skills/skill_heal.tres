@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/skill_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"skill_heal"
+display_name = "Heal"
+description = "Instantly restore up to 35 of your own HP."
+slot = 4
+granted_by_default = true
+mana_cost = 25.0
+cooldown_seconds = 6.0
+heal_amount = 35.0

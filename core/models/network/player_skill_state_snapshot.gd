@@ -157,9 +157,9 @@ static func _slot_error(raw: Variant, registry: Node) -> String:
 	var skill := registry.get_skill_by_slot(entry.slot) as SkillDefinition if registry != null else null
 	if skill == null or entry.skill_id != String(skill.id):
 		return "Skill state slot does not match the content"
-	if skill.slot == SkillDefinition.FIREBALL_SLOT:
+	if skill.is_spell():
 		if float(entry.stamina_cost) != 0.0 or float(entry.effect) != 0.0 or float(entry.cooldown) > skill.cooldown_seconds:
-			return "Invalid projectile skill state"
+			return "Invalid spell state"
 		return ""
 	var effect := registry.get_definition(skill.effect_id) as EffectDefinition
 	if float(entry.stamina_cost) > PlayerSkillResult.MAX_COST or float(entry.cooldown) > skill.cooldown_seconds \

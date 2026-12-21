@@ -209,6 +209,7 @@ func _build_pages() -> void:
 	direct_player_buttons.append(_button(supplies, "HUD_DRINK_WATER", _consume.bind(&"water_drop")))
 
 	var skills := status_menu.pages[StatusMenu.Page.SKILLS]
+	skills.add_theme_constant_override("separation", 10)
 	var hint := _label(skills, "HUD_SKILL_DRAG", 15)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_color_override("font_color", ItemUIStyle.MUTED)
@@ -356,8 +357,8 @@ func _refresh_captions() -> void:
 	for slot in skill_entries:
 		var skill := ContentRegistry.get_skill_by_slot(slot)
 		if skill != null:
-			skill_info[slot].text = ContentText.description(skill) + "\n" + LocalizationManager.text(
-				"HUD_SKILL_DETAILS", {"seconds": String.num(skill.cooldown_seconds)})
+			skill_info[slot].text = ContentText.description(skill) + "  ·  " + LocalizationManager.text(
+				"HUD_SKILL_DETAILS", {"seconds": String.num(skill.cooldown_seconds, 1).trim_suffix(".0")})
 	for recipe_id in craft_buttons:
 		if _potion_outputs.has(recipe_id):
 			continue

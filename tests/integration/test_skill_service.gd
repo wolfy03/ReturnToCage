@@ -28,6 +28,7 @@ func run(t: Node) -> void:
 	var actor := await _spawn(t, layer)
 	_test_access(t)
 	await _test_fireball(t, actor)
+	_test_heal(t, actor)
 	_test_sprint_cycle(t, actor)
 	_test_refusals(t, actor)
 	_test_busy(t, actor)
@@ -122,6 +123,31 @@ func _test_fireball(t: Node, actor: PlayerActor) -> void:
 	state.stats.set_base(&"mana", 100)
 	_reset(actor)
 
+func _test_heal(t: Node, actor: PlayerActor) -> void:
+	_reset(actor)
+	var state := actor.player_state()
+	var slot := SkillDefinition.HEAL_SLOT
+	state.set_health(actor.health.max_health)
+	t.assert_equal(GameSession.try_use_skill(actor, slot).code, Code.HEALTH_FULL, "full health refuses Heal")
+	t.assert_true(state.mana == 100 and state.skills.active_skill_ids().is_empty(), "full health costs nothing")
+	state.set_health(40)
+	state.stats.set_base(&"mana", 24)
+	t.assert_equal(GameSession.try_use_skill(actor, slot).code, Code.NO_MANA, "insufficient mana refuses Heal")
+	t.assert_true(state.health == 40 and state.mana == 24 and _used.is_empty() and state.skills.active_skill_ids().is_empty(),
+		"failed attempts leave resources and timers unchanged")
+	state.stats.set_base(&"mana", 50)
+	actor.combat.combat_runtime.apply_values(0.0, 100.0)
+	var cast := GameSession.try_use_skill(actor, slot)
+	t.assert_true(cast.success and cast.mana_cost == 25 and state.mana == 25 and state.health == 75 and actor.health.current_health == 75,
+		"Heal restores 35 HP to the caster without requiring stamina")
+	t.assert_equal(GameSession.try_use_skill(actor, slot).code, Code.COOLDOWN, "cannot repeat the heal immediately")
+	t.assert_true(state.health == 75 and state.mana == 25 and _used.size() == 1, "no second payment or heal")
+	state.skills.tick(6.0)
+	t.assert_true(GameSession.try_use_skill(actor, slot).success and state.health == actor.health.max_health and state.mana == 0,
+		"exact remaining mana casts after six seconds and cannot overheal")
+	state.stats.set_base(&"mana", 100)
+	_reset(actor)
+
 func _test_sprint_cycle(t: Node, actor: PlayerActor) -> void:
 	_reset(actor)
 	var state := actor.player_state()
@@ -159,7 +185,7 @@ func _test_refusals(t: Node, actor: PlayerActor) -> void:
 	t.assert_equal([locked.success, locked.code, locked.slot, locked.skill_id, locked.stamina_cost], [false, Code.LOCKED, 2, _guard.id, 25.0],
 		"slot 2 is locked by default")
 	t.assert_equal(_snapshot(actor), before, "a locked use changes nothing")
-	for slot in [0, 4, -1]:
+	for slot in [0, 5, -1]:
 		t.assert_equal(GameSession.try_use_skill(actor, slot).code, Code.INVALID_SLOT, "slot %d has no skill" % slot)
 	actor.combat.combat_runtime.apply_values(19.0, 100.0)
 	before = _snapshot(actor)

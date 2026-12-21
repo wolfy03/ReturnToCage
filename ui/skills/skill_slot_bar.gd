@@ -29,6 +29,7 @@ const STATE_NO_MANA := &"no_mana"
 const STATE_NO_STAMINA := &"no_stamina"
 
 const ICONS := {
+	&"skill_heal": preload("res://ui/hud/heal.svg"),
 	&"skill_fireball": preload("res://ui/hud/fireball.svg"),
 	&"skill_sprint": preload("res://ui/hud/sprint.svg"),
 	&"skill_guard": preload("res://ui/hud/guard.svg"),
@@ -351,6 +352,8 @@ static func refusal_text(code: SkillUseResult.Code) -> String:
 			return LocalizationManager.text("HUD_SKILL_REFUSED_LOCKED")
 		SkillUseResult.Code.COOLDOWN:
 			return LocalizationManager.text("HUD_SKILL_REFUSED_COOLDOWN")
+		SkillUseResult.Code.HEALTH_FULL:
+			return LocalizationManager.text("INVENTORY_HEALTH_FULL")
 		SkillUseResult.Code.NO_MANA:
 			return LocalizationManager.text("HUD_SKILL_NO_MANA")
 		SkillUseResult.Code.NO_STAMINA:

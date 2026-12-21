@@ -27,6 +27,7 @@ enum Code {
 	## Not enough stamina for the final cost.
 	NO_STAMINA,
 	NO_MANA,
+	HEALTH_FULL,
 }
 
 var success: bool = false

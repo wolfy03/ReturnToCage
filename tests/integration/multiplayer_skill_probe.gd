@@ -224,6 +224,16 @@ func _run_host_scenario() -> void:
 	if not _check(GameSession.get_player(b).mana == 45 and GameSession.player.mana == 100 and _presented.any(
 			func(entry: Dictionary) -> bool: return entry.peer == b and entry.skill == "skill_fireball"), "the host sees B's cast and charges B"):
 		return
+	var host_health := GameSession.player.health
+	GameSession.get_player(b).set_health(40)
+	_send_command(b, "HEAL")
+	if not await _wait_until(func() -> bool: return _confirmed("HEAL", b), 6.0):
+		_fail("B did not receive the Heal result")
+		return
+	if not _check(GameSession.get_player(b).mana == 20 and GameSession.get_player(b).health == 75 \
+			and GameSession.player.health == host_health and GameSession.player.mana == 100 and _presented.any(
+			func(entry: Dictionary) -> bool: return entry.peer == b and entry.skill == "skill_heal"), "only B pays and heals"):
+		return
 	for peer_id in _remote_peers:
 		_send_command(peer_id, "REPORT")
 	if not await _wait_until(func() -> bool:
@@ -285,6 +295,15 @@ func _command(command: String) -> void:
 			state.hotbar.assign(5, &"mana_potion")
 			_local_actor().input.skill_requested.emit(5)
 			if await _wait_until(func() -> bool: return state.mana == 65 and state.inventory.count(&"mana_potion") == 0, 2.0):
+				_confirm.rpc_id(1, command, {})
+		"HEAL":
+			if not await _wait_until(func() -> bool: return _local_actor().health.current_health == 40, 2.0):
+				_fail("the client did not receive its reduced HP")
+				return
+			GameSession.player.hotbar.assign(7, &"skill_heal")
+			_local_actor().input.skill_requested.emit(7)
+			if await _wait_until(func() -> bool: return GameSession.player.mana == 20 and GameSession.player.skills.is_cooling_down(&"skill_heal") \
+					and _local_actor().health.current_health == 75, 3.0):
 				_confirm.rpc_id(1, command, {})
 		"FIREBALL":
 			GameSession.player.hotbar.assign(4, &"skill_fireball")

@@ -330,7 +330,7 @@ static func apply_mirror(state: PlayerState, snapshot: PlayerSkillStateSnapshot)
 			return false
 		if entry.cooldown > 0.0:
 			cooldowns[skill.id] = entry.cooldown
-		if skill.slot == SkillDefinition.FIREBALL_SLOT:
+		if skill.is_spell():
 			if entry.effect != 0.0:
 				return false
 			continue
@@ -401,12 +401,15 @@ func _on_presented_received(event: PlayerSkillPresentation) -> void:
 	if event.sequence <= _last_presented.get(event.peer_id, 0):
 		return
 	_last_presented[event.peer_id] = event.sequence
-	if event.facing != 0.0:
-		var skill := ContentRegistry.get_definition(event.skill_id) as SkillDefinition
+	var skill := ContentRegistry.get_definition(event.skill_id) as SkillDefinition
+	if skill != null and skill.is_spell():
 		for actor in get_tree().get_nodes_in_group(&"presentation_player"):
 			if actor is PlayerActor and actor.peer_id == event.peer_id and actor.presentation_enabled \
 					and actor.world_id == event.world_id and not actor.is_queued_for_deletion():
-				Fireball.launch(actor, skill, event.origin, event.facing, false)
+				if skill.slot == SkillDefinition.HEAL_SLOT:
+					HealBurst.play(actor)
+				else:
+					Fireball.launch(actor, skill, event.origin, event.facing, false)
 				break
 	if event.peer_id != NetworkManager.local_peer_id():
 		skill_presented.emit(event.peer_id, event.skill_id, event.sequence)

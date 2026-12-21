@@ -294,8 +294,10 @@ func _exercise_hotbar(t: Node, hud: CanvasLayer) -> void:
 		t.assert_true(t.get_viewport().get_visible_rect().encloses(bar.cards[key].get_global_rect()), "slot %d fits" % key)
 		t.assert_equal(InputMap.action_get_events(LocalInputContext.SKILL_ACTIONS[key - 1])[0].physical_keycode, KEY_1 + key - 1, "physical key %d" % key)
 	t.assert_true(layout.key_for(&"skill_fireball") == 3 and bar.slot_text(3).contains("마나 20"), "a new character sees Fireball on 3")
+	t.assert_true(layout.key_for(&"skill_heal") == 4 and bar.slot_text(4).contains("마나 25"), "a new character sees Heal on 4")
+	t.assert_true(not hud.skill_entries[4].get_global_rect().intersects(bar.get_global_rect()), "the Heal card clears the hotbar")
 	await InputProbe._drag(t, hud.skill_entries[3], bar.cards[4].get_global_rect().get_center())
-	t.assert_true(layout.key_for(&"skill_fireball") == 4 and layout.entry_at(3) == null, "the spell moves to a custom key")
+	t.assert_true(layout.key_for(&"skill_fireball") == 4 and layout.key_for(&"skill_heal") == 3, "swapping spells keeps both")
 	await _shot(t, "fireball_slots")
 	await InputProbe._drag(t, hud.skill_entries[1], bar.cards[8].get_global_rect().get_center())
 	t.assert_equal(layout.key_for(&"skill_sprint"), 8, "dragging the skill list to 8 moves Sprint")
@@ -314,6 +316,9 @@ func _exercise_hotbar(t: Node, hud: CanvasLayer) -> void:
 	t.assert_true(layout.skill_at(2) == null and hud.skill_titles[1].text.contains("미등록"), "right click clears the key but keeps its catalog entry")
 	await InputProbe._drag(t, hud.skill_entries[1], bar.cards[8].get_global_rect().get_center())
 	t.assert_true(layout.key_for(&"skill_sprint") == 8 and layout.key_for(&"skill_guard") == 0, "an unbound skill can replace an occupied key")
+	await InputProbe._drag(t, hud.skill_entries[4], bar.cards[2].get_global_rect().get_center())
+	t.assert_true(layout.key_for(&"skill_heal") == 2 and layout.entry_at(3) == null, "drag Heal onto a free key")
+	await _shot(t, "heal_slots")
 	await InputProbe._drag(t, hud.skill_entries[2], bar.cards[3].get_global_rect().get_center())
 	t.assert_equal(bar.slot_state(3), SkillSlotBar.STATE_LOCKED, "reassignment does not grant Guard")
 	await InputProbe._drag(t, bar.cards[3], Vector2(20, 200))
@@ -368,6 +373,10 @@ func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
 	await InputProbe.key(t, KEY_3)
 	t.assert_equal(bar.feedback_kind, &"refused", "the remapped Guard is still locked")
 	await _exercise_fireball(t, hud)
+	GameSession.player.set_health(40)
+	await InputProbe.key(t, KEY_2)
+	t.assert_true(GameSession.player.health == 75 and GameSession.player.mana == 55 and bar.slot_state(2) == SkillSlotBar.STATE_COOLDOWN,
+		"the remapped Heal key updates HP, MP and cooldown")
 	await InputProbe.key(t, KEY_8)
 	t.assert_equal(bar.slot_state(8), SkillSlotBar.STATE_ACTIVE, "the number row activates the mapped skill")
 	var layout := GameSession.player.hotbar
@@ -385,8 +394,10 @@ func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
 	await InputProbe._frames(t)
 	t.assert_true(bar.slot_seconds(8)[1] > 0 and bar.slot_state(3) == SkillSlotBar.STATE_LOCKED, "loaded cooldown and lock follow the assigned skills")
 	t.assert_true(bar.cards[5]._status.text == "×12" and bar.slot_state(7) == SkillSlotBar.STATE_DEPLETED, "restored bar reads the loaded bag including empty types")
-	t.assert_true(GameSession.player.mana == 80 and GameSession.player.hotbar.key_for(&"skill_fireball") == 4 \
+	t.assert_true(GameSession.player.mana == 55 and GameSession.player.hotbar.key_for(&"skill_fireball") == 4 \
 		and GameSession.player.skills.remaining(&"skill_fireball") > 0, "save restores the mana payment, Fireball key and remaining cooldown")
+	t.assert_true(GameSession.player.health == 75 and GameSession.player.hotbar.key_for(&"skill_heal") == 2 \
+		and bar.slot_seconds(2)[1] > 0, "save restores the healed HP, custom Heal key and cooldown")
 	await _shot(t, "restored")
 	GameSession.player.inventory.add_item(&"water_drop", 2)
 	await InputProbe._frames(t)

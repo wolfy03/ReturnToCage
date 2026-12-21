@@ -42,7 +42,8 @@ extends RefCounted
 # shared content gains potion items and recipes. Same-version peers are not
 # compared by content, so a v24 build, which has neither, is refused here.
 # v26 adds Fireball to the owner skill state and replicates its launch pose.
-const VERSION := 26
+# v27 adds Heal to every owner skill snapshot and a full-health refusal.
+const VERSION := 27
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

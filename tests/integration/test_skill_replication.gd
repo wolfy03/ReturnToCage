@@ -218,6 +218,7 @@ func _test_client_mirror(t: Node) -> void:
 			{"slot": 1, "skill_id": "skill_sprint", "stamina_cost": 20.0, "granted": true, "cooldown": 10.0, "effect": 2.0},
 			{"slot": 2, "skill_id": "skill_guard", "stamina_cost": 25.0, "granted": false, "cooldown": 0.0, "effect": 0.0},
 			{"slot": 3, "skill_id": "skill_fireball", "stamina_cost": 0.0, "granted": true, "cooldown": 0.0, "effect": 0.0},
+			{"slot": 4, "skill_id": "skill_heal", "stamina_cost": 0.0, "granted": true, "cooldown": 0.0, "effect": 0.0},
 		],
 	}, ContentRegistry, PLAYER_TWO)
 	t.assert_true(PlayerSkillReplicationService.apply_mirror(state, snapshot), "a client mirror applies")
