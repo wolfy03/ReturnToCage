@@ -136,6 +136,8 @@ func validate_batch(resources: Array[ContentDefinition]) -> PackedStringArray:
 static func _validate_set(definitions: Array[ContentDefinition]) -> PackedStringArray:
 	var errors := QuestAchievementGraphValidator.validate(definitions)
 	errors.append_array(PerkGraphValidator.validate(definitions, perk_budget_limit()))
+	if definitions.any(func(definition: ContentDefinition) -> bool: return definition is PerkDefinition):
+		errors.append_array(PerkPointPolicy.validate(definitions))
 	var slots: Dictionary[int, StringName] = {}
 	for definition in definitions:
 		if not definition is SkillDefinition:
@@ -152,10 +154,9 @@ static func _validate_set(definitions: Array[ContentDefinition]) -> PackedString
 			errors.append("missing required skill slot %d" % slot)
 	return errors
 
-## The largest number of perk points a player can ever hold, or -1 while no
-## point policy exists (P2 checks reach costs against an injected budget).
+## The largest number of perk points a player can ever hold (PerkPointPolicy).
 static func perk_budget_limit() -> int:
-	return -1
+	return PerkPointPolicy.max_points()
 
 static func _definition_kind(definition: ContentDefinition) -> String:
 	var script := definition.get_script() as Script

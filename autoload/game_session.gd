@@ -15,6 +15,8 @@ signal quest_state_changed(quest_id: StringName, scope: int, owner_player_id: St
 ## The shipped AchievementSystem announced a newer revision for player_id
 ## (authority), or a client applied its owner achievement mirror.
 signal achievement_state_changed(player_id: StringName, revision: int)
+## A player's perk ranks or point budget changed (P3); revision is PerkState.revision.
+signal perk_state_changed(player_id: StringName, revision: int)
 signal player_item_state_changed(player_id: StringName, revision: int)
 signal adventure_started(context: AdventureContext)
 signal adventure_finished(result: AdventureSession.Result, summary: String)
@@ -93,8 +95,12 @@ var _survival_carry: Dictionary[StringName, Array] = {}
 var _settlement_command_service: SettlementCommandService
 var _player_item_command_service: PlayerItemCommandService
 var _skill_service: SkillService
+var _perk_service: PerkService
 
 func _ready() -> void:
+	achievement_state_changed.connect(_on_achievement_state_for_perks)
+	session_reset.connect(_prime_perk_budgets)
+	player_registered.connect(func(_peer_id: int, _state: PlayerState) -> void: _prime_perk_budgets())
 	_create_models()
 	_create_quest_system()
 	var start: GameStartDefinition = get_start_definition()
@@ -739,6 +745,24 @@ func can_read_committed_gameplay_state() -> bool:
 func can_replace_gameplay_state() -> bool:
 	return _return_commit == ReturnCommit.IDLE and _gameplay_events.phase == GameplayEventDispatch.Phase.IDLE \
 		and not _skills().is_committing()
+
+func perks() -> PerkService:
+	if _perk_service == null:
+		_perk_service = PerkService.new(ContentRegistry)
+	return _perk_service
+
+## Records every known player's current point total without announcing it, so
+## the next achievement change compares against the right budget.
+func _prime_perk_budgets() -> void:
+	for player_id in progression.personal_progression:
+		perks().refresh_budget(progression.personal_progression[player_id])
+
+## A player's achievements changed: their perk budget may have too. Announces a
+## new perk revision once, only when the point total really changed.
+func _on_achievement_state_for_perks(player_id: StringName, _revision: int) -> void:
+	var personal := progression.get_personal_progression(player_id)
+	if personal != null and perks().refresh_budget(personal):
+		perk_state_changed.emit(player_id, personal.perks.revision)
 
 func _skills() -> SkillService:
 	if _skill_service == null:

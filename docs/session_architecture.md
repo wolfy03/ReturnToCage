@@ -245,6 +245,22 @@ relay 연결은 반복 호출에 안전하다. 외부 객체 교체용 compatibi
   거절되고, 다시 들어온 발동은 `BUSY`다. 성공한 뒤에만 `GameSession.player_skill_used(peer_id, result)`가 한 번 나간다.
   거절은 스태미나·쿨다운·효과·예약 입력·행동 상태를 바꾸지 않는다. 스태미나 재생은 기존 물리 tick이 맡는다.
 
+## 별자리 퍽 포인트와 등급 (P3)
+
+`PersonalProgressionState.perks`(`PerkState`)가 플레이어(`player_id`)별 투자 등급만 소유한다. 0등급은 기록하지 않는다. 총점·사용점·
+잔여점은 저장하지 않고 매번 계산한다: 총점은 `PerkPointPolicy`(시작 1점 + `first_collection`·`first_hunt`·`first_craft`·
+`first_quest`·`safe_return` 중 해금한 업적마다 1점, 최대 6점, 업적 기록이 없으면 1점), 사용점은 보유 등급까지의 비용 합이다. 업적
+보상 수령·재평가·같은 사건 재통지는 해금 기록을 바꾸지 않으므로 점수를 더 주지 않는다. 정책 ID는 콘텐츠 검증에서 확인하고 최대
+6점이 그래프 검증의 예산이다.
+
+- `PerkService.quote(progression, perk_id)`는 상태를 바꾸지 않고 현재·최대·다음 등급, 다음 비용, 총·사용·잔여점, 미충족 선행
+  (현재·필요 등급)과 `PerkQuote.Code`(OK, UNKNOWN_PERK, MAX_RANK, PREREQUISITE, NO_POINTS)를 돌려준다.
+- `try_rank_up(progression, perk_id, expected_rank, expected_revision)`은 같은 규칙을 다시 평가하고, 요청이 본 등급·revision과
+  다르면 STALE_RANK / STALE_REVISION으로 거절한다. 성공하면 정확히 한 등급만 올리고 revision을 1 올린다. 실패는 아무것도 바꾸지 않는다.
+- `PerkState.revision`은 런타임 값(저장하지 않음)이고 등급 변경과 실제 예산 변경 때 오른다. `GameSession`은 `achievement_state_changed`
+  뒤 총점이 바뀐 경우에만 한 번 `perk_state_changed(player_id, revision)`을 내보낸다. 새 세션·플레이어 등록 때 현재 총점을 조용히
+  기록해 둔다. 구매 진입점과 권위 검사는 P6, 저장은 P4다.
+
 ## 명령의 확장 지점
 
 사망 손실·부활은 DeathResolutionService, 출입구는 ExitService, 선행 조건은

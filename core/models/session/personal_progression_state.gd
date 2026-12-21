@@ -11,6 +11,8 @@ var achievements: AchievementState = null
 ## cannot activate (QuestSaveCodec). Kept and written back unchanged; never
 ## played, replicated or paid.
 var archived_quests: Array[Dictionary] = []
+## Invested perk ranks (P3). Points are derived from achievements, never stored.
+var perks: PerkState = PerkState.new()
 
 func _init(p_player_id: StringName = &"") -> void:
 	player_id = p_player_id
