@@ -8,7 +8,7 @@ extends RefCounted
 ## apply_to_stats() swaps every perk source of a StatBlock inside one
 ## begin_update()/end_update(): a perk's source is replaced, a source whose perk
 ## is gone is removed, base values and shared definitions are never written.
-## Calling it again with the same ranks changes nothing. Perks are never put in
+## Calling it again with the same ranks changes nothing and emits no stat signal. Perks are never put in
 ## the timed effect list.
 
 const SOURCE_PREFIX := "perk:"
@@ -59,5 +59,7 @@ static func apply_to_stats(stats: StatBlock, ranks: Dictionary, registry: Node) 
 	for source in effects.stat_modifiers:
 		var modifiers: Array[StatModifier] = []
 		modifiers.assign(effects.stat_modifiers[source])
-		stats.replace_source(source, modifiers)
+		# An unchanged source is left alone: re-applying is silent.
+		if not stats.source_matches(source, modifiers):
+			stats.replace_source(source, modifiers)
 	stats.end_update()

@@ -97,6 +97,7 @@ var _settlement_command_service: SettlementCommandService
 var _player_item_command_service: PlayerItemCommandService
 var _skill_service: SkillService
 var _perk_service: PerkService
+var _perk_committing := false
 
 func _ready() -> void:
 	achievement_state_changed.connect(_on_achievement_state_for_perks)
@@ -769,11 +770,88 @@ func has_pending_gameplay_events() -> bool:
 
 func can_read_committed_gameplay_state() -> bool:
 	return _return_commit != ReturnCommit.APPLYING and _gameplay_events.can_read_committed_state() \
-		and not _skills().is_committing()
+		and not _skills().is_committing() and not _perk_committing
 
 func can_replace_gameplay_state() -> bool:
 	return _return_commit == ReturnCommit.IDLE and _gameplay_events.phase == GameplayEventDispatch.Phase.IDLE \
-		and not _skills().is_committing()
+		and not _skills().is_committing() and not _perk_committing
+
+# Perk purchase (P6) ---------------------------------------------------------------
+# Machine-readable CommandResult codes of rank_up_perk_command(). UI and network
+# read the same codes.
+const PERK_OK := &"ok"
+const PERK_NO_AUTHORITY := &"no_authority"
+const PERK_BUSY := &"busy"
+const PERK_INVALID_PLAYER := &"invalid_player"
+const PERK_NO_ACTOR := &"no_actor"
+const PERK_DEAD := &"dead"
+const PERK_TRANSITION := &"transition"
+const PERK_EXPEDITION := &"expedition"
+const PERK_HURT := &"hurt"
+const PERK_STALE := &"stale"
+const PERK_NO_POINTS := &"no_points"
+const PERK_PREREQUISITE := &"prerequisite"
+const PERK_MAX_RANK := &"max_rank"
+const PERK_UNKNOWN := &"unknown_perk"
+
+## A pure reading for one player (P6): the same PerkQuote the purchase re-checks.
+func quote_perk(player_id: StringName, perk_id: StringName) -> PerkQuote:
+	return perks().quote(progression.get_personal_progression(player_id), perk_id)
+
+## Host-side purchase of one rank (P6). Only a living, attached, idle player
+## standing in the Settlement may invest; another party member's expedition
+## does not block them. The candidate is evaluated first; ranks, derived
+## stats, skill access and revision are then committed together, save/load and
+## a second purchase are refused while that runs, and perk_state_changed is
+## emitted exactly once afterwards. A refusal changes and announces nothing.
+## expected_session_id, when given, ties the request to the screen's session.
+func rank_up_perk_command(peer_id: int, perk_id: StringName, expected_rank: int, expected_revision: int,
+		expected_session_id: String = "") -> CommandResult:
+	if not can_mutate_authoritative_state():
+		return CommandResult.make(false, "Only the host can confirm a perk", [], PERK_NO_AUTHORITY)
+	if _perk_committing or _skills().is_committing() or not can_replace_gameplay_state():
+		return CommandResult.make(false, "Another change is being applied", [], PERK_BUSY)
+	var player_id := get_player_id(peer_id)
+	var personal := progression.get_personal_progression(player_id)
+	if not players.has(peer_id) or player_id.is_empty() or personal == null:
+		return CommandResult.make(false, "Unknown player", [], PERK_INVALID_PLAYER)
+	if session_id.is_empty() or (not expected_session_id.is_empty() and expected_session_id != session_id):
+		return CommandResult.make(false, "The request belongs to another session", [], PERK_STALE)
+	var runtime := get_player_runtime(peer_id)
+	if runtime == null or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE:
+		return CommandResult.make(false, "Dead players cannot invest", [], PERK_DEAD)
+	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_peer_world_ready(peer_id):
+		return CommandResult.make(false, "The world is still loading", [], PERK_TRANSITION)
+	if not is_peer_in_settlement(peer_id) or phase != Phase.SETTLEMENT and not NetworkManager.is_multiplayer_active():
+		return CommandResult.make(false, "Perks are invested in the Settlement", [], PERK_EXPEDITION)
+	var actor := NetworkManager.authoritative_actor(peer_id)
+	if actor == null or not actor.is_simulation_authority() or not actor.has_current_life() or actor.is_death_handled():
+		return CommandResult.make(false, "The player has no current actor", [], PERK_NO_ACTOR)
+	if actor.hurt.is_active():
+		return CommandResult.make(false, "The player is staggered", [], PERK_HURT)
+	if actor.dodge.is_active() or actor.return_channel > 0.0:
+		return CommandResult.make(false, "The player is busy", [], PERK_BUSY)
+	_perk_committing = true
+	var quote := perks().try_rank_up(personal, perk_id, expected_rank, expected_revision)
+	if quote.success:
+		apply_perks(player_id)
+	_perk_committing = false
+	if not quote.success:
+		return CommandResult.make(false, "Perk not bought: %s" % quote.code_name(), [], _perk_code(quote.code))
+	perk_state_changed.emit(player_id, personal.perks.revision)
+	return CommandResult.make(true, "Perk rank bought", [], PERK_OK)
+
+static func _perk_code(code: PerkQuote.Code) -> StringName:
+	match code:
+		PerkQuote.Code.STALE_RANK, PerkQuote.Code.STALE_REVISION:
+			return PERK_STALE
+		PerkQuote.Code.NO_POINTS:
+			return PERK_NO_POINTS
+		PerkQuote.Code.PREREQUISITE:
+			return PERK_PREREQUISITE
+		PerkQuote.Code.MAX_RANK:
+			return PERK_MAX_RANK
+	return PERK_UNKNOWN
 
 func perks() -> PerkService:
 	if _perk_service == null:

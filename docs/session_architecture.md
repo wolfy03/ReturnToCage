@@ -279,6 +279,31 @@ relay 연결은 반복 호출에 안전하다. 외부 객체 교체용 compatibi
 `max(0, 정의 비용 - 감소량 합계)`로 계산한다. HUD·발동 검증·실제 지불이 같은 조회를 쓰고, 수치가 바뀌어도 진행 중인 쿨다운은
 그대로다. 멀티플레이에서는 퍽 변경 때 `PlayerSkillReplicationService`가 소유자 스킬 상태를 다시 보낸다(사용권·비용 서명 변경).
 
+## 별자리 퍽 구매 확정 (P6)
+
+`GameSession.quote_perk(player_id, perk_id)`는 순수 조회이고, `rank_up_perk_command(peer_id, perk_id, expected_rank,
+expected_revision, expected_session_id)`가 호스트 쪽 유일한 구매 진입점이다. 검사 순서와 `CommandResult.code`:
+
+| 코드 | 조건 |
+|---|---|
+| `no_authority` | `can_mutate_authoritative_state()`가 거짓(클라이언트·복원 중 호스트) |
+| `busy` | 다른 퍽·스킬 커밋 또는 이벤트 처리 중, 회피·귀환 채널 중 |
+| `invalid_player` | 연결되지 않았거나 개인 기록이 없는 플레이어 |
+| `stale` | 다른 세션의 요청, 또는 요청의 기대 등급·revision이 현재와 다름 |
+| `dead` | 생명 단계가 `ALIVE`가 아님 |
+| `transition` | 멀티플레이에서 그 피어의 월드가 아직 준비되지 않음 |
+| `expedition` | 그 피어가 정착지에 있지 않음(다른 파티원의 원정은 막지 않음) |
+| `no_actor` | 현재 생명의 권위 액터가 없음 |
+| `hurt` | 피격 경직 중 |
+| `no_points` / `prerequisite` / `max_rank` / `unknown_perk` | `PerkService` 규칙 |
+| `ok` | 한 등급 구매 |
+
+`PerkService`가 후보를 먼저 평가한 뒤 등급·파생 효과(`apply_perks`, 사용권·비용은 그 결과에서 계산)·revision을 한 묶음으로
+확정한다. 그동안 `_perk_committing`이 `can_read_committed_gameplay_state()`/`can_replace_gameplay_state()`를 거짓으로 만들어 동기
+신호 안의 저장·로드·재구매를 막는다. 완료 후 `perk_state_changed(player_id, revision)`를 한 번 내보내고, 실패는 아무 신호도 내지
+않는다. 같은 등급으로 다시 적용할 때는 스탯 출처를 바꾸지 않아 스탯 신호가 나가지 않는다(`StatBlock.source_matches()`).
+테스트 전용 지급 버튼은 없다. UI(P9)와 네트워크(P7)는 같은 코드를 쓴다.
+
 ## 명령의 확장 지점
 
 사망 손실·부활은 DeathResolutionService, 출입구는 ExitService, 선행 조건은

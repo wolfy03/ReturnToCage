@@ -51,6 +51,23 @@ func replace_source(source_id: StringName, replacements: Array[StatModifier]) ->
 	for stat_id in affected:
 		_notify(stat_id)
 
+## Whether source_id already holds exactly these modifiers (stat, additive,
+## multiplier, in order). Lets a caller skip a replacement that would change
+## nothing and so notify nobody.
+func source_matches(source_id: StringName, replacements: Array[StatModifier]) -> bool:
+	var current: Array[StatModifier] = []
+	for modifier in _modifiers:
+		if modifier.source_id == source_id:
+			current.append(modifier)
+	if current.size() != replacements.size():
+		return false
+	for index in current.size():
+		var a := current[index]
+		var b := replacements[index]
+		if a.stat_id != b.stat_id or a.additive != b.additive or a.multiplier != b.multiplier:
+			return false
+	return true
+
 ## Every source with at least one modifier, in first-seen order.
 func source_ids() -> Array[StringName]:
 	var result: Array[StringName] = []
