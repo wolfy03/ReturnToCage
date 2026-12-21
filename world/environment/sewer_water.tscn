@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/environment/sewer_water.gd" id="1_water"]
+[ext_resource type="AudioStream" path="res://assets/audio/sewer/sewer_flow.ogg" id="2_flow"]
+[ext_resource type="AudioStream" path="res://assets/audio/sewer/drip_tunnel.ogg" id="3_tunnel"]
+[ext_resource type="AudioStream" path="res://assets/audio/sewer/drip_left.ogg" id="4_left"]
+[ext_resource type="AudioStream" path="res://assets/audio/sewer/drip_right.ogg" id="5_right"]
+
+[node name="SewerWater" type="Node"]
+script = ExtResource("1_water")
+
+[node name="Flow" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("2_flow")
+volume_db = -12.0
+
+[node name="Tunnel" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("3_tunnel")
+volume_db = -9.0
+
+[node name="Left" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("4_left")
+volume_db = -10.0
+
+[node name="Right" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("5_right")
+volume_db = -10.0

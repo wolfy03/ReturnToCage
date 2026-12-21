@@ -30,6 +30,8 @@ enum FitMode {
 @export var texture: Texture2D
 ## Applies only to the fitted texture, leaving placed sprites unchanged.
 @export var texture_material: ShaderMaterial
+## Optional presentation scene attached to the fitted Sprite2D for its lifetime.
+@export var texture_effect: PackedScene
 @export var fit_mode: FitMode = FitMode.NONE
 ## Extra offset in reference-viewport coordinates, applied after fitting.
 @export var position_offset: Vector2 = Vector2.ZERO

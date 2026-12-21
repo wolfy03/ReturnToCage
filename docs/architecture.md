@@ -151,8 +151,11 @@ export를, AdventureRegion은 `context.region_id → RegionDefinition.environmen
 확인하되 Preset을 load하지 않는다.
 SceneRouter는 배경을 관리하지 않으며 각 world scene이 presenter의 생명주기를 소유한다.
 레이어의 선택 속성 `texture_material`은 화면에 맞춰 배치한 단일 텍스처의 Sprite2D에만
-적용한다. 하수도 프리셋은 이 셰이더에서 배경 UV와 `TIME`으로 물 흐름, 반사광과
-물방울을 그린다. 별도 타이머나 복제 상태는 사용하지 않는다.
+적용한다. 선택 속성 `texture_effect`는 해당 Sprite2D의 자식으로 인스턴스화되며
+레이어를 제거할 때 함께 해제된다. 하수도 프리셋은 배경 UV와 `TIME`으로 물 흐름과
+반사광을 그린다. `sewer_water.tscn`은 물소리를 재생하고 물방울 세 곳의 착수 시간을
+Sprite2D 인스턴스 셰이더 파라미터 `since_impact`로 전달한다. 각 시간이 0을 지날 때
+파문과 물방울 소리가 시작된다. 재생 위치와 난수는 화면에 표시하는 씬에만 둔다.
 
 `server_runtime_mode`인 scene(ServerWorldRuntime이 instantiate하는 Settlement/AdventureRegion)은
 `_create_environment()`를 호출하지 않으므로 EnvironmentPresenter도, 배경 Texture 로드도 없다.

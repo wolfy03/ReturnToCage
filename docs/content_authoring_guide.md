@@ -249,6 +249,14 @@ Polygon2D 외곽을 함께 편집한다. 일반 지형의 layer와 mask는 1이�
 함께 맞춘다. 인스펙터에서 `flow_speed`는 물결과 물줄기 속도, `glint_strength`는
 수면 반사광 강도, `drip_strength`는 물방울과 파문의 밝기를 조절한다.
 
+`sewer_wall`의 `texture_effect`는 `world/environment/sewer_water.tscn`을 가리킨다.
+`assets/audio/sewer/`에 있는 음원은 이 배경을 위해 합성한 스테레오 Ogg 파일이다.
+`Flow`는 20초짜리 물 흐름을 임의 지점부터 0.8초 동안 서서히 키운다. 이 음원만
+임포트 설정에서 Loop를 켠다. `Tunnel`, `Left`, `Right`는 원형 배수구와 좌우 물길에
+각각 대응하며 좌우 방향과 잔향은 음원에 포함돼 있다. 음량은 각 AudioStreamPlayer의
+`volume_db`로, 물방울 간격은 `sewer_water.gd`의 `PERIODS`로 조절한다. 매번 간격은
+±0.45초, 재생 음높이는 ±7% 범위에서 달라진다.
+
 - 적은 `FieldEnemySpawnPoint` Marker2D를 만들고 `spawn_id`, `enemy_id`,
   `enabled`를 지정한다. ID는 월드 안에서 유일해야 하며, 적 종류는 등록된
   EnemyDefinition ID를 사용한다.

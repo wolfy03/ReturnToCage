@@ -257,6 +257,22 @@ func _test_real_presets(t: Node) -> void:
 	t.assert_true(water != null and water.shader != null and water.shader.resource_path == "res://world/environment/sewer_water.gdshader", "sewer water animates on the fitted wall texture")
 	t.assert_true(sewer_definition != null and sewer_definition.fit_mode == BackgroundLayerDefinition.FitMode.COVER, "sewer wall fills the viewport while preserving aspect ratio")
 	t.assert_equal(presenter.fallback_color(), Color("091a24"), "sewer preset keeps the dark backdrop")
+	var effect := sewer_sprite.get_node("SewerWater")
+	var flow := effect.get_node("Flow") as AudioStreamPlayer
+	var loop := flow.stream as AudioStreamOggVorbis
+	t.assert_true(flow.playing and loop != null and loop.loop, "the sewer starts a looping water bed")
+	var tunnel := effect.get_node("Tunnel") as AudioStreamPlayer
+	var left := effect.get_node("Left") as AudioStreamPlayer
+	var right := effect.get_node("Right") as AudioStreamPlayer
+	effect.set_process(false)
+	effect._process(0.7)
+	t.assert_true(not tunnel.playing and not left.playing and not right.playing, "droplets are silent before impact")
+	effect._process(0.2)
+	t.assert_true(tunnel.playing and not left.playing and not right.playing, "only the first splash sounds when a frame crosses its impact")
+	effect._process(2.0)
+	t.assert_true(left.playing and not right.playing, "the left splash uses its own timing")
+	effect._process(2.0)
+	t.assert_true(right.playing, "the right splash follows the left")
 	var loading_color := Color("5a2748")
 	t.assert_true(presenter.configure_from_path(SETTLEMENT_PRESET, false, loading_color), "threaded preset load is accepted")
 	t.assert_equal(presenter.fallback_color(), loading_color, "caller-provided fallback is drawn before the threaded preset applies")
@@ -265,6 +281,7 @@ func _test_real_presets(t: Node) -> void:
 		await presenter.environment_applied
 	t.assert_true(not presenter.is_loading() and presenter.layer_count() >= 3 and presenter.environment_path == SETTLEMENT_PRESET, "threaded preset load builds the same layers without blocking the caller")
 	t.assert_true(presenter.get_layer_node(&"sky").get_node("Texture").material == null, "switching back to settlement clears the sewer effect")
+	t.assert_true(presenter.find_children("*", "AudioStreamPlayer", true, false).is_empty(), "leaving the sewer removes all water audio players")
 	presenter.queue_free()
 	await t.get_tree().process_frame
 
@@ -380,6 +397,7 @@ func _test_adventure_presentation_boundary(t: Node) -> void:
 	server.configure_server_runtime(SEWER_WORLD, &"sewer_region")
 	t.add_child(server)
 	t.assert_true(server.get_node_or_null("EnvironmentPresenter") == null, "server runtime Adventure region creates no EnvironmentPresenter")
+	t.assert_true(server.find_child("SewerWater", true, false) == null, "server runtime never starts the sewer ambience")
 	server.queue_free()
 	await t.get_tree().process_frame
 

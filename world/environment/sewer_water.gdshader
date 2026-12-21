@@ -8,6 +8,7 @@ const vec3 WATER = vec3(0.40, 0.73, 0.80);
 uniform float flow_speed : hint_range(0.0, 2.0) = 1.0;
 uniform float glint_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float drip_strength : hint_range(0.0, 1.0) = 0.85;
+instance uniform vec3 since_impact = vec3(-0.83, -2.78, -4.78);
 
 varying vec4 tint;
 
@@ -16,14 +17,14 @@ void vertex() {
 }
 
 // A bead gathers under the stone, accelerates, then spreads into a shallow ring.
-vec3 drip(vec2 p, float height, float age) {
+vec3 drip(vec2 p, float height, float seconds) {
 	if (abs(p.x) > 24.0 || p.y < -6.0 || p.y > height + 6.0) {
 		return vec3(0.0);
 	}
 	float fall = sqrt(height / 880.0);
-	float elapsed = age - 0.32;
-	if (elapsed < fall) {
-		float growth = smoothstep(0.0, 0.32, age);
+	float elapsed = fall + seconds;
+	if (seconds < 0.0) {
+		float growth = smoothstep(-0.32, 0.0, elapsed);
 		float t = max(elapsed, 0.0);
 		vec2 d = p - vec2(0.0, 2.0 * growth + 880.0 * t * t);
 		d.y /= 1.25 + 2.8 * t;
@@ -31,7 +32,7 @@ vec3 drip(vec2 p, float height, float age) {
 		float sparkle = 1.0 - smoothstep(0.0, 1.55, length(d + vec2(0.45, 0.6)));
 		return growth * (0.58 * WATER * bead + 0.72 * GOLD * sparkle);
 	}
-	float impact = (elapsed - fall) / 0.56;
+	float impact = seconds / 0.56;
 	if (impact >= 1.0) {
 		return vec3(0.0);
 	}
@@ -86,12 +87,12 @@ void fragment() {
 		shine += stream * WATER * (0.026 + 0.14 * smoothstep(0.45, 1.0, strand) * smoothstep(-0.5, 1.0, pulse));
 	}
 
-	// Separate cadences keep the three drips from falling in lockstep.
+	// The local water scene drives the same impact times as the audio players.
 	if (p.x < 300.0 || p.x > 1400.0) {
 		shine += drip_strength * (
-				drip(p - vec2(236.0, 380.0), 228.0, mod(TIME, 5.3))
-				+ drip(p - vec2(179.0, 663.0), 113.0, mod(TIME + 4.6, 6.7))
-				+ drip(p - vec2(1454.0, 572.0), 112.0, mod(TIME + 3.8, 7.9)));
+				drip(p - vec2(236.0, 380.0), 228.0, since_impact.x)
+				+ drip(p - vec2(179.0, 663.0), 113.0, since_impact.y)
+				+ drip(p - vec2(1454.0, 572.0), 112.0, since_impact.z));
 	}
 
 	COLOR = tint * (texture(TEXTURE, UV + shift / ART_SIZE) + vec4(shine, 0.0));
