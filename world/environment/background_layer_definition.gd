@@ -28,6 +28,8 @@ enum FitMode {
 
 @export_group("Single texture")
 @export var texture: Texture2D
+## Applies only to the fitted texture, leaving placed sprites unchanged.
+@export var texture_material: ShaderMaterial
 @export var fit_mode: FitMode = FitMode.NONE
 ## Extra offset in reference-viewport coordinates, applied after fitting.
 @export var position_offset: Vector2 = Vector2.ZERO

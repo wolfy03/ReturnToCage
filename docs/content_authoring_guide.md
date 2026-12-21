@@ -243,6 +243,11 @@ Polygon2D 외곽을 함께 편집한다. 일반 지형의 layer와 mask는 1이�
 하수구 배경은 `world/environment/presets/sewer_environment.tres`의 `sewer_wall` 레이어에서
 `assets/backgrounds/sewer/sewer_start_background.png`를 사용한다. 배경은 화면에 고정되며,
 `COVER` 모드로 원본 비율을 유지하고 화면을 채운다.
+이 레이어의 `texture_material`에 연결된 `world/environment/sewer_water.gdshader`는
+원본 그림(1672×941)의 좌표로 원형 배수구와 양쪽 물길, 물방울 위치를 지정한다.
+그림의 구도가 바뀌면 셰이더의 수면 경계, 물길 시작점(`lip`), 낙하 위치와 높이(`drip`)를
+함께 맞춘다. 인스펙터에서 `flow_speed`는 물결과 물줄기 속도, `glint_strength`는
+수면 반사광 강도, `drip_strength`는 물방울과 파문의 밝기를 조절한다.
 
 - 적은 `FieldEnemySpawnPoint` Marker2D를 만들고 `spawn_id`, `enemy_id`,
   `enabled`를 지정한다. ID는 월드 안에서 유일해야 하며, 적 종류는 등록된
