@@ -2,6 +2,14 @@ class_name LocalSettings
 extends RefCounted
 ## Installation preferences share the language file, independently of game saves.
 
+enum FullResolution { NATIVE, BASE, NATIVE_16_9, BASE_16_9 }
+
+const WINDOW_SIZES: Array[Vector2i] = [
+	Vector2i(800, 450), Vector2i(960, 540), Vector2i(1152, 648), Vector2i(1280, 720),
+	Vector2i(1366, 768), Vector2i(1440, 810), Vector2i(1600, 900), Vector2i(1920, 810),
+	Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2240, 945), Vector2i(2560, 1080),
+	Vector2i(2560, 1440), Vector2i(2560, 1600), Vector2i(3440, 1440), Vector2i(3840, 2160),
+]
 const FRAME_LIMITS := [0, 30, 60, 90, 120, 144, 165, 240]
 const BUSES := ["Master", "Ambience", "Effects"]
 
@@ -10,6 +18,9 @@ static var show_amounts := true
 static var muted := false
 static var volumes: Dictionary[String, int] = {}
 static var fullscreen := false
+## Zero leaves the startup size (including --resolution) to the engine.
+static var window_size := Vector2i.ZERO
+static var full_resolution := FullResolution.NATIVE
 static var vsync := true
 static var fps_limit := 0
 static var _initialized := false
@@ -29,10 +40,14 @@ static func apply_config(file: ConfigFile) -> void:
 		var raw: Variant = file.get_value("audio", bus, 100)
 		set_volume(bus, clampi(raw, 0, 100) if raw is int else 100)
 	fullscreen = _flag(file, "display", "fullscreen", false)
+	var saved_size: Variant = file.get_value("display", "window_size", Vector2i.ZERO)
+	window_size = saved_size if saved_size is Vector2i and saved_size in WINDOW_SIZES else Vector2i.ZERO
+	var preset: Variant = file.get_value("display", "full_resolution", FullResolution.NATIVE)
+	full_resolution = preset if preset is int and preset in FullResolution.values() else FullResolution.NATIVE
 	vsync = _flag(file, "display", "vsync", true)
 	var limit: Variant = file.get_value("display", "fps_limit", 0)
 	fps_limit = limit if limit is int and limit in FRAME_LIMITS else 0
-	apply_display()
+	apply_display(true)
 	KeyBindings.restore(file)
 
 static func _flag(file: ConfigFile, section: String, key: String, fallback: bool) -> bool:
@@ -46,13 +61,62 @@ static func set_volume(bus: String, percent: int) -> void:
 		AudioServer.set_bus_mute(index, percent == 0 or (index == 0 and muted))
 		AudioServer.set_bus_volume_linear(index, percent / 100.0)
 
-static func apply_display() -> void:
+static func window_options(bounds: Vector2i) -> Array[Vector2i]:
+	var options: Array[Vector2i] = []
+	for size in WINDOW_SIZES:
+		if size.x <= bounds.x and size.y <= bounds.y:
+			options.append(size)
+	return options
+
+static func window_bounds() -> Vector2i:
+	if DisplayServer.get_name() == "headless":
+		return WINDOW_SIZES.back()
+	var area := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var frame := DisplayServer.window_get_size_with_decorations() - DisplayServer.window_get_size()
+	return area.size - frame
+
+## Native draws directly at screen resolution. Base renders the logical canvas
+## first, then stretches it to the same screen. KEEP adds bars on wider displays.
+static func fullscreen_options(screen: Vector2i, base: Vector2i) -> Dictionary[int, Vector2i]:
+	var options: Dictionary[int, Vector2i] = {FullResolution.NATIVE: screen}
+	var factor := minf(float(screen.x) / base.x, float(screen.y) / base.y)
+	if factor > 1.0:
+		options[FullResolution.BASE] = Vector2i((Vector2(screen) / factor).floor())
+	var fitted := Vector2i((Vector2(base) * factor).floor())
+	# Avoid near-duplicate options on 1366 × 768 displays.
+	if (screen - fitted).length() > 2.0:
+		options[FullResolution.NATIVE_16_9] = fitted
+		if factor > 1.0:
+			options[FullResolution.BASE_16_9] = base
+	return options
+
+static func apply_display(resize: bool = false) -> void:
 	Engine.max_fps = fps_limit
 	if DisplayServer.get_name() == "headless":
 		return
-	var mode := DisplayServer.window_get_mode()
-	if fullscreen != (mode in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]):
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	var window := (Engine.get_main_loop() as SceneTree).root
+	var was_fullscreen := window.mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+	if fullscreen != was_fullscreen:
+		window.mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
+	if fullscreen:
+		var screen := DisplayServer.screen_get_size(window.current_screen)
+		if not fullscreen_options(screen, window.content_scale_size).has(full_resolution):
+			full_resolution = FullResolution.NATIVE
+	var render_at_base := fullscreen and full_resolution in [FullResolution.BASE, FullResolution.BASE_16_9]
+	var keep_aspect := fullscreen and full_resolution in [FullResolution.NATIVE_16_9, FullResolution.BASE_16_9]
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP if keep_aspect else Window.CONTENT_SCALE_ASPECT_EXPAND
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if render_at_base else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	if not fullscreen and (resize or was_fullscreen) and window_size != Vector2i.ZERO:
+		if window.mode == Window.MODE_MAXIMIZED:
+			window.mode = Window.MODE_WINDOWED
+		var options := window_options(window_bounds())
+		if not options.is_empty():
+			if window_size not in options:
+				window_size = options.back()
+			var area := DisplayServer.screen_get_usable_rect(window.current_screen)
+			window.size = window_size
+			var frame_offset := window.position - window.get_position_with_decorations()
+			window.position = area.get_center() - window.get_size_with_decorations() / 2 + frame_offset
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 
 static func save() -> bool:
@@ -64,6 +128,8 @@ static func save() -> bool:
 	for bus: String in BUSES:
 		file.set_value("audio", bus, volumes[bus])
 	file.set_value("display", "fullscreen", fullscreen)
+	file.set_value("display", "window_size", window_size)
+	file.set_value("display", "full_resolution", full_resolution)
 	file.set_value("display", "vsync", vsync)
 	file.set_value("display", "fps_limit", fps_limit)
 	KeyBindings.store_keys(file)

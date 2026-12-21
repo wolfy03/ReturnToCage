@@ -64,6 +64,10 @@ SETTINGS_AMBIENCE,,Ambience (flowing water),환경음 (물 흐르는 소리)
 SETTINGS_EFFECTS,,Effects (water drops),효과음 (물방울 소리)
 SETTINGS_PREVIEW_FLOW,,Preview ambience,환경음 미리 듣기
 SETTINGS_PREVIEW_DROP,,Preview effects,효과음 미리 듣기
+SETTINGS_RESOLUTION,,Resolution,해상도
+SETTINGS_NATIVE,,{size} (Native),{size} (기본)
+SETTINGS_WINDOW_HINT,,Choose a window size that fits this screen. Fullscreen uses a separate setting.,현재 화면에 맞는 창 크기를 선택하세요. 전체 화면 해상도는 따로 저장됩니다.
+SETTINGS_FULL_HINT,,This changes the game’s rendering resolution. Different aspect ratios may add black bars.,게임을 그리는 해상도를 변경합니다. 화면 비율이 다르면 검은 여백이 생길 수 있습니다.
 SETTINGS_FULLSCREEN,,Fullscreen,전체 화면
 SETTINGS_VSYNC,,Vertical sync,수직 동기화
 SETTINGS_LIMIT,,Frame rate limit (FPS),최대 프레임 수 (FPS)

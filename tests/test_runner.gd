@@ -893,12 +893,16 @@ func test_restart_persistence(write_phase: bool) -> void:
 		LocalizationManager.settings_path = "user://return_to_cage_restart_settings.cfg"
 		LocalSettings.show_amounts = false
 		LocalSettings.vsync = false
+		LocalSettings.window_size = Vector2i(1600, 900)
+		LocalSettings.full_resolution = LocalSettings.FullResolution.BASE
 		LocalSettings.set_volume("Effects", 42)
 		KeyBindings.rebind(&"use_skill_1", KEY_Z)
 		assert_true(LocalSettings.save(), "save installation preferences separately")
 	else:
 		assert_true(GameSession.session_id.is_empty(), "restart phase 2 starts in a fresh process")
 		assert_true(not LocalSettings.show_amounts and not LocalSettings.vsync and LocalSettings.volumes["Effects"] == 42, "restart restores presentation options")
+		assert_equal(LocalSettings.window_size, Vector2i(1600, 900), "restart restores window size")
+		assert_equal(LocalSettings.full_resolution, LocalSettings.FullResolution.BASE, "fullscreen resolution saved separately")
 		assert_equal(KeyBindings.primary(&"use_skill_1"), KEY_Z, "restart restores physical hotkey")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LocalizationManager.settings_path))
 		assert_true(SaveManager.load_game(path), "restart phase 2 loads saved session")

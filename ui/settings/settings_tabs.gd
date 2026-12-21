@@ -32,11 +32,13 @@ var sliders: Array[HSlider] = []
 var _readouts: Array[Label] = []
 var _dragging := false
 var fullscreen := CheckButton.new()
+var resolution := OptionButton.new()
 var vsync := CheckButton.new()
 var limit := OptionButton.new()
 var bindings: Dictionary[StringName, Button] = {}
 var reset := Button.new()
 var _listening: StringName = &""
+var _resolution_hint: Label
 var _hint := Label.new()
 var _error := Label.new()
 var _slot_labels: Array[Label] = []
@@ -74,11 +76,14 @@ func _ready() -> void:
 		_volume(i)
 	_build_preview()
 	_toggle(Page.DISPLAY, "SETTINGS_FULLSCREEN", fullscreen)
+	resolution.item_selected.connect(_select_resolution)
+	_row(Page.DISPLAY, "SETTINGS_RESOLUTION", resolution)
 	_toggle(Page.DISPLAY, "SETTINGS_VSYNC", vsync)
 	for fps: int in LocalSettings.FRAME_LIMITS:
 		limit.add_item("SETTINGS_UNLIMITED" if fps == 0 else str(fps))
 	limit.item_selected.connect(_apply.unbind(1))
 	_row(Page.DISPLAY, "SETTINGS_LIMIT", limit)
+	_resolution_hint = _note(pages[Page.DISPLAY], "SETTINGS_WINDOW_HINT")
 	_build_keys()
 	_row(Page.LANGUAGE, "SETTINGS_LANGUAGE", language_option)
 	_note(pages[Page.LANGUAGE], "SETTINGS_LANGUAGE_HINT")
@@ -87,6 +92,7 @@ func _ready() -> void:
 	add_child(_error)
 	_error.hide()
 	visibility_changed.connect(_visibility_changed)
+	get_window().size_changed.connect(_window_resized, CONNECT_DEFERRED)
 	select(Page.GAMEPLAY)
 	refresh()
 
@@ -108,12 +114,13 @@ func _toggle(page: Page, title: String, button: CheckButton) -> void:
 	button.toggled.connect(_apply.unbind(1))
 	pages[page].add_child(button)
 
-func _note(parent: Control, title: String) -> void:
+func _note(parent: Control, title: String) -> Label:
 	var label := Label.new()
 	label.text = title
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_color_override("font_color", ItemUIStyle.MUTED)
 	parent.add_child(label)
+	return label
 
 func _volume(index: int) -> void:
 	var row := HBoxContainer.new()
@@ -217,12 +224,15 @@ func _refresh_slots() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
 		_refresh_slots()
+		_refresh_resolutions.call_deferred()
 
 func select(page: Page) -> void:
 	_cancel()
 	for i in tabs.size():
 		pages[i].visible = i == page
 	tabs[page].button_pressed = true
+	if page == Page.DISPLAY:
+		_refresh_resolutions()
 
 func _visibility_changed() -> void:
 	if is_visible_in_tree():
@@ -235,6 +245,7 @@ func refresh() -> void:
 	amounts.set_pressed_no_signal(LocalSettings.show_amounts)
 	mute.set_pressed_no_signal(LocalSettings.muted)
 	fullscreen.set_pressed_no_signal(LocalSettings.fullscreen)
+	_refresh_resolutions()
 	vsync.set_pressed_no_signal(LocalSettings.vsync)
 	limit.select(LocalSettings.FRAME_LIMITS.find(LocalSettings.fps_limit))
 	for button in _preview_buttons:
@@ -245,6 +256,49 @@ func refresh() -> void:
 		_readouts[i].text = "%d%%" % percent
 	language_option.refresh()
 	_cancel()
+
+func _window_resized() -> void:
+	if resolution.is_visible_in_tree():
+		_refresh_resolutions()
+
+func _refresh_resolutions() -> void:
+	resolution.clear()
+	if LocalSettings.fullscreen:
+		var screen := DisplayServer.screen_get_size(get_window().current_screen)
+		var base := get_window().content_scale_size
+		var options := LocalSettings.fullscreen_options(screen, base)
+		for preset in options:
+			var caption := _format_size(options[preset])
+			if preset == LocalSettings.FullResolution.NATIVE:
+				caption = LocalizationManager.text("SETTINGS_NATIVE", {"size": caption})
+			resolution.add_item(caption, preset)
+		resolution.select(maxi(0, resolution.get_item_index(LocalSettings.full_resolution)))
+	else:
+		var current := get_window().size
+		if DisplayServer.get_name() == "headless" and LocalSettings.window_size != Vector2i.ZERO:
+			current = LocalSettings.window_size
+		var sizes := LocalSettings.window_options(LocalSettings.window_bounds())
+		if current not in sizes:
+			# A user can drag the window to a size that isn't a saved preset.
+			sizes.append(current)
+		for size in sizes:
+			resolution.add_item(_format_size(size))
+			resolution.set_item_metadata(resolution.item_count - 1, size)
+		resolution.select(sizes.find(current))
+	resolution.disabled = resolution.item_count < 2
+	_resolution_hint.text = "SETTINGS_FULL_HINT" if LocalSettings.fullscreen else "SETTINGS_WINDOW_HINT"
+
+func _format_size(size: Vector2i) -> String:
+	return "%d × %d" % [size.x, size.y]
+
+func _select_resolution(index: int) -> void:
+	if LocalSettings.fullscreen:
+		LocalSettings.full_resolution = resolution.get_item_id(index) as LocalSettings.FullResolution
+	else:
+		LocalSettings.window_size = resolution.get_item_metadata(index)
+	LocalSettings.apply_display(true)
+	_save()
+	_refresh_resolutions.call_deferred()
 
 func _apply() -> void:
 	LocalSettings.show_prompts = prompts.button_pressed
@@ -260,6 +314,7 @@ func _apply() -> void:
 	LocalSettings.fps_limit = LocalSettings.FRAME_LIMITS[limit.selected]
 	if display_changed:
 		LocalSettings.apply_display()
+		_refresh_resolutions.call_deferred()
 	_save()
 
 func _save() -> void:

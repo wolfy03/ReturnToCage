@@ -124,6 +124,7 @@ func _exercise_settings(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 				settings.limit.select(3)
 				settings.limit.item_selected.emit(3)
 				t.assert_equal(Engine.max_fps, 90, "frame limit applies")
+				await _exercise_resolution(t, settings)
 			SettingsTabs.Page.KEYS:
 				await InputProbe.click(t, settings.bindings[&"jump"])
 				await InputProbe.key(t, KEY_I)
@@ -152,6 +153,43 @@ func _exercise_settings(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 	LocalSettings.apply_config(ConfigFile.new())
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(LocalizationManager.settings_path))
 	LocalizationManager.settings_path = old_path
+
+func _exercise_resolution(t: Node, settings: SettingsTabs) -> void:
+	var bounds := Vector2i(1920, 1040)
+	var sizes := LocalSettings.window_options(bounds)
+	t.assert_true(Vector2i(1600, 900) in sizes and Vector2i(1920, 1080) not in sizes, "window sizes respect work area")
+	var base := Vector2i(1280, 720)
+	var widescreen := LocalSettings.fullscreen_options(Vector2i(1920, 1080), base)
+	t.assert_equal(widescreen.values(), [Vector2i(1920, 1080), base], "no duplicate 16:9 resolutions")
+	var ultra := LocalSettings.fullscreen_options(Vector2i(2560, 1080), base)
+	t.assert_equal(ultra[LocalSettings.FullResolution.BASE], Vector2i(1706, 720), "base rendering expands for ultrawide")
+	t.assert_equal(ultra[LocalSettings.FullResolution.NATIVE_16_9], Vector2i(1920, 1080), "16:9 fits the monitor")
+	var picker := settings.resolution
+	var previous := picker.get_item_metadata(picker.selected) as Vector2i
+	var target := Vector2i(960, 540)
+	var index := -1
+	for i in picker.item_count:
+		if picker.get_item_metadata(i) == target:
+			index = i
+	t.assert_true(index >= 0, "window resolution available")
+	if index < 0:
+		return
+	picker.select(index)
+	picker.item_selected.emit(index)
+	await InputProbe._frames(t)
+	t.assert_equal(LocalSettings.window_size, target, "selecting resolution applies immediately")
+	t.assert_equal(picker.get_item_metadata(picker.selected), target, "selected size remains visible")
+	var file := ConfigFile.new()
+	t.assert_true(file.load(LocalizationManager.settings_path) == OK and file.get_value("display", "window_size") == target, "resolution saved")
+	if DisplayServer.get_name() != "headless":
+		t.assert_equal(t.get_window().size, target, "the actual game window resized")
+		await _shot(t, "display_960")
+	for i in picker.item_count:
+		if picker.get_item_metadata(i) == previous:
+			picker.select(i)
+			picker.item_selected.emit(i)
+			break
+	await InputProbe._frames(t)
 
 func _exercise_item_drag(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
 	var bar: SkillSlotBar = hud.skill_bar
