@@ -9,12 +9,26 @@ uniform float flow_speed : hint_range(0.0, 2.0) = 1.0;
 uniform float glint_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float drip_strength : hint_range(0.0, 1.0) = 0.85;
 uniform float dust_strength : hint_range(0.0, 1.5) = 0.85;
+uniform float lamp_flicker : hint_range(0.0, 1.0) = 0.85;
+uniform float beam_shimmer : hint_range(0.0, 1.0) = 0.8;
 instance uniform vec3 since_impact = vec3(-0.83, -2.78, -4.78);
 
 varying vec4 tint;
+varying float lamp_delta;
 
 void vertex() {
 	tint = COLOR;
+
+	// One soft dip per nine-second window. Jitter the onset and vary the
+	// recovery so consecutive dips stay at least five seconds apart.
+	float window = floor(TIME / 9.0);
+	vec2 variation = fract(sin((window + 1.0) * vec2(12.9898, 78.233)) * 4375.8545);
+	float age = mod(TIME, 9.0) - (2.5 + 4.0 * variation.x);
+	float dip = smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.12, 0.42, age));
+	float echo = 1.0 - smoothstep(0.0, 0.15, abs(age - 0.48));
+	float dimming = mix(0.13, 0.21, variation.y) * dip + 0.07 * variation.y * echo;
+	float wander = 0.024 * sin(TIME * 1.54) + 0.015 * sin(TIME * 2.87 + 1.3);
+	lamp_delta = beam_shimmer * wander - lamp_flicker * dimming;
 }
 
 // A bead gathers under the stone, accelerates, then spreads into a shallow ring.
@@ -113,16 +127,32 @@ void fragment() {
 				+ drip(p - vec2(1454.0, 572.0), 112.0, since_impact.z));
 	}
 
-	// Feather the widening cone below the painted ceiling grate.
+	// Dim the painted light and suspended dust together. Only the bright
+	// openings in the grate respond at full strength.
+	vec4 wall = texture(TEXTURE, UV + shift / ART_SIZE);
 	vec2 light = p - vec2(836.0, 112.0);
+	float illumination = 0.0;
+	if (abs(light.x) < 160.0 && abs(light.y + 18.0) < 50.0) {
+		float radius = length((light + vec2(0.0, 18.0)) / vec2(154.0, 48.0));
+		illumination = (1.0 - smoothstep(0.55, 1.0, radius)) * smoothstep(0.27, 0.92, wall.r);
+	}
 	float width_at_y = 94.0 + 0.51 * light.y;
+	float shimmer = 0.0;
 	if (light.y > 0.0 && light.y < 490.0 && abs(light.x) < width_at_y) {
 		float beam = 1.0 - smoothstep(width_at_y * 0.42, width_at_y, abs(light.x));
 		beam *= smoothstep(0.0, 30.0, light.y) * (1.0 - smoothstep(235.0, 490.0, light.y));
+		illumination = max(illumination, 0.62 * beam);
+		// Bands fan out from the grate and drift across the fixed masonry.
+		float angle = light.x / width_at_y;
+		float rays = sin(12.0 * angle + 1.25 * sin(TIME * 0.94) + 0.004 * light.y);
+		rays += 0.54 * sin(21.0 * angle - TIME * 1.31);
+		shimmer = 0.031 * beam_shimmer * beam * rays;
 		float dust = motes(p - vec2(2.5, 6.5) * TIME, 54.0, TIME);
 		dust += 0.65 * motes(p + vec2(3.2, 2.4) * TIME, 76.0, TIME * 0.74);
 		shine += vec3(0.46, 0.39, 0.26) * beam * dust * dust_strength;
 	}
 
-	COLOR = tint * (texture(TEXTURE, UV + shift / ART_SIZE) + vec4(shine, 0.0));
+	wall.rgb += shine;
+	wall.rgb *= 1.0 + illumination * lamp_delta + shimmer * vec3(1.0, 0.86, 0.58);
+	COLOR = tint * wall;
 }
