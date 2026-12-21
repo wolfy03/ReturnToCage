@@ -1356,6 +1356,7 @@ GUI native mouse-enter 입력 수정 및 공식 바이너리의 최종 반복 �
 | 검사 | 위치 | 확인하는 것 |
 |---|---|---|
 | 숲 씬·콘텐츠 | `tests/unit/test_forest_region.gd` | 정의·씬 검증, scaffold 그룹, 9-Slice 테마 4종, 스폰 슬롯, `forest_gate`, 새 게임 해금, 배경 3레이어 순서 |
+| 숲 배경과 소리 | `tests/unit/test_environment_presentation.gd` | 환경음 씬 한 개, 나무와 덤불의 바람 재질, 바람 반복, 첫 새소리와 잎 스치는 소리의 순서, 다른 프리셋으로 바꿀 때 이전 노드 제거 |
 | Enemy 애니메이션 | `tests/unit/test_enemy_animation.gd` | 딱정벌레·개구리 profile 검증, clip 존재, frame이 서로 다른 sheet cell인지, 타격 frame과 공격 상태 시간의 정합, 상태→clip, 매 frame 재시작 방지, 좌우 반전이 visual child에만 적용되는지, death 1회 재생, 복제 actor의 표현, 서버 런타임 actor에 visual이 없는지 |
 | 개구리 AI | `tests/unit/test_frog_enemy.gd` | 실제 숲에서 실제 PlayerActor로: hop 순찰과 반경·지형 유지, 접지 상태에서만 발사, 탐지→alert→chase→attack, 도약당 최대 1회 피해, 쿨다운, 대상 상실 후 복귀, 가장자리 감지, hurt, death와 제거 |
 | 지역 런타임 | `python tools/playtest_region.py --godot <godot> --region forest_region` | 스폰·ENTRY·ESCAPE·채집·Enemy 4/4·정착지 복귀 |

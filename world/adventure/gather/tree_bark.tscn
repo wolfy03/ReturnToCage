@@ -2,10 +2,15 @@
 
 [ext_resource type="Texture2D" path="res://assets/decorations/forest/gather/oak.png" id="oak"]
 [ext_resource type="Texture2D" path="res://assets/decorations/forest/gather/loose_bark.png" id="bark"]
+[ext_resource type="Shader" path="res://world/environment/forest_oak.gdshader" id="wind"]
+
+[sub_resource type="ShaderMaterial" id="Foliage"]
+shader = ExtResource("wind")
 
 [node name="BarkSite" type="Node2D"]
 
 [node name="Oak" type="Sprite2D" parent="."]
+material = SubResource("Foliage")
 texture_filter = 1
 z_index = -12
 position = Vector2(0, -252)

@@ -4,6 +4,7 @@ extends RefCounted
 
 const SETTLEMENT_PRESET := "res://world/environment/presets/settlement_environment.tres"
 const SEWER_PRESET := "res://world/environment/presets/sewer_environment.tres"
+const FOREST_PRESET := "res://world/environment/presets/forest_environment.tres"
 const SETTLEMENT_SCENE := "res://world/settlement/settlement.tscn"
 const SEWER_SCENE := "res://world/adventure/sewer_region.tscn"
 const SEWER_WORLD: StringName = &"adventure:sewer_region"
@@ -16,6 +17,7 @@ func run(t: Node) -> void:
 	await _test_presenter_failure_paths(t)
 	await _test_pending_load_handoff(t)
 	await _test_real_presets(t)
+	await _test_forest_ambience(t)
 	await _test_real_cloud_repeat_layout(t)
 	_test_region_definition_environment_path(t)
 	await _test_settlement_presentation_boundary(t)
@@ -283,6 +285,33 @@ func _test_real_presets(t: Node) -> void:
 	t.assert_true(presenter.get_layer_node(&"sky").get_node("Texture").material == null, "switching back to settlement clears the sewer effect")
 	t.assert_true(presenter.find_children("*", "AudioStreamPlayer", true, false).is_empty(), "leaving the sewer removes all water audio players")
 	t.assert_true(presenter.find_child("FloorMist", true, false) == null, "the mist leaves with the sewer preset")
+	presenter.queue_free()
+	await t.get_tree().process_frame
+
+func _test_forest_ambience(t: Node) -> void:
+	var presenter := EnvironmentPresenter.new()
+	t.add_child(presenter)
+	t.assert_true(presenter.configure_from_path(FOREST_PRESET, true), "forest preset loads")
+	var effects := presenter.find_children("ForestAmbience", "Node2D", true, false)
+	t.assert_equal(effects.size(), 1, "only the non-repeating sky owns the forest soundscape")
+	var air := presenter.get_layer_node(&"far").get_node("Texture/ForestAmbience") as Node2D
+	t.assert_true(air.z_index < 0 and not air.z_as_relative, "forest particles stay behind gameplay")
+	for layer in [&"mid", &"near"]:
+		var sprite := presenter.get_layer_node(layer).get_node("Texture") as Sprite2D
+		var wind := sprite.material as ShaderMaterial
+		t.assert_true(wind != null and wind.shader != null, "forest foliage has a wind shader")
+	var breeze := air.get_node("Breeze") as AudioStreamPlayer
+	t.assert_true(breeze.playing and (breeze.stream as AudioStreamOggVorbis).loop, "forest breeze loops")
+	air.set_process(false)
+	air._process(3.1)
+	var call := air.get_node("Call") as AudioStreamPlayer
+	var trill := air.get_node("Trill") as AudioStreamPlayer
+	var rustle := air.get_node("Rustle") as AudioStreamPlayer
+	t.assert_true(call.playing != trill.playing and not rustle.playing, "one bird calls before the first gust")
+	air._process(2.5)
+	t.assert_true(rustle.playing and not (rustle.stream as AudioStreamOggVorbis).loop, "gusts play a single rustle")
+	t.assert_true(presenter.configure_from_path(SEWER_PRESET, true), "sewer replaces the forest")
+	t.assert_true(not air.is_inside_tree() and not breeze.is_inside_tree(), "forest players leave with their sky")
 	presenter.queue_free()
 	await t.get_tree().process_frame
 

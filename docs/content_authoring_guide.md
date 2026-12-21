@@ -309,6 +309,18 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 | 배경 | `world/environment/presets/forest_environment.tres` (far / mid / near 3 레이어) |
 | 지형 테마 | `assets/terrain/forest_grass_dirt`, `forest_soil`, `forest_tree_root`, `forest_fallen_log` |
 
+숲 프리셋의 `far` 레이어에 `world/environment/forest_ambience.tscn`을 한 번 연결한다.
+`Sunbeams` 재질의 `strength`는 햇살의 농도다. `mid`와 `near`는 `forest_wind.gdshader`를
+공유하고 각 재질의 `anchor` 아래는 고정한다. `bend_depth`는 흔들리는 구간의 높이 비율,
+`sway_pixels`는 흔들림의 크기다. 큰 참나무는 `tree_bark.tscn`의 `Oak`에만
+`forest_oak.gdshader`를 적용한다. 나무껍질 채집 표시는 독립적으로 유지한다.
+
+`assets/audio/forest/`의 스테레오 Ogg 네 개는 숲을 위해 합성한 음원이다.
+`Breeze`의 24초짜리 바람만 Loop를 켠다. `Call`과 `Trill`은 5.5~11초 간격으로
+번갈아 울고 `Rustle`은 8~14초 간격으로 재생된다. 소리 크기는 각 플레이어의
+`volume_db`로 조절한다. 잎 스치는 소리를 교체하면 `forest_ambience.gd`에서
+낙엽이 가장 빨리 움직이는 시점(기본 1.4초)도 음원에 맞춘다.
+
 - ENTRY/ESCAPE `forest_trail`은 서쪽 입구, ESCAPE `forest_overlook`은 동쪽 위 전망대다.
   지역 간 직접 이동은 런타임에 없으므로 숲은 정착지 `forest_gate`로만 들어간다.
 - 플레이어 점프 높이는 약 69px(-390 / 1100)이다. 단차는 48px, 발판 사이 간격은 60~80px로

@@ -175,6 +175,11 @@ Sprite2D 인스턴스 셰이더 파라미터 `since_impact`로 전달한다. 각
 빛줄기 안에서만 그림과 먼지의 밝기에 반영한다. 같은 씬의 `FloorMist`는 `top_level`을 켠
 Polygon2D로 월드의 바닥에 위치하며 플레이어와 지형 뒤(z -100)에 그린다.
 
+숲에서는 반복되지 않는 원경의 `texture_effect`가 햇살과 꽃가루, 낙엽, 환경음을
+관리한다. `ForestAmbience`는 배경 좌표를 따르며 절대 z -110에서 그린다.
+잎 스치는 소리의 재생 위치로 낙엽과 꽃가루의 이동 속도를 조절한다. 난수와 재생
+상태는 씬 인스턴스에만 둔다. 반복되는 나무와 덤불 레이어에는 재질만 적용한다.
+
 `server_runtime_mode`인 scene(ServerWorldRuntime이 instantiate하는 Settlement/AdventureRegion)은
 `_create_environment()`를 호출하지 않으므로 EnvironmentPresenter도, 배경 Texture 로드도 없다.
 이전에 `_ready()`가 호출하던 `RenderingServer.set_default_clear_color()`는 제거했고, fallback 색은

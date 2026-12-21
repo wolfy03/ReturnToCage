@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/environment/forest_ambience.gd" id="1_air"]
+[ext_resource type="Shader" path="res://world/environment/forest_sun.gdshader" id="2_sun"]
+[ext_resource type="AudioStream" path="res://assets/audio/forest/breeze.ogg" id="3_loop"]
+[ext_resource type="AudioStream" path="res://assets/audio/forest/rustle.ogg" id="4_rustle"]
+[ext_resource type="AudioStream" path="res://assets/audio/forest/canopy_call.ogg" id="5_call"]
+[ext_resource type="AudioStream" path="res://assets/audio/forest/distant_trill.ogg" id="6_trill"]
+
+[sub_resource type="ShaderMaterial" id="Sun"]
+shader = ExtResource("2_sun")
+
+[node name="ForestAmbience" type="Node2D"]
+position = Vector2(-640, -360)
+z_as_relative = false
+z_index = -110
+script = ExtResource("1_air")
+
+[node name="Sunbeams" type="Polygon2D" parent="."]
+z_index = -10
+material = SubResource("Sun")
+polygon = PackedVector2Array(0, 0, 1280, 0, 1280, 720, 0, 720)
+
+[node name="Breeze" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("3_loop")
+volume_db = -13.0
+
+[node name="Rustle" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("4_rustle")
+volume_db = -12.0
+
+[node name="Call" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("5_call")
+volume_db = -17.0
+
+[node name="Trill" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("6_trill")
+volume_db = -19.0
