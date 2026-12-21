@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ConstellationDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/constellation_definition.gd" id="1_constellation"]
+
+[resource]
+script = ExtResource("1_constellation")
+id = &"constellation_homebird"
+display_name = "Homebird"
+description = "A bird flying home: the left wing for movement, the right for survival, and a star where both meet."
+star_positions = Dictionary[StringName, Vector2]({&"perk_first_breath": Vector2(0.5, 0.85), &"perk_wingbeat": Vector2(0.3, 0.56), &"perk_plumage": Vector2(0.7, 0.56), &"perk_light_step": Vector2(0.09, 0.22), &"perk_guard": Vector2(0.91, 0.22), &"perk_deep_breath": Vector2(0.5, 0.12)})

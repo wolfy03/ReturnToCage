@@ -37,6 +37,10 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_skill_playthrough.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--perk-only"):
+		preload("res://tests/unit/test_perk_definition.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--skill-save-only"):
 		preload("res://tests/integration/test_save_v7_skill_cooldowns.gd").new().run(self)
 		_finish_tests()
@@ -227,6 +231,7 @@ func run_all() -> void:
 	preload("res://tests/unit/test_quest_achievement_graph.gd").new().run(self)
 	preload("res://tests/unit/test_content_batch_replacement.gd").new().run(self)
 	preload("res://tests/unit/test_skill_definition.gd").new().run(self)
+	preload("res://tests/unit/test_perk_definition.gd").new().run(self)
 	preload("res://tests/unit/test_skill_state.gd").new().run(self)
 	preload("res://tests/unit/test_player_skill_protocol.gd").new().run(self)
 	preload("res://tests/unit/test_quest_objective_stages.gd").new().run(self)

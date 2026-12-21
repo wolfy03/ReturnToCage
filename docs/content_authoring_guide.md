@@ -30,6 +30,34 @@ EquipmentDefinition.stat_modifiers는 가산 능력치, equip_effects는 장착 
 - `stamina_cost`와 `cooldown_seconds`는 유한한 양수다. 효과는 슬롯별 대상 능력치에 `STAT_MODIFIER / ADD / REFRESH`를 사용한다. `duration_seconds`는 유한하고 0보다 크며 재사용 대기 시간 이하여야 한다.
 - 스킬과 효과의 이름과 설명을 각각 번역한다. 수치를 조정할 때는 설명에 들어간 수치도 두 언어에서 확인한다.
 
+## 별자리 퍽 (P1)
+
+`data/content/perks/`의 `PerkDefinition`이 별 하나, `data/content/constellations/`의 `ConstellationDefinition`이 별자리 하나다.
+별과 별자리의 소속은 별자리의 `star_positions`(별 ID → 정규화 좌표, 왼쪽 위 (0,0) ~ 오른쪽 아래 (1,1)) **한 곳에만** 기록한다.
+별 정의에는 소속 별자리 필드가 없다. 배경·실루엣 같은 표현 자원은 콘텐츠 스캔 경로 밖에 둔다.
+
+- 별: `display_name`, `description`, `max_rank`(1 이상), `rank_costs`(등급마다 1개, 각 1점 이상), `prerequisites`, `effects`.
+- `PerkPrerequisite`(내장 하위 Resource): `perk_id`와 `min_rank`(1..대상 `max_rank`). 자기 자신·중복·별이 아닌 ID는 거절한다.
+  별자리 지도의 연결선도 이 기록을 그대로 그린다.
+- `PerkEffect`(내장 하위 Resource)는 세 종류만 있다. 별 이름으로 분기하지 않는다.
+  - `STAT_ADD`: `stat_id`가 `StatBlock.DEFAULT_BASE_VALUES`의 키이고 0이 아닌 유한 `amount_per_rank`(등급마다 가산).
+    `max_health`는 아직 거절한다: 저장 복원이 개인 기록보다 먼저 체력을 제한하므로 순서를 바꾼 뒤에 허용한다.
+  - `UNLOCK_SKILL`: `skill_id`가 `SkillDefinition`, `amount_per_rank`는 0.
+  - `SKILL_COST_REDUCTION`: `skill_id`가 `SkillDefinition`, 양의 유한 `amount_per_rank`(등급마다 비용 감소).
+- 별자리: `display_name`, `description`, 비어 있지 않은 `star_positions`. 키는 모두 `PerkDefinition`, 좌표는 유한한 0~1.
+- 번역 키는 `PERK_<ID>_NAME/_DESC`, `CONSTELLATION_<ID>_NAME/_DESC`다.
+
+첫 별자리 `constellation_homebird`(귀환새자리), 모든 등급 1점:
+
+| 별 | 좌표 | 선행 | 최대 등급 | 효과 |
+|---|---|---|---:|---|
+| `perk_first_breath` 첫숨 | 0.50, 0.85 | 없음 | 1 | `stamina_regen` +2 |
+| `perk_wingbeat` 날갯짓 | 0.30, 0.56 | 첫숨 1 | 2 | `attack_power` 등급당 +1 |
+| `perk_plumage` 깃털 갑옷 | 0.70, 0.56 | 첫숨 1 | 2 | `defense` 등급당 +1 |
+| `perk_light_step` 가벼운 발 | 0.09, 0.22 | 날갯짓 2 | 1 | `skill_sprint` 비용 5 감소 |
+| `perk_guard` 수비 태세 | 0.91, 0.22 | 깃털 갑옷 1 | 1 | `skill_guard` 사용 허용 |
+| `perk_deep_breath` 긴 호흡 | 0.50, 0.12 | 날갯짓 1과 깃털 갑옷 1 | 1 | `max_stamina` +15 |
+
 ## 지역, 출입구, 탈출 지점
 
 1. RegionDefinition에 PackedScene 경로, entry_point_ids, escape_point_ids, ItemDefinition 자원 ID와 EnemyDefinition 적 ID를 지정한다.

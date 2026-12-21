@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PerkDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/perk_definition.gd" id="1_perk"]
+[ext_resource type="Script" path="res://data/definitions/perk_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="Effect1"]
+script = ExtResource("2_effect")
+kind = 0
+stat_id = &"stamina_regen"
+amount_per_rank = 2.0
+
+[resource]
+script = ExtResource("1_perk")
+id = &"perk_first_breath"
+display_name = "First Breath"
+description = "Stamina regenerates 2 faster per second."
+max_rank = 1
+rank_costs = Array[int]([1])
+effects = Array[ExtResource("2_effect")]([SubResource("Effect1")])

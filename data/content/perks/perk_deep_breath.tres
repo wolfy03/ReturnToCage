@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="PerkDefinition" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/perk_definition.gd" id="1_perk"]
+[ext_resource type="Script" path="res://data/definitions/perk_effect.gd" id="2_effect"]
+[ext_resource type="Script" path="res://data/definitions/perk_prerequisite.gd" id="3_prerequisite"]
+
+[sub_resource type="Resource" id="Prerequisite1"]
+script = ExtResource("3_prerequisite")
+perk_id = &"perk_wingbeat"
+min_rank = 1
+
+[sub_resource type="Resource" id="Prerequisite2"]
+script = ExtResource("3_prerequisite")
+perk_id = &"perk_plumage"
+min_rank = 1
+
+[sub_resource type="Resource" id="Effect1"]
+script = ExtResource("2_effect")
+kind = 0
+stat_id = &"max_stamina"
+amount_per_rank = 15.0
+
+[resource]
+script = ExtResource("1_perk")
+id = &"perk_deep_breath"
+display_name = "Deep Breath"
+description = "Maximum stamina +15."
+max_rank = 1
+rank_costs = Array[int]([1])
+prerequisites = Array[ExtResource("3_prerequisite")]([SubResource("Prerequisite1"), SubResource("Prerequisite2")])
+effects = Array[ExtResource("2_effect")]([SubResource("Effect1")])

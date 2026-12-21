@@ -353,6 +353,20 @@ EFFECT_HYDRATED_DESC,,Improves stamina recovery.,기력 회복이 빨라집니�
 EFFECT_HYDRATED_NAME,,Hydrated,수분 충전
 EFFECT_QUICK_PAWS_DESC,,Temporarily increases movement speed.,잠시 이동 속도가 빨라집니다.
 EFFECT_QUICK_PAWS_NAME,,Quick Paws,날쌘 앞발
+CONSTELLATION_CONSTELLATION_HOMEBIRD_DESC,,"A bird flying home: the left wing for movement, the right for survival, and a star where both meet.","집으로 날아가는 새. 왼쪽 날개는 기동, 오른쪽 날개는 생존, 두 날개가 만나는 곳에 별이 하나 있습니다."
+CONSTELLATION_CONSTELLATION_HOMEBIRD_NAME,,Homebird,귀환새자리
+PERK_PERK_DEEP_BREATH_DESC,,Maximum stamina +15.,최대 기력 +15.
+PERK_PERK_DEEP_BREATH_NAME,,Deep Breath,긴 호흡
+PERK_PERK_FIRST_BREATH_DESC,,Stamina regenerates 2 faster per second.,초당 기력 회복이 2 증가합니다.
+PERK_PERK_FIRST_BREATH_NAME,,First Breath,첫숨
+PERK_PERK_GUARD_DESC,,Unlocks Guard Stance in skill slot 2.,스킬 2번 슬롯의 수비 태세를 사용할 수 있습니다.
+PERK_PERK_GUARD_NAME,,Guard Stance,수비 태세
+PERK_PERK_LIGHT_STEP_DESC,,Sprint costs 5 less stamina.,질주의 기력 비용이 5 줄어듭니다.
+PERK_PERK_LIGHT_STEP_NAME,,Light Step,가벼운 발
+PERK_PERK_PLUMAGE_DESC,,Defense +1 per rank.,등급마다 방어력 +1.
+PERK_PERK_PLUMAGE_NAME,,Plumage,깃털 갑옷
+PERK_PERK_WINGBEAT_DESC,,Attack power +1 per rank.,등급마다 공격력 +1.
+PERK_PERK_WINGBEAT_NAME,,Wingbeat,날갯짓
 SKILL_SKILL_GUARD_DESC,,Increase defense by 4 for 5 seconds.,5초 동안 방어력이 4 증가합니다.
 SKILL_SKILL_GUARD_NAME,,Guard Stance,수비 태세
 SKILL_SKILL_SPRINT_DESC,,Increase movement speed by 45 for 4 seconds.,4초 동안 이동 속도가 45 증가합니다.

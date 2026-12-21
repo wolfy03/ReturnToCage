@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="PerkDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/perk_definition.gd" id="1_perk"]
+[ext_resource type="Script" path="res://data/definitions/perk_effect.gd" id="2_effect"]
+[ext_resource type="Script" path="res://data/definitions/perk_prerequisite.gd" id="3_prerequisite"]
+
+[sub_resource type="Resource" id="Prerequisite1"]
+script = ExtResource("3_prerequisite")
+perk_id = &"perk_first_breath"
+min_rank = 1
+
+[sub_resource type="Resource" id="Effect1"]
+script = ExtResource("2_effect")
+kind = 0
+stat_id = &"defense"
+amount_per_rank = 1.0
+
+[resource]
+script = ExtResource("1_perk")
+id = &"perk_plumage"
+display_name = "Plumage"
+description = "Defense +1 per rank."
+max_rank = 2
+rank_costs = Array[int]([1, 1])
+prerequisites = Array[ExtResource("3_prerequisite")]([SubResource("Prerequisite1")])
+effects = Array[ExtResource("2_effect")]([SubResource("Effect1")])

@@ -42,6 +42,10 @@ static func schema(definition: ContentDefinition) -> Array:
 		return ["EFFECT", [&"display_name", &"description"]]
 	if definition is SkillDefinition:
 		return ["SKILL", [&"display_name", &"description"]]
+	if definition is PerkDefinition:
+		return ["PERK", [&"display_name", &"description"]]
+	if definition is ConstellationDefinition:
+		return ["CONSTELLATION", [&"display_name", &"description"]]
 	if definition is DifficultyDefinition:
 		return ["DIFFICULTY", [&"display_name"]]
 	return []
