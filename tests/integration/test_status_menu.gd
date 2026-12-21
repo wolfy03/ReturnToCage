@@ -58,6 +58,8 @@ func run(t: Node) -> void:
 		if menu.pages.has(page):
 			t.assert_true(menu.pages[page].is_visible_in_tree() and viewport.encloses(menu.pages[page].get_global_rect()), "page %s fits" % page)
 		await _shot(t, StatusMenu.TITLES[page].to_lower())
+		if page == Page.BAG:
+			await _exercise_item_drag(t, hud, items.inventory_window)
 		if page == Page.SKILLS:
 			await _exercise_hotbar(t, hud)
 		if page == Page.PERKS:
@@ -89,11 +91,52 @@ func run(t: Node) -> void:
 	await InputProbe.click(t, menu.tabs[Page.CRAFT])
 	await _shot(t, "craft_en")
 	await InputProbe.key(t, KEY_TAB)
+	await _exercise_item_use(t, hud, items.inventory_window)
 	await _check_hotbar_save(t, hud)
 	app.queue_free()
 	await InputProbe._frames(t)
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
+
+func _exercise_item_drag(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
+	var bar: SkillSlotBar = hud.skill_bar
+	var state := GameSession.player
+	var layout := state.hotbar
+	t.assert_true(bar.editing and not bag.get_global_rect().intersects(bar.get_global_rect()), "bag leaves all hotkeys accessible")
+	var target := bar.cards[6].get_global_rect().get_center()
+	var before := state.inventory.to_array()
+	await InputProbe._drag(t, bag.slots[2], target)
+	await InputProbe._drag(t, bag.slots[0], target, true)
+	await InputProbe._drag(t, bag.slots[0], target, false, bag.invalidate_gesture)
+	t.assert_true(layout.entry_at(6) == null, "return channel, split and stale drags cannot bind")
+	await InputProbe._drag(t, bag.slots[0], target)
+	await InputProbe._drag(t, bag.slots[1], bar.cards[7].get_global_rect().get_center())
+	t.assert_true(layout.key_for(&"berry") == 6 and layout.key_for(&"water_drop") == 7, "inventory drag binds consumable types")
+	t.assert_true(bar.slot_text(6).contains("×2") and bar.slot_text(7).contains("×1"), "shortcuts show the actual quantities")
+	await InputProbe.key(t, KEY_6)
+	t.assert_equal(state.inventory.to_array(), before, "dragging and hotkeys inside the bag never consume or drop items")
+	await _shot(t, "consumables")
+	await InputProbe._drag(t, bar.cards[6], bar.cards[1].get_global_rect().get_center())
+	t.assert_true(layout.key_for(&"skill_sprint") == 6 and layout.key_for(&"berry") == 1, "item and skill shortcuts swap")
+	await InputProbe._drag(t, bar.cards[1], target)
+
+func _exercise_item_use(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
+	var bar: SkillSlotBar = hud.skill_bar
+	var state := GameSession.player
+	await InputProbe.key(t, KEY_I)
+	await InputProbe._drag(t, bag.slots[0], bar.cards[5].get_global_rect().get_center())
+	t.assert_true(state.hotbar.key_for(&"berry") == 5 and state.hotbar.entry_at(6) == null, "standalone inventory can move a shortcut")
+	await InputProbe.key(t, KEY_I)
+	await InputProbe.key(t, KEY_5)
+	t.assert_true(state.inventory.count(&"berry") == 1 and bar.cards[5]._status.text == "×1", "key consumes one and refreshes the visible quantity")
+	await InputProbe.key(t, KEY_7)
+	await InputProbe.key(t, KEY_7)
+	t.assert_true(state.inventory.count(&"water_drop") == 0 and bar.slot_state(7) == SkillSlotBar.STATE_DEPLETED \
+		and bar.cards[7]._status.text == "×0", "zero count stays assigned and cannot consume again")
+	state.inventory.add_item(&"berry", 11)
+	state.protected_inventory.add_item(&"berry", 2)
+	await InputProbe._frames(t)
+	t.assert_equal(bar.cards[5]._status.text, "×12", "sums multiple stacks in the main bag only")
 
 func _exercise_hotbar(t: Node, hud: CanvasLayer) -> void:
 	var bar: SkillSlotBar = hud.skill_bar
@@ -148,15 +191,21 @@ func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
 		await t.get_tree().process_frame
 	await InputProbe._frames(t)
 	t.assert_true(bar.slot_seconds(8)[1] > 0 and bar.slot_state(3) == SkillSlotBar.STATE_LOCKED, "loaded cooldown and lock follow the assigned skills")
+	t.assert_true(bar.cards[5]._status.text == "×12" and bar.slot_state(7) == SkillSlotBar.STATE_DEPLETED, "restored bar reads the loaded bag including empty types")
 	await _shot(t, "restored")
+	GameSession.player.inventory.add_item(&"water_drop", 2)
+	await InputProbe._frames(t)
+	t.assert_equal(bar.slot_state(7), SkillSlotBar.STATE_READY, "replenishment reactivates the saved shortcut")
+	await InputProbe.key(t, KEY_7)
+	t.assert_equal(GameSession.player.inventory.count(&"water_drop"), 1, "the restored shortcut still uses one item")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var legacy := GameSession.export_persistent_state()
 	legacy.players[String(GameSession.get_local_player_id())].player_state.erase(SkillHotbar.FIELD)
 	var old := GameSession.prepare_persistent_restore(legacy)
 	t.assert_true(old.player != null and old.player.hotbar.key_for(&"skill_sprint") == 1 and old.player.hotbar.key_for(&"skill_guard") == 2, "old saves use default keys")
 	var damaged := SkillHotbar.new()
-	damaged.restore(["skill_guard", "skill_guard", "berry", 7, "", "", "", "skill_sprint"])
-	t.assert_equal(damaged.to_array(), ["skill_guard", "", "", "", "", "", "", "skill_sprint"], "invalid or duplicated saved IDs cannot alias a command")
+	damaged.restore(["skill_guard", "skill_guard", "berry", 7, "return_seed", "twig_sword", "berry", "skill_sprint"])
+	t.assert_equal(damaged.to_array(), ["skill_guard", "", "berry", "", "", "", "", "skill_sprint"], "invalid or duplicated saved IDs cannot alias a command")
 
 func _shot(t: Node, file: String) -> void:
 	if _shots.is_empty():

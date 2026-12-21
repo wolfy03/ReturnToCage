@@ -1,5 +1,6 @@
 extends CanvasLayer
 
+var top := VBoxContainer.new()
 var status_menu: StatusMenu
 var status_button: Button
 var health_gauge: VitalGauge
@@ -52,6 +53,9 @@ func _ready() -> void:
 	inventory_presenter = InventoryPresenter.new()
 	add_child(inventory_presenter)
 	status_menu.bind_items(inventory_presenter)
+	skill_bar.inventory_window = inventory_presenter.inventory_window
+	skill_bar.inventory_window.visibility_changed.connect(_update_hotbar_editing)
+	status_menu.pages[StatusMenu.Page.SKILLS].visibility_changed.connect(_update_hotbar_editing)
 	autoload_signals.add(SceneRouter.transition_finished, _on_transition_finished)
 	autoload_signals.add(GameSession.inventory_changed, refresh_all)
 	autoload_signals.add(GameSession.session_reset, _on_reset)
@@ -71,8 +75,18 @@ func _ready() -> void:
 	autoload_signals.connect_all()
 	refresh_all()
 
+func _update_hotbar_editing() -> void:
+	# Expose the drop targets above the menu dimmer (18) and below the bag (20).
+	var editing := status_menu.pages[StatusMenu.Page.SKILLS].is_visible_in_tree() \
+		or skill_bar.inventory_window.is_visible_in_tree()
+	layer = 19 if editing else 1
+	top.visible = not editing
+	skill_bar.set_editing(editing)
+	if editing:
+		status_menu.notice.hide()
+		_refresh_skill_titles()
+
 func _build_ui() -> void:
-	var top := VBoxContainer.new()
 	add_child(top)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -146,17 +160,6 @@ func _build_ui() -> void:
 	add_child(status_menu)
 	status_button.pressed.connect(status_menu.open)
 	_build_pages()
-	var skills := status_menu.pages[StatusMenu.Page.SKILLS]
-	skills.visibility_changed.connect(func() -> void:
-		# Expose the actual drop targets above the menu dimmer (layer 18).
-		var editing := skills.is_visible_in_tree()
-		layer = 19 if editing else 1
-		top.visible = not editing
-		skill_bar.set_editing(editing)
-		if editing:
-			status_menu.notice.hide()
-			_refresh_skill_titles()
-	)
 
 func _label(parent: Control, caption: String, font_size: int = 16) -> Label:
 	var label := Label.new()
@@ -220,7 +223,7 @@ func _build_pages() -> void:
 		card.mouse_default_cursor_shape = Control.CURSOR_DRAG
 		card.mouse_entered.connect(card.add_theme_stylebox_override.bind("panel", hover))
 		card.mouse_exited.connect(card.add_theme_stylebox_override.bind("panel", normal))
-		card.set_drag_forwarding(skill_bar.drag_skill.bind(card, definition), Callable(), Callable())
+		card.set_drag_forwarding(skill_bar.drag_entry.bind(card, definition), Callable(), Callable())
 		skills.add_child(card)
 		var entry := HBoxContainer.new()
 		entry.add_theme_constant_override("separation", 16)
@@ -545,6 +548,10 @@ func _refresh_skill_titles() -> void:
 		skill_titles[slot].text = skill_bar.catalog_text(ContentRegistry.get_skill_by_slot(slot))
 
 func _display_notice(message: String) -> String:
+	if message.begins_with("Used "):
+		var item := ContentRegistry.get_item(message.trim_prefix("Used "))
+		if item != null:
+			return LocalizationManager.text("HUD_HOTBAR_USED", {"name": ContentText.display_name(item)})
 	match message:
 		"New journey started": return LocalizationManager.text("HUD_JOURNEY_STARTED")
 		"Game saved": return LocalizationManager.text("HUD_SAVED")

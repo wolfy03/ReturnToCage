@@ -45,6 +45,9 @@ func _ready() -> void:
 	var service := PlayerSkillReplicationService.new()
 	service.name = "PlayerSkillReplicationService"
 	add_child(service)
+	var items := PlayerItemReplicationService.new()
+	items.name = "PlayerItemReplicationService"
+	add_child(items)
 	service.local_request_resolved.connect(func(result: SkillUseResult) -> void:
 		_result_count += 1
 		_results[_result_count] = result.code)
@@ -140,6 +143,9 @@ func _run_host_scenario() -> void:
 	_send_command(b, "USE")
 	if not await _wait_until(func() -> bool: return _confirmed("USE", b), 5.0):
 		_fail("B's sprint result did not arrive")
+		return
+	if not _check(GameSession.get_player(b).inventory.count(&"water_drop") == 0 and GameSession.player.inventory.count(&"water_drop") == 1,
+			"the host consumes only the requesting client's item"):
 		return
 	var use := _confirmation("USE", b)
 	if not _check(int(use.code) == SkillUseResult.Code.OK and int(use.results) == 1 and _uses.size() == 2 and _uses[1].peer == b,
@@ -254,10 +260,20 @@ func _command(command: String) -> void:
 			var before := _result_count
 			var layout := actor.player_state().hotbar
 			layout.assign(8, SPRINT)
+			layout.assign(6, &"water_drop")
 			layout.client_preferences(GameSession.get_local_player_id(), GameSession.session_id, true)
 			layout.reset()
 			layout.client_preferences(GameSession.get_local_player_id(), GameSession.session_id, false)
-			if not _check(layout.key_for(SPRINT) == 8, "client shortcuts survive reloading local preferences"):
+			if not _check(layout.key_for(SPRINT) == 8 and layout.key_for(&"water_drop") == 6, "client shortcuts survive reloading local preferences"):
+				return
+			var drink := InputEventKey.new()
+			drink.physical_keycode = KEY_6
+			drink.pressed = true
+			if not _check(GameSession.player.inventory.count(&"water_drop") == 1, "client starts with a drink"):
+				return
+			actor.input._unhandled_input(drink)
+			if not await _wait_until(func() -> bool: return GameSession.player.inventory.count(&"water_drop") == 0, 3.0):
+				_fail("client did not receive its new inventory count")
 				return
 			# A held key repeats; the input layer must not turn that into requests.
 			var echo := InputEventKey.new()
@@ -276,6 +292,8 @@ func _command(command: String) -> void:
 			add_child(bar)
 			bar.bind(actor)
 			bar.refresh()
+			if not _check(bar.slot_state(6) == SkillSlotBar.STATE_DEPLETED, "empty shortcut remains visible on the client"):
+				return
 			var hud := {"state8": String(bar.slot_state(8)), "state2": String(bar.slot_state(2)), "seconds8": bar.slot_seconds(8)}
 			bar.queue_free()
 			_confirm.rpc_id(1, command, {

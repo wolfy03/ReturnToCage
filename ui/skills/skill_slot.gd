@@ -28,6 +28,7 @@ func _init(key: int) -> void:
 	top.add_child(_number)
 	_title.add_theme_font_size_override("font_size", 12)
 	_title.clip_text = true
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_title.size_flags_horizontal = SIZE_EXPAND_FILL
 	top.add_child(_title)
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

@@ -265,6 +265,22 @@ func _on_item_activated(view: ItemSlotView) -> void:
 	if not _pending and _fixed_slots and _revision >= 0:
 		item_activated.emit(view)
 
+## Shortcuts reference the item type without moving or consuming the stack.
+func dragged_consumable(data: Variant, state: PlayerState) -> ItemDefinition:
+	if not data is SlotDrag or data != _active_drag or data.split or _pending or not is_visible_in_tree():
+		return null
+	if state == null or not _fixed_slots or data.kind != Bag.MAIN or inventory_kind != Bag.MAIN \
+			or data.category != Tab.CONSUMABLE or current_tab != Tab.CONSUMABLE \
+			or data.view_epoch != _view_epoch or data.revision != _revision or _revision != state.item_state_revision \
+			or data.index < 0 or data.index >= _items.size():
+		return null
+	var source := state.inventory.get_slot(data.index)
+	if source == null or not source.instance_id.is_empty() or _items[data.index] == null \
+			or source.item_id != _items[data.index].item_id:
+		return null
+	var item := ContentRegistry.get_item(source.item_id)
+	return item if SkillHotbar.can_bind(item) else null
+
 func dragged_equipment(data: Variant) -> ItemStack:
 	if not data is SlotDrag or data.split or _pending or not is_visible_in_tree():
 		return null

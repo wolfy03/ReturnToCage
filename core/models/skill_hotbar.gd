@@ -1,6 +1,6 @@
 class_name SkillHotbar
 extends RefCounted
-## Number keys select skill IDs. A definition's slot remains the existing
+## Number keys select skills or consumable item types. A definition's slot remains the existing
 ## combat/network command, independent of its position on this player's bar.
 
 const KEYS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -20,10 +20,20 @@ func reset() -> void:
 		if skill != null:
 			_ids[slot - 1] = skill.id
 
-func skill_at(key: int) -> SkillDefinition:
+func entry_at(key: int) -> ContentDefinition:
 	if not KEYS.has(key) or _ids[key - 1].is_empty():
 		return null
-	return ContentRegistry.get_definition(_ids[key - 1]) as SkillDefinition
+	return ContentRegistry.get_definition(_ids[key - 1])
+
+func skill_at(key: int) -> SkillDefinition:
+	return entry_at(key) as SkillDefinition
+
+## Bind types, never stacks. Depletion, sorting and transfers keep the shortcut.
+static func can_bind(entry: ContentDefinition) -> bool:
+	if entry is SkillDefinition:
+		return ContentRegistry.get_skill_by_slot(entry.slot) == entry
+	return entry is ItemDefinition and ItemDisplayCategory.for_item(entry) == ItemDisplayCategory.Kind.CONSUMABLE \
+		and entry.category != ItemDefinition.ItemCategory.RETURN_ITEM and entry.is_consumable()
 
 func key_for(id: StringName) -> int:
 	return 0 if id.is_empty() else _ids.find(id) + 1
@@ -33,8 +43,7 @@ func assign(key: int, id: StringName) -> bool:
 	if not KEYS.has(key) or _ids[key - 1] == id:
 		return false
 	if not id.is_empty():
-		var skill := ContentRegistry.get_definition(id) as SkillDefinition
-		if skill == null or ContentRegistry.get_skill_by_slot(skill.slot) != skill:
+		if not can_bind(ContentRegistry.get_definition(id)):
 			return false
 		var old := key_for(id)
 		if old > 0:

@@ -53,13 +53,19 @@ func accepts_local_requests() -> bool:
 	return service != null and service.can_request()
 
 func _on_skill_requested(key: int) -> void:
-	if not accepts_local_requests():
+	if not is_instance_valid(actor) or not actor.is_local_player():
 		return
 	var state := actor.player_state()
-	var skill := state.hotbar.skill_at(key) if state != null else null
-	if skill == null:
+	if state == null or state != GameSession.get_local_player():
 		return
-	var slot := skill.slot
+	var entry := state.hotbar.entry_at(key)
+	# Items have their own authority and readiness checks, independent of skill sync.
+	if entry is ItemDefinition:
+		actor.use_quick_consumable(entry.id)
+		return
+	if not entry is SkillDefinition or not accepts_local_requests():
+		return
+	var slot: int = entry.slot
 	if not NetworkManager.is_multiplayer_active():
 		skill_request_resolved.emit(GameSession.try_use_skill(actor, slot))
 	else:

@@ -7,6 +7,12 @@ signal item_unhovered(view: ItemSlotView)
 signal item_activated(view: ItemSlotView)
 
 const PLACEHOLDER: Texture2D = preload("res://ui/inventory/item_placeholder.svg")
+const CONSUMABLE_ICONS := {
+	&"berry": preload("res://ui/hud/berry.svg"),
+	&"water_drop": preload("res://ui/hud/water_drop.svg"),
+	&"mushroom_stew": preload("res://ui/hud/mushroom_stew.svg"),
+}
+
 var stack: ItemStack
 var definition: ItemDefinition
 var selected := false
@@ -16,6 +22,11 @@ var empty_icon: Texture2D
 @onready var item_icon: TextureRect = %Icon
 @onready var quantity_label: Label = %Quantity
 @onready var empty_mark: Label = %EmptyMark
+
+static func icon_for(item: ItemDefinition) -> Texture2D:
+	if item == null:
+		return PLACEHOLDER
+	return item.icon if item.icon != null else CONSUMABLE_ICONS.get(item.id, PLACEHOLDER)
 
 func _ready() -> void:
 	theme = ItemUIStyle.make_theme()
@@ -52,7 +63,7 @@ func set_selected(value: bool) -> void:
 
 func _refresh() -> void:
 	var occupied := stack != null
-	item_icon.texture = (definition.icon if definition != null and definition.icon != null else PLACEHOLDER) if occupied else empty_icon
+	item_icon.texture = icon_for(definition) if occupied else empty_icon
 	item_icon.visible = item_icon.texture != null
 	item_icon.modulate.a = 1.0 if occupied else 0.28
 	empty_mark.visible = not item_icon.visible

@@ -220,7 +220,7 @@ func select(page: int) -> void:
 
 func _center_item() -> void:
 	if _frame != null:
-		_frame.position = ((get_viewport().get_visible_rect().size - _frame.size * _frame.scale) * 0.5 + Vector2(0, 30)).round()
+		_frame.position = ((get_viewport().get_visible_rect().size - _frame.size * _frame.scale) * 0.5 + Vector2(0, -12 if current == Page.BAG else 30)).round()
 		_frame.fit_to_viewport()
 
 func _page_closed(owners: Array) -> void:

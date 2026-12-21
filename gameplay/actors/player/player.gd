@@ -245,16 +245,25 @@ func _on_target_changed(target: InteractionTarget) -> void:
 	_refresh_interaction_prompt()
 
 func _on_quick_item() -> void:
-	if movement.mode == MovementComponent.Mode.CLIMB or _death_handled or hurt.is_active() or dodge.is_active():
-		return
 	if not GameSession.is_peer_in_adventure(peer_id):
-		var item_service := get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
-		if item_service != null:
-			item_service.request_use_item(&"berry")
-		elif is_simulation_authority():
-			consume_item(&"berry")
+		use_quick_consumable(&"berry")
+	elif _can_use_quick_item():
+		GameSession.last_message = NetworkManager.request_use_return_item().message
+
+func _can_use_quick_item() -> bool:
+	return movement.mode != MovementComponent.Mode.CLIMB and not _death_handled and not hurt.is_active() and not dodge.is_active()
+
+func use_quick_consumable(item_id: StringName) -> void:
+	if not _can_use_quick_item() or not is_local_player() or _bound_state == null:
 		return
-	GameSession.last_message = NetworkManager.request_use_return_item().message
+	if _bound_state.inventory.count(item_id) == 0:
+		GameSession.last_message = "HUD_HOTBAR_DEPLETED"
+		return
+	var service := get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
+	if service != null:
+		service.request_use_item(item_id)
+	elif is_simulation_authority():
+		GameSession.last_message = GameSession.execute_use_item_command(peer_id, item_id, survival, effects).message
 
 func begin_return_channel() -> bool:
 	if not is_simulation_authority() or return_channel > 0.0 or _death_handled:

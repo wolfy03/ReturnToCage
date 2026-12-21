@@ -100,6 +100,9 @@ HUD_ITEM_STACK,,{item} x{quantity},{item} x{quantity}
 HUD_STATUS_LINE,,Difficulty: {difficulty} | Workbench Lv.{level} | Buffs: {buffs},난이도: {difficulty} | 작업대 Lv.{level} | 효과: {buffs}
 HUD_EFFECT_EQUIPPED,,{effect} equipped,{effect} 장착 중
 HUD_EFFECT_REMAINING,,{effect} {seconds}s,{effect} {seconds}초
+HUD_HOTBAR_ITEM,,[{key}] {name} ×{quantity},[{key}] {name} ×{quantity}
+HUD_HOTBAR_DEPLETED,,None left in your main bag.,기본 가방에 남은 수량이 없습니다.
+HUD_HOTBAR_USED,,Used {name},{name} 사용
 HUD_SKILL_SLOT,,[{key}] {name} · Stamina {cost} · {status},[{key}] {name} · 기력 {cost} · {status}
 HUD_SKILL_READY,,Ready,사용 가능
 HUD_SKILL_LOCKED,,Locked,잠김
@@ -248,7 +251,7 @@ INVENTORY_TITLE,,INVENTORY,인벤토리
 INVENTORY_CLOSE,,Close inventory,인벤토리 닫기
 INVENTORY_SORT,,Sort whole bag,가방 전체 정렬
 INVENTORY_SORT_TOOLTIP,,Sort every category in the selected bag,선택한 가방의 모든 분류를 정렬합니다
-INVENTORY_HINT,,Double-click to equip or use   ·   Shift + drag to split,더블클릭: 장착/사용   ·   Shift + 드래그: 나누기
+INVENTORY_HINT,,Double-click to equip or use   ·   Shift + drag to split\nDrag main bag consumables to slots 1–8.,더블클릭: 장착/사용   ·   Shift + 드래그: 나누기\n기본 가방의 소비 아이템을 1~8번 슬롯으로 드래그하세요.
 INVENTORY_SPLIT_TITLE,,Split stack,묶음 나누기
 INVENTORY_SPLIT,,Split,나누기
 INVENTORY_TAB_EQUIP,,Equip,장비

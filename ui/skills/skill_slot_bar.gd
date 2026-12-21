@@ -5,7 +5,7 @@ extends Control
 
 signal layout_changed
 
-class SkillDrag:
+class ShortcutDrag:
 	var owner: SkillHotbar
 	var id: StringName
 
@@ -20,6 +20,7 @@ const OUTLINE_SIZE := 5
 
 ## Language-independent states, for tests and later UI.
 const STATE_NONE := &"none"
+const STATE_DEPLETED := &"depleted"
 const STATE_LOCKED := &"locked"
 const STATE_READY := &"ready"
 const STATE_ACTIVE := &"active"
@@ -31,6 +32,7 @@ const ICONS := {
 	&"skill_guard": preload("res://ui/hud/guard.svg"),
 }
 
+var inventory_window: InventoryWindow
 var bound_actor: PlayerActor
 var editing := false
 var cards: Dictionary[int, SkillSlot] = {}
@@ -74,7 +76,7 @@ func set_editing(value: bool) -> void:
 	editing = value
 	for card in cards.values():
 		card.set_editing(value)
-	if not editing and get_viewport().gui_get_drag_data() is SkillDrag:
+	if not editing and get_viewport().gui_get_drag_data() is ShortcutDrag:
 		get_viewport().gui_cancel_drag()
 
 func _layout() -> SkillHotbar:
@@ -85,28 +87,44 @@ func _drag_slot(_at: Vector2, key: int) -> Variant:
 	var layout := _layout()
 	if not editing or layout == null:
 		return null
-	return drag_skill(_at, cards[key], layout.skill_at(key))
+	return drag_entry(_at, cards[key], layout.entry_at(key))
 
-func drag_skill(_at: Vector2, source: Control, skill: SkillDefinition) -> Variant:
+func drag_entry(_at: Vector2, source: Control, entry: ContentDefinition) -> Variant:
 	var layout := _layout()
-	if not editing or layout == null or skill == null:
+	if not editing or layout == null or entry == null:
 		return null
 	var preview := TextureRect.new()
-	preview.texture = ICONS.get(skill.id)
+	preview.texture = ItemSlotView.icon_for(entry) if entry is ItemDefinition else ICONS.get(entry.id)
 	preview.modulate.a = 0.88
 	preview.mouse_filter = MOUSE_FILTER_IGNORE
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.size = Vector2(40, 40)
 	source.set_drag_preview(preview)
-	var drag := SkillDrag.new()
+	var drag := ShortcutDrag.new()
 	drag.owner = layout
-	drag.id = skill.id
+	drag.id = entry.id
 	return drag
 
-func _can_drop(_at: Vector2, data: Variant) -> bool:
-	return editing and data is SkillDrag and data.owner != null and data.owner == _layout()
+func _drop_id(data: Variant) -> StringName:
+	var layout := _layout()
+	if not editing or layout == null:
+		return &""
+	if data is ShortcutDrag and data.owner == layout:
+		return data.id
+	if data is InventoryWindow.SlotDrag and is_instance_valid(inventory_window):
+		var item := inventory_window.dragged_consumable(data, bound_actor.player_state())
+		if item != null:
+			return item.id
+	return &""
 
-func _drop(at: Vector2, data: Variant, key: int) -> void:
-	if _can_drop(at, data):
-		_assign(key, data.id)
+func _can_drop(_at: Vector2, data: Variant) -> bool:
+	return not _drop_id(data).is_empty()
+
+func _drop(_at: Vector2, data: Variant, key: int) -> void:
+	var id := _drop_id(data)
+	if not id.is_empty():
+		_assign(key, id)
 
 func _slot_input(event: InputEvent, key: int) -> void:
 	if editing and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
@@ -173,6 +191,12 @@ func refresh() -> void:
 		if view.is_empty():
 			cards[slot].display("", null, "", Color.WHITE, false, "")
 			continue
+		if view.has("item"):
+			var depleted: bool = view.state == STATE_DEPLETED
+			cards[slot].display(ContentText.display_name(view.item), ItemSlotView.icon_for(view.item),
+					"×%d" % view.quantity, REFUSED_COLOR if depleted else ItemUIStyle.ACCENT,
+					depleted, text + "\n" + ContentText.description(view.item))
+			continue
 		var color := ItemUIStyle.MUTED
 		var status := _status(view)
 		match view.state:
@@ -210,6 +234,10 @@ func catalog_text(skill: SkillDefinition) -> String:
 func _slot_text(slot: int, view: Dictionary) -> String:
 	if view.is_empty():
 		return ""
+	if view.has("item"):
+		return LocalizationManager.text("HUD_HOTBAR_ITEM", {
+			"key": slot, "name": ContentText.display_name(view.item), "quantity": view.quantity,
+		})
 	return LocalizationManager.text("HUD_SKILL_SLOT", {
 		"key": str(slot) if slot > 0 else LocalizationManager.text("HUD_SKILL_UNBOUND"),
 		"name": ContentText.display_name(view.skill), "cost": "%.0f" % view.cost, "status": _status(view),
@@ -235,8 +263,11 @@ func _view(slot: int) -> Dictionary:
 	var layout := _layout()
 	if layout == null:
 		return {}
-	var skill := layout.skill_at(slot)
-	return _skill_view(skill) if skill != null else {}
+	var entry := layout.entry_at(slot)
+	if entry is ItemDefinition:
+		var quantity := bound_actor.player_state().inventory.count(entry.id)
+		return {"item": entry, "quantity": quantity, "state": STATE_READY if quantity > 0 else STATE_DEPLETED}
+	return _skill_view(entry) if entry is SkillDefinition else {}
 
 func _skill_view(skill: SkillDefinition) -> Dictionary:
 	var state := GameSession.get_player(bound_actor.peer_id)
