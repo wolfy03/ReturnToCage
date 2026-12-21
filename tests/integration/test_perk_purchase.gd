@@ -22,6 +22,11 @@ func run(t: Node) -> void:
 	var layer := Node2D.new()
 	t.add_child(layer)
 	var actor := await _spawn(t, layer)
+	_test_mana_perks(t, actor)
+	actor.queue_free()
+	await t.get_tree().process_frame
+	GameSession.start_new_game()
+	actor = await _spawn(t, layer)
 	_test_offline(t, actor)
 	actor = await _test_reentry(t, layer, actor)
 	_test_refusals(t, actor)
@@ -55,6 +60,38 @@ func _grant(player_id: StringName, ids: Array[StringName]) -> void:
 func _buy(peer_id: int, perk_id: StringName) -> CommandResult:
 	var personal := _personal(GameSession.get_player_id(peer_id))
 	return GameSession.rank_up_perk_command(peer_id, perk_id, personal.perks.rank(perk_id), personal.perks.revision, GameSession.session_id)
+
+func _test_mana_perks(t: Node, actor: PlayerActor) -> void:
+	var peer := actor.peer_id
+	var state := actor.player_state()
+	var pool := &"perk_mana_pool"
+	var flow := &"perk_mana_flow"
+	t.assert_equal(_buy(peer, pool).code, GameSession.PERK_PREREQUISITE, "capacity needs First Breath")
+	t.assert_equal(_buy(peer, flow).code, GameSession.PERK_PREREQUISITE, "recovery needs First Breath")
+	t.assert_true(_buy(peer, A).success and _buy(peer, pool).code == GameSession.PERK_NO_POINTS, "no free ranks")
+	_grant(GameSession.get_local_player_id(), [&"first_collection", &"first_hunt", &"first_craft", &"safe_return"])
+	for rank in [1, 2]:
+		t.assert_true(_buy(peer, pool).success, "buy capacity rank %d" % rank)
+		t.assert_equal([state.mana, state.max_mana], [100.0, 100.0 + 20.0 * rank], "capacity does not refill mana")
+		t.assert_true(_buy(peer, flow).success, "buy regen rank %d" % rank)
+		GameSession._process(1.0)
+		t.assert_equal(state.mana, 104.0 + rank, "the purchased rate applies immediately")
+		state.stats.set_base(&"mana", 100.0)
+	t.assert_equal(GameSession.perks().points(_personal()).available, 0, "five ranks cost five points")
+	t.assert_true(_buy(peer, pool).code == GameSession.PERK_MAX_RANK and _buy(peer, flow).code == GameSession.PERK_MAX_RANK,
+		"both mana perks cap at two ranks")
+	GameSession._process(5.0)
+	t.assert_equal(state.mana, 130.0, "natural recovery exceeds the original cap")
+	state.inventory.add_item(&"mana_potion", 1)
+	t.assert_true(actor.consume_item(&"mana_potion") and state.mana == 140, "potions respect the perk maximum")
+	t.assert_true(GameSession.try_use_skill(actor, 3).success and state.mana == 120, "a spell spends from the raised pool")
+	var path := "user://mana_perks_%d_%d.json" % [Time.get_ticks_usec(), randi()]
+	t.assert_true(SaveManager.save_game(path) and SaveManager.load_game(path), "a mana build survives saving and loading")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	state = GameSession.player
+	GameSession.apply_perks(GameSession.get_local_player_id())
+	t.assert_equal([state.mana, state.max_mana, state.stats.value(&"mana_regen")], [120.0, 140.0, 6.0],
+		"load retains MP above 100 and applies each bonus only once")
 
 func _test_offline(t: Node, actor: PlayerActor) -> void:
 	var peer := actor.peer_id

@@ -362,6 +362,8 @@ STAT_DEFENSE,,Defense,방어력
 STAT_MOVE_SPEED,,Move speed,이동 속도
 STAT_MAX_STAMINA,,Max stamina,최대 기력
 STAT_STAMINA_REGEN,,Stamina regen,기력 회복
+STAT_MAX_MANA,,Max mana,최대 마나
+STAT_MANA_REGEN,,Mana per second,초당 마나 회복
 ITEM_CATEGORY_RESOURCE,,Resource,자원
 ITEM_CATEGORY_FOOD,,Food,음식
 ITEM_CATEGORY_DRINK,,Drink,음료
@@ -470,6 +472,10 @@ PERK_PERK_GUARD_DESC,,Unlocks Guard Stance in skill slot 2.,스킬 2번 슬롯�
 PERK_PERK_GUARD_NAME,,Guard Stance,수비 태세
 PERK_PERK_LIGHT_STEP_DESC,,Sprint costs 5 less stamina.,질주의 기력 비용이 5 줄어듭니다.
 PERK_PERK_LIGHT_STEP_NAME,,Light Step,가벼운 발
+PERK_PERK_MANA_FLOW_DESC,,Regenerate 1 more mana per second per rank.,등급마다 초당 마나 회복량이 1 증가합니다.
+PERK_PERK_MANA_FLOW_NAME,,Mana Flow,마나의 흐름
+PERK_PERK_MANA_POOL_DESC,,Maximum mana +20 per rank.,등급마다 최대 마나가 20 증가합니다.
+PERK_PERK_MANA_POOL_NAME,,Mana Pool,마나의 그릇
 PERK_PERK_PLUMAGE_DESC,,Defense +1 per rank.,등급마다 방어력 +1.
 PERK_PERK_PLUMAGE_NAME,,Plumage,깃털 갑옷
 PERK_PERK_WINGBEAT_DESC,,Attack power +1 per rank.,등급마다 공격력 +1.

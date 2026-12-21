@@ -50,8 +50,8 @@ func _open(t: Node, constellation: ConstellationDefinition, progression: Persona
 
 func _test_layout(t: Node, view: ConstellationView, homebird: ConstellationDefinition) -> void:
 	var map := view.map
-	t.assert_equal(map.stars.size(), 6, "six stars")
-	t.assert_equal(map.edges.size(), 6, "six lines, one per prerequisite")
+	t.assert_equal(map.stars.size(), 8, "eight stars")
+	t.assert_equal(map.edges.size(), 8, "eight lines, one per prerequisite")
 	t.assert_true(map.size.x > view.size.x * 0.55, "the map takes most of the width (%s of %s)" % [map.size.x, view.size.x])
 	t.assert_true(map.size.y > view.size.y * 0.6, "the map takes most of the height (%s of %s)" % [map.size.y, view.size.y])
 	t.assert_equal(view.points_label.get_line_count(), 1, "the balance stays on one line")
@@ -68,7 +68,7 @@ func _test_layout(t: Node, view: ConstellationView, homebird: ConstellationDefin
 			if next != null and next != star and not reachable.has(next.perk_id):
 				reachable[next.perk_id] = true
 				frontier.append(next.perk_id)
-	t.assert_equal(reachable.size(), 6, "arrow keys reach all six stars from A")
+	t.assert_equal(reachable.size(), 8, "arrow keys reach all eight stars from A")
 
 func _edge(view: ConstellationView, from: StringName, to: StringName) -> Array:
 	for edge in view.map.edges:
@@ -89,6 +89,10 @@ func _test_states(t: Node, view: ConstellationView) -> void:
 
 func _test_selection(t: Node, view: ConstellationView, progression: PersonalProgressionState) -> void:
 	var before := [progression.perks.ranks(), progression.perks.revision, _service.points(progression)]
+	view.select(&"perk_mana_pool")
+	t.assert_equal(view.next_label.text, "Next: Max mana +20", "the capacity branch shows mana per rank")
+	view.select(&"perk_mana_flow")
+	t.assert_equal(view.next_label.text, "Next: Mana per second +1", "the regeneration branch describes its rate")
 	view.select(F)
 	t.assert_equal(view.name_label.text, "Deep Breath", "the locked star can be selected")
 	t.assert_equal(view.status_label.text, "Needs Plumage rank 1 (now 0)", "F names the missing C 1")

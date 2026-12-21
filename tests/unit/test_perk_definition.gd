@@ -1,10 +1,10 @@
 extends RefCounted
-## P1: the six Homebird stars and their constellation are static content that
+## P1: the eight Homebird stars and their constellation are static content that
 ## matches the design table, and malformed perk data is refused in a batch
 ## without touching the registry.
 
 const K := PerkEffect.Kind
-const IDS: Array[StringName] = [&"perk_deep_breath", &"perk_first_breath", &"perk_guard", &"perk_light_step", &"perk_plumage", &"perk_wingbeat"]
+const IDS: Array[StringName] = [&"perk_deep_breath", &"perk_first_breath", &"perk_guard", &"perk_light_step", &"perk_mana_flow", &"perk_mana_pool", &"perk_plumage", &"perk_wingbeat"]
 
 func run(t: Node) -> void:
 	var before := ContentRegistry.all_definitions()
@@ -31,6 +31,8 @@ func _check(t: Node, id: StringName, max_rank: int, prerequisites: Array, effect
 
 func _test_shipped(t: Node) -> void:
 	_check(t, &"perk_first_breath", 1, [], [K.STAT_ADD, &"stamina_regen", &"", 2.0])
+	_check(t, &"perk_mana_pool", 2, [[&"perk_first_breath", 1]], [K.STAT_ADD, &"max_mana", &"", 20.0])
+	_check(t, &"perk_mana_flow", 2, [[&"perk_first_breath", 1]], [K.STAT_ADD, &"mana_regen", &"", 1.0])
 	_check(t, &"perk_wingbeat", 2, [[&"perk_first_breath", 1]], [K.STAT_ADD, &"attack_power", &"", 1.0])
 	_check(t, &"perk_plumage", 2, [[&"perk_first_breath", 1]], [K.STAT_ADD, &"defense", &"", 1.0])
 	_check(t, &"perk_light_step", 1, [[&"perk_wingbeat", 2]], [K.SKILL_COST_REDUCTION, &"", &"skill_sprint", 5.0])
@@ -40,9 +42,10 @@ func _test_shipped(t: Node) -> void:
 	t.assert_true(homebird != null, "the Homebird constellation is registered")
 	if homebird == null:
 		return
-	t.assert_equal(homebird.perk_ids(), IDS, "the constellation holds exactly the six stars")
+	t.assert_equal(homebird.perk_ids(), IDS, "the constellation holds exactly the eight stars")
 	var expected := {
 		&"perk_first_breath": Vector2(0.50, 0.85), &"perk_wingbeat": Vector2(0.30, 0.56), &"perk_plumage": Vector2(0.70, 0.56),
+		&"perk_mana_pool": Vector2(0.18, 0.85), &"perk_mana_flow": Vector2(0.82, 0.85),
 		&"perk_light_step": Vector2(0.09, 0.22), &"perk_guard": Vector2(0.91, 0.22), &"perk_deep_breath": Vector2(0.50, 0.12),
 	}
 	for id in expected:
@@ -50,7 +53,7 @@ func _test_shipped(t: Node) -> void:
 	var total_ranks := 0
 	for id in IDS:
 		total_ranks += _perk(id).max_rank
-	t.assert_equal(total_ranks, 8, "the constellation has eight ranks in all")
+	t.assert_equal(total_ranks, 12, "the constellation has twelve ranks in all")
 	t.assert_equal(_perk(&"perk_wingbeat").cost_up_to(2), 2, "two ranks of B cost two points")
 	t.assert_true(not ContentText.key(_perk(&"perk_guard"), &"display_name").is_empty() \
 		and not ContentText.key(homebird, &"description").is_empty(), "perks and constellations have translation keys")

@@ -406,7 +406,7 @@ func _check_expanded_gear(t: Node, bag: InventoryWindow, gear: EquipmentWindow) 
 	buff.duration_seconds = 30.0
 	player.effects.apply_effect(buff)
 	await _frames(t)
-	t.assert_equal(gear._stat_values.size(), 6, "equipment window displays all six player stats")
+	t.assert_equal(gear._stat_values.size(), 8, "equipment window includes mana capacity and regeneration")
 	t.assert_equal(gear._stat_values[&"max_health"].text, "150.0", "equipment window observes a live stat change")
 	await click(t, bag.tab_buttons[InventoryWindow.Tab.EQUIPMENT])
 	var view: ItemSlotView

@@ -7,6 +7,11 @@ const DEFAULT_BASE_VALUES: Dictionary[StringName, float] = {
 	&"max_health": 100.0, &"move_speed": 190.0, &"attack_power": 5.0,
 	&"defense": 0.0, &"max_stamina": 100.0, &"stamina_regen": 18.0
 }
+## Mana defaults also apply to old saves without adding fields to their base
+## stats. Explicit values still override them before equipment and perk bonuses.
+const OPTIONAL_BASE_VALUES: Dictionary[StringName, float] = {
+	&"max_mana": 100.0, &"mana_regen": 4.0
+}
 var base_values: Dictionary[StringName, float] = DEFAULT_BASE_VALUES.duplicate()
 var _modifiers: Array[StatModifier] = []
 var _update_depth: int = 0
@@ -19,6 +24,9 @@ func detached_copy() -> StatBlock:
 		copy._modifiers.append(StatModifier.new(modifier.source_id, modifier.stat_id, modifier.additive, modifier.multiplier))
 	return copy
 
+func base_value(stat_id: StringName) -> float:
+	return base_values.get(stat_id, OPTIONAL_BASE_VALUES.get(stat_id, 0.0))
+
 func value(stat_id: StringName) -> float:
 	var additive := 0.0
 	var multiplier := 1.0
@@ -26,7 +34,7 @@ func value(stat_id: StringName) -> float:
 		if modifier.stat_id == stat_id:
 			additive += modifier.additive
 			multiplier *= modifier.multiplier
-	return (base_values.get(stat_id, 0.0) + additive) * multiplier
+	return (base_value(stat_id) + additive) * multiplier
 
 func set_base(stat_id: StringName, amount: float) -> void:
 	base_values[stat_id] = amount

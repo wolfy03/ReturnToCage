@@ -23,7 +23,8 @@ func _perks(definitions: Array[ContentDefinition]) -> Dictionary:
 	return perks
 
 func _test_reach(t: Node, perks: Dictionary) -> void:
-	var expected := {&"perk_first_breath": 1, &"perk_wingbeat": 2, &"perk_plumage": 2, &"perk_light_step": 4, &"perk_guard": 3, &"perk_deep_breath": 4}
+	var expected := {&"perk_first_breath": 1, &"perk_wingbeat": 2, &"perk_plumage": 2, &"perk_light_step": 4, &"perk_guard": 3, &"perk_deep_breath": 4,
+		&"perk_mana_flow": 2, &"perk_mana_pool": 2}
 	for id in expected:
 		t.assert_equal(PerkGraphValidator.minimum_reach(id, perks).cost, expected[id], "%s is reached for %d points" % [id, expected[id]])
 	var deep := PerkGraphValidator.minimum_reach(&"perk_deep_breath", perks)
@@ -36,9 +37,9 @@ func _test_reach(t: Node, perks: Dictionary) -> void:
 func _test_design(t: Node, perks: Dictionary) -> void:
 	var homebird := ContentRegistry.get_definition(&"constellation_homebird") as ConstellationDefinition
 	var allocations := PerkGraphValidator.allocations(homebird, perks, BUDGET)
-	t.assert_equal(allocations.size(), 28, "28 allocations fit a budget of 6, the empty one included")
+	t.assert_equal(allocations.size(), 124, "124 allocations fit a budget of 6, the empty one included")
 	var full := allocations.filter(func(ranks: Dictionary) -> bool: return _spent(ranks, perks) == BUDGET)
-	t.assert_equal(full.size(), 7, "7 allocations spend all 6 points")
+	t.assert_equal(full.size(), 49, "49 allocations spend all 6 points")
 	for id in homebird.perk_ids():
 		t.assert_true(allocations.any(func(ranks: Dictionary) -> bool: return ranks.has(id)), "%s appears in some allocation" % id)
 	t.assert_true(allocations.has({}), "the empty allocation is valid")
@@ -123,7 +124,7 @@ func _test_broken_graphs(t: Node) -> void:
 	_expect(t, tight, "perk_deep_breath: minimum reach cost 4 exceeds", "F beyond a budget of 3")
 	t.assert_true(not Array(tight).any(func(error: String) -> bool: return error.begins_with("perk_guard")), "E (3 points) fits a budget of 3")
 	var sevens := PerkGraphValidator.validate(ContentRegistry.all_definitions(), 4)
-	t.assert_equal(sevens, PackedStringArray(), "completing everything may cost more than the budget (8 > 4) as long as every star is reachable")
+	t.assert_equal(sevens, PackedStringArray(), "completing everything may cost more than the budget (12 > 4) as long as every star is reachable")
 
 func _expect(t: Node, errors: PackedStringArray, fragment: String, label: String) -> void:
 	var found := false

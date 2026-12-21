@@ -22,6 +22,7 @@ func run(t: Node) -> void:
 	_test_equipment_and_reapply(t)
 	_test_save_and_reconnect(t)
 	_test_mirror_replacement(t)
+	_test_mana_mirror_order(t)
 	layer.queue_free()
 	await t.get_tree().process_frame
 	for path in _paths:
@@ -160,3 +161,20 @@ func _test_mirror_replacement(t: Node) -> void:
 	t.assert_true(state.stats != old_stats, "the mirror replaced the StatBlock")
 	t.assert_equal([state.stats.value(&"stamina_regen"), state.stats.source_ids().count(&"perk:perk_first_breath")], [20.0, 1],
 		"a replaced StatBlock gets the perk again, once")
+
+func _test_mana_mirror_order(t: Node) -> void:
+	GameSession.start_new_game()
+	var state := GameSession.player
+	var owner := GameSession.get_local_player_id()
+	var bag := PlayerItemStateSnapshot.from_state(owner, state)
+	bag.mana = 132.0
+	state.prepare_network_item_mirror()
+	t.assert_true(state.apply_item_network_mirror(bag) and state.mana == 100, "the display waits for the increased capacity")
+	_set_ranks({&"perk_first_breath": 1, &"perk_mana_pool": 2, &"perk_mana_flow": 1})
+	t.assert_equal([state.mana, state.max_mana, state.stats.value(&"mana_regen")], [132.0, 140.0, 5.0],
+		"mana received before the perk mirror survives the initial cap")
+	t.assert_true(not state.stats.base_values.has(&"max_mana") and not state.stats.base_values.has(&"mana_regen"),
+		"perk bonuses leave optional base stats absent")
+	state.stats.set_base(&"max_mana", 150)
+	state.stats.set_base(&"mana_regen", 7)
+	t.assert_equal([state.max_mana, state.stats.value(&"mana_regen")], [190.0, 8.0], "explicit base stats still receive both bonuses")

@@ -9,6 +9,8 @@ const STAT_LABELS := {
 	&"move_speed": "STAT_MOVE_SPEED",
 	&"max_stamina": "STAT_MAX_STAMINA",
 	&"stamina_regen": "STAT_STAMINA_REGEN",
+	&"max_mana": "STAT_MAX_MANA",
+	&"mana_regen": "STAT_MANA_REGEN",
 }
 
 static func stat_text(stat_id: StringName) -> String:

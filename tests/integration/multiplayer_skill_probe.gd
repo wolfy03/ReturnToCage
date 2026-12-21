@@ -247,6 +247,17 @@ func _run_host_scenario() -> void:
 			and float(regen_result.mana) <= GameSession.get_player(b).mana and GameSession.player.mana == 100,
 			"only B receives the recovered mana without bag revisions"):
 		return
+	# Craft paid one more point. Give B one additional achievement to try both mana branches.
+	b_personal.achievements.unlock(&"first_hunt", 1_800_000_000, false, AchievementState.Cause.LIVE_EVENT)
+	GameSession.achievement_state_changed.emit(b_personal.player_id, b_personal.achievements.revision)
+	_send_command(b, "MANA_PERKS")
+	if not await _wait_until(func() -> bool: return _confirmed("MANA_PERKS", b), 9.0):
+		_fail("B did not mirror both mana perks")
+		return
+	if not _check(GameSession.get_player(b).max_mana == 120 and GameSession.get_player(b).stats.value(&"mana_regen") == 5 \
+			and GameSession.player.max_mana == 100 and GameSession.player.stats.value(&"mana_regen") == 4,
+			"mana perks only affect the purchaser"):
+		return
 	for peer_id in _remote_peers:
 		_send_command(peer_id, "REPORT")
 	if not await _wait_until(func() -> bool:
@@ -271,7 +282,8 @@ func _run_host_scenario() -> void:
 		if not away.has(peer_id) and report.presented.any(func(entry: Dictionary) -> bool: return away.has(int(entry.peer))):
 			_fail("a settlement client saw a Sewer sprint")
 			return
-		var expected_ranks := ["perk_first_breath"] if peer_id == b else []
+		var expected_ranks := ["perk_first_breath", "perk_mana_flow", "perk_mana_pool"] if peer_id == b else []
+		report.perk_ranks.sort()
 		if report.perk_ranks != expected_ranks:
 			_fail("peer %d mirrors perk ranks %s" % [peer_id, report.perk_ranks])
 			return
@@ -418,6 +430,18 @@ func _command(command: String) -> void:
 			window.queue_free()
 			_confirm.rpc_id(1, command, {"code": outcome[0], "available": perks.mirror.available_points, "pending": waiting,
 				"balance": balance, "regen": GameSession.player.stats.value(&"stamina_regen")})
+		"MANA_PERKS":
+			var perks := _perks()
+			for perk_id in [&"perk_mana_pool", &"perk_mana_flow"]:
+				if not await _wait_until(func() -> bool: return perks.can_request() and perks.mirror.available_points > 0, 3.0) \
+						or perks.request_rank_up(perk_id) <= 0:
+					_fail("could not request %s" % perk_id)
+					return
+				if not await _wait_until(func() -> bool: return perks.mirror.ranks.has(perk_id) and perks.is_synchronised(), 3.0):
+					_fail("missing mana perk mirror: %s" % perk_id)
+					return
+			if _check(GameSession.player.max_mana == 120 and GameSession.player.stats.value(&"mana_regen") == 5, "client reads both mana bonuses"):
+				_confirm.rpc_id(1, command, {})
 		"REPORT":
 			_confirm.rpc_id(1, command, {"presented": _presented.duplicate(true),
 				"perk_ranks": _perks().mirror.ranks.keys().map(func(id: StringName) -> String: return String(id)) if _perks().mirror != null else []})

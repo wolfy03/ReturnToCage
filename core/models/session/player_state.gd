@@ -21,18 +21,19 @@ var equipment: EquipmentModel
 var protected_inventory: InventoryModel
 var survival: SurvivalState = SurvivalState.new()
 var health: float = 0.0
-const DEFAULT_MANA_REGEN := 4.0
+const DEFAULT_MANA_REGEN: float = StatBlock.OPTIONAL_BASE_VALUES[&"mana_regen"]
 var _mana_progress := 0.0
 var _applying_mana_regen := false
 
-## Mana is an optional player stat. Existing characters start full without
-## writing extra keys to their saves or to the private-state snapshot.
+## A missing current value means the starting pool. Increasing its capacity
+## never grants a free refill, even before a character's first spell.
 var max_mana: float:
 	get:
-		return maxf(0.0, stats.value(&"max_mana")) if stats.base_values.has(&"max_mana") else 100.0
+		return maxf(0.0, stats.value(&"max_mana"))
 var mana: float:
 	get:
-		return clampf(stats.value(&"mana"), 0.0, max_mana) if stats.base_values.has(&"mana") else max_mana
+		var current := stats.value(&"mana") if stats.base_values.has(&"mana") else stats.base_value(&"max_mana")
+		return clampf(current, 0.0, max_mana)
 
 var _last_safe_position: Vector2 = Vector2.ZERO
 var last_safe_position: Vector2:
@@ -173,7 +174,8 @@ func apply_item_network_mirror(snapshot: PlayerItemStateSnapshot) -> bool:
 		_applying_item_snapshot = false
 		return false
 	if not is_equal_approx(mana, snapshot.mana):
-		stats.set_base(&"mana", minf(max_mana, snapshot.mana))
+		# The perk mirror may follow this bag on join. Clamp on read only.
+		stats.set_base(&"mana", snapshot.mana)
 	_item_state_revision = snapshot.revision
 	_item_change_pending = false
 	_applying_item_snapshot = false
@@ -286,7 +288,7 @@ func regenerate_mana(delta: float) -> bool:
 	if missing <= 0.0:
 		_mana_progress = 0.0
 		return false
-	var rate := stats.value(&"mana_regen") if stats.base_values.has(&"mana_regen") else DEFAULT_MANA_REGEN
+	var rate := stats.value(&"mana_regen")
 	if not is_finite(rate) or rate <= 0.0:
 		return false
 	_mana_progress += rate * delta

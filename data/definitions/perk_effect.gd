@@ -26,7 +26,7 @@ func validate(owner_id: StringName, registry: Node) -> PackedStringArray:
 		return errors
 	match kind:
 		Kind.STAT_ADD:
-			if not StatBlock.DEFAULT_BASE_VALUES.has(stat_id) or EXCLUDED_STATS.has(stat_id):
+			if EXCLUDED_STATS.has(stat_id) or not (StatBlock.DEFAULT_BASE_VALUES.has(stat_id) or StatBlock.OPTIONAL_BASE_VALUES.has(stat_id)):
 				errors.append("%s: STAT_ADD targets unknown or unsupported stat %s" % [owner_id, stat_id])
 			if not skill_id.is_empty():
 				errors.append("%s: STAT_ADD takes no skill_id" % owner_id)

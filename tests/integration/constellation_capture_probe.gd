@@ -1,7 +1,7 @@
 extends Node
 ## P8/P9 rendered check of the constellation screen. P8 mode opens the read-only
-## preview scene and saves the map in English and Korean; it checks that the six
-## stars and six lines are on the map and no detail text is clipped. A human
+## preview scene and saves the map in English and Korean; it checks that the eight
+## stars and eight lines are on the map and no detail text is clipped. A human
 ## looks at the pictures.
 ##
 ##   godot --path . --resolution 1920x1080 res://tests/integration/constellation_capture_probe.tscn -- --shots <dir>
@@ -35,7 +35,7 @@ func _run() -> void:
 	var tag := "%dx%d" % [size.x, size.y]
 	for language in ["en", "ko"]:
 		LocalizationManager.set_language(language, false)
-		for perk_id in [&"perk_first_breath", &"perk_deep_breath", &"perk_light_step", &"perk_guard"]:
+		for perk_id in [&"perk_first_breath", &"perk_deep_breath", &"perk_light_step", &"perk_guard", &"perk_mana_pool", &"perk_mana_flow"]:
 			view.select(perk_id)
 			await _frames(4)
 			_check_view(view, size, "%s %s" % [language, perk_id])
@@ -103,7 +103,7 @@ func _finish() -> void:
 	get_tree().quit(1 if _failed else 0)
 
 func _check_view(view: ConstellationView, size: Vector2, label: String) -> void:
-	_check(view.map.stars.size() == 6 and view.map.edges.size() == 6, "six stars and six lines (%s)" % label)
+	_check(view.map.stars.size() == 8 and view.map.edges.size() == 8, "eight stars and eight lines (%s)" % label)
 	var map_rect := view.map.get_global_rect()
 	_check(view.title_label.get_line_count() == 1 and view.points_label.get_line_count() == 1, "the header stays on one line (%s)" % label)
 	_check(map_rect.size.y >= view.size.y * 0.6, "the map keeps most of the height (%s of %s, %s)" % [map_rect.size.y, view.size.y, label])
