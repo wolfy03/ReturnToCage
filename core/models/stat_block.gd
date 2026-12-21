@@ -51,6 +51,14 @@ func replace_source(source_id: StringName, replacements: Array[StatModifier]) ->
 	for stat_id in affected:
 		_notify(stat_id)
 
+## Every source with at least one modifier, in first-seen order.
+func source_ids() -> Array[StringName]:
+	var result: Array[StringName] = []
+	for modifier in _modifiers:
+		if not result.has(modifier.source_id):
+			result.append(modifier.source_id)
+	return result
+
 func remove_source(source_id: StringName) -> void:
 	var affected: Array[StringName] = []
 	for index in range(_modifiers.size() - 1, -1, -1):

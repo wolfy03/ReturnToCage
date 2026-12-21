@@ -37,6 +37,10 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_skill_playthrough.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--perk-effects-only"):
+		await preload("res://tests/integration/test_perk_effects.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--perk-save-only"):
 		preload("res://tests/integration/test_save_v8_perks.gd").new().run(self)
 		_finish_tests()
@@ -339,6 +343,7 @@ func run_all() -> void:
 	await preload("res://tests/integration/test_skill_replication.gd").new().run(self)
 	await preload("res://tests/integration/test_skill_playthrough.gd").new().run(self)
 	preload("res://tests/integration/test_save_v8_perks.gd").new().run(self)
+	await preload("res://tests/integration/test_perk_effects.gd").new().run(self)
 	_finish_tests()
 
 func _finish_tests() -> void:

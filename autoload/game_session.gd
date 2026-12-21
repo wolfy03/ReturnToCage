@@ -71,6 +71,7 @@ var _player_world_states: Dictionary[StringName, PlayerWorldState] = {}
 var _adventure_sessions_by_world: Dictionary[StringName, AdventureSession] = {}
 var _player_vitals_callbacks: Dictionary[int, Callable] = {}
 var _player_item_callbacks: Dictionary[int, Callable] = {}
+var _player_private_callbacks: Dictionary[int, Callable] = {}
 var player: PlayerState:
 	get:
 		return get_local_player()
@@ -99,6 +100,7 @@ var _perk_service: PerkService
 
 func _ready() -> void:
 	achievement_state_changed.connect(_on_achievement_state_for_perks)
+	perk_state_changed.connect(_on_perk_state_for_effects)
 	session_reset.connect(_prime_perk_budgets)
 	player_registered.connect(func(_peer_id: int, _state: PlayerState) -> void: _prime_perk_budgets())
 	_create_models()
@@ -389,6 +391,7 @@ func attach_player(peer_id: int, player_id: StringName) -> PlayerState:
 			state.prepare_network_item_mirror()
 		_player_states_by_id[player_id] = state
 	_ensure_player_world_state(player_id)
+	apply_perks(player_id)
 	_add_player_state(peer_id, player_id, state)
 	state.effects.paused = false
 	var first_personal_state := progression.get_personal_progression(player_id) == null
@@ -494,6 +497,10 @@ func _connect_player_state_signals(peer_id: int, state: PlayerState) -> void:
 	var item_callback := _on_player_item_state_changed.bind(peer_id)
 	state.item_state_changed.connect(item_callback)
 	_player_item_callbacks[peer_id] = item_callback
+	# A private-state mirror replaces the StatBlock: the perks go on the new one once.
+	var private_callback := _on_player_private_state_replaced.bind(peer_id)
+	state.private_state_changed.connect(private_callback)
+	_player_private_callbacks[peer_id] = private_callback
 
 func _disconnect_player_state_signals(peer_id: int, state: PlayerState) -> void:
 	var callback: Callable = _player_vitals_callbacks.get(peer_id, Callable())
@@ -504,6 +511,27 @@ func _disconnect_player_state_signals(peer_id: int, state: PlayerState) -> void:
 	if item_callback.is_valid() and state.item_state_changed.is_connected(item_callback):
 		state.item_state_changed.disconnect(item_callback)
 	_player_item_callbacks.erase(peer_id)
+	var private_callback: Callable = _player_private_callbacks.get(peer_id, Callable())
+	if private_callback.is_valid() and state.private_state_changed.is_connected(private_callback):
+		state.private_state_changed.disconnect(private_callback)
+	_player_private_callbacks.erase(peer_id)
+
+func _on_player_private_state_replaced(peer_id: int) -> void:
+	apply_perks(get_player_id(peer_id))
+
+## Puts a player's perk effects on their StatBlock (P5) and, when attached, lets
+## the live stamina follow a new maximum without refilling it.
+func apply_perks(player_id: StringName) -> void:
+	var state: PlayerState = _player_states_by_id.get(player_id)
+	if state == null:
+		return
+	var personal := progression.get_personal_progression(player_id)
+	PerkEffectResolver.apply_to_stats(state.stats, personal.perks.ranks() if personal != null else {}, ContentRegistry)
+	for peer_id in _attached_player_ids:
+		if _attached_player_ids[peer_id] == player_id:
+			var runtime := get_player_runtime(peer_id)
+			if runtime != null:
+				runtime.combat.set_max_stamina(state.stats.value(&"max_stamina"))
 
 func _on_player_vitals_changed(peer_id: int) -> void:
 	if _applying_runtime_snapshot:
@@ -591,6 +619,7 @@ func get_start_definition(report_error: bool = true) -> GameStartDefinition:
 func _reset_states(start: GameStartDefinition) -> void:
 	for state in players.values():
 		state.reset(start, ContentRegistry, true)
+		# The new StatBlock carries no perk source; a new session has no ranks.
 	settlement.reset(start, ContentRegistry, true)
 	progression.reset(start)
 	for peer_id in players:
@@ -759,6 +788,9 @@ func _prime_perk_budgets() -> void:
 
 ## A player's achievements changed: their perk budget may have too. Announces a
 ## new perk revision once, only when the point total really changed.
+func _on_perk_state_for_effects(player_id: StringName, _revision: int) -> void:
+	apply_perks(player_id)
+
 func _on_achievement_state_for_perks(player_id: StringName, _revision: int) -> void:
 	var personal := progression.get_personal_progression(player_id)
 	if personal != null and perks().refresh_budget(personal):
@@ -1833,6 +1865,8 @@ func reset_to_offline_local_player(previous_local_peer_id: int) -> void:
 	_add_player_state(LOCAL_SINGLEPLAYER_PEER_ID, NetworkManager.local_profile_player_id(), retained_state)
 	progression.personal_progression.clear()
 	progression.ensure_personal_progression(get_local_player_id())
+	# The ended session's perks leave with its progression.
+	apply_perks(get_local_player_id())
 	retained_state.effects.paused = false
 	session_id = ""
 	play_time_seconds = 0.0
@@ -1957,6 +1991,8 @@ func apply_persistent_snapshot(snapshot: SessionSnapshot) -> bool:
 		state.effects.paused = true
 		_player_states_by_id[player_id] = state
 		_ensure_player_world_state(player_id)
+		# Loaded ranks are on the stats before any runtime fills stamina.
+		apply_perks(player_id)
 	var local_peer_id := get_local_peer_id()
 	_add_player_state(local_peer_id, snapshot.local_player_id, snapshot.player)
 	snapshot.player.effects.paused = false

@@ -36,8 +36,13 @@ func resolve_access(player_id: StringName, skill_id: StringName) -> SkillAccess:
 	if skill == null or player_id.is_empty():
 		return access
 	access.valid = true
-	access.granted = skill.granted_by_default
-	access.stamina_cost = skill.stamina_cost
+	# P5: the definition's default and the player's perks, read the same way by
+	# the HUD, the activation check and the actual payment.
+	var personal: PersonalProgressionState = _session.progression.get_personal_progression(player_id) \
+		if _session != null and _session.progression != null else null
+	var perks := PerkEffectResolver.resolve(personal.perks.ranks() if personal != null else {}, _registry)
+	access.granted = skill.granted_by_default or perks.unlocked_skills.has(skill_id)
+	access.stamina_cost = maxf(0.0, skill.stamina_cost - float(perks.cost_reductions.get(skill_id, 0.0)))
 	if _access_override.is_valid():
 		_access_override.call(access)
 	return access

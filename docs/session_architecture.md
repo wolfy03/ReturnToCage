@@ -261,6 +261,24 @@ relay 연결은 반복 호출에 안전하다. 외부 객체 교체용 compatibi
   뒤 총점이 바뀐 경우에만 한 번 `perk_state_changed(player_id, revision)`을 내보낸다. 새 세션·플레이어 등록 때 현재 총점을 조용히
   기록해 둔다. 구매 진입점과 권위 검사는 P6, 저장은 P4다.
 
+## 별자리 퍽 효과 적용 (P5)
+
+`PerkEffectResolver`가 검증된 등급에서 효과를 한 번에 계산한다: 별마다 `perk:<perk_id>` 출처의 가산 스탯 보정, 해금 스킬,
+스킬별 비용 감소 합계. `apply_to_stats()`는 `StatBlock.begin_update()/end_update()` 안에서 별의 출처를 `replace_source()`로 바꾸고
+등급이 사라진 별의 출처만 지운다. 기본값과 공유 정의는 쓰지 않고, 같은 등급으로 다시 적용해도 값·출처 수가 같다. 퍽은 시간 효과
+목록에 넣지 않는다. 장비 재구성(`sync_equipment()`)은 장비 출처만 바꾸고 `preview_equipment_stats()`의 복사본은 퍽 출처를 포함한다.
+
+`GameSession.apply_perks(player_id)`가 적용 지점이다. 연결된 플레이어면 `CombatRuntimeState.set_max_stamina()`로 상한만 바꾸고
+현재 기력은 유지한다(긴 호흡 구매 직후 40/100 → 40/115). 호출 시점:
+
+- 구매·예산 변경(`perk_state_changed`), `attach_player()`(새 상태는 런타임이 기력을 채우기 전에), 저장 복원(각 플레이어를
+  `_add_player_state()` 전에), 클라이언트 개인 상태 미러가 `StatBlock`을 바꿀 때(`private_state_changed`), 멀티플레이 세션 종료 후 남는
+  로컬 상태(그 세션의 퍽 제거). 새 게임은 새 `StatBlock`에 퍽이 없다. 부활은 `StatBlock`을 바꾸지 않고 기존 충전 규칙(최종 최대치)을 따른다.
+
+`SkillService.resolve_access()`(= `GameSession.resolve_skill_access()`)는 사용권을 정의 기본값 ∪ 퍽 해금으로, 비용을
+`max(0, 정의 비용 - 감소량 합계)`로 계산한다. HUD·발동 검증·실제 지불이 같은 조회를 쓰고, 수치가 바뀌어도 진행 중인 쿨다운은
+그대로다. 멀티플레이에서는 퍽 변경 때 `PlayerSkillReplicationService`가 소유자 스킬 상태를 다시 보낸다(사용권·비용 서명 변경).
+
 ## 명령의 확장 지점
 
 사망 손실·부활은 DeathResolutionService, 출입구는 ExitService, 선행 조건은

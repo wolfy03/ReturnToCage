@@ -66,6 +66,7 @@ func _ready() -> void:
 	GameSession.player_registered.connect(_on_player_registered)
 	GameSession.player_unregistered.connect(_on_player_unregistered)
 	GameSession.session_reset.connect(_on_session_reset)
+	GameSession.perk_state_changed.connect(_on_perk_state_changed)
 
 func _exit_tree() -> void:
 	for connection in [
@@ -80,6 +81,7 @@ func _exit_tree() -> void:
 		[GameSession.player_registered, _on_player_registered],
 		[GameSession.player_unregistered, _on_player_unregistered],
 		[GameSession.session_reset, _on_session_reset],
+		[GameSession.perk_state_changed, _on_perk_state_changed],
 	]:
 		var source: Signal = connection[0]
 		if source.is_connected(connection[1]):
@@ -228,6 +230,12 @@ func _flush(peer_id: int) -> void:
 		Callable(GameSession, "resolve_skill_access"), ContentRegistry)
 	if _signature(probe) != _signatures.get(peer_id, []):
 		send_owner_state(peer_id)
+
+## A perk can unlock a skill or change its cost: the owner state follows (P5).
+func _on_perk_state_changed(player_id: StringName, _revision: int) -> void:
+	var peer_id := NetworkManager.peer_id_for_player(player_id) if NetworkManager.is_multiplayer_active() else NetworkManager.local_peer_id()
+	if peer_id > 0:
+		_on_watched_change(peer_id)
 
 func _on_player_registered(peer_id: int, _state: PlayerState) -> void:
 	if NetworkManager.is_server() and _connections.has(peer_id):
