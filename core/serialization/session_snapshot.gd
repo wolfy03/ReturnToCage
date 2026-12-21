@@ -150,6 +150,13 @@ static func build_persistent(
 			if not cooldown_error.is_empty():
 				snapshot.fatal_error = cooldown_error
 				return snapshot
+		# The eight-key hotbar joined Save v8 after P4: a v8 record without it is
+		# an older v8 save and keeps the default keys; a present record is strict.
+		if version >= 8 and player_data.has(SkillHotbar.FIELD):
+			var hotbar_error := SkillHotbar.save_error(player_data[SkillHotbar.FIELD], String(player_id))
+			if not hotbar_error.is_empty():
+				snapshot.fatal_error = hotbar_error
+				return snapshot
 		# Persistent loads resume in settlement. Every detached player must be safe
 		# to attach later without restoring a dead scene runtime.
 		if state.health <= 0.0:

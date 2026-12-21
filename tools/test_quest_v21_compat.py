@@ -3,9 +3,10 @@
 The older generations are checked out from this repository's history into temporary worktrees, so a pair
 runs the real old source in the pinned editor binary. Released EXE pairs are a separate release check.
 
-The current code speaks protocol v24 (v22's one quest/achievement baseline per connection, the v23 skill
-channel and the v24 perk channel). The current pair runs the whole quest journey; every pair of an older generation (v21, v22) with the
-current one must be refused at the handshake in both roles (v21, v22, v23).
+The current code speaks protocol v25 (v22's one quest/achievement baseline per connection, the v23 skill
+channel, the v24 perk channel and the v25 potions with mana in the owner item snapshot). The current pair runs
+the whole quest journey; every pair of an older generation with the current one must be refused at the
+handshake in both roles (v21, v22, v23, v24).
 """
 import argparse
 import json
@@ -33,13 +34,16 @@ REVISIONS = {
     "v22base": "73df4411ca2830f7b68d6d6bed7c0c554a490e8d",
     # Protocol v23 (player skills S1-S9) before the constellation perks.
     "v23base": "f2b842f1a0ec534bcfe61afc7f69e8b732668ac6",
+    # Protocol v24 (constellation perks P1-P10) before the potions and the eight-key hotbar.
+    "v24base": "307f861164ba13c873ae6f92dafaec790fa86fc5",
 }
 # Same protocol, different content. Protocol v23 has no build without the STEP 6.2 content, so only the
 # current pair remains; v22base is now a mixed-protocol partner in PAIRS.
 CONTENT_PAIRS = [("gui", "gui")]
-# gui = the current checkout (v23); a mixed-protocol pair is expected to be refused.
+# gui = the current checkout (v25); a mixed-protocol pair is expected to be refused.
 PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain"),
-         ("gui", "v22base"), ("v22base", "gui"), ("gui", "v23base"), ("v23base", "gui")]
+         ("gui", "v22base"), ("v22base", "gui"), ("gui", "v23base"), ("v23base", "gui"),
+         ("gui", "v24base"), ("v24base", "gui")]
 
 
 def import_project(godot, root, kind, revision, directory, timeout=400):

@@ -6,7 +6,7 @@
 
 | 모델 | 추가할 데이터와 책임 |
 | --- | --- |
-| `PlayerState` (`GameSession.player`) | `stats`, `inventory`, `equipment`, `protected_inventory`, `survival`, `health`, `last_safe_position`, `effects`, `skills`. 초기화와 플레이어 저장 필드 복원 |
+| `PlayerState` (`GameSession.player`) | `stats`, `inventory`, `equipment`, `protected_inventory`, `survival`, `health`, `last_safe_position`, `effects`, `skills`, `hotbar`. 초기화와 플레이어 저장 필드 복원 |
 | `SettlementState` (`settlement`) | `storage`, `facility_levels`, `resident_states`, `pending_loot`. 주민 값은 `ResidentState`이며 정착지 저장을 담당 |
 | `ProgressionState` (`progression`) | `shared_quest_states`, `PersonalProgressionState[player_id]`, 지역·출구·플래그 해금, 발견한 탈출 지점. `QuestDefinition` 자체는 복제하지 않음 |
 | `AdventureState` (`adventure`) | `active_session`, `death_drops`. 활성 원정은 runtime-only이며 death drop은 stable owner player ID와 함께 복원 |
@@ -225,6 +225,20 @@ relay 연결은 반복 호출에 안전하다. 외부 객체 교체용 compatibi
 - **권위.** `SkillState`는 `PlayerState`의 변경 guard(`GameSession.can_mutate_authoritative_state`)를 공유한다.
   guard가 거짓인 미러에서는 `start()`와 `tick()`이 아무것도 바꾸지 않으므로 클라이언트가 스스로 만료를
   선언하지 못한다. 소유자 동기화 경로는 S7·S8에서 만든다.
+
+## 단축키 배치와 현재 마나
+
+`PlayerState.hotbar`(`SkillHotbar`, `RefCounted`)가 1~8번 키에 놓인 스킬·소비 아이템 ID를 소유한다. 표시용 선호값이며
+게임플레이 권한이 아니다. 키를 누르면 그 자리의 정의가 가진 기존 명령(스킬의 고정 `slot`, 아이템 ID)을 보낼 뿐이고, 잠긴
+스킬을 놓아도 사용 권한은 생기지 않는다.
+
+- **유지와 초기화.** `reset()`은 기본 배치로, `restore()`는 저장 기록으로 채운다. 같은 `player_id`의 재연결과 월드 이동은
+  같은 `PlayerState`를 쓰므로 배치가 그대로다.
+- **소유자.** 호스트·싱글플레이의 배치는 세션 저장에 들어간다. 클라이언트는 호스트 저장에 쓰지 않으므로
+  `GameSession.apply_network_snapshot()`이 로컬 플레이어를 붙인 뒤 `client_preferences()`로 자기 파일에서 읽고, 배치를 바꿀
+  때마다 같은 파일에 쓴다.
+- **현재 마나.** `PlayerState.mana`·`max_mana`는 `stats`의 `mana`·`max_mana` 기본값에서 계산한다. 키가 없으면 가득 찬
+  100이다. 권위 쪽에서는 마나 포션만 이 값을 바꾸고, 클라이언트는 소유자 아이템 스냅샷의 `mana`를 미러한다.
 
 ## 플레이어 스킬 발동 (S4)
 

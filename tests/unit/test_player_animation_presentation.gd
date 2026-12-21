@@ -86,7 +86,7 @@ func _test_payload_validation(t: Node) -> void:
 	t.assert_true(not NetworkManager.valid_hurt_presentation(-1, 0.25), "negative HURT presentation sequence is rejected")
 	t.assert_true(not NetworkManager.valid_hurt_presentation(0, INF), "infinite HURT duration is rejected")
 	t.assert_true(not NetworkManager.valid_hurt_presentation(0, 0.0), "zero HURT duration is rejected")
-	t.assert_equal(NetworkProtocol.VERSION, 24, "gameplay intent wire expansion uses current protocol v24")
+	t.assert_equal(NetworkProtocol.VERSION, 25, "gameplay intent wire expansion uses current protocol v25")
 	t.assert_equal(SaveManager.CURRENT_VERSION, 8, "presentation runtime uses current Save v8")
 	GameSession.start_new_game()
 	var save_text := JSON.stringify(GameSession.export_persistent_state())

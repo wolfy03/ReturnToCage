@@ -7,7 +7,7 @@ const OWNER := &"player_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const OTHER := &"player_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
 func run(t: Node) -> void:
-	t.assert_equal(NetworkProtocol.VERSION, 24, "the v21 snapshot shapes travel unchanged in protocol v24 (v22 connection-scoped baseline, v23 skills, v24 perks)")
+	t.assert_equal(NetworkProtocol.VERSION, 25, "the v21 snapshot shapes travel unchanged in protocol v25 (v22 connection-scoped baseline, v23 skills, v24 perks, v25 owner item mana)")
 	_test_achievement_snapshot(t)
 	_test_mirrors(t)
 	_test_baseline_batch(t)

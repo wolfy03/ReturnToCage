@@ -44,7 +44,7 @@ func _run() -> void:
 	_screen = _boot.get_node_or_null("UILayer/QuestInterface")
 	# v22base (protocol v22, STEP 6.1 screen) also has the quest screen; only the
 	# current build (gui) speaks protocol v23.
-	if not _check((_screen != null) == (_kind() in ["gui", "v22base", "v23base"]) and _service.has_method("supports_intent_results") == (_kind() != "plain"),
+	if not _check((_screen != null) == (_kind() in ["gui", "v22base", "v23base", "v24base"]) and _service.has_method("supports_intent_results") == (_kind() != "plain"),
 			"this checkout is the generation it claims: " + _kind()):
 		return
 	var passed := false

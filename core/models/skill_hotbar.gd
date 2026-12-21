@@ -57,6 +57,22 @@ func to_array() -> Array[String]:
 		result.append(String(id))
 	return result
 
+## Save v8 reader check. The writer always stores eight distinct texts, so any
+## other shape is a damaged save. An ID that no longer names a bindable skill or
+## consumable is not damage: content may change, and restore() leaves that key empty.
+static func save_error(data: Variant, owner: String) -> String:
+	if not data is Array or data.size() != KEYS.size():
+		return "Invalid skill hotbar for %s" % owner
+	var seen: Dictionary[String, bool] = {}
+	for raw: Variant in data:
+		if not raw is String:
+			return "Invalid skill hotbar entry for %s" % owner
+		if not raw.is_empty():
+			if seen.has(raw):
+				return "Duplicate skill hotbar entry for %s: %s" % [owner, raw]
+			seen[raw] = true
+	return ""
+
 func restore(data: Variant) -> void:
 	if not data is Array or data.size() != KEYS.size():
 		reset()

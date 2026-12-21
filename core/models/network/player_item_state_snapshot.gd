@@ -5,9 +5,9 @@ const MAX_INVENTORY_CAPACITY := 1024
 
 var owner_player_id: StringName
 var revision: int = 0
-## Current mana accompanies the owner's bag revision when a potion changes it.
-## Older payloads and characters without explicit mana omit this field.
-var mana := -1.0
+## Current mana accompanies every owner bag revision (protocol v25), so a
+## mana potion's consumption and restoration arrive together. Required on the wire.
+var mana := 0.0
 var inventory_capacity: int = 0
 var inventory: Array[ItemStack] = []
 var protected_capacity: int = 0
@@ -32,9 +32,8 @@ func to_payload() -> Dictionary:
 		"protected_capacity": protected_capacity,
 		"protected_inventory": protected_payload,
 		"equipment": equipment_payload,
+		"mana": mana,
 	}
-	if mana >= 0.0:
-		payload["mana"] = mana
 	return payload
 
 static func from_state(owner: StringName, state: PlayerState) -> PlayerItemStateSnapshot:
@@ -44,8 +43,7 @@ static func from_state(owner: StringName, state: PlayerState) -> PlayerItemState
 		return result
 	result.owner_player_id = owner
 	result.revision = state.item_state_revision
-	if state.stats.base_values.has(&"mana"):
-		result.mana = state.mana
+	result.mana = state.mana
 	result.inventory_capacity = state.inventory.capacity
 	result.inventory = state.inventory.slots()
 	result.protected_capacity = state.protected_inventory.capacity
@@ -69,11 +67,10 @@ static func from_payload(payload: Dictionary, registry: Node, expected_owner: St
 		return result
 	result.owner_player_id = StringName(payload["owner_player_id"])
 	result.revision = payload["revision"]
-	if payload.has("mana"):
-		if not SaveData.is_number(payload.mana) or payload.mana < 0.0:
-			result.error_message = "Invalid mana in player item snapshot"
-			return result
-		result.mana = payload.mana
+	if not SaveData.is_number(payload.get("mana", null)) or payload.mana < 0.0:
+		result.error_message = "Invalid mana in player item snapshot"
+		return result
+	result.mana = payload.mana
 	result.inventory_capacity = payload["inventory_capacity"]
 	result.protected_capacity = payload["protected_capacity"]
 	if result.owner_player_id.is_empty() or result.owner_player_id != expected_owner \

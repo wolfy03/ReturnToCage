@@ -146,6 +146,9 @@ func _test_snapshot_boundary(t: Node, start: GameStartDefinition) -> void:
 	t.assert_equal(mirror.mana, 65.0, "owner sees restored mana with the consumed stack")
 	stale.mana = 25.0
 	t.assert_true(not mirror.apply_item_network_mirror(stale) and mirror.mana == 65.0, "stale bag cannot roll back mana")
+	var missing_mana := snapshot.to_payload()
+	missing_mana.erase("mana")
+	_assert_invalid(t, missing_mana, "v25 owner snapshot requires mana")
 	for invalid_mana in [-1, NAN, INF, "100"]:
 		var bad_mana := snapshot.to_payload()
 		bad_mana["mana"] = invalid_mana

@@ -17,7 +17,9 @@ shared
 players
   <persistent player_id>
     player_state
+      player_stats      {스탯 ID: 기본값}, 마나 포션을 쓴 뒤에는 현재 마나 `mana` 포함
       skill_cooldowns[] {skill_id, remaining} 스킬 ID 순 (v7)
+      skill_hotbar[8]   1~8번 키에 놓인 스킬·소비 아이템 ID, 빈 키는 "" (v8, 선택)
     personal_progression
       quests[]          그 플레이어의 PERSONAL 퀘스트 (v6 레코드)
       archived_quests[]
@@ -78,6 +80,24 @@ v8 개인 섹션은 v6의 세 키(`quests`, `archived_quests`, `achievements`)�
 
 한 파일의 플레이어 중 하나라도 오류면 파일 전체가 거절되므로 일부 플레이어만 적용되는 일이 없다. 나중에 별 ID를 지우거나
 비용·선행 관계를 바꾸면 기존 투자자를 위한 명시적 변환과 환급 규칙을 함께 마련해야 한다(이 읽기는 보정하지 않는다).
+
+### v8 단축키와 현재 마나
+
+8칸 단축키와 포션은 P10 이후에 v8에 들어왔다. 이미 배포된 v8 파일과 섞여 있으므로 버전은 올리지 않았고, 두 값 모두
+없으면 이전 동작으로 읽는다.
+
+- **`player_state.skill_hotbar`**: `GameSession.export_persistent_state()`가 `SkillHotbar.to_array()`를 그대로 쓴다. 항상
+  문자열 8개이고 빈 키는 `""`이며, 같은 ID가 두 번 나오지 않는다. 아이템은 스택이 아니라 종류(ID)로 묶는다.
+  - 필드가 없으면 P10 이전의 v8 파일이다. 기본 배치(스킬 정의의 `slot`)로 시작하고 오류가 아니다.
+  - 필드가 있으면 엄격하다. 배열이 아니거나 8칸이 아니거나 문자열이 아닌 항목이 있거나, 빈 문자열이 아닌 같은 ID가
+    두 번 나오면 그 저장 후보 전체를 거절한다(`SkillHotbar.save_error()`, `SessionSnapshot.build_persistent()`).
+  - 콘텐츠에서 사라졌거나 더 이상 묶을 수 없는 ID(해당 슬롯의 스킬이 아니거나, 소비 아이템이 아니거나, 귀환 아이템)는
+    손상이 아니다. 콘텐츠는 바뀔 수 있으므로 그 키만 비운다.
+  - 멀티플레이 클라이언트는 호스트 저장에 쓰지 않는다. 자기 배치는 `user://client_skill_hotbars.cfg`에 `player_id` 섹션,
+    URI 인코딩한 세션 ID 키로 따로 둔다. 호스트 저장에 기록된 다른 플레이어의 배치는 호스트 쪽 기본값일 뿐 쓰이지 않는다.
+- **`player_stats.mana`**: 현재 마나는 `StatBlock` 기본값 `mana`로 들어간다. 키가 없으면 최대 마나로 가득 찬 상태다.
+  최대 마나는 `max_mana` 키가 있으면 그 값, 없으면 100이다. 아직 마나를 쓰는 스킬은 없으므로 이 키는 마나 포션 경로에서만
+  생긴다(사용 설계는 후속 작업이다).
 
 ### v7 스킬 쿨다운 (S3)
 

@@ -36,6 +36,29 @@ Godot `4.8.stable.official.6b1d9928d`의 헤드리스 검증 결과는 다음과
 S1은 정적 정의만 검증한다. 실제 입력·발동·쿨다운 진행·저장 복원·HUD·별도 프로세스 간 스킬 동기화는 후속 단계에서 검증한다.
 수치와 설명 문구의 일치 여부는 자동 검사하지 않으므로 밸런스 변경 시 한영 설명도 함께 검토한다.
 
+## 포션·8칸 단축키 이후 안정화 (Protocol v25)
+
+```powershell
+& $Godot --headless --path . res://tests/test_runner.tscn -- --status-menu-only
+python tools/test_quest_v21_compat.py --godot $Godot                   # v21·v22·v23·v24 세대 거절
+```
+
+- 포션과 8칸 단축키(`fa96fd8`~`b38bd5f`)는 새 아이템·레시피와 소유자 아이템 스냅샷의 `mana`를 더했지만 v24에 머물러, 접속 때
+  콘텐츠를 비교하지 않는 탓에 직전 v24 빌드(`307f861`) 클라이언트가 그대로 접속했다 → `NetworkProtocol.VERSION` 25,
+  `mana`는 필수 필드. 호환 도구에 `v24base` 양방향 쌍을 더했다.
+- `tests/unit/test_multiplayer_player_items.gd`: `mana`가 없는 v25 소유자 스냅샷 거절. `test_inventory_slots.gd`: 스냅샷 키에 `mana`.
+- `tests/integration/test_status_menu.gd`: v8 저장의 `skill_hotbar`가 문자열 8칸이 아니거나 같은 ID가 두 번 나오면 그 후보 전체를
+  거절하고, 콘텐츠에 없는 ID는 그 키만 비운다. 필드가 없는 v8 파일은 기본 배치(기존 검사).
+
+| 검사 | 변경 전 `b38bd5f` | v25 |
+|---|---:|---:|
+| 전체 검사 | 통과 | 10,536개 단언 통과 |
+| 재시작·월드·월드 런타임·숲 E2E 9종 | — | 통과 |
+| 스킬·퍽 ENet 2·3·4인 | 2·4인 통과 | 통과 |
+| 세대 호환 | 9쌍(v24 빌드 끼리는 거절 안 됨) | 11쌍 통과(`v24base` 양방향 거절) |
+
+마나를 쓰는 스킬이 아직 없어 실제 플레이에서 마나 포션은 항상 가득 참으로 거절된다. 마나 설계는 후속 작업이다.
+
 ## 별자리 퍽 플레이 여정과 최종 회귀 (P10)
 
 ```powershell

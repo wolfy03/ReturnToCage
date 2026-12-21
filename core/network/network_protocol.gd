@@ -37,7 +37,11 @@ extends RefCounted
 # requester-only PerkPurchaseResult and the owner-only PerkStateSnapshot (ranks,
 # points, revisions), and PlayerSkillStateSnapshot gains perk_revision. A v23
 # peer has neither the RPCs nor that field, so the generations do not mix.
-const VERSION := 24
+# v25 adds the craftable recovery potions and the hotbar's consumable items:
+# PlayerItemStateSnapshot always carries the owner's current mana, and the
+# shared content gains potion items and recipes. Same-version peers are not
+# compared by content, so a v24 build, which has neither, is refused here.
+const VERSION := 25
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

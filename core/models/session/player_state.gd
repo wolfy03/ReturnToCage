@@ -168,7 +168,7 @@ func apply_item_network_mirror(snapshot: PlayerItemStateSnapshot) -> bool:
 	if not inventory_result.success or not protected_result.success or not equipment_result.success:
 		_applying_item_snapshot = false
 		return false
-	if snapshot.mana >= 0.0 and not is_equal_approx(mana, snapshot.mana):
+	if not is_equal_approx(mana, snapshot.mana):
 		stats.set_base(&"mana", minf(max_mana, snapshot.mana))
 	_item_state_revision = snapshot.revision
 	_item_change_pending = false

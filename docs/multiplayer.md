@@ -722,6 +722,24 @@ The RPCs live on `PerkChannel` (`/root/NetworkManager/Perks`), so `NetworkManage
   never adds points; clients never recompute the budget) and re-applies the perk effects to the mirrored stats.
 - Verified over real ENet with `tools/test_multiplayer_skills.py` (B buys First Breath; only B's ranks and points change).
 
+## Potions and the eight-key hotbar (Protocol v25)
+
+`NetworkProtocol.VERSION` is **25**. The potions added craftable `health_potion`, `mana_potion` and `stamina_potion` items and
+recipes, and `PlayerItemStateSnapshot` now carries `mana`: the owner's current mana, sent with every bag revision so a mana
+potion's consumption and restoration arrive together. The field is **required** (a finite number >= 0); there is no v24 shape
+in v25. The handshake does not compare content, so the version is what keeps a v24 build (which has neither the items nor the
+field) out: v24, v23, v22 and v21 peers are refused in both roles (`tools/test_quest_v21_compat.py` pairs the last v24 build
+`307f861` as `v24base`). No RPC was added; `NetworkManager` keeps 41 RPC methods.
+
+- **Use.** A potion is an ordinary item-use intent (item ID only). The host checks life, HURT and DODGE on the authoritative
+  actor (`PlayerItemReplicationService`), then `ItemUseService.use_potion()` refuses a full resource before consuming.
+  Health goes through `PlayerState.set_health()` and the existing health replication; stamina goes through
+  `CombatRuntimeState.regenerate()` and the existing throttled combat snapshot; mana goes through the item snapshot above.
+- **Hotbar.** Keys 1-8 are a client-side layout (`PlayerState.hotbar`, `SkillHotbar`). Pressing a key sends the existing
+  command for what is there: a skill's fixed `slot` through `PlayerSkillCommand`, an item's ID through the item-use intent.
+  The layout itself is never sent, so the host cannot be asked to run a slot the layout invented. A client keeps its layout
+  in `user://client_skill_hotbars.cfg` (see [save_format.md](save_format.md)).
+
 ## Not synchronized yet
 
 Stage 2 player presentation roster recovery is described in

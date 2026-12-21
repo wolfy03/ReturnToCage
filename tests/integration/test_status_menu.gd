@@ -208,6 +208,18 @@ func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
 	var damaged := SkillHotbar.new()
 	damaged.restore(["skill_guard", "skill_guard", "berry", 7, "return_seed", "twig_sword", "berry", "skill_sprint"])
 	t.assert_equal(damaged.to_array(), ["skill_guard", "", "berry", "", "", "", "", "skill_sprint"], "invalid or duplicated saved IDs cannot alias a command")
+	var owner := String(GameSession.get_local_player_id())
+	for broken: Variant in ["skill_sprint", null, [], ["skill_sprint"], ["skill_guard", "skill_guard", "", "", "", "", "", ""], ["", 7, "", "", "", "", "", ""]]:
+		var save := GameSession.export_persistent_state()
+		save["format_version"] = SaveManager.CURRENT_VERSION
+		save.players[owner].player_state[SkillHotbar.FIELD] = broken
+		t.assert_true(not GameSession.prepare_persistent_restore(save).fatal_error.is_empty(), "a damaged v8 hotbar record is refused: %s" % [broken])
+	var retired := GameSession.export_persistent_state()
+	retired["format_version"] = SaveManager.CURRENT_VERSION
+	retired.players[owner].player_state[SkillHotbar.FIELD] = ["skill_retired", "", "", "", "", "", "", "skill_sprint"]
+	var tolerated := GameSession.prepare_persistent_restore(retired)
+	t.assert_true(tolerated.fatal_error.is_empty() and tolerated.player != null and tolerated.player.hotbar.entry_at(1) == null \
+		and tolerated.player.hotbar.key_for(&"skill_sprint") == 8, "an ID the content no longer has only empties its key")
 
 func _exercise_potions(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
 	LocalizationManager.set_language("ko", false)
