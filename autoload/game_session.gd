@@ -1810,6 +1810,7 @@ func export_persistent_state() -> Dictionary:
 	for player_id in persistent_player_ids():
 		var state: PlayerState = _player_states_by_id[player_id]
 		var player_state := state.to_save_dict(true)
+		player_state[SkillHotbar.FIELD] = state.hotbar.to_array()
 		player_state[SkillCooldownSaveCodec.FIELD] = SkillCooldownSaveCodec.to_save(state.skills)
 		var personal := progression.personal_to_save_dict_v6(player_id)
 		var personal_state := progression.get_personal_progression(player_id)
@@ -1878,6 +1879,7 @@ func apply_network_snapshot(snapshot: NetworkSessionSnapshot) -> bool:
 		last_network_snapshot_error = "Unknown difficulty: %s" % snapshot.difficulty_id
 		return false
 	session_id = snapshot.session_id
+	get_local_player().hotbar.client_preferences(get_local_player_id(), session_id, false)
 	play_time_seconds = 0.0
 	_phase = snapshot.phase as Phase
 	_connect_model_signals()

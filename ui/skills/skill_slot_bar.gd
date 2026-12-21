@@ -1,15 +1,16 @@
 class_name SkillSlotBar
 extends Control
-## The two fixed skill slots on the HUD (S6). Display only: it reads the bound
-## player's PlayerState, the stamina mirror and GameSession.resolve_skill_access()
-## and changes nothing. Remaining seconds shown here are a reading of the model,
-## never a timer of its own.
-##
-## A line is rewritten only when its visible text changes. A refusal shows a short
-## translated reason; a success shows a separate confirmation, so the two never
-## look alike.
+## Keys are editable shortcuts. Costs, access and timers always belong to
+## the selected skill, including on a client reading the server mirror.
 
-const SLOTS: Array[int] = [1, 2]
+signal layout_changed
+
+class SkillDrag:
+	var owner: SkillHotbar
+	var id: StringName
+
+const SLOTS := SkillHotbar.KEYS
+const BAR_SIZE := Vector2(492, 110)
 const FEEDBACK_SECONDS := 1.6
 const REFUSED_COLOR := Color(1.0, 0.55, 0.5)
 const USED_COLOR := Color(0.6, 1.0, 0.6)
@@ -25,16 +26,14 @@ const STATE_ACTIVE := &"active"
 const STATE_COOLDOWN := &"cooldown"
 const STATE_NO_STAMINA := &"no_stamina"
 
-var bound_actor: PlayerActor
 const ICONS := {
 	&"skill_sprint": preload("res://ui/hud/sprint.svg"),
 	&"skill_guard": preload("res://ui/hud/guard.svg"),
 }
 
-var _titles: Dictionary[int, Label] = {}
-var _icons: Dictionary[int, TextureRect] = {}
-var _slot_labels: Dictionary[int, Label] = {}
-var _cards: Dictionary[int, PanelContainer] = {}
+var bound_actor: PlayerActor
+var editing := false
+var cards: Dictionary[int, SkillSlot] = {}
 var _last_text: Dictionary[int, String] = {}
 var _feedback_label: Label
 var _feedback_remaining: float = 0.0
@@ -47,39 +46,19 @@ var text_writes: int = 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(432, 62)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	add_child(row)
-	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	for slot in SLOTS:
-		var card := PanelContainer.new()
-		card.name = "Slot%d" % slot
-		card.add_theme_stylebox_override("panel", ItemUIStyle.box(Color("121e1e"), Color("756d50")))
-		card.size_flags_horizontal = SIZE_EXPAND_FILL
-		row.add_child(card)
-		_cards[slot] = card
-		var content := VBoxContainer.new()
-		content.alignment = BoxContainer.ALIGNMENT_CENTER
-		content.add_theme_constant_override("separation", 0)
-		card.add_child(content)
-		var heading := HBoxContainer.new()
-		heading.add_theme_constant_override("separation", 6)
-		content.add_child(heading)
-		var key := Label.new()
-		key.text = str(slot)
-		key.add_theme_stylebox_override("normal", ItemUIStyle.box(Color("e5c68b"), Color("ffebbd")))
-		key.add_theme_color_override("font_color", Color("162322"))
-		key.size_flags_vertical = SIZE_SHRINK_CENTER
-		heading.add_child(key)
-		var icon := TextureRect.new()
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.custom_minimum_size = Vector2(32, 32)
-		heading.add_child(icon)
-		_icons[slot] = icon
-		_titles[slot] = _label(heading, 16)
-		_slot_labels[slot] = _label(content, 13)
+	custom_minimum_size = BAR_SIZE
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	add_child(grid)
+	grid.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	for key in SLOTS:
+		var card := SkillSlot.new(key)
+		grid.add_child(card)
+		cards[key] = card
+		card.set_drag_forwarding(_drag_slot.bind(key), _can_drop, _drop.bind(key))
+		card.gui_input.connect(_slot_input.bind(key))
 	_feedback_label = Label.new()
 	_feedback_label.name = "Feedback"
 	_feedback_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,14 +70,57 @@ func _ready() -> void:
 	_feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	refresh()
 
-func _label(parent: Control, font_size: int) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", font_size)
-	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	label.size_flags_horizontal = SIZE_EXPAND_FILL
-	label.clip_text = true
-	parent.add_child(label)
-	return label
+func set_editing(value: bool) -> void:
+	editing = value
+	for card in cards.values():
+		card.set_editing(value)
+	if not editing and get_viewport().gui_get_drag_data() is SkillDrag:
+		get_viewport().gui_cancel_drag()
+
+func _layout() -> SkillHotbar:
+	var state := bound_actor.player_state() if is_instance_valid(bound_actor) else null
+	return state.hotbar if state != null else null
+
+func _drag_slot(_at: Vector2, key: int) -> Variant:
+	var layout := _layout()
+	if not editing or layout == null:
+		return null
+	return drag_skill(_at, cards[key], layout.skill_at(key))
+
+func drag_skill(_at: Vector2, source: Control, skill: SkillDefinition) -> Variant:
+	var layout := _layout()
+	if not editing or layout == null or skill == null:
+		return null
+	var preview := TextureRect.new()
+	preview.texture = ICONS.get(skill.id)
+	preview.modulate.a = 0.88
+	preview.mouse_filter = MOUSE_FILTER_IGNORE
+	source.set_drag_preview(preview)
+	var drag := SkillDrag.new()
+	drag.owner = layout
+	drag.id = skill.id
+	return drag
+
+func _can_drop(_at: Vector2, data: Variant) -> bool:
+	return editing and data is SkillDrag and data.owner != null and data.owner == _layout()
+
+func _drop(at: Vector2, data: Variant, key: int) -> void:
+	if _can_drop(at, data):
+		_assign(key, data.id)
+
+func _slot_input(event: InputEvent, key: int) -> void:
+	if editing and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		cards[key].accept_event()
+		_assign(key, &"")
+
+func _assign(key: int, id: StringName) -> void:
+	var layout := _layout()
+	if layout == null or not layout.assign(key, id):
+		return
+	if not NetworkManager.is_authoritative_simulation():
+		layout.client_preferences(GameSession.get_local_player_id(), GameSession.session_id, true)
+	refresh()
+	layout_changed.emit()
 
 func _exit_tree() -> void:
 	bind(null)
@@ -137,9 +159,9 @@ func _process(delta: float) -> void:
 			feedback_kind = &""
 	refresh()
 
-## Recomputes both lines and writes only those whose text changed.
+## Empty slots stay visible as drop targets.
 func refresh() -> void:
-	if _slot_labels.is_empty():
+	if cards.is_empty():
 		return
 	for slot in SLOTS:
 		var view := _view(slot)
@@ -147,23 +169,25 @@ func refresh() -> void:
 		if _last_text.get(slot) == text:
 			continue
 		_last_text[slot] = text
-		_cards[slot].visible = not view.is_empty()
-		if view.is_empty():
-			continue
-		_cards[slot].tooltip_text = text + "\n" + ContentText.description(view.skill)
-		_titles[slot].text = ContentText.display_name(view.skill)
-		_icons[slot].texture = ICONS.get(view.skill.id)
-		_icons[slot].modulate = Color("888888") if view.state == STATE_LOCKED else Color.WHITE
-		var label := _slot_labels[slot]
-		var cost := LocalizationManager.text("HUD_COST", {"cost": "%.0f" % view.cost})
-		label.text = _status(view) if view.state == STATE_ACTIVE else "%s  ·  %s" % [_status(view), cost]
-		var color := ItemUIStyle.MUTED
-		match view.state:
-			STATE_ACTIVE, STATE_READY: color = Color("90e4b6")
-			STATE_COOLDOWN: color = ItemUIStyle.ACCENT
-			STATE_NO_STAMINA: color = REFUSED_COLOR
-		label.add_theme_color_override("font_color", color)
 		text_writes += 1
+		if view.is_empty():
+			cards[slot].display("", null, "", Color.WHITE, false, "")
+			continue
+		var color := ItemUIStyle.MUTED
+		var status := _status(view)
+		match view.state:
+			STATE_ACTIVE:
+				color = Color("90e4b6")
+				status = LocalizationManager.text("HUD_SKILL_TIMERS", {"active": view.active, "cooldown": view.cooldown})
+			STATE_READY:
+				color = Color("90e4b6")
+				status += " · %.0f" % view.cost
+			STATE_COOLDOWN:
+				color = ItemUIStyle.ACCENT
+			STATE_NO_STAMINA:
+				color = REFUSED_COLOR
+		cards[slot].display(ContentText.display_name(view.skill), ICONS.get(view.skill.id),
+				status, color, view.state == STATE_LOCKED, text + "\n" + ContentText.description(view.skill))
 
 func slot_state(slot: int) -> StringName:
 	var view := _view(slot)
@@ -177,11 +201,18 @@ func slot_seconds(slot: int) -> Array[int]:
 func slot_text(slot: int) -> String:
 	return _slot_text(slot, _view(slot))
 
+func catalog_text(skill: SkillDefinition) -> String:
+	var layout := _layout()
+	if layout == null or skill == null:
+		return ""
+	return _slot_text(layout.key_for(skill.id), _skill_view(skill))
+
 func _slot_text(slot: int, view: Dictionary) -> String:
 	if view.is_empty():
 		return ""
 	return LocalizationManager.text("HUD_SKILL_SLOT", {
-		"key": slot, "name": ContentText.display_name(view.skill), "cost": "%.0f" % view.cost, "status": _status(view),
+		"key": str(slot) if slot > 0 else LocalizationManager.text("HUD_SKILL_UNBOUND"),
+		"name": ContentText.display_name(view.skill), "cost": "%.0f" % view.cost, "status": _status(view),
 	})
 
 func _status(view: Dictionary) -> String:
@@ -201,9 +232,13 @@ func _status(view: Dictionary) -> String:
 	return status
 
 func _view(slot: int) -> Dictionary:
-	if not is_instance_valid(bound_actor):
+	var layout := _layout()
+	if layout == null:
 		return {}
-	var skill := ContentRegistry.get_skill_by_slot(slot)
+	var skill := layout.skill_at(slot)
+	return _skill_view(skill) if skill != null else {}
+
+func _skill_view(skill: SkillDefinition) -> Dictionary:
 	var state := GameSession.get_player(bound_actor.peer_id)
 	var player_id := GameSession.get_player_id(bound_actor.peer_id)
 	if skill == null or state == null or player_id.is_empty():
@@ -221,7 +256,7 @@ func _view(slot: int) -> Dictionary:
 	else:
 		var service := get_tree().get_first_node_in_group(&"player_skill_replication_service") as PlayerSkillReplicationService \
 			if is_inside_tree() else null
-		var mirrored := service.mirrored_slot(slot) if service != null else null
+		var mirrored := service.mirrored_slot(skill.slot) if service != null else null
 		if mirrored == null:
 			return {}
 		granted = mirrored.granted

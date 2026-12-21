@@ -12,7 +12,7 @@ signal attack_requested
 signal dodge_requested(horizontal_direction: float)
 signal interact_requested
 signal quick_item_requested
-## Edge-triggered fixed-slot skill request (S5): 1 or 2. Holding the key (echo)
+## Edge-triggered hotbar key (1 through 8). Holding the key (echo)
 ## or a key still held when a window closed never requests again.
 signal skill_requested(slot: int)
 signal inventory_requested
@@ -114,10 +114,11 @@ func _handle_gameplay_input(event: InputEvent) -> void:
 			interact_requested.emit()
 		elif _is_fresh_press(event, &"use_quick_item"):
 			quick_item_requested.emit()
-		elif _is_fresh_press(event, &"use_skill_1"):
-			skill_requested.emit(1)
-		elif _is_fresh_press(event, &"use_skill_2"):
-			skill_requested.emit(2)
+		else:
+			for key in SkillHotbar.KEYS:
+				if _is_fresh_press(event, LocalInputContext.SKILL_ACTIONS[key - 1]):
+					skill_requested.emit(key)
+					break
 
 func _is_fresh_press(event: InputEvent, action: StringName) -> bool:
 	return event.is_action_pressed(action) and LocalInputContext.is_action_rearmed(action)

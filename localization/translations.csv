@@ -77,7 +77,9 @@ HUD_LOADED,,Game loaded,게임을 불러왔습니다
 HUD_LOOT_CLAIMED,,Pending loot claimed,보관 대기 중인 전리품을 받았습니다
 HUD_RULES,,Expedition rules,원정 규칙
 HUD_SKILL_DETAILS,,Cooldown {seconds}s,재사용 대기 {seconds}초
-HUD_COST,,Stamina {cost},기력 {cost}
+HUD_SKILL_TIMERS,,{active}s / {cooldown}s,{active}초 / {cooldown}초
+HUD_SKILL_UNBOUND,,Unbound,미등록
+HUD_SKILL_DRAG,,Drag a skill to slots 1–8 below. Drag between slots to swap. Right-click to clear.,스킬을 오른쪽 아래 1~8번 슬롯으로 드래그하세요.\n슬롯끼리 드래그하면 자리가 바뀝니다. 우클릭하면 등록을 해제합니다.
 HUD_BENCH_LEVEL,,{bench} Lv.{level},{bench} Lv.{level}
 HUD_MATERIALS,,Materials · {items},필요 재료 · {items}
 HUD_EAT_BERRY,,Eat berry,베리 먹기

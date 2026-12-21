@@ -136,7 +136,7 @@ func _run_host_scenario() -> void:
 		return
 	if not _check(_uses[0].peer == 1 and _results[1] == SkillUseResult.Code.OK, "the host's sprint is the host's"):
 		return
-	# Remote key: B presses 1 once and holds it (key repeat is ignored).
+	# Remote key: B has moved Sprint to 8. The host still uses 1.
 	_send_command(b, "USE")
 	if not await _wait_until(func() -> bool: return _confirmed("USE", b), 5.0):
 		_fail("B's sprint result did not arrive")
@@ -148,8 +148,8 @@ func _run_host_scenario() -> void:
 	if not _check(float(use.cooldown) > 10.0 and float(use.cooldown) <= 12.0 and bool(use.effect), "B mirrors its own cooldown and effect"):
 		return
 	var hud: Dictionary = use.hud
-	if not _check(hud.state1 == String(SkillSlotBar.STATE_ACTIVE) and hud.state2 == String(SkillSlotBar.STATE_LOCKED) \
-			and int(hud.seconds1[1]) >= 11 and int(hud.seconds1[1]) <= 12, "B's HUD shows the running sprint and the locked guard: %s" % hud):
+	if not _check(hud.state8 == String(SkillSlotBar.STATE_ACTIVE) and hud.state2 == String(SkillSlotBar.STATE_LOCKED) \
+			and int(hud.seconds8[1]) >= 11 and int(hud.seconds8[1]) <= 12, "B's HUD shows the running sprint and the locked guard: %s" % hud):
 		return
 	if not await _wait_until(func() -> bool: return _presented.any(func(entry: Dictionary) -> bool: return entry.peer == b), 3.0):
 		_fail("the same-world host did not see B's sprint")
@@ -252,11 +252,18 @@ func _command(command: String) -> void:
 		"USE":
 			var actor := _local_actor()
 			var before := _result_count
-			actor.input.skill_requested.emit(1)
+			var layout := actor.player_state().hotbar
+			layout.assign(8, SPRINT)
+			layout.client_preferences(GameSession.get_local_player_id(), GameSession.session_id, true)
+			layout.reset()
+			layout.client_preferences(GameSession.get_local_player_id(), GameSession.session_id, false)
+			if not _check(layout.key_for(SPRINT) == 8, "client shortcuts survive reloading local preferences"):
+				return
 			# A held key repeats; the input layer must not turn that into requests.
 			var echo := InputEventKey.new()
-			echo.physical_keycode = KEY_1
+			echo.physical_keycode = KEY_8
 			echo.pressed = true
+			actor.input._unhandled_input(echo)
 			echo.echo = true
 			for repeat in 5:
 				actor.input._unhandled_input(echo)
@@ -269,7 +276,7 @@ func _command(command: String) -> void:
 			add_child(bar)
 			bar.bind(actor)
 			bar.refresh()
-			var hud := {"state1": String(bar.slot_state(1)), "state2": String(bar.slot_state(2)), "seconds1": bar.slot_seconds(1)}
+			var hud := {"state8": String(bar.slot_state(8)), "state2": String(bar.slot_state(2)), "seconds8": bar.slot_seconds(8)}
 			bar.queue_free()
 			_confirm.rpc_id(1, command, {
 				"code": _results[_result_count], "results": _result_count - before,

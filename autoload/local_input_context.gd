@@ -3,11 +3,15 @@ extends Node
 
 signal gameplay_input_blocked_changed(blocked: bool)
 
+const SKILL_ACTIONS := [
+	&"use_skill_1", &"use_skill_2", &"use_skill_3", &"use_skill_4",
+	&"use_skill_5", &"use_skill_6", &"use_skill_7", &"use_skill_8",
+]
+
 const GAMEPLAY_ACTIONS := [
 	&"move_left", &"move_right", &"move_up", &"move_down",
 	&"jump", &"primary_attack", &"dodge", &"interact", &"use_quick_item",
-	&"use_skill_1", &"use_skill_2",
-]
+] + SKILL_ACTIONS
 
 var _held_actions: Dictionary[StringName, bool] = {}
 var _owners: Dictionary[int, WeakRef] = {}

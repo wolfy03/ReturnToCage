@@ -7,6 +7,7 @@ var mana_gauge: VitalGauge
 var stamina_gauge: VitalGauge
 var hunger_label: Label
 var thirst_label: Label
+var skill_entries: Dictionary[int, PanelContainer] = {}
 var skill_titles: Dictionary[int, Label] = {}
 var skill_info: Dictionary[int, Label] = {}
 var message_label: Label
@@ -34,7 +35,7 @@ var bound_player: PlayerActor
 var _refresh_remaining: float = 0.0
 var _binding_generation: int = 0
 var inventory_presenter: InventoryPresenter
-## The two fixed skill slots (S6), bound with the local player.
+## The local player's eight hotkeys.
 var skill_bar: SkillSlotBar
 
 func _has_active_game() -> bool:
@@ -131,12 +132,31 @@ func _build_ui() -> void:
 	row.add_child(survival)
 	hunger_label = _label(survival, "", 14)
 	thirst_label = _label(survival, "", 14)
+	# Let the second row rise above the HUD without making the gauges taller.
+	var dock := Control.new()
+	dock.custom_minimum_size = Vector2(SkillSlotBar.BAR_SIZE.x, 62)
+	row.add_child(dock)
 	skill_bar = SkillSlotBar.new()
-	row.add_child(skill_bar)
+	dock.add_child(skill_bar)
+	skill_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	skill_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	skill_bar.offset_top = -SkillSlotBar.BAR_SIZE.y
+	skill_bar.layout_changed.connect(_refresh_skill_titles)
 	status_menu = StatusMenu.new()
 	add_child(status_menu)
 	status_button.pressed.connect(status_menu.open)
 	_build_pages()
+	var skills := status_menu.pages[StatusMenu.Page.SKILLS]
+	skills.visibility_changed.connect(func() -> void:
+		# Expose the actual drop targets above the menu dimmer (layer 18).
+		var editing := skills.is_visible_in_tree()
+		layer = 19 if editing else 1
+		top.visible = not editing
+		skill_bar.set_editing(editing)
+		if editing:
+			status_menu.notice.hide()
+			_refresh_skill_titles()
+	)
 
 func _label(parent: Control, caption: String, font_size: int = 16) -> Label:
 	var label := Label.new()
@@ -185,14 +205,28 @@ func _build_pages() -> void:
 	direct_player_buttons.append(_button(supplies, "HUD_DRINK_WATER", _consume.bind(&"water_drop")))
 
 	var skills := status_menu.pages[StatusMenu.Page.SKILLS]
-	for slot in SkillSlotBar.SLOTS:
-		var entry := HBoxContainer.new()
-		entry.add_theme_constant_override("separation", 18)
-		skills.add_child(entry)
-		var icon := TextureRect.new()
+	var hint := _label(skills, "HUD_SKILL_DRAG", 15)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_color_override("font_color", ItemUIStyle.MUTED)
+	for slot: int in SkillDefinition.SLOT_STATS:
 		var definition := ContentRegistry.get_skill_by_slot(slot)
-		if definition != null:
-			icon.texture = SkillSlotBar.ICONS.get(definition.id)
+		if definition == null:
+			continue
+		var card := PanelContainer.new()
+		skill_entries[slot] = card
+		var normal := ItemUIStyle.box(Color("11201e"), Color("546357"))
+		var hover := ItemUIStyle.box(Color("263e35"), ItemUIStyle.ACCENT)
+		card.add_theme_stylebox_override("panel", normal)
+		card.mouse_default_cursor_shape = Control.CURSOR_DRAG
+		card.mouse_entered.connect(card.add_theme_stylebox_override.bind("panel", hover))
+		card.mouse_exited.connect(card.add_theme_stylebox_override.bind("panel", normal))
+		card.set_drag_forwarding(skill_bar.drag_skill.bind(card, definition), Callable(), Callable())
+		skills.add_child(card)
+		var entry := HBoxContainer.new()
+		entry.add_theme_constant_override("separation", 16)
+		card.add_child(entry)
+		var icon := TextureRect.new()
+		icon.texture = SkillSlotBar.ICONS.get(definition.id)
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		entry.add_child(icon)
 		var lines := VBoxContainer.new()
@@ -202,6 +236,8 @@ func _build_pages() -> void:
 		skill_titles[slot].add_theme_color_override("font_color", ItemUIStyle.ACCENT)
 		skill_info[slot] = _label(lines, "")
 		skill_info[slot].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for child: Control in card.find_children("*", "Control", true, false):
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var storage := status_menu.pages[StatusMenu.Page.STORAGE]
 	var scroll := ScrollContainer.new()
@@ -287,7 +323,7 @@ func _refresh_captions() -> void:
 		var definition := ContentRegistry.get_definition(difficulty.get_item_metadata(index))
 		difficulty.set_item_text(index, ContentText.display_name(definition) if definition != null \
 				else String(difficulty.get_item_metadata(index)).capitalize())
-	for slot in SkillSlotBar.SLOTS:
+	for slot in skill_entries:
 		var skill := ContentRegistry.get_skill_by_slot(slot)
 		if skill != null:
 			skill_info[slot].text = ContentText.description(skill) + "\n" + LocalizationManager.text(
@@ -481,8 +517,8 @@ func refresh_all() -> void:
 		return
 	for id in stat_values:
 		stat_values[id].text = String.num(local_state.stats.value(id))
-	for slot in SkillSlotBar.SLOTS:
-		skill_titles[slot].text = skill_bar.slot_text(slot)
+	if skill_bar.editing:
+		_refresh_skill_titles()
 	var storage := _format_inventory(GameSession.settlement.storage)
 	var loot := _format_inventory(GameSession.adventure.active_session.unsecured_loot) if GameSession.adventure.active_session != null \
 			else LocalizationManager.text("HUD_INVENTORY_NONE")
@@ -496,13 +532,17 @@ func refresh_all() -> void:
 		message_label.text = message
 		_message_time = 4.0
 	status_menu.notice.text = message
-	status_menu.notice.visible = not message.is_empty() and GameSession.last_message != "New journey started"
+	status_menu.notice.visible = not skill_bar.editing and not message.is_empty() and GameSession.last_message != "New journey started"
 	status_label.text = LocalizationManager.text("HUD_STATUS_LINE", {
 		"difficulty": ContentText.display_name(difficulty_definition) if difficulty_definition != null else String(GameSession.difficulty.id),
 		"level": GameSession.settlement.facility_levels.get(&"workbench", 0),
 		"buffs": buffs if not buffs.is_empty() else LocalizationManager.text("HUD_INVENTORY_NONE"),
 	})
 	status_label.tooltip_text = status_label.text
+
+func _refresh_skill_titles() -> void:
+	for slot in skill_entries:
+		skill_titles[slot].text = skill_bar.catalog_text(ContentRegistry.get_skill_by_slot(slot))
 
 func _display_notice(message: String) -> String:
 	match message:

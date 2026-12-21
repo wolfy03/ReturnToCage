@@ -52,9 +52,14 @@ func accepts_local_requests() -> bool:
 	var service := _service()
 	return service != null and service.can_request()
 
-func _on_skill_requested(slot: int) -> void:
+func _on_skill_requested(key: int) -> void:
 	if not accepts_local_requests():
 		return
+	var state := actor.player_state()
+	var skill := state.hotbar.skill_at(key) if state != null else null
+	if skill == null:
+		return
+	var slot := skill.slot
 	if not NetworkManager.is_multiplayer_active():
 		skill_request_resolved.emit(GameSession.try_use_skill(actor, slot))
 	else:

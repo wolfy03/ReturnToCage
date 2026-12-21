@@ -734,7 +734,7 @@ func _check_world_drop(t: Node, bag: InventoryWindow, gear: EquipmentWindow) -> 
 	app._leave_game()
 	await _frames(t)
 
-static func _drag(t: Node, source: ItemSlotView, destination: Vector2, split: bool = false, during: Callable = Callable()) -> void:
+static func _drag(t: Node, source: Control, destination: Vector2, split: bool = false, during: Callable = Callable()) -> void:
 	var origin := source.get_global_rect().get_center()
 	await _hover(t, origin)
 	_mouse(t, origin, true, split)

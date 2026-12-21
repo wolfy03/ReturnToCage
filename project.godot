@@ -276,6 +276,30 @@ use_skill_2={
 "script": null
 )]
 }
+use_skill_3={
+"deadzone": 0.3,
+"events": [Object(InputEventKey,"physical_keycode":51,"unicode":51)]
+}
+use_skill_4={
+"deadzone": 0.3,
+"events": [Object(InputEventKey,"physical_keycode":52,"unicode":52)]
+}
+use_skill_5={
+"deadzone": 0.3,
+"events": [Object(InputEventKey,"physical_keycode":53,"unicode":53)]
+}
+use_skill_6={
+"deadzone": 0.3,
+"events": [Object(InputEventKey,"physical_keycode":54,"unicode":54)]
+}
+use_skill_7={
+"deadzone": 0.3,
+"events": [Object(InputEventKey,"physical_keycode":55,"unicode":55)]
+}
+use_skill_8={
+"deadzone": 0.3,
+"events": [Object(InputEventKey,"physical_keycode":56,"unicode":56)]
+}
 open_status={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":4194306)]

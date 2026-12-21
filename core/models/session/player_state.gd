@@ -9,6 +9,7 @@ var effects: EffectRuntimeModel
 ## Per-player skill cooldowns. Owned here (not by PlayerRuntimeState, which is
 ## rebuilt on every attach) so the remaining time follows the player_id.
 var skills: SkillState
+var hotbar := SkillHotbar.new()
 ## Client only: when the owner skill state was last mirrored (Time msec), so the HUD
 ## can count down between host corrections. Runtime only, never saved.
 var skill_mirror_received_msec: int = -1
@@ -64,6 +65,7 @@ func reset(start: GameStartDefinition, registry: Node, fresh_grant: bool = false
 	stats.base_values = start.player_stats.duplicate()
 	_reset_effects()
 	skills.reset()
+	hotbar.reset()
 	survival = SurvivalState.new()
 	survival.reset(start)
 	health = start.player_health
@@ -95,6 +97,7 @@ func restore(data: Dictionary, start: GameStartDefinition, instances: Dictionary
 	# Save v6 has no cooldown records yet (S3). A restore never inherits the
 	# cooldowns of whatever this object held before.
 	skills.reset()
+	hotbar.restore(data.get(SkillHotbar.FIELD))
 	errors.append_array(stats.restore(SaveData.dictionary(data, "player_stats", errors)))
 	if stats.value(&"max_health") <= 0.0:
 		stats.set_base(&"max_health", start.player_stats[&"max_health"])

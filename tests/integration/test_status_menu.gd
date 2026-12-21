@@ -58,6 +58,8 @@ func run(t: Node) -> void:
 		if menu.pages.has(page):
 			t.assert_true(menu.pages[page].is_visible_in_tree() and viewport.encloses(menu.pages[page].get_global_rect()), "page %s fits" % page)
 		await _shot(t, StatusMenu.TITLES[page].to_lower())
+		if page == Page.SKILLS:
+			await _exercise_hotbar(t, hud)
 		if page == Page.PERKS:
 			perks.open_confirmation()
 			await InputProbe.click(t, menu.tabs[Page.BAG])
@@ -87,10 +89,74 @@ func run(t: Node) -> void:
 	await InputProbe.click(t, menu.tabs[Page.CRAFT])
 	await _shot(t, "craft_en")
 	await InputProbe.key(t, KEY_TAB)
+	await _check_hotbar_save(t, hud)
 	app.queue_free()
 	await InputProbe._frames(t)
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
+
+func _exercise_hotbar(t: Node, hud: CanvasLayer) -> void:
+	var bar: SkillSlotBar = hud.skill_bar
+	var layout := GameSession.player.hotbar
+	t.assert_true(bar.editing and bar.cards.size() == 8, "the Skills tab exposes all eight hotkeys")
+	for key in SkillHotbar.KEYS:
+		t.assert_true(t.get_viewport().get_visible_rect().encloses(bar.cards[key].get_global_rect()), "slot %d fits" % key)
+		t.assert_equal(InputMap.action_get_events(LocalInputContext.SKILL_ACTIONS[key - 1])[0].physical_keycode, KEY_1 + key - 1, "physical key %d" % key)
+	await InputProbe._drag(t, hud.skill_entries[1], bar.cards[8].get_global_rect().get_center())
+	t.assert_equal(layout.key_for(&"skill_sprint"), 8, "dragging the skill list to 8 moves Sprint")
+	t.assert_true(bar.slot_state(1) == SkillSlotBar.STATE_NONE and bar.slot_text(8).contains("질주"), "1 is empty and 8 shows Sprint")
+	await _shot(t, "sprint_on_8")
+	await InputProbe._drag(t, bar.cards[8], bar.cards[2].get_global_rect().get_center())
+	t.assert_true(layout.key_for(&"skill_sprint") == 2 and layout.key_for(&"skill_guard") == 8, "two filled slots swap")
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.position = bar.cards[2].get_global_rect().get_center()
+	event.global_position = event.position
+	for down in [true, false]:
+		event.pressed = down
+		t.get_viewport().push_input(event, true)
+	await InputProbe._frames(t)
+	t.assert_true(layout.skill_at(2) == null and hud.skill_titles[1].text.contains("미등록"), "right click clears the key but keeps its catalog entry")
+	await InputProbe._drag(t, hud.skill_entries[1], bar.cards[8].get_global_rect().get_center())
+	t.assert_true(layout.key_for(&"skill_sprint") == 8 and layout.key_for(&"skill_guard") == 0, "an unbound skill can replace an occupied key")
+	await InputProbe._drag(t, hud.skill_entries[2], bar.cards[3].get_global_rect().get_center())
+	t.assert_equal(bar.slot_state(3), SkillSlotBar.STATE_LOCKED, "reassignment does not grant Guard")
+	await InputProbe._drag(t, bar.cards[3], Vector2(20, 200))
+	t.assert_equal(layout.key_for(&"skill_guard"), 3, "dropping outside is a no-op")
+	await InputProbe.key(t, KEY_8)
+	t.assert_true(GameSession.player.skills.active_skill_ids().is_empty(), "the editor blocks gameplay hotkeys")
+
+func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
+	var bar: SkillSlotBar = hud.skill_bar
+	await InputProbe.key(t, KEY_1)
+	t.assert_true(GameSession.player.skills.active_skill_ids().is_empty(), "an empty key triggers nothing")
+	await InputProbe.key(t, KEY_3)
+	t.assert_equal(bar.feedback_kind, &"refused", "the remapped Guard is still locked")
+	await InputProbe.key(t, KEY_8)
+	t.assert_equal(bar.slot_state(8), SkillSlotBar.STATE_ACTIVE, "the number row activates the mapped skill")
+	var layout := GameSession.player.hotbar
+	var expected := layout.to_array()
+	var path := "user://test_hotbar_%d_%d.json" % [Time.get_ticks_usec(), randi()]
+	t.assert_true(SaveManager.save_game(path), "can save a customized bar")
+	layout.reset()
+	t.assert_true(SaveManager.load_game(path), "can reload a customized bar")
+	t.assert_equal(GameSession.player.hotbar.to_array(), expected, "save preserves all eight positions including holes")
+	t.assert_true(SceneRouter.go_to_settlement(), "loaded world restarts")
+	for frame in 120:
+		if is_instance_valid(hud.bound_player) and hud.bound_player.player_state() == GameSession.player:
+			break
+		await t.get_tree().process_frame
+	await InputProbe._frames(t)
+	t.assert_true(bar.slot_seconds(8)[1] > 0 and bar.slot_state(3) == SkillSlotBar.STATE_LOCKED, "loaded cooldown and lock follow the assigned skills")
+	await _shot(t, "restored")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var legacy := GameSession.export_persistent_state()
+	legacy.players[String(GameSession.get_local_player_id())].player_state.erase(SkillHotbar.FIELD)
+	var old := GameSession.prepare_persistent_restore(legacy)
+	t.assert_true(old.player != null and old.player.hotbar.key_for(&"skill_sprint") == 1 and old.player.hotbar.key_for(&"skill_guard") == 2, "old saves use default keys")
+	var damaged := SkillHotbar.new()
+	damaged.restore(["skill_guard", "skill_guard", "berry", 7, "", "", "", "skill_sprint"])
+	t.assert_equal(damaged.to_array(), ["skill_guard", "", "", "", "", "", "", "skill_sprint"], "invalid or duplicated saved IDs cannot alias a command")
 
 func _shot(t: Node, file: String) -> void:
 	if _shots.is_empty():
