@@ -6,6 +6,9 @@ signal host_saved_requested
 signal join_requested(address: String)
 signal disconnect_requested
 
+var _panel := PanelContainer.new()
+var _full := true
+var _playing := false
 var address_edit: LineEdit
 var host_button: Button
 var host_saved_button: Button
@@ -26,15 +29,16 @@ const STATE_KEYS := [
 
 func _ready() -> void:
 	layer = 40
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.position = Vector2(-310, 18)
-	panel.custom_minimum_size = Vector2(292, 0)
-	add_child(panel)
+	add_child(_panel)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_panel.offset_left = -310
+	_panel.offset_right = -18
+	_panel.custom_minimum_size = Vector2(292, 0)
+	_panel.theme = ItemUIStyle.make_theme()
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 10)
-	panel.add_child(margin)
+	_panel.add_child(margin)
 	var content := VBoxContainer.new()
 	margin.add_child(content)
 	var title := Label.new()
@@ -67,8 +71,18 @@ func _ready() -> void:
 	autoload_signals.connect_all()
 	refresh()
 
+func set_display_mode(full: bool, playing: bool) -> void:
+	_full = full
+	_playing = playing
+	refresh()
+
 func refresh() -> void:
 	var active := NetworkManager.is_multiplayer_active()
+	visible = _full or (_playing and active)
+	_panel.offset_top = 66 if _full and not _playing else 14
+	_panel.offset_bottom = _panel.offset_top
+	for control: Control in [address_edit, host_button, host_saved_button, join_button]:
+		control.visible = _full
 	host_button.disabled = active or not _session_actions_enabled or _host_restore_busy
 	host_saved_button.disabled = active or not _session_actions_enabled or _host_restore_busy
 	join_button.disabled = active or not _session_actions_enabled or _host_restore_busy

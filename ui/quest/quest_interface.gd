@@ -1,6 +1,11 @@
 class_name QuestInterface
 extends CanvasLayer
 
+signal closed
+
+var _status_open := false
+var _has_status_menu := false
+
 enum Page { CLOSED, QUESTS, ACHIEVEMENTS, DIALOGUE }
 
 const NO_RUN := {"run": 0, "stage": -1, "completions": 0, "claims": 0, "closed": true}
@@ -142,7 +147,29 @@ static func _requested_journal(event: InputEvent) -> Page:
 		return Page.QUESTS
 	return Page.ACHIEVEMENTS if event.is_action_pressed(&"open_achievement_journal") else Page.CLOSED
 
+func use_status_menu() -> void:
+	_has_status_menu = true
+	_launcher.hide()
+
+func set_status_open(value: bool) -> void:
+	_status_open = value
+	_feed.visible = not value
+	_feed.set_held(value or _page != Page.CLOSED)
+
+func close_journal() -> void:
+	if _page in [Page.QUESTS, Page.ACHIEVEMENTS]:
+		close()
+
+func open_journal(achievements: bool) -> bool:
+	if _service == null:
+		return false
+	var page := Page.ACHIEVEMENTS if achievements else Page.QUESTS
+	_toggle(page)
+	return _page == page
+
 func _input(event: InputEvent) -> void:
+	if _status_open:
+		return
 	if _page == Page.CLOSED or event.is_echo():
 		return
 	# Run before item windows or the HUD's offline pause can consume Escape.
@@ -196,11 +223,14 @@ func _show(page: Page, refresh := true) -> void:
 		_refresh()
 
 func close() -> void:
+	var was_open := _page != Page.CLOSED
 	_leave_page()
 	if is_instance_valid(_modal):
 		_modal.hide()
-		_feed.set_held(false)
+		_feed.set_held(_status_open)
 	LocalInputContext.release(self)
+	if was_open:
+		closed.emit()
 
 func _leave_page() -> void:
 	var was_dialogue := _page == Page.DIALOGUE
@@ -317,7 +347,7 @@ func _refresh() -> void:
 	_root.visible = _active()
 	var ready := _service.sync_state() == QuestReplicationService.SyncState.READY
 	var supported := _service.supports_intent_results()
-	_launcher.visible = _page == Page.CLOSED
+	_launcher.visible = _page == Page.CLOSED and not _has_status_menu
 	var tracked := _service.quest_view(_feed.tracked) if ready and _feed.tracked != &"" else {}
 	if ready and (tracked.is_empty() or QuestJournalPanel.quest_tab(tracked) != 0):
 		_feed.tracked = &""

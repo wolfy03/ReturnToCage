@@ -20,6 +20,15 @@ var equipment: EquipmentModel
 var protected_inventory: InventoryModel
 var survival: SurvivalState = SurvivalState.new()
 var health: float = 0.0
+## Mana is an optional player stat. Existing characters start full without
+## writing extra keys to their saves or to the private-state snapshot.
+var max_mana: float:
+	get:
+		return maxf(0.0, stats.value(&"max_mana")) if stats.base_values.has(&"max_mana") else 100.0
+var mana: float:
+	get:
+		return clampf(stats.value(&"mana"), 0.0, max_mana) if stats.base_values.has(&"mana") else max_mana
+
 var _last_safe_position: Vector2 = Vector2.ZERO
 var last_safe_position: Vector2:
 	get:

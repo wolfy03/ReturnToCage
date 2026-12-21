@@ -47,6 +47,7 @@ var autoload_signals := SignalBindings.new()
 
 func _ready() -> void:
 	SceneRouter.register_world_layer(world_layer)
+	%GameHUD.status_menu.configure(%QuestInterface, %ConstellationWindow, multiplayer_panel, menu)
 	%NewGameButton.pressed.connect(_start_new_game)
 	%LoadGameButton.pressed.connect(_load_game)
 	recover_identity_button.pressed.connect(_open_recovery_dialog)

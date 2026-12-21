@@ -227,7 +227,7 @@ func _check_hud(label: String) -> void:
 	_hud._on_interaction_prompt_changed("E · Talk to Milo")
 	await _frames(20)
 	var view := _t.get_viewport().get_visible_rect()
-	var parts := {"toast": _ui._feed._toast, "tracker": _ui._feed._tracker, "launcher": _ui._launcher,
+	var parts := {"toast": _ui._feed._toast, "tracker": _ui._feed._tracker, "launcher": _hud.status_button,
 		"return bar": _hud.return_bar, "prompt": _hud.prompt_label, "panel": _hud.detail_panel}
 	for name: String in parts:
 		var control: Control = parts[name]

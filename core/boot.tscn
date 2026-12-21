@@ -45,11 +45,14 @@ unique_name_in_owner = true
 
 [node name="UILayer" type="Node" parent="."]
 [node name="GameHUD" type="CanvasLayer" parent="UILayer"]
+unique_name_in_owner = true
 script = ExtResource("2")
 
 [node name="QuestInterface" parent="UILayer" instance=ExtResource("10")]
+unique_name_in_owner = true
 
 [node name="ConstellationWindow" type="CanvasLayer" parent="UILayer"]
+unique_name_in_owner = true
 script = ExtResource("14")
 
 [node name="TransitionLayer" type="CanvasLayer" parent="."]

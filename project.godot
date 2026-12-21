@@ -276,6 +276,10 @@ use_skill_2={
 "script": null
 )]
 }
+open_status={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":4194306)]
+}
 open_quest_journal={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,

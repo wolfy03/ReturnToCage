@@ -37,11 +37,15 @@ func run(t: Node) -> void:
 	var bag := presenter.inventory_window
 	var gear := presenter.equipment_window
 	t.assert_true(bag.visible and gear.visible, "physical I/P events open separate windows")
+	# The address field now normally lives on the System page. Show it
+	# alongside both windows to exercise the text-entry priority explicitly.
+	app.multiplayer_panel.set_display_mode(true, false)
 	app.multiplayer_panel.address_edit.grab_focus()
 	await key(t, KEY_I)
 	await key(t, KEY_P)
 	t.assert_true(bag.visible and gear.visible, "typing I/P into an address field does not toggle game windows")
 	app.multiplayer_panel.address_edit.release_focus()
+	app.multiplayer_panel.set_display_mode(false, true)
 	await key(t, KEY_ESCAPE)
 	t.assert_true(bag.visible and not gear.visible and not t.get_tree().paused, "Escape closes only the front item window without pausing gameplay")
 	# Recover the test session even when running the regression against the old code.
@@ -641,7 +645,7 @@ func _check_world_drop(t: Node, bag: InventoryWindow, gear: EquipmentWindow) -> 
 	sequence = PlayerItemReplicationService._next_local_sequence
 	for destination in [Vector2(-5, 5), bag.slots[0].get_global_rect().get_center(),
 			bag._status.get_global_rect().get_center(), gear.title_bar.get_global_rect().get_center(),
-			app.multiplayer_panel.address_edit.get_global_rect().get_center()]:
+			app.get_node("%GameHUD").status_button.get_global_rect().get_center()]:
 		await _drag(t, bag.slots[0], destination)
 	await _drag(t, bag.slots[0], ground, true)
 	await _drag(t, bag.slots[0], ground, false, func() -> void:

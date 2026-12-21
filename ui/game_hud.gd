@@ -1,9 +1,21 @@
 extends CanvasLayer
 
+var status_menu: StatusMenu
+var status_button: Button
+var health_gauge: VitalGauge
+var mana_gauge: VitalGauge
+var stamina_gauge: VitalGauge
+var hunger_label: Label
+var thirst_label: Label
+var skill_titles: Dictionary[int, Label] = {}
+var skill_info: Dictionary[int, Label] = {}
+var message_label: Label
+var _message_time := 0.0
 var vitals_label: Label
 var prompt_label: Label
 var inventory_label: Label
 var status_label: Label
+var stat_values: Dictionary[StringName, Label] = {}
 var return_bar: ProgressBar
 var detail_panel: PanelContainer
 var save_button: Button
@@ -38,15 +50,17 @@ func _ready() -> void:
 	_build_ui()
 	inventory_presenter = InventoryPresenter.new()
 	add_child(inventory_presenter)
+	status_menu.bind_items(inventory_presenter)
 	autoload_signals.add(SceneRouter.transition_finished, _on_transition_finished)
 	autoload_signals.add(GameSession.inventory_changed, refresh_all)
-	autoload_signals.add(GameSession.session_reset, refresh_all)
+	autoload_signals.add(GameSession.session_reset, _on_reset)
 	autoload_signals.add(NetworkManager.multiplayer_session_ended, _on_session_ended)
 	autoload_signals.add(GameSession.storage_changed, refresh_all)
 	autoload_signals.add(GameSession.settlement_state_changed, refresh_all.unbind(1))
 	autoload_signals.add(GameSession.facility_changed, refresh_all.unbind(2))
 	autoload_signals.add(GameSession.phase_changed, refresh_all)
-	autoload_signals.add(GameSession.player_world_changed, refresh_all.unbind(2))
+	autoload_signals.add(GameSession.player_world_changed, _on_world_changed)
+	autoload_signals.add(GameSession.player_life_changed, _on_life_changed)
 	autoload_signals.add(GameSession.difficulty_changed, refresh_all.unbind(1))
 	autoload_signals.add(GameSession.adventure_finished, refresh_all.unbind(2))
 	autoload_signals.add(GameSession.player_combat_runtime_changed, _on_player_combat_runtime_changed)
@@ -57,97 +71,214 @@ func _ready() -> void:
 	refresh_all()
 
 func _build_ui() -> void:
-	# Layout-only containers leave the exposed game view available to the mouse.
-	var margin := MarginContainer.new()
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_right", 18)
-	margin.add_theme_constant_override("margin_bottom", 14)
-	add_child(margin)
-	var root := VBoxContainer.new()
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(root)
-	var top := HBoxContainer.new()
+	var top := VBoxContainer.new()
+	add_child(top)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(top)
-	vitals_label = Label.new(); vitals_label.custom_minimum_size = Vector2(420, 0); top.add_child(vitals_label)
-	status_label = Label.new(); status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL; status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; top.add_child(status_label)
-	return_bar = ProgressBar.new(); return_bar.visible = false; return_bar.max_value = 1.0; return_bar.custom_minimum_size = Vector2(300, 18); return_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; root.add_child(return_bar)
-	prompt_label = Label.new(); prompt_label.add_theme_font_size_override("font_size", 22); prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; root.add_child(prompt_label)
-	var spacer := Control.new()
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(spacer)
+	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	top.custom_minimum_size.x = 550
+	top.offset_top = 34
+	message_label = _label(top, "", 16)
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message_label.max_lines_visible = 2
+	return_bar = ProgressBar.new()
+	return_bar.hide()
+	return_bar.max_value = 1.0
+	return_bar.custom_minimum_size = Vector2(300, 18)
+	return_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	top.add_child(return_bar)
+	prompt_label = _label(top, "", 21)
+	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for label in [message_label, prompt_label]:
+		label.add_theme_constant_override("outline_size", 5)
+		label.add_theme_color_override("font_outline_color", Color("0a1114e6"))
+
+	detail_panel = PanelContainer.new()
+	add_child(detail_panel)
+	detail_panel.theme = ItemUIStyle.make_theme()
+	detail_panel.theme.default_font_size = 15
+	detail_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	detail_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var frame := ItemUIStyle.box(Color("1a2928fa"), Color("c7a76b"), 0)
+	frame.border_width_top = 2
+	frame.content_margin_top = 10
+	frame.content_margin_bottom = 8
+	frame.content_margin_left = 16
+	frame.content_margin_right = 16
+	frame.shadow_size = 8
+	frame.shadow_color = Color("080b0d80")
+	detail_panel.add_theme_stylebox_override("panel", frame)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	detail_panel.add_child(row)
+	status_button = Button.new()
+	status_button.text = "TAB"
+	status_button.tooltip_text = "HUD_STATUS"
+	status_button.icon = preload("res://ui/hud/book.svg")
+	status_button.expand_icon = true
+	status_button.custom_minimum_size = Vector2(96, 52)
+	status_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	status_button.focus_mode = Control.FOCUS_NONE
+	row.add_child(status_button)
+	health_gauge = VitalGauge.new("HUD_HEALTH", VitalGauge.HEALTH, Color("e85061"))
+	mana_gauge = VitalGauge.new("HUD_MANA", VitalGauge.MANA, Color("419bed"))
+	stamina_gauge = VitalGauge.new("HUD_STAMINA", VitalGauge.STAMINA, Color("efb43e"))
+	for gauge in [health_gauge, mana_gauge, stamina_gauge]:
+		row.add_child(gauge)
+	var survival := VBoxContainer.new()
+	survival.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(survival)
+	hunger_label = _label(survival, "", 14)
+	thirst_label = _label(survival, "", 14)
 	skill_bar = SkillSlotBar.new()
-	skill_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	root.add_child(skill_bar)
-	detail_panel = PanelContainer.new(); detail_panel.visible = true; root.add_child(detail_panel)
-	var details := HBoxContainer.new(); detail_panel.add_child(details)
-	inventory_label = Label.new(); inventory_label.custom_minimum_size = Vector2(260, 115); inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; details.add_child(inventory_label)
-	var buttons := GridContainer.new(); buttons.columns = 2; details.add_child(buttons)
-	save_button = Button.new(); save_button.text = "UI_SAVE"; save_button.pressed.connect(func() -> void: SaveManager.save_game()); buttons.add_child(save_button)
-	load_button = Button.new(); load_button.text = "UI_LOAD"; load_button.pressed.connect(func() -> void:
-		if SaveManager.load_game(): SceneRouter.go_to_settlement()
-	); buttons.add_child(load_button)
-	var eat_button := Button.new(); eat_button.text = "HUD_EAT_BERRY"; eat_button.pressed.connect(func() -> void:
-		var player := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
-		if player != null: player.consume_item(&"berry"); refresh_all()
-	); buttons.add_child(eat_button)
-	direct_player_buttons.append(eat_button)
-	var drink_button := Button.new(); drink_button.text = "HUD_DRINK_WATER"; drink_button.pressed.connect(func() -> void:
-		var player := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
-		if player != null: player.consume_item(&"water_drop"); refresh_all()
-	); buttons.add_child(drink_button)
-	direct_player_buttons.append(drink_button)
+	row.add_child(skill_bar)
+	status_menu = StatusMenu.new()
+	add_child(status_menu)
+	status_button.pressed.connect(status_menu.open)
+	_build_pages()
+
+func _label(parent: Control, caption: String, font_size: int = 16) -> Label:
+	var label := Label.new()
+	label.text = caption
+	label.add_theme_font_size_override("font_size", font_size)
+	parent.add_child(label)
+	return label
+
+func _button(parent: Control, caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size.y = 40
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+func _build_pages() -> void:
+	var summary := status_menu.pages[StatusMenu.Page.STATUS]
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 12)
+	summary.add_child(stats)
+	for id: StringName in [&"attack_power", &"defense", &"move_speed"]:
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.add_theme_stylebox_override("panel", ItemUIStyle.box(Color("11201e"), Color("546357")))
+		stats.add_child(tile)
+		var values := VBoxContainer.new()
+		tile.add_child(values)
+		var caption := _label(values, ItemUIStyle.STAT_LABELS[id], 15)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.add_theme_color_override("font_color", ItemUIStyle.MUTED)
+		stat_values[id] = _label(values, "", 23)
+		stat_values[id].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vitals_label = _label(summary, "")
+	vitals_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label = _label(summary, "")
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.max_lines_visible = 4
+	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	status_label.add_theme_color_override("font_color", ItemUIStyle.MUTED)
+	var supplies := HBoxContainer.new()
+	supplies.add_theme_constant_override("separation", 10)
+	summary.add_child(supplies)
+	direct_player_buttons.append(_button(supplies, "HUD_EAT_BERRY", _consume.bind(&"berry")))
+	direct_player_buttons.append(_button(supplies, "HUD_DRINK_WATER", _consume.bind(&"water_drop")))
+
+	var skills := status_menu.pages[StatusMenu.Page.SKILLS]
+	for slot in SkillSlotBar.SLOTS:
+		var entry := HBoxContainer.new()
+		entry.add_theme_constant_override("separation", 18)
+		skills.add_child(entry)
+		var icon := TextureRect.new()
+		var definition := ContentRegistry.get_skill_by_slot(slot)
+		if definition != null:
+			icon.texture = SkillSlotBar.ICONS.get(definition.id)
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		entry.add_child(icon)
+		var lines := VBoxContainer.new()
+		lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		entry.add_child(lines)
+		skill_titles[slot] = _label(lines, "", 18)
+		skill_titles[slot].add_theme_color_override("font_color", ItemUIStyle.ACCENT)
+		skill_info[slot] = _label(lines, "")
+		skill_info[slot].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	var storage := status_menu.pages[StatusMenu.Page.STORAGE]
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = 210
+	storage.add_child(scroll)
+	inventory_label = _label(scroll, "")
+	inventory_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settlement_buttons.append(_button(storage, "HUD_CLAIM_PENDING_LOOT", _claim_pending))
+
+	var crafting := status_menu.pages[StatusMenu.Page.CRAFT]
+	for content in ContentRegistry.all_definitions():
+		if content is FacilityDefinition:
+			var upgrade := _button(crafting, "", _upgrade.bind(content.id))
+			upgrade_buttons[content.id] = upgrade
+			network_settlement_buttons.append(upgrade)
+		if content is RecipeDefinition:
+			var craft := _button(crafting, "", _craft.bind(content.id))
+			craft_buttons[content.id] = craft
+			network_settlement_buttons.append(craft)
+
+	var system := status_menu.pages[StatusMenu.Page.SYSTEM]
+	var files := HBoxContainer.new()
+	files.add_theme_constant_override("separation", 10)
+	system.add_child(files)
+	save_button = _button(files, "UI_SAVE", func() -> void: SaveManager.save_game())
+	load_button = _button(files, "UI_LOAD", _load_game)
+	_label(system, "HUD_RULES")
 	difficulty = OptionButton.new()
 	for difficulty_id: StringName in [&"story", &"normal", &"survival"]:
 		difficulty.add_item(String(difficulty_id))
 		difficulty.set_item_metadata(difficulty.item_count - 1, difficulty_id)
 	difficulty.selected = 1
-	difficulty.item_selected.connect(func(index: int) -> void: GameSession.set_difficulty(difficulty.get_item_metadata(index)); refresh_all())
-	buttons.add_child(difficulty)
-	no_loss = CheckButton.new(); no_loss.text = "HUD_NO_LOSS_OVERRIDE"
-	no_loss.toggled.connect(func(enabled: bool) -> void:
-		if enabled: GameSession.set_difficulty_override(&"inventory_loss", DifficultyDefinition.InventoryLoss.NONE)
-		else: GameSession.clear_difficulty_override(&"inventory_loss")
+	difficulty.item_selected.connect(func(index: int) -> void:
+		GameSession.set_difficulty(difficulty.get_item_metadata(index))
 		refresh_all()
-	); buttons.add_child(no_loss)
-	var pending := Button.new()
-	pending.text = "HUD_CLAIM_PENDING_LOOT"
-	pending.pressed.connect(func() -> void: GameSession.claim_pending_loot(); refresh_all())
-	buttons.add_child(pending)
-	settlement_buttons.append(pending)
-	for content in ContentRegistry.all_definitions():
-		if content is RecipeDefinition:
-			var craft_button := Button.new()
-			craft_buttons[content.id] = craft_button
-			craft_button.pressed.connect(func() -> void:
-				var service := _settlement_replication_service()
-				if service != null:
-					service.request_craft(content.id)
-				refresh_all()
-			)
-			buttons.add_child(craft_button)
-			network_settlement_buttons.append(craft_button)
-	for content in ContentRegistry.all_definitions():
-		if content is FacilityDefinition:
-			var upgrade_button := Button.new()
-			upgrade_buttons[content.id] = upgrade_button
-			upgrade_button.pressed.connect(func() -> void:
-				var service := _settlement_replication_service()
-				if service != null:
-					service.request_upgrade_facility(content.id)
-				refresh_all()
-			)
-			buttons.add_child(upgrade_button)
-			network_settlement_buttons.append(upgrade_button)
-	settings_button = Button.new()
-	settings_button.text = "MENU_SETTINGS"
-	settings_button.pressed.connect(_open_settings)
-	buttons.add_child(settings_button)
+	)
+	system.add_child(difficulty)
+	no_loss = CheckButton.new()
+	no_loss.text = "HUD_NO_LOSS_OVERRIDE"
+	no_loss.toggled.connect(func(enabled: bool) -> void:
+		if enabled:
+			GameSession.set_difficulty_override(&"inventory_loss", DifficultyDefinition.InventoryLoss.NONE)
+		else:
+			GameSession.clear_difficulty_override(&"inventory_loss")
+		refresh_all()
+	)
+	system.add_child(no_loss)
+	settings_button = _button(system, "MENU_SETTINGS", _open_settings)
 	_refresh_captions()
+
+func _consume(item: StringName) -> void:
+	if is_instance_valid(bound_player):
+		bound_player.consume_item(item)
+		refresh_all()
+
+func _claim_pending() -> void:
+	GameSession.claim_pending_loot()
+	refresh_all()
+
+func _load_game() -> void:
+	if SaveManager.load_game():
+		status_menu.close()
+		SceneRouter.go_to_settlement()
+
+func _craft(id: StringName) -> void:
+	var service := _settlement_replication_service()
+	if service != null:
+		service.request_craft(id)
+	refresh_all()
+
+func _upgrade(id: StringName) -> void:
+	var service := _settlement_replication_service()
+	if service != null:
+		service.request_upgrade_facility(id)
+	refresh_all()
 
 ## Captions built from content names; static captions are translation keys
 ## that Controls translate on their own.
@@ -156,8 +287,25 @@ func _refresh_captions() -> void:
 		var definition := ContentRegistry.get_definition(difficulty.get_item_metadata(index))
 		difficulty.set_item_text(index, ContentText.display_name(definition) if definition != null \
 				else String(difficulty.get_item_metadata(index)).capitalize())
+	for slot in SkillSlotBar.SLOTS:
+		var skill := ContentRegistry.get_skill_by_slot(slot)
+		if skill != null:
+			skill_info[slot].text = ContentText.description(skill) + "\n" + LocalizationManager.text(
+				"HUD_SKILL_DETAILS", {"seconds": String.num(skill.cooldown_seconds)})
 	for recipe_id in craft_buttons:
-		craft_buttons[recipe_id].text = LocalizationManager.text("HUD_CRAFT", {"item": QuestDisplay.name_for(recipe_id)})
+		var recipe := ContentRegistry.get_definition(recipe_id) as RecipeDefinition
+		if recipe == null:
+			continue
+		var outputs := PackedStringArray()
+		for item_id in recipe.output_item_ids:
+			outputs.append(QuestDisplay.name_for(item_id))
+		var materials := PackedStringArray()
+		for i in recipe.input_item_ids.size():
+			materials.append("%s ×%d" % [QuestDisplay.name_for(recipe.input_item_ids[i]), recipe.input_amounts[i]])
+		craft_buttons[recipe_id].text = LocalizationManager.text("HUD_CRAFT", {"item": ", ".join(outputs)}) \
+				+ "\n" + LocalizationManager.text("HUD_MATERIALS", {"items": ", ".join(materials)}) \
+				+ "  ·  " + LocalizationManager.text("HUD_BENCH_LEVEL", {
+					"bench": QuestDisplay.name_for(recipe.required_facility_id), "level": recipe.required_facility_level})
 	for facility_id in upgrade_buttons:
 		upgrade_buttons[facility_id].text = LocalizationManager.text("HUD_UPGRADE", {"facility": QuestDisplay.name_for(facility_id)})
 
@@ -216,7 +364,21 @@ func _on_return_channel_changed(active: bool, progress: float) -> void:
 	return_bar.visible = active
 	return_bar.value = progress
 
+func _on_reset() -> void:
+	status_menu.close()
+	refresh_all()
+
+func _on_world_changed(player_id: StringName, _world: PlayerWorldState) -> void:
+	if player_id == GameSession.get_local_player_id():
+		status_menu.close()
+	refresh_all()
+
+func _on_life_changed(peer_id: int, _life_id: int, phase: int) -> void:
+	if peer_id == GameSession.get_local_peer_id() and phase != PlayerRuntimeState.LifePhase.ALIVE:
+		status_menu.close()
+
 func _on_session_ended(_reason: String) -> void:
+	status_menu.close()
 	visible = false
 	_bind_player(null)
 
@@ -250,8 +412,15 @@ func _update_vitals_label() -> void:
 	var maximum := bound_player.health.max_health if is_instance_valid(bound_player) else 0.0
 	var hunger := bound_player.survival.hunger if is_instance_valid(bound_player) else 0.0
 	var thirst := bound_player.survival.thirst if is_instance_valid(bound_player) else 0.0
+	var state := bound_player.player_state() if is_instance_valid(bound_player) else null
+	health_gauge.display(current, maximum)
+	mana_gauge.display(state.mana if state != null else 0.0, state.max_mana if state != null else 0.0)
+	stamina_gauge.display(hud_stamina(), hud_max_stamina())
+	hunger_label.text = "%s  %.0f" % [LocalizationManager.text("HUD_HUNGER"), hunger]
+	thirst_label.text = "%s  %.0f" % [LocalizationManager.text("HUD_THIRST"), thirst]
 	vitals_label.text = LocalizationManager.text("HUD_VITALS", {
 		"hp": "%.0f" % current, "max_hp": "%.0f" % maximum,
+		"mana": "%.0f" % mana_gauge.bar.value, "max_mana": "%.0f" % mana_gauge.bar.max_value,
 		"stamina": "%.0f" % hud_stamina(), "max_stamina": "%.0f" % hud_max_stamina(),
 		"hunger": "%.0f" % hunger, "thirst": "%.0f" % thirst,
 	})
@@ -271,6 +440,7 @@ func refresh_all() -> void:
 	if inventory_label == null:
 		return
 	if not visible:
+		status_menu.close()
 		_bind_player(null)
 		difficulty.get_popup().hide()
 		return
@@ -309,6 +479,10 @@ func refresh_all() -> void:
 	var local_state := GameSession.player
 	if local_state == null:
 		return
+	for id in stat_values:
+		stat_values[id].text = String.num(local_state.stats.value(id))
+	for slot in SkillSlotBar.SLOTS:
+		skill_titles[slot].text = skill_bar.slot_text(slot)
 	var storage := _format_inventory(GameSession.settlement.storage)
 	var loot := _format_inventory(GameSession.adventure.active_session.unsecured_loot) if GameSession.adventure.active_session != null \
 			else LocalizationManager.text("HUD_INVENTORY_NONE")
@@ -317,12 +491,26 @@ func refresh_all() -> void:
 		inventory_label.text += "\n" + LocalizationManager.text("HUD_PENDING_LOOT", {"items": _format_stacks(GameSession.settlement.pending_loot)})
 	var buffs := ", ".join(local_state.effects.descriptions())
 	var difficulty_definition := ContentRegistry.get_definition(GameSession.difficulty.id)
+	var message := _display_notice(GameSession.last_message)
+	if message_label.text != message:
+		message_label.text = message
+		_message_time = 4.0
+	status_menu.notice.text = message
+	status_menu.notice.visible = not message.is_empty() and GameSession.last_message != "New journey started"
 	status_label.text = LocalizationManager.text("HUD_STATUS_LINE", {
-		"message": LocalizationManager.display_message(GameSession.last_message),
 		"difficulty": ContentText.display_name(difficulty_definition) if difficulty_definition != null else String(GameSession.difficulty.id),
 		"level": GameSession.settlement.facility_levels.get(&"workbench", 0),
 		"buffs": buffs if not buffs.is_empty() else LocalizationManager.text("HUD_INVENTORY_NONE"),
 	})
+	status_label.tooltip_text = status_label.text
+
+func _display_notice(message: String) -> String:
+	match message:
+		"New journey started": return LocalizationManager.text("HUD_JOURNEY_STARTED")
+		"Game saved": return LocalizationManager.text("HUD_SAVED")
+		"Game loaded": return LocalizationManager.text("HUD_LOADED")
+		"Pending loot claimed": return LocalizationManager.text("HUD_LOOT_CLAIMED")
+	return LocalizationManager.display_message(message)
 
 func _format_inventory(inventory: InventoryModel) -> String:
 	if inventory == null or inventory.stacks().is_empty():
@@ -356,6 +544,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		refresh_all()
 
 func _process(delta: float) -> void:
+	_message_time = maxf(0.0, _message_time - delta)
+	message_label.visible = not status_menu.visible and (_message_time > 0.0 or get_tree().paused)
 	_refresh_remaining -= delta
 	if visible and _refresh_remaining <= 0.0:
 		_refresh_remaining = 0.2

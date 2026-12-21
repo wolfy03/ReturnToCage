@@ -13,6 +13,7 @@ extends CanvasLayer
 ## the model and HUD, and never reopens itself. Session end, death and world
 ## changes close it and drop what was pending.
 
+signal closed
 signal purchase_finished(code: StringName)
 
 const TIMEOUT_SECONDS := 5.0
@@ -28,6 +29,7 @@ var _confirm_body: Label
 var _confirm_button: Button
 var _cancel_button: Button
 var _open := false
+var in_status_menu := false
 var _pending_perk: StringName = &""
 var _pending_elapsed := 0.0
 var _bindings := SignalBindings.new()
@@ -75,7 +77,7 @@ func _build() -> void:
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	view.anchor_left = 0.06
 	view.anchor_right = 0.94
-	view.anchor_top = 0.06
+	view.anchor_top = 0.095
 	view.anchor_bottom = 0.94
 	view.selection_changed.connect(_on_selection_changed)
 	_reason = Label.new()
@@ -141,7 +143,7 @@ func _perk_service() -> PerkReplicationService:
 	return get_tree().get_first_node_in_group(&"perk_replication_service") as PerkReplicationService if is_inside_tree() else null
 
 func _input(event: InputEvent) -> void:
-	if not _open or event.is_echo():
+	if not _open or event.is_echo() or (not is_confirming() and in_status_menu):
 		return
 	if event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
@@ -188,10 +190,13 @@ func open() -> bool:
 	return true
 
 func close() -> void:
+	var was_open := _open
 	_confirm.hide()
 	_modal.hide()
 	_open = false
 	LocalInputContext.release(self)
+	if was_open:
+		closed.emit()
 
 func open_confirmation() -> void:
 	if not _open or not _can_invest():
@@ -349,7 +354,7 @@ func _quote(perk_id: StringName) -> PerkQuote:
 	return GameSession.perks().quote(personal, perk_id)
 
 func _focus_changed(control: Control) -> void:
-	if not _open or _modal.is_ancestor_of(control):
+	if not _open or _modal.is_ancestor_of(control) or (not is_confirming() and control.get_canvas_layer_node() is StatusMenu):
 		return
 	get_viewport().gui_release_focus()
 	view.focus_selected.call_deferred()

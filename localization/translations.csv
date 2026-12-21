@@ -35,7 +35,7 @@ MENU_NEW_GAME,,New Game,새 게임
 MENU_LOAD_GAME,,Load Game,불러오기
 MENU_RECOVER_IDENTITY,,Recover Identity,신원 복구
 MENU_SETTINGS,,Settings,설정
-MENU_CONTROLS_HINT,,A/D move | W/S climb | Space jump | E interact | J attack | Q quick item | I inventory | F10 debug,A/D 이동 | W/S 오르내리기 | Space 점프 | E 상호작용 | J 공격 | Q 퀵 아이템 | I 인벤토리 | F10 디버그
+MENU_CONTROLS_HINT,,A/D move | W/S climb | Space jump | E interact | J attack | Q quick item | Tab status | I inventory | F10 debug,A/D 이동 | W/S 오르내리기 | Space 점프 | E 상호작용 | J 공격 | Q 퀵 아이템 | Tab 상태창 | I 인벤토리 | F10 디버그
 MENU_ERROR_CONTENT_VALIDATION,,Content validation failed:\n{errors},콘텐츠 검증에 실패했습니다:\n{errors}
 MENU_ERROR_PROFILE_INACTIVE,,Local profile is valid but its GameSession identity is not active,로컬 프로필은 정상이지만 게임 세션 신원이 활성화되지 않았습니다
 MENU_ERROR_PROFILE_PERSISTENCE,,Local profile persistence failed: {detail},로컬 프로필을 저장하지 못했습니다: {detail}
@@ -56,22 +56,46 @@ SETTINGS_TITLE,,Settings,설정
 SETTINGS_LANGUAGE,,Language,언어
 SETTINGS_LANGUAGE_SYSTEM,,System default ({language}),시스템 기본 언어 ({language})
 SETTINGS_LANGUAGE_HINT,,The language changes right away and is kept for the next launch.,언어는 바로 바뀌며 다음 실행에도 유지됩니다.
+HUD_STATUS,,Status,상태
+HUD_EQUIPMENT,,Equipment,장비
+HUD_INVENTORY,,Inventory,인벤토리
+HUD_SKILLS,,Skills,스킬
+HUD_PERKS,,Perks,퍽
+HUD_JOURNAL,,Journal,일지
+HUD_QUESTS,,Quests,퀘스트
+HUD_STORAGE,,Storage,보관
+HUD_CRAFTING,,Crafting,제작
+HUD_SYSTEM,,System,시스템
+HUD_HEALTH,,Health,체력
+HUD_MANA,,Mana,마나
+HUD_STAMINA,,Stamina,스태미너
+HUD_HUNGER,,Hunger,허기
+HUD_THIRST,,Thirst,갈증
+HUD_JOURNEY_STARTED,,A new journey begins,새로운 여정이 시작되었습니다
+HUD_SAVED,,Game saved,게임을 저장했습니다
+HUD_LOADED,,Game loaded,게임을 불러왔습니다
+HUD_LOOT_CLAIMED,,Pending loot claimed,보관 대기 중인 전리품을 받았습니다
+HUD_RULES,,Expedition rules,원정 규칙
+HUD_SKILL_DETAILS,,Cooldown {seconds}s,재사용 대기 {seconds}초
+HUD_COST,,Stamina {cost},기력 {cost}
+HUD_BENCH_LEVEL,,{bench} Lv.{level},{bench} Lv.{level}
+HUD_MATERIALS,,Materials · {items},필요 재료 · {items}
 HUD_EAT_BERRY,,Eat berry,베리 먹기
 HUD_DRINK_WATER,,Drink water,물 마시기
 HUD_NO_LOSS_OVERRIDE,,Override: no loot loss,예외 규칙: 전리품 손실 없음
 HUD_CLAIM_PENDING_LOOT,,Claim pending loot,보관 대기 전리품 받기
 HUD_CRAFT,,Craft: {item},제작: {item}
 HUD_UPGRADE,,Upgrade: {facility},강화: {facility}
-HUD_VITALS,,HP {hp}/{max_hp}   Stamina {stamina}/{max_stamina}   Hunger {hunger}   Thirst {thirst},체력 {hp}/{max_hp}   기력 {stamina}/{max_stamina}   허기 {hunger}   갈증 {thirst}
+HUD_VITALS,,HP {hp}/{max_hp}   Mana {mana}/{max_mana}   Stamina {stamina}/{max_stamina}   Hunger {hunger}   Thirst {thirst},체력 {hp}/{max_hp}   마나 {mana}/{max_mana}   스태미너 {stamina}/{max_stamina}   허기 {hunger}   갈증 {thirst}
 HUD_TOOLTIP_NOT_SYNCED,,Not synchronized in multiplayer yet,멀티플레이에서는 아직 동기화되지 않습니다
 HUD_TOOLTIP_SETTLEMENT_ONLY,,Available in the settlement,정착지에서 사용할 수 있습니다
 HUD_TOOLTIP_DIFFICULTY_LOCKED,,Expedition rules are fixed until return,귀환할 때까지 원정 규칙은 바뀌지 않습니다
 HUD_TOOLTIP_DIFFICULTY,,Difficulty for the next expedition,다음 원정의 난이도
 HUD_INVENTORY_NONE,,none,없음
-HUD_INVENTORY_SUMMARY,,I  Inventory   ·   P  Equipment\n\nSTORAGE\n{storage}\nUNSECURED\n{unsecured},I  인벤토리   ·   P  장비\n\n창고\n{storage}\n미확보\n{unsecured}
+HUD_INVENTORY_SUMMARY,,STORAGE\n{storage}\nUNSECURED\n{unsecured},창고\n{storage}\n미확보\n{unsecured}
 HUD_PENDING_LOOT,,PENDING (storage full): {items},보관 대기 (창고 가득 참): {items}
 HUD_ITEM_STACK,,{item} x{quantity},{item} x{quantity}
-HUD_STATUS_LINE,,{message} | Difficulty: {difficulty} | Workbench Lv.{level} | Buffs: {buffs},{message} | 난이도: {difficulty} | 작업대 Lv.{level} | 효과: {buffs}
+HUD_STATUS_LINE,,Difficulty: {difficulty} | Workbench Lv.{level} | Buffs: {buffs},난이도: {difficulty} | 작업대 Lv.{level} | 효과: {buffs}
 HUD_EFFECT_EQUIPPED,,{effect} equipped,{effect} 장착 중
 HUD_EFFECT_REMAINING,,{effect} {seconds}s,{effect} {seconds}초
 HUD_SKILL_SLOT,,[{key}] {name} · Stamina {cost} · {status},[{key}] {name} · 기력 {cost} · {status}

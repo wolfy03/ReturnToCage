@@ -21,6 +21,10 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_skill_service.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--status-menu-only"):
+		await preload("res://tests/integration/test_status_menu.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--skill-hud-only"):
 		await preload("res://tests/integration/test_skill_hud.gd").new().run(self)
 		_finish_tests()
@@ -244,6 +248,7 @@ func _run_production_progression() -> void:
 	await preload("res://tests/integration/test_production_progression_journey.gd").new().run(self)
 
 func run_all() -> void:
+	await preload("res://tests/integration/test_status_menu.gd").new().run(self)
 	preload("res://tests/unit/test_localization_manager.gd").new().run(self)
 	await preload("res://tests/integration/test_localization_ui.gd").new().run(self)
 	await _run_production_progression()
