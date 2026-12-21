@@ -104,6 +104,12 @@ func _server_execute(
 		result = CommandResult.make(false, "Settlement commands require settlement state")
 	elif command_type == CommandType.CRAFT:
 		result = GameSession.execute_craft_command(target_id, player_id)
+		if result.success and result.message.is_empty():
+			result.message = "Crafted %s" % target_id
+		elif result.message == "inventory full":
+			var recipe := ContentRegistry.get_definition(target_id) as RecipeDefinition
+			if recipe != null and recipe.output_to_player_inventory:
+				result.message = "INVENTORY_MAIN_BAG_FULL"
 	else:
 		result = GameSession.execute_facility_upgrade_command(target_id, player_id)
 	GameSession.publish_after_gameplay_events(func() -> void:

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+[ext_resource path="res://data/definitions/item_definition.gd" type="Script" id="1"]
+[ext_resource type="Texture2D" path="res://assets/item/stamina_potion.svg" id="2"]
+[resource]
+script = ExtResource("1")
+id = &"stamina_potion"
+display_name = "Stamina Potion"
+description = "Instantly restores 40 stamina."
+icon = ExtResource("2")
+category = 2
+max_stack = 10
+weight = 0.15
+base_value = 15
+recovery = 3
+recovery_amount = 40.0
+food_slot = 4
+tags = Array[StringName]([&"potion"])

@@ -93,6 +93,8 @@ func run(t: Node) -> void:
 	await InputProbe.key(t, KEY_TAB)
 	await _exercise_item_use(t, hud, items.inventory_window)
 	await _check_hotbar_save(t, hud)
+	await _exercise_potions(t, hud, items.inventory_window)
+	LocalizationManager.set_language("en", false)
 	app.queue_free()
 	await InputProbe._frames(t)
 	SceneRouter.register_world_layer(null)
@@ -206,6 +208,86 @@ func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
 	var damaged := SkillHotbar.new()
 	damaged.restore(["skill_guard", "skill_guard", "berry", 7, "return_seed", "twig_sword", "berry", "skill_sprint"])
 	t.assert_equal(damaged.to_array(), ["skill_guard", "", "berry", "", "", "", "", "skill_sprint"], "invalid or duplicated saved IDs cannot alias a command")
+
+func _exercise_potions(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
+	LocalizationManager.set_language("ko", false)
+	var menu: StatusMenu = hud.status_menu
+	var bar: SkillSlotBar = hud.skill_bar
+	var state := GameSession.player
+	var storage := GameSession.settlement.storage
+	var combat := GameSession.get_player_runtime(GameSession.get_local_peer_id()).combat
+	var potions: Array[StringName] = [&"health_potion", &"mana_potion", &"stamina_potion"]
+	await InputProbe.key(t, KEY_TAB)
+	await InputProbe.click(t, menu.tabs[Page.CRAFT])
+	await InputProbe.click(t, hud.craft_buttons[&"health_potion_recipe"])
+	t.assert_equal(state.inventory.count(potions[0]), 0, "crafting requires storage materials")
+	var original_capacity := state.inventory.capacity
+	var contents := state.inventory.stacks()
+	state.inventory.initialize(contents, contents.size())
+	storage.add_item(&"berry", 2)
+	await InputProbe.click(t, hud.craft_buttons[&"health_potion_recipe"])
+	t.assert_true(storage.count(&"berry") == 2 and state.inventory.count(potions[0]) == 0, "full bag preserves ingredients")
+	state.inventory.initialize(contents, original_capacity)
+	storage.remove_item(&"berry", 2)
+	for material in [&"berry", &"clean_pebble", &"moss_fiber", &"tree_bark"]:
+		storage.add_item(material, 9 if material == &"berry" else 3)
+	hud.refresh_all()
+	var icons := []
+	for id in potions:
+		var button: Button = hud.craft_buttons[StringName("%s_recipe" % id)]
+		t.assert_true(button.icon != null and not icons.has(button.icon), "each potion has a distinct crafting icon")
+		icons.append(button.icon)
+		for count in 3:
+			await InputProbe.click(t, button)
+			if count == 0 and id == potions[0]:
+				await _shot(t, "potion_recipes")
+		t.assert_equal(state.inventory.count(id), 3, "crafting delivers %s to the owner" % id)
+	t.assert_true(storage.count(&"berry") == 0 and storage.count(&"moss_fiber") == 0 and storage.count(&"tree_bark") == 0 \
+		and storage.count(&"clean_pebble") == 0, "all recipe costs paid exactly once")
+	await InputProbe.click(t, menu.tabs[Page.BAG])
+	for index in potions.size():
+		var slot := _find_item_slot(bag, potions[index])
+		t.assert_true(slot != null, "potion appears in the consumables tab")
+		if slot == null:
+			return
+		await InputProbe._drag(t, slot, bar.cards[5 + index].get_global_rect().get_center())
+		t.assert_true(bar.cards[5 + index]._icon.texture == icons[index] and slot.item_icon.texture == icons[index], "the icon follows the potion from craft to bag to shortcut")
+	await _shot(t, "potion_inventory")
+	await InputProbe.key(t, KEY_TAB)
+	state.set_health(25)
+	state.stats.set_base(&"mana", 35)
+	state.stats.set_base(&"stamina_regen", 0)
+	combat.stamina = 40
+	await InputProbe.key(t, KEY_5)
+	t.assert_true(state.health == 65 and state.mana == 35 and combat.stamina == 40, "red restores only health")
+	await InputProbe.key(t, KEY_6)
+	t.assert_true(state.health == 65 and state.mana == 75 and combat.stamina == 40, "blue restores only mana")
+	await InputProbe.key(t, KEY_7)
+	t.assert_true(state.health == 65 and state.mana == 75 and combat.stamina == 80, "gold restores only stamina")
+	hud.refresh_all()
+	t.assert_true(hud.health_gauge.bar.value == 65 and hud.mana_gauge.bar.value == 75 and hud.stamina_gauge.bar.value == 80, "recovery reaches all three gauges")
+	await _shot(t, "potion_hud")
+	await InputProbe.key(t, KEY_I)
+	await InputProbe.double_click(t, _find_item_slot(bag, potions[0]))
+	await InputProbe.key(t, KEY_I)
+	await InputProbe.key(t, KEY_6)
+	await InputProbe.key(t, KEY_7)
+	t.assert_true(state.health == 100 and state.mana == 100 and combat.stamina == 100, "hotkeys and double click clamp to the resource maxima")
+	for index in potions.size():
+		await InputProbe.key(t, (KEY_5 + index) as Key)
+		t.assert_equal(state.inventory.count(potions[index]), 1, "full resource preserves %s" % potions[index])
+	var save_path := "user://test_potions_%d_%d.json" % [Time.get_ticks_usec(), randi()]
+	state.stats.set_base(&"stamina_regen", 18)
+	t.assert_true(SaveManager.save_game(save_path) and SaveManager.load_game(save_path), "save with crafted potions reloads")
+	for index in potions.size():
+		t.assert_true(GameSession.player.hotbar.key_for(potions[index]) == 5 + index and GameSession.player.inventory.count(potions[index]) == 1, "saved potion binding and quantity")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+func _find_item_slot(bag: InventoryWindow, id: StringName) -> ItemSlotView:
+	for slot in bag.slots:
+		if slot.stack != null and slot.stack.item_id == id:
+			return slot
+	return null
 
 func _shot(t: Node, file: String) -> void:
 	if _shots.is_empty():

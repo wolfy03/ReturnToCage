@@ -1697,7 +1697,9 @@ func execute_use_item_command(
 	if state == null:
 		return CommandResult.make(false, "Item use requires a known item owner")
 	state.begin_item_update()
-	var result := _player_item_command_service.try_use_item(state, survival_component, effect_controller, item_id)
+	var runtime := get_player_runtime(peer_id)
+	var result := _player_item_command_service.try_use_item(state, survival_component, effect_controller, item_id,
+			runtime.combat if runtime != null else null)
 	if result.success:
 		report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.USE_ITEM, get_player_id(peer_id), item_id, 1))
 	publish_after_gameplay_events(func() -> void: state.end_item_update())

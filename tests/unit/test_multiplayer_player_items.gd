@@ -140,8 +140,16 @@ func _test_snapshot_boundary(t: Node, start: GameStartDefinition) -> void:
 	t.assert_equal(mirror.protected_inventory.to_array(), old_protected, "client protected inventory remains read-only")
 	var newer_payload := snapshot.to_payload()
 	newer_payload["revision"] = mirror.item_state_revision + 1
+	newer_payload["mana"] = 65.0
 	var newer := PlayerItemStateSnapshot.from_payload(newer_payload, ContentRegistry, &"player_b")
 	t.assert_true(mirror.apply_item_network_mirror(newer), "newer item revision is accepted")
+	t.assert_equal(mirror.mana, 65.0, "owner sees restored mana with the consumed stack")
+	stale.mana = 25.0
+	t.assert_true(not mirror.apply_item_network_mirror(stale) and mirror.mana == 65.0, "stale bag cannot roll back mana")
+	for invalid_mana in [-1, NAN, INF, "100"]:
+		var bad_mana := snapshot.to_payload()
+		bad_mana["mana"] = invalid_mana
+		_assert_invalid(t, bad_mana, "invalid mana is rejected")
 
 	var malformed := snapshot.to_payload()
 	malformed["inventory_capacity"] = 0

@@ -86,6 +86,14 @@ HUD_EAT_BERRY,,Eat berry,베리 먹기
 HUD_DRINK_WATER,,Drink water,물 마시기
 HUD_NO_LOSS_OVERRIDE,,Override: no loot loss,예외 규칙: 전리품 손실 없음
 HUD_CLAIM_PENDING_LOOT,,Claim pending loot,보관 대기 전리품 받기
+HUD_POTION_CRAFT,,Recovery potions   ·   Storage (owned/needed) → Main bag,회복 물약   ·   창고 재료 (보유/필요) → 기본 가방
+HUD_POTION_RECIPE,,{name}  +{amount},{name}  +{amount}
+HUD_CRAFTED_ITEM,,Crafted {item},{item} 제작 완료
+HUD_CRAFT_MISSING,,Not enough materials in storage.,창고에 재료가 부족합니다.
+HUD_CRAFT_FACILITY,,Upgrade the workbench first.,작업대를 먼저 강화하세요.
+INVENTORY_HEALTH_FULL,,Health is full.,체력이 가득 찼습니다.
+INVENTORY_MANA_FULL,,Mana is full.,마나가 가득 찼습니다.
+INVENTORY_STAMINA_FULL,,Stamina is full.,스태미너가 가득 찼습니다.
 HUD_CRAFT,,Craft: {item},제작: {item}
 HUD_UPGRADE,,Upgrade: {facility},강화: {facility}
 HUD_VITALS,,HP {hp}/{max_hp}   Mana {mana}/{max_mana}   Stamina {stamina}/{max_stamina}   Hunger {hunger}   Thirst {thirst},체력 {hp}/{max_hp}   마나 {mana}/{max_mana}   스태미너 {stamina}/{max_stamina}   허기 {hunger}   갈증 {thirst}
@@ -441,6 +449,12 @@ ITEM_BERRY_DESC,,A tart snack that restores hunger and quickens the paws.,허기
 ITEM_BERRY_NAME,,Wild Berry,야생 베리
 ITEM_CLEAN_PEBBLE_DESC,,A smooth stone suited to tools and trade.,도구와 거래에 쓰기 좋은 매끈한 돌.
 ITEM_CLEAN_PEBBLE_NAME,,Clean Pebble,깨끗한 조약돌
+ITEM_HEALTH_POTION_DESC,,Instantly restores 40 health.,체력을 즉시 40 회복합니다.
+ITEM_HEALTH_POTION_NAME,,Health Potion,체력 물약
+ITEM_MANA_POTION_DESC,,Instantly restores 40 mana.,마나를 즉시 40 회복합니다.
+ITEM_MANA_POTION_NAME,,Mana Potion,마나 물약
+ITEM_STAMINA_POTION_DESC,,Instantly restores 40 stamina.,스태미너를 즉시 40 회복합니다.
+ITEM_STAMINA_POTION_NAME,,Stamina Potion,스태미너 물약
 ITEM_LEAF_HAT_DESC,,A layered leaf cap that softens small blows.,작은 충격을 줄여 주는 겹잎 모자.
 ITEM_LEAF_HAT_NAME,,Leaf Hat,나뭇잎 모자
 ITEM_LEAF_VEST_DESC,,Light protection woven from moss fiber.,이끼 섬유로 엮은 가벼운 보호구.

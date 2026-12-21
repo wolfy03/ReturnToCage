@@ -53,7 +53,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 67, "the shipped registry contains exactly 67 definitions (60 + 6 perks + 1 constellation)")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 73, "the shipped registry contains 73 definitions including 3 potions and their recipes")
 	_t.assert_true(ContentRegistry.validate_all().is_empty(), "the shipped set validates, graph included")
 	var shipped: Array[StringName] = []
 	for definition in ContentRegistry.all_definitions():

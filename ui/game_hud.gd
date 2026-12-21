@@ -30,6 +30,7 @@ var direct_player_buttons: Array[Button] = []
 ## Craft and upgrade buttons, keyed by their content id, with formatted captions
 ## that follow the language.
 var craft_buttons: Dictionary[StringName, Button] = {}
+var _potion_outputs: Dictionary[StringName, ItemDefinition] = {}
 var upgrade_buttons: Dictionary[StringName, Button] = {}
 var settings_button: Button
 var bound_player: PlayerActor
@@ -253,15 +254,37 @@ func _build_pages() -> void:
 	settlement_buttons.append(_button(storage, "HUD_CLAIM_PENDING_LOOT", _claim_pending))
 
 	var crafting := status_menu.pages[StatusMenu.Page.CRAFT]
+	crafting.visibility_changed.connect(func() -> void:
+		if crafting.is_visible_in_tree():
+			_refresh_potion_recipes()
+	)
+	var potions := HBoxContainer.new()
+	potions.add_theme_constant_override("separation", 10)
 	for content in ContentRegistry.all_definitions():
 		if content is FacilityDefinition:
 			var upgrade := _button(crafting, "", _upgrade.bind(content.id))
 			upgrade_buttons[content.id] = upgrade
 			network_settlement_buttons.append(upgrade)
 		if content is RecipeDefinition:
-			var craft := _button(crafting, "", _craft.bind(content.id))
+			var output := ContentRegistry.get_item(content.output_item_ids[0]) if content.output_item_ids.size() == 1 else null
+			var is_potion := output != null and output.recovery != ItemDefinition.Recovery.NONE
+			var craft := _button(potions if is_potion else crafting, "", _craft.bind(content.id))
+			if is_potion:
+				_potion_outputs[content.id] = output
+				craft.icon = output.icon
+				craft.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				craft.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+				craft.add_theme_font_size_override("font_size", 15)
+				craft.custom_minimum_size.y = 134
 			craft_buttons[content.id] = craft
 			network_settlement_buttons.append(craft)
+
+	if not _potion_outputs.is_empty():
+		var heading := _label(crafting, "HUD_POTION_CRAFT", 16)
+		heading.add_theme_color_override("font_color", ItemUIStyle.ACCENT)
+		crafting.add_child(potions)
+	else:
+		potions.free()
 
 	var system := status_menu.pages[StatusMenu.Page.SYSTEM]
 	var files := HBoxContainer.new()
@@ -332,6 +355,8 @@ func _refresh_captions() -> void:
 			skill_info[slot].text = ContentText.description(skill) + "\n" + LocalizationManager.text(
 				"HUD_SKILL_DETAILS", {"seconds": String.num(skill.cooldown_seconds)})
 	for recipe_id in craft_buttons:
+		if _potion_outputs.has(recipe_id):
+			continue
 		var recipe := ContentRegistry.get_definition(recipe_id) as RecipeDefinition
 		if recipe == null:
 			continue
@@ -522,6 +547,8 @@ func refresh_all() -> void:
 		stat_values[id].text = String.num(local_state.stats.value(id))
 	if skill_bar.editing:
 		_refresh_skill_titles()
+	if status_menu.pages[StatusMenu.Page.CRAFT].is_visible_in_tree():
+		_refresh_potion_recipes()
 	var storage := _format_inventory(GameSession.settlement.storage)
 	var loot := _format_inventory(GameSession.adventure.active_session.unsecured_loot) if GameSession.adventure.active_session != null \
 			else LocalizationManager.text("HUD_INVENTORY_NONE")
@@ -543,16 +570,45 @@ func refresh_all() -> void:
 	})
 	status_label.tooltip_text = status_label.text
 
+func _refresh_potion_recipes() -> void:
+	var storage := GameSession.settlement.storage
+	for recipe_id in _potion_outputs:
+		var recipe := ContentRegistry.get_definition(recipe_id) as RecipeDefinition
+		if recipe == null:
+			continue
+		var potion := _potion_outputs[recipe_id]
+		var button := craft_buttons[recipe_id]
+		var lines := PackedStringArray([LocalizationManager.text("HUD_POTION_RECIPE", {
+			"name": ContentText.display_name(potion), "amount": String.num(potion.recovery_amount, 0),
+		})])
+		for index in recipe.input_item_ids.size():
+			var material := recipe.input_item_ids[index]
+			lines.append("%s  %d/%d" % [ContentText.name_of(material), storage.count(material), recipe.input_amounts[index]])
+		if lines.size() == 2:
+			lines.append("")
+		button.text = "\n".join(lines)
+		if not button.disabled:
+			button.tooltip_text = ContentText.description(potion)
+
 func _refresh_skill_titles() -> void:
 	for slot in skill_entries:
 		skill_titles[slot].text = skill_bar.catalog_text(ContentRegistry.get_skill_by_slot(slot))
 
 func _display_notice(message: String) -> String:
+	if message.begins_with("Crafted "):
+		var recipe := ContentRegistry.get_definition(message.trim_prefix("Crafted ")) as RecipeDefinition
+		if recipe != null:
+			var outputs := PackedStringArray()
+			for id in recipe.output_item_ids:
+				outputs.append(ContentText.name_of(id))
+			return LocalizationManager.text("HUD_CRAFTED_ITEM", {"item": ", ".join(outputs)})
 	if message.begins_with("Used "):
 		var item := ContentRegistry.get_item(message.trim_prefix("Used "))
 		if item != null:
 			return LocalizationManager.text("HUD_HOTBAR_USED", {"name": ContentText.display_name(item)})
 	match message:
+		"Not enough resources": return LocalizationManager.text("HUD_CRAFT_MISSING")
+		"Required crafting facility level missing": return LocalizationManager.text("HUD_CRAFT_FACILITY")
 		"New journey started": return LocalizationManager.text("HUD_JOURNEY_STARTED")
 		"Game saved": return LocalizationManager.text("HUD_SAVED")
 		"Game loaded": return LocalizationManager.text("HUD_LOADED")
@@ -592,6 +648,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_message_time = maxf(0.0, _message_time - delta)
+	prompt_label.visible = not status_menu.visible
 	message_label.visible = not status_menu.visible and (_message_time > 0.0 or get_tree().paused)
 	_refresh_remaining -= delta
 	if visible and _refresh_remaining <= 0.0:

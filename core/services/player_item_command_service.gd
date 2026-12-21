@@ -65,7 +65,8 @@ func try_use_item(
 	player: PlayerState,
 	survival: SurvivalComponent,
 	effects: EffectController,
-	item_id: StringName
+	item_id: StringName,
+	combat: CombatRuntimeState = null
 ) -> CommandResult:
 	if player == null or item_id.is_empty():
 		return CommandResult.make(false, "Item use requires a known item owner")
@@ -77,9 +78,14 @@ func try_use_item(
 		if stack.item_id == item_id and not stack.instance_id.is_empty():
 			return CommandResult.make(false, "Items with individual identities cannot be used by item type")
 	player.begin_item_update()
-	var used := ItemUseService.use_item(player.inventory, survival, effects, item_id, Callable(registry, "get_item"))
+	var result: CommandResult
+	if definition.recovery != ItemDefinition.Recovery.NONE:
+		result = ItemUseService.use_potion(player, combat, definition)
+	else:
+		var used := ItemUseService.use_item(player.inventory, survival, effects, item_id, Callable(registry, "get_item"))
+		result = CommandResult.make(used, "Used %s" % item_id if used else "Item use failed")
 	player.end_item_update()
-	return CommandResult.make(used, "Used %s" % item_id if used else "Item use failed")
+	return result
 
 func try_transfer(
 	player: PlayerState,

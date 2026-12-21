@@ -202,6 +202,21 @@ func _run_host_scenario() -> void:
 		if peer_id != b and not GameSession.progression.get_personal_progression(GameSession.get_player_id(peer_id)).perks.is_empty():
 			_fail("peer %d received a rank it did not buy" % peer_id)
 			return
+	# First craft grants an achievement point, so test it after the initial perk purchase.
+	# Only the owner sees the crafted potion and its resulting mana change.
+	GameSession.get_player(b).stats.set_base(&"mana", 25)
+	GameSession.settlement.storage.add_item(&"moss_fiber", 1)
+	GameSession.settlement.storage.add_item(&"clean_pebble", 1)
+	if not _check(GameSession.execute_craft_command(&"mana_potion_recipe", GameSession.get_player_id(b)).success,
+			"the host crafts into B's bag"):
+		return
+	_send_command(b, "POTION")
+	if not await _wait_until(func() -> bool: return _confirmed("POTION", b), 6.0):
+		_fail("B never received the mana potion result")
+		return
+	if not _check(GameSession.get_player(b).mana == 65 and GameSession.player.mana == 100 \
+			and GameSession.get_player(b).inventory.count(&"mana_potion") == 0, "only B recovers mana"):
+		return
 	for peer_id in _remote_peers:
 		_send_command(peer_id, "REPORT")
 	if not await _wait_until(func() -> bool:
@@ -255,6 +270,15 @@ func _command(command: String) -> void:
 			if await _wait_until(func() -> bool: return service.can_request() and service.mirrored_slot(1) != null and _local_actor() != null \
 					and _perks().mirror != null and _perks().is_synchronised(), 10.0):
 				_confirm.rpc_id(1, command, {"connection": service.client_connection})
+		"POTION":
+			var state := GameSession.player
+			if not await _wait_until(func() -> bool: return state.mana == 25 and state.inventory.count(&"mana_potion") == 1, 2.0):
+				_fail("B did not receive the crafted potion")
+				return
+			state.hotbar.assign(5, &"mana_potion")
+			_local_actor().input.skill_requested.emit(5)
+			if await _wait_until(func() -> bool: return state.mana == 65 and state.inventory.count(&"mana_potion") == 0, 2.0):
+				_confirm.rpc_id(1, command, {})
 		"USE":
 			var actor := _local_actor()
 			var before := _result_count
