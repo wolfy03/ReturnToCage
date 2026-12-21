@@ -146,6 +146,12 @@ func _test_snapshot_boundary(t: Node, start: GameStartDefinition) -> void:
 	t.assert_equal(mirror.mana, 65.0, "owner sees restored mana with the consumed stack")
 	stale.mana = 25.0
 	t.assert_true(not mirror.apply_item_network_mirror(stale) and mirror.mana == 65.0, "stale bag cannot roll back mana")
+	var bag_revision := mirror.item_state_revision
+	t.assert_true(mirror.apply_mana_regeneration(bag_revision, 69) and mirror.mana == 69, "owner applies a regeneration update")
+	for invalid in [65.0, 69.0, 101.0, NAN, INF]:
+		t.assert_true(not mirror.apply_mana_regeneration(bag_revision, invalid), "late or invalid regeneration is refused")
+	t.assert_true(not mirror.apply_mana_regeneration(bag_revision - 1, 100) and not mirror.apply_mana_regeneration(bag_revision + 1, 100)
+		and mirror.mana == 69 and mirror.item_state_revision == bag_revision, "mana never crosses a cast or potion revision")
 	var missing_mana := snapshot.to_payload()
 	missing_mana.erase("mana")
 	_assert_invalid(t, missing_mana, "v25 owner snapshot requires mana")

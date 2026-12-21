@@ -204,6 +204,8 @@ func _run_host_scenario() -> void:
 			return
 	# First craft grants an achievement point, so test it after the initial perk purchase.
 	# Only the owner sees the crafted potion and its resulting mana change.
+	# Check exact payments before starting the real-time regeneration probe.
+	GameSession.get_player(b).stats.set_base(&"mana_regen", 0)
 	GameSession.get_player(b).stats.set_base(&"mana", 25)
 	GameSession.settlement.storage.add_item(&"moss_fiber", 1)
 	GameSession.settlement.storage.add_item(&"clean_pebble", 1)
@@ -233,6 +235,17 @@ func _run_host_scenario() -> void:
 	if not _check(GameSession.get_player(b).mana == 20 and GameSession.get_player(b).health == 75 \
 			and GameSession.player.health == host_health and GameSession.player.mana == 100 and _presented.any(
 			func(entry: Dictionary) -> bool: return entry.peer == b and entry.skill == "skill_heal"), "only B pays and heals"):
+		return
+	var bag_revision := GameSession.get_player(b).item_state_revision
+	GameSession.get_player(b).stats.set_base(&"mana_regen", PlayerState.DEFAULT_MANA_REGEN)
+	_send_command(b, "REGEN")
+	if not await _wait_until(func() -> bool: return _confirmed("REGEN", b), 5.0):
+		_fail("B did not receive passive mana recovery")
+		return
+	var regen_result := _confirmation("REGEN", b)
+	if not _check(int(regen_result.revision) == bag_revision and GameSession.get_player(b).item_state_revision == bag_revision \
+			and float(regen_result.mana) <= GameSession.get_player(b).mana and GameSession.player.mana == 100,
+			"only B receives the recovered mana without bag revisions"):
 		return
 	for peer_id in _remote_peers:
 		_send_command(peer_id, "REPORT")
@@ -296,6 +309,9 @@ func _command(command: String) -> void:
 			_local_actor().input.skill_requested.emit(5)
 			if await _wait_until(func() -> bool: return state.mana == 65 and state.inventory.count(&"mana_potion") == 0, 2.0):
 				_confirm.rpc_id(1, command, {})
+		"REGEN":
+			if await _wait_until(func() -> bool: return GameSession.player.mana >= 24, 3.0):
+				_confirm.rpc_id(1, command, {"mana": GameSession.player.mana, "revision": GameSession.player.item_state_revision})
 		"HEAL":
 			if not await _wait_until(func() -> bool: return _local_actor().health.current_health == 40, 2.0):
 				_fail("the client did not receive its reduced HP")

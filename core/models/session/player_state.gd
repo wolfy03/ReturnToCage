@@ -21,6 +21,10 @@ var equipment: EquipmentModel
 var protected_inventory: InventoryModel
 var survival: SurvivalState = SurvivalState.new()
 var health: float = 0.0
+const DEFAULT_MANA_REGEN := 4.0
+var _mana_progress := 0.0
+var _applying_mana_regen := false
+
 ## Mana is an optional player stat. Existing characters start full without
 ## writing extra keys to their saves or to the private-state snapshot.
 var max_mana: float:
@@ -248,6 +252,7 @@ func _reset_effects() -> void:
 	# A scene/test may retain the retired model. Disconnect before dropping it;
 	# RefCounted lifetime alone does not protect this PlayerState from callbacks.
 	_disconnect_effect_callbacks()
+	_mana_progress = 0.0
 	effects = EffectRuntimeModel.new(stats)
 	effects.periodic.connect(_on_periodic)
 	_gear_sources.clear()
@@ -265,9 +270,46 @@ func _on_persistent_stat_changed(stat_id: StringName, _value: float) -> void:
 	# Mana shares the owner-only bag snapshot with potion use. Spell casts
 	# also advance its revision so an older snapshot cannot undo a payment.
 	if stat_id == &"mana":
-		_on_item_model_changed()
+		if mana >= max_mana:
+			_mana_progress = 0.0
+		if not _applying_mana_regen:
+			_on_item_model_changed()
 	if stat_id == &"max_health":
 		set_health(health)
+
+## Accumulate fractional MP in gameplay time. Publish whole points so the HUD
+## never rounds up to a cast it cannot afford. Full mana banks no future gain.
+func regenerate_mana(delta: float) -> bool:
+	if not is_finite(delta) or delta <= 0.0 or health <= 0.0 or not _can_mutate_domain():
+		return false
+	var missing := max_mana - mana
+	if missing <= 0.0:
+		_mana_progress = 0.0
+		return false
+	var rate := stats.value(&"mana_regen") if stats.base_values.has(&"mana_regen") else DEFAULT_MANA_REGEN
+	if not is_finite(rate) or rate <= 0.0:
+		return false
+	_mana_progress += rate * delta
+	var gain := missing if _mana_progress >= missing else floorf(_mana_progress + 0.0000001)
+	if gain <= 0.0:
+		return false
+	_mana_progress = maxf(0.0, _mana_progress - gain)
+	_set_regenerated_mana(minf(max_mana, mana + gain))
+	return true
+
+## A cast or potion changes the bag revision. Until then regeneration only
+## increases mana, so a duplicate or late update cannot undo either action.
+func apply_mana_regeneration(revision: int, value: float) -> bool:
+	if revision < 0 or revision != item_state_revision or not is_finite(value) or value <= mana or value > max_mana:
+		return false
+	_set_regenerated_mana(value)
+	return true
+
+func _set_regenerated_mana(value: float) -> void:
+	# Passive recovery must not invalidate inventory drags or publish a full bag.
+	_applying_mana_regen = true
+	stats.set_base(&"mana", value)
+	_applying_mana_regen = false
 
 func _on_periodic(amount: float, damage: bool) -> void:
 	set_health(health - amount if damage else health + amount)

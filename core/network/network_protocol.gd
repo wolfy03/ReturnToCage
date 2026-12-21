@@ -43,7 +43,8 @@ extends RefCounted
 # compared by content, so a v24 build, which has neither, is refused here.
 # v26 adds Fireball to the owner skill state and replicates its launch pose.
 # v27 adds Heal to every owner skill snapshot and a full-health refusal.
-const VERSION := 27
+# v28 adds compact owner-only mana regeneration updates on the item channel.
+const VERSION := 28
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

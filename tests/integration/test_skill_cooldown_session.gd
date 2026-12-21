@@ -20,12 +20,38 @@ func run(t: Node) -> void:
 	var shipped := [_sprint.cooldown_seconds, _guard.cooldown_seconds, _guard.granted_by_default]
 	var was_processing := GameSession.is_processing()
 	GameSession.set_process(false)
+	_test_mana_regen(t)
 	_test_multiplayer_players(t)
 	await _test_offline_lifecycle(t)
 	_test_new_session(t)
 	GameSession.set_process(was_processing)
 	t.assert_equal([_sprint.cooldown_seconds, _guard.cooldown_seconds, _guard.granted_by_default], shipped,
 		"cooldown runtime never writes the shared skill resources")
+
+func _test_mana_regen(t: Node) -> void:
+	NetworkManager.leave_game()
+	GameSession.start_new_game()
+	var state := GameSession.player
+	GameSession._process(1.0)
+	t.assert_true(not state.stats.base_values.has(&"mana"), "a full legacy character needs no mana record")
+	state.stats.set_base(&"mana", 0)
+	var revision := state.item_state_revision
+	for frame in 60:
+		GameSession._process(1.0 / 60.0)
+	t.assert_true(state.mana == 4 and state.mana < state.stats.value(&"stamina_regen"), "60 frames restore 4 MP, slower than stamina")
+	GameSession._process(1.0)
+	t.assert_equal(state.mana, 8.0, "one long frame restores the same amount")
+	t.assert_equal(state.item_state_revision, revision, "passive regeneration leaves inventory gestures valid")
+	state.stats.set_base(&"max_mana", 12.5)
+	GameSession._process(10.0)
+	t.assert_equal(state.mana, 12.5, "a large step caps at a custom maximum")
+	state.stats.set_base(&"mana", 3)
+	GameSession._process(0.125)
+	t.assert_equal(state.mana, 3.0, "time at maximum cannot fund the next spell")
+	GameSession._process(0.125)
+	t.assert_equal(state.mana, 4.0, "partial frames carry into the next point")
+	for delta in [-1.0, 0.0, NAN, INF]:
+		t.assert_true(not state.regenerate_mana(delta) and state.mana == 4, "invalid time cannot change mana")
 
 func _watch(state: PlayerState, label: String) -> Callable:
 	var listener := func(skill_id: StringName) -> void: _finished.append([label, skill_id])
@@ -66,10 +92,12 @@ func _test_multiplayer_players(t: Node) -> void:
 		"both players change world")
 	t.assert_equal(b.skills.remaining(_sprint.id), 8.0, "a world change keeps the remaining time")
 
+	b.stats.set_base(&"mana", 10)
 	GameSession.detach_player(42)
 	t.assert_true(GameSession.get_player_state_by_player_id(PLAYER_TWO) == b, "detached B keeps its PlayerState")
 	GameSession._process(5.0)
 	t.assert_equal(b.skills.remaining(_sprint.id), 8.0, "time does not pass while B is disconnected")
+	t.assert_equal(b.mana, 10.0, "detached players do not regenerate mana")
 	t.assert_equal(_finished, [["A", _sprint.id]], "connected A still expires during B's absence")
 	NetworkManager._set_identity(84, PLAYER_TWO)
 	var reattached := GameSession.attach_player(84, PLAYER_TWO)
@@ -77,6 +105,7 @@ func _test_multiplayer_players(t: Node) -> void:
 	GameSession._process(1.0)
 	t.assert_equal(b.skills.remaining(_sprint.id), 7.0, "B resumes from the same value")
 
+	t.assert_equal(b.mana, 14.0, "reconnected player resumes recovery in the expedition")
 	var life := GameSession.get_player_life_id(84)
 	t.assert_true(GameSession.handle_player_death(84, Vector2(320, 420), life).success, "B dies on its own")
 	var guard_before := a.skills.remaining(_guard.id)
@@ -86,6 +115,7 @@ func _test_multiplayer_players(t: Node) -> void:
 	GameSession.complete_respawn(84)
 	GameSession._process(1.0)
 	t.assert_equal(b.skills.remaining(_sprint.id), 7.0, "respawn wait does not run the cooldown")
+	t.assert_equal(b.mana, 14.0, "death and respawn wait freeze recovery")
 	GameSession.arm_player_life(84)
 	GameSession._process(1.0)
 	t.assert_equal(b.skills.remaining(_sprint.id), 6.0, "the new life resumes the cooldown")
@@ -93,6 +123,7 @@ func _test_multiplayer_players(t: Node) -> void:
 	b.effects.paused = true
 	GameSession._process(3.0)
 	t.assert_equal(b.skills.remaining(_sprint.id), 6.0, "paused effects also hold the cooldown")
+	t.assert_equal(b.mana, 18.0, "only the live unpaused second restored mana")
 	b.effects.paused = false
 
 	NetworkManager.state = NetworkManager.ConnectionState.CONNECTED
@@ -100,6 +131,7 @@ func _test_multiplayer_players(t: Node) -> void:
 	var finished_before := _finished.size()
 	GameSession._process(100.0)
 	b.skills.tick(100.0)
+	t.assert_true(not b.regenerate_mana(100.0) and b.mana == 18, "a client cannot generate its own mana")
 	t.assert_equal(b.skills.remaining(_sprint.id), 6.0, "a mirror never runs its own cooldown")
 	t.assert_true(not b.skills.start(_guard.id, _guard.cooldown_seconds), "a mirror cannot start a cooldown")
 	t.assert_equal(_finished.size(), finished_before, "a mirror never announces expiry")

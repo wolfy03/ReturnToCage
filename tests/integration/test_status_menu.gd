@@ -38,6 +38,11 @@ func run(t: Node) -> void:
 	GameSession.player.stats.set_base(&"mana", 37)
 	hud._update_vitals_label()
 	t.assert_equal(hud.mana_gauge.bar.value, 37.0, "mana reads the local player's stats")
+	GameSession.player.stats.set_base(&"mana", 19)
+	t.assert_equal(hud.skill_bar.slot_state(3), SkillSlotBar.STATE_NO_MANA, "Fireball starts unaffordable")
+	await t.get_tree().create_timer(0.6).timeout
+	t.assert_true(hud.mana_gauge.bar.value >= 20 and hud.skill_bar.slot_state(3) == SkillSlotBar.STATE_READY,
+		"the HUD and spell shortcut update when passive recovery covers a cast")
 	GameSession.player.stats.set_base(&"mana", 100)
 	hud._update_vitals_label()
 	await InputProbe.key(t, KEY_TAB)
@@ -332,6 +337,8 @@ func _exercise_fireball(t: Node, hud: CanvasLayer) -> void:
 	var bar: SkillSlotBar = hud.skill_bar
 	var state := actor.player_state()
 	var stamina := actor.combat.current_stamina()
+	# Isolate exact spell costs and potion deltas from real frame time.
+	state.stats.set_base(&"mana_regen", 0)
 	state.stats.set_base(&"mana", 19)
 	await InputProbe.key(t, KEY_4)
 	t.assert_true(bar.slot_state(4) == SkillSlotBar.STATE_NO_MANA and bar.feedback_kind == &"refused" and state.mana == 19 \
@@ -493,6 +500,7 @@ func _exercise_potions(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
 		await InputProbe.key(t, (KEY_5 + index) as Key)
 		t.assert_equal(state.inventory.count(potions[index]), 1, "full resource preserves %s" % potions[index])
 	var save_path := "user://test_potions_%d_%d.json" % [Time.get_ticks_usec(), randi()]
+	state.stats.set_base(&"mana_regen", PlayerState.DEFAULT_MANA_REGEN)
 	state.stats.set_base(&"stamina_regen", 18)
 	t.assert_true(SaveManager.save_game(save_path) and SaveManager.load_game(save_path), "save with crafted potions reloads")
 	for index in potions.size():

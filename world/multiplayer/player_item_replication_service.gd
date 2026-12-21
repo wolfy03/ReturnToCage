@@ -28,11 +28,14 @@ var _inbound_discarded := 0
 func _ready() -> void:
 	add_to_group(&"player_item_replication_service")
 	GameSession.player_item_state_changed.connect(_on_player_item_state_changed)
+	GameSession.player_mana_regenerated.connect(_on_player_mana_regenerated)
 	NetworkManager.peer_world_ready.connect(_on_peer_world_ready)
 	NetworkManager.peer_left.connect(_on_peer_left)
 	NetworkManager.multiplayer_session_ended.connect(_on_session_ended)
 
 func _exit_tree() -> void:
+	if GameSession.player_mana_regenerated.is_connected(_on_player_mana_regenerated):
+		GameSession.player_mana_regenerated.disconnect(_on_player_mana_regenerated)
 	if GameSession.player_item_state_changed.is_connected(_on_player_item_state_changed):
 		GameSession.player_item_state_changed.disconnect(_on_player_item_state_changed)
 	if NetworkManager.peer_world_ready.is_connected(_on_peer_world_ready):
@@ -64,7 +67,7 @@ func hold_inbound_for_validation() -> bool:
 func inbound_hold_open() -> bool:
 	return _inbound_hold_open
 
-## The kinds of the held messages, oldest first: "item_snapshot", "command_result", "slot_result".
+## Held messages in arrival order: item_snapshot, mana_regeneration, command_result, slot_result.
 func held_inbound_kinds() -> PackedStringArray:
 	var kinds := PackedStringArray()
 	for entry in _held_inbound:
@@ -299,6 +302,22 @@ func _on_player_item_state_changed(player_id: StringName, _revision: int) -> voi
 	if peer_id > 1 and NetworkManager.is_peer_world_ready(peer_id):
 		_send_owner_snapshot(peer_id)
 
+## Reliable and ordered with casts and potions on the owner item channel.
+func _on_player_mana_regenerated(peer_id: int, revision: int, mana: float) -> void:
+	if peer_id > 1 and NetworkManager.is_peer_world_ready(peer_id) and NetworkManager.can_send_to_peer(peer_id):
+		_receive_mana_regeneration.rpc_id(peer_id, revision, mana)
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_mana_regeneration(revision: int, mana: float) -> void:
+	if NetworkManager.is_server() or _hold_inbound("mana_regeneration", _apply_mana_regeneration.bind(revision, mana)):
+		return
+	_apply_mana_regeneration(revision, mana)
+
+func _apply_mana_regeneration(revision: int, mana: float) -> void:
+	var player := GameSession.get_local_player()
+	if player != null and NetworkManager.is_session_connected():
+		player.apply_mana_regeneration(revision, mana)
+
 func _on_peer_world_ready(peer_id: int) -> void:
 	if NetworkManager.is_server():
 		_send_owner_snapshot(peer_id, true)
@@ -358,7 +377,9 @@ func _receive_item_snapshot(payload: Dictionary) -> void:
 func _apply_item_snapshot(payload: Dictionary) -> void:
 	var snapshot := PlayerItemStateSnapshot.from_payload(payload, ContentRegistry, GameSession.get_local_player_id())
 	if snapshot.error_message.is_empty():
-		GameSession.apply_player_item_network_snapshot(snapshot)
+		# World-ready resends the bag even if only mana changed during travel.
+		if not GameSession.apply_player_item_network_snapshot(snapshot):
+			_apply_mana_regeneration(snapshot.revision, snapshot.mana)
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_command_result(command_type: int, success: bool, message: String) -> void:

@@ -18,6 +18,7 @@ signal achievement_state_changed(player_id: StringName, revision: int)
 ## A player's perk ranks or point budget changed (P3); revision is PerkState.revision.
 signal perk_state_changed(player_id: StringName, revision: int)
 signal player_item_state_changed(player_id: StringName, revision: int)
+signal player_mana_regenerated(peer_id: int, revision: int, mana: float)
 signal adventure_started(context: AdventureContext)
 signal adventure_finished(result: AdventureSession.Result, summary: String)
 signal difficulty_changed(id: StringName)
@@ -119,11 +120,13 @@ func _process(delta: float) -> void:
 			for peer_id in players:
 				var runtime := get_player_runtime(peer_id)
 				var state: PlayerState = players[peer_id]
-				# Effects and skill cooldowns share one gate, evaluated once per
+				# Effects, cooldowns and mana share one gate, evaluated once per
 				# player per frame, and advance by the same delta. The pause flag
 				# is checked here because only EffectRuntimeModel.tick() reads it.
 				if runtime != null and runtime.life_phase == PlayerRuntimeState.LifePhase.ALIVE \
 						and not state.effects.paused:
+					if state.regenerate_mana(delta):
+						player_mana_regenerated.emit(peer_id, state.item_state_revision, state.mana)
 					state.effects.tick(delta)
 					state.skills.tick(delta)
 		_accumulate_survival(delta)
