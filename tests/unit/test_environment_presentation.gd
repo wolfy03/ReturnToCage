@@ -243,6 +243,7 @@ func _test_real_presets(t: Node) -> void:
 	t.assert_true(far.z_index < near.z_index and near.z_index < EnvironmentPresenter.Z_GAMEPLAY, "cloud layers stay behind gameplay in depth order")
 	var viewport_size: Vector2 = t.get_viewport().get_visible_rect().size
 	var sky_sprite := presenter.get_layer_node(&"sky").get_node("Texture") as Sprite2D
+	t.assert_true(sky_sprite.material == null, "the settlement sky keeps its default rendering")
 	var covered := sky_sprite.texture.get_size() * sky_sprite.scale
 	t.assert_true(covered.x >= viewport_size.x - 0.5 and covered.y >= viewport_size.y - 0.5, "3840x2160 sky covers the viewport")
 	t.assert_true(presenter.configure_from_path(SEWER_PRESET, true), "sewer preset loads")
@@ -252,6 +253,8 @@ func _test_real_presets(t: Node) -> void:
 	t.assert_true(sewer_sprite != null and sewer_sprite.texture.resource_path == "res://assets/backgrounds/sewer/sewer_start_background.png", "sewer uses the authored wall texture")
 	t.assert_true(sewer_wall != null and sewer_wall.scroll_scale == Vector2.ZERO and sewer_wall.z_index < EnvironmentPresenter.Z_GAMEPLAY, "sewer wall stays fixed behind gameplay")
 	var sewer_definition := presenter.definition.find_layer(&"sewer_wall") if presenter.definition != null else null
+	var water := sewer_sprite.material as ShaderMaterial if sewer_sprite != null else null
+	t.assert_true(water != null and water.shader != null and water.shader.resource_path == "res://world/environment/sewer_water.gdshader", "sewer water animates on the fitted wall texture")
 	t.assert_true(sewer_definition != null and sewer_definition.fit_mode == BackgroundLayerDefinition.FitMode.COVER, "sewer wall fills the viewport while preserving aspect ratio")
 	t.assert_equal(presenter.fallback_color(), Color("091a24"), "sewer preset keeps the dark backdrop")
 	var loading_color := Color("5a2748")
@@ -261,6 +264,7 @@ func _test_real_presets(t: Node) -> void:
 	if presenter.is_loading():
 		await presenter.environment_applied
 	t.assert_true(not presenter.is_loading() and presenter.layer_count() >= 3 and presenter.environment_path == SETTLEMENT_PRESET, "threaded preset load builds the same layers without blocking the caller")
+	t.assert_true(presenter.get_layer_node(&"sky").get_node("Texture").material == null, "switching back to settlement clears the sewer effect")
 	presenter.queue_free()
 	await t.get_tree().process_frame
 

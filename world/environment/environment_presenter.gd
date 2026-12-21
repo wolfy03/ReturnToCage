@@ -274,6 +274,7 @@ func _build_layer(layer: BackgroundLayerDefinition) -> void:
 		var sprite := Sprite2D.new()
 		sprite.name = "Texture"
 		sprite.texture = layer.texture
+		sprite.material = layer.texture_material
 		node.add_child(sprite)
 	for index in layer.sprites.size():
 		var sprite_definition := layer.sprites[index]

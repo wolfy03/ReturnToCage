@@ -1136,6 +1136,7 @@ Visual smoke는 Settlement의 비동기 EnvironmentPresenter 로드 완료를 �
   초과·NaN/INF 거절, sequence 최신/중복/역행 처리, 값이 변하지 않을 때의 패킷 억제,
   스냅샷 적용 후 `CombatRuntimeState` 객체 identity 유지, 플레이어 간 격리(B 갱신이 C를
   건드리지 않음), HUD가 scene component가 아니라 runtime mirror를 읽는지.
+- 하수도 배경 표시 검사에서 `test_environment_presentation.gd`는 하수도 벽의 셰이더 연결과 정착지 전환 후 기본 재질 복귀를 확인한다. 렌더링 확인 시 원형 배수구와 양쪽 물길의 반사광, 물방울 착수 시 파문, 화면 크기 변경 후 벽과 수면 경계의 정렬을 살핀다.
 - unit/test_environment_presentation.gd: EnvironmentDefinition/BackgroundLayerDefinition 저장·필터, presenter의 cover fit·parallax·autoscroll·repeat·z 클램프, 4:3·16:10·21:9 viewport coverage, 빈/누락/잘못된 타입 경로의 안전한 fallback, 로딩 중 즉시 fallback 색, 비동기 Preset 로드와 scene 제거 후 non-blocking token 회수, Settlement/Adventure visible presentation에는 EnvironmentPresenter가 생성되고 `server_runtime_mode` 및 ServerWorldRuntime scene에는 생성되지 않는 경계.
 
 Resource.duplicate(true) 이후에도 외부 Resource는 공유될 수 있다. 테스트가 변경할

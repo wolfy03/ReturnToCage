@@ -150,6 +150,9 @@ export를, AdventureRegion은 `context.region_id → RegionDefinition.environmen
 `RegionDefinition.validate_definition()`은 경로 존재 여부와 EnvironmentDefinition script dependency를
 확인하되 Preset을 load하지 않는다.
 SceneRouter는 배경을 관리하지 않으며 각 world scene이 presenter의 생명주기를 소유한다.
+레이어의 선택 속성 `texture_material`은 화면에 맞춰 배치한 단일 텍스처의 Sprite2D에만
+적용한다. 하수도 프리셋은 이 셰이더에서 배경 UV와 `TIME`으로 물 흐름, 반사광과
+물방울을 그린다. 별도 타이머나 복제 상태는 사용하지 않는다.
 
 `server_runtime_mode`인 scene(ServerWorldRuntime이 instantiate하는 Settlement/AdventureRegion)은
 `_create_environment()`를 호출하지 않으므로 EnvironmentPresenter도, 배경 Texture 로드도 없다.
