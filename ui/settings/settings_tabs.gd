@@ -31,7 +31,7 @@ var _preview_buttons: Array[Button] = []
 var sliders: Array[HSlider] = []
 var _readouts: Array[Label] = []
 var _dragging := false
-var fullscreen := CheckButton.new()
+var display_mode := OptionButton.new()
 var resolution := OptionButton.new()
 var vsync := CheckButton.new()
 var limit := OptionButton.new()
@@ -75,7 +75,11 @@ func _ready() -> void:
 	for i in LocalSettings.BUSES.size():
 		_volume(i)
 	_build_preview()
-	_toggle(Page.DISPLAY, "SETTINGS_FULLSCREEN", fullscreen)
+	display_mode.add_item("SETTINGS_WINDOWED", LocalSettings.DisplayMode.WINDOWED)
+	display_mode.add_item("SETTINGS_FULLSCREEN", LocalSettings.DisplayMode.FULLSCREEN)
+	display_mode.add_item("SETTINGS_BORDERLESS", LocalSettings.DisplayMode.BORDERLESS)
+	display_mode.item_selected.connect(_select_display_mode)
+	_row(Page.DISPLAY, "SETTINGS_DISPLAY_MODE", display_mode)
 	resolution.item_selected.connect(_select_resolution)
 	_row(Page.DISPLAY, "SETTINGS_RESOLUTION", resolution)
 	_toggle(Page.DISPLAY, "SETTINGS_VSYNC", vsync)
@@ -244,7 +248,7 @@ func refresh() -> void:
 	prompts.set_pressed_no_signal(LocalSettings.show_prompts)
 	amounts.set_pressed_no_signal(LocalSettings.show_amounts)
 	mute.set_pressed_no_signal(LocalSettings.muted)
-	fullscreen.set_pressed_no_signal(LocalSettings.fullscreen)
+	display_mode.select(display_mode.get_item_index(LocalSettings.display_mode))
 	_refresh_resolutions()
 	vsync.set_pressed_no_signal(LocalSettings.vsync)
 	limit.select(LocalSettings.FRAME_LIMITS.find(LocalSettings.fps_limit))
@@ -263,8 +267,9 @@ func _window_resized() -> void:
 
 func _refresh_resolutions() -> void:
 	resolution.clear()
-	if LocalSettings.fullscreen:
-		var screen := DisplayServer.screen_get_size(get_window().current_screen)
+	if LocalSettings.display_mode == LocalSettings.DisplayMode.FULLSCREEN:
+		_resolution_hint.text = "SETTINGS_FULL_HINT"
+		var screen := LocalSettings.monitor_size()
 		var base := get_window().content_scale_size
 		var options := LocalSettings.fullscreen_options(screen, base)
 		for preset in options:
@@ -273,7 +278,20 @@ func _refresh_resolutions() -> void:
 				caption = LocalizationManager.text("SETTINGS_NATIVE", {"size": caption})
 			resolution.add_item(caption, preset)
 		resolution.select(maxi(0, resolution.get_item_index(LocalSettings.full_resolution)))
+	elif LocalSettings.display_mode == LocalSettings.DisplayMode.BORDERLESS:
+		_resolution_hint.text = "SETTINGS_BORDERLESS_HINT"
+		var screen := LocalSettings.monitor_size()
+		resolution.add_item(LocalizationManager.text("SETTINGS_NATIVE", {"size": _format_size(screen)}))
+		resolution.set_item_metadata(0, Vector2i.ZERO)
+		for size in LocalSettings.window_options(screen):
+			if size == screen:
+				continue
+			resolution.add_item(_format_size(size))
+			resolution.set_item_metadata(resolution.item_count - 1, size)
+			if size == LocalSettings.borderless_size:
+				resolution.select(resolution.item_count - 1)
 	else:
+		_resolution_hint.text = "SETTINGS_WINDOW_HINT"
 		var current := get_window().size
 		if DisplayServer.get_name() == "headless" and LocalSettings.window_size != Vector2i.ZERO:
 			current = LocalSettings.window_size
@@ -286,14 +304,21 @@ func _refresh_resolutions() -> void:
 			resolution.set_item_metadata(resolution.item_count - 1, size)
 		resolution.select(sizes.find(current))
 	resolution.disabled = resolution.item_count < 2
-	_resolution_hint.text = "SETTINGS_FULL_HINT" if LocalSettings.fullscreen else "SETTINGS_WINDOW_HINT"
 
 func _format_size(size: Vector2i) -> String:
 	return "%d × %d" % [size.x, size.y]
 
+func _select_display_mode(index: int) -> void:
+	LocalSettings.display_mode = display_mode.get_item_id(index) as LocalSettings.DisplayMode
+	LocalSettings.apply_display()
+	_save()
+	_refresh_resolutions.call_deferred()
+
 func _select_resolution(index: int) -> void:
-	if LocalSettings.fullscreen:
+	if LocalSettings.display_mode == LocalSettings.DisplayMode.FULLSCREEN:
 		LocalSettings.full_resolution = resolution.get_item_id(index) as LocalSettings.FullResolution
+	elif LocalSettings.display_mode == LocalSettings.DisplayMode.BORDERLESS:
+		LocalSettings.borderless_size = resolution.get_item_metadata(index)
 	else:
 		LocalSettings.window_size = resolution.get_item_metadata(index)
 	LocalSettings.apply_display(true)
@@ -307,9 +332,7 @@ func _apply() -> void:
 	for button in _preview_buttons:
 		button.disabled = LocalSettings.muted
 	LocalSettings.set_volume("Master", LocalSettings.volumes["Master"])
-	var display_changed: bool = LocalSettings.fullscreen != fullscreen.button_pressed \
-		or LocalSettings.vsync != vsync.button_pressed or LocalSettings.fps_limit != LocalSettings.FRAME_LIMITS[limit.selected]
-	LocalSettings.fullscreen = fullscreen.button_pressed
+	var display_changed: bool = LocalSettings.vsync != vsync.button_pressed or LocalSettings.fps_limit != LocalSettings.FRAME_LIMITS[limit.selected]
 	LocalSettings.vsync = vsync.button_pressed
 	LocalSettings.fps_limit = LocalSettings.FRAME_LIMITS[limit.selected]
 	if display_changed:

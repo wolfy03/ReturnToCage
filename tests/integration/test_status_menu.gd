@@ -184,12 +184,67 @@ func _exercise_resolution(t: Node, settings: SettingsTabs) -> void:
 	if DisplayServer.get_name() != "headless":
 		t.assert_equal(t.get_window().size, target, "the actual game window resized")
 		await _shot(t, "display_960")
+	await _exercise_modes(t, settings, target)
 	for i in picker.item_count:
 		if picker.get_item_metadata(i) == previous:
 			picker.select(i)
 			picker.item_selected.emit(i)
 			break
 	await InputProbe._frames(t)
+
+func _exercise_modes(t: Node, settings: SettingsTabs, window_size: Vector2i) -> void:
+	var modes := settings.display_mode
+	var sizes := settings.resolution
+	var rendered := DisplayServer.get_name() != "headless"
+	var window := t.get_window()
+	t.assert_equal(modes.item_count, 3, "three display modes")
+	t.assert_equal(modes.get_selected_id(), LocalSettings.DisplayMode.WINDOWED, "starts windowed")
+	var borderless := Vector2i(1280, 720) if LocalSettings.monitor_size().x > 1280 else Vector2i(800, 450)
+	for mode: int in [LocalSettings.DisplayMode.BORDERLESS, LocalSettings.DisplayMode.FULLSCREEN,
+			LocalSettings.DisplayMode.BORDERLESS, LocalSettings.DisplayMode.WINDOWED]:
+		var index := modes.get_item_index(mode)
+		modes.select(index)
+		modes.item_selected.emit(index)
+		await InputProbe._frames(t)
+		t.assert_equal(LocalSettings.display_mode, mode, "mode selection applies immediately")
+		t.assert_equal(LocalSettings.window_size, window_size, "preserves windowed resolution")
+		if rendered:
+			var expected := Window.MODE_WINDOWED
+			if mode == LocalSettings.DisplayMode.FULLSCREEN:
+				expected = Window.MODE_EXCLUSIVE_FULLSCREEN
+			elif mode == LocalSettings.DisplayMode.BORDERLESS and LocalSettings.borderless_size == Vector2i.ZERO:
+				expected = Window.MODE_FULLSCREEN
+			t.assert_equal(window.mode, expected, "native window mode matches selection %d" % mode)
+			var frameless := mode == LocalSettings.DisplayMode.BORDERLESS and expected == Window.MODE_WINDOWED
+			t.assert_equal(window.borderless, frameless, "window decoration matches selection")
+		if mode == LocalSettings.DisplayMode.BORDERLESS:
+			if LocalSettings.borderless_size == Vector2i.ZERO:
+				if rendered:
+					t.assert_equal(window.size, LocalSettings.monitor_size(), "first borderless selection covers monitor")
+				for i in sizes.item_count:
+					if sizes.get_item_metadata(i) == borderless:
+						sizes.select(i)
+						sizes.item_selected.emit(i)
+						break
+				await InputProbe._frames(t)
+				await _shot(t, "borderless")
+			t.assert_equal(sizes.get_item_metadata(sizes.selected), borderless, "borderless size survives fullscreen")
+			if rendered:
+				t.assert_true(window.mode == Window.MODE_WINDOWED and window.borderless and window.size == borderless,
+					"borderless size applied to the actual window")
+		elif mode == LocalSettings.DisplayMode.WINDOWED and rendered:
+			t.assert_equal(window.size, window_size, "decorated window restored")
+	if not rendered:
+		var legacy := ConfigFile.new()
+		legacy.set_value("display", "fullscreen", true)
+		LocalSettings.apply_config(legacy)
+		t.assert_equal(LocalSettings.display_mode, LocalSettings.DisplayMode.FULLSCREEN, "legacy fullscreen preference")
+		legacy.set_value("display", "mode", 99)
+		LocalSettings.apply_config(legacy)
+		t.assert_equal(LocalSettings.display_mode, LocalSettings.DisplayMode.WINDOWED, "unknown modes fall back to a window")
+		var saved := ConfigFile.new()
+		saved.load(LocalizationManager.settings_path)
+		LocalSettings.apply_config(saved)
 
 func _exercise_item_drag(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
 	var bar: SkillSlotBar = hud.skill_bar

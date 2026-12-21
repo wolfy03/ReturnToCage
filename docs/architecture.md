@@ -102,7 +102,9 @@ PlayerInputComponent는 Input Map에서 수평·수직 축을 제공한다. Move
 `AppRoot`는 화면을 만들기 전에 `LocalSettings`를 초기화한다. 메인 메뉴와 상태창이 공유하는
 `SettingsTabs`는 HUD 표시·음향·화면·키 배치를 `user://settings.cfg`에 보관한다.
 `KeyBindings`는 project.godot에 정의된 액션의 첫 물리 키만 교체하고, 방향키와 스틱 입력을 유지한다.
-창 모드의 크기와 전체 화면의 렌더링 방식은 독립적으로 저장한다. 전체 화면에서는 모니터 출력 설정을 유지하고
+화면 모드와 모드별 해상도는 독립적으로 저장한다. 기존 fullscreen 불리언은 처음 읽을 때 창 모드 또는 전체 화면으로 변환한다.
+전체 화면은 MODE_EXCLUSIVE_FULLSCREEN을 사용한다. 테두리 없는 창은 화면을 채울 때 MODE_FULLSCREEN을 사용하고,
+작은 크기에서는 MODE_WINDOWED에서 borderless를 켠다. 전체 화면에서는 모니터 출력 설정을 유지하고
 Godot 창의 콘텐츠 배율 모드와 화면 비율을 조합해 기본 해상도·게임 기준 해상도와 16:9 표시를 지원한다.
 환경음과 효과음은 각각 Ambience와 Effects 버스를 거쳐 Master로 보낸다.
 저장·불러오기와 원정 규칙은 기존 세션 UI가 게임플레이 탭에 추가하며 개인 설정으로 저장하지 않는다.

@@ -2,6 +2,7 @@ class_name LocalSettings
 extends RefCounted
 ## Installation preferences share the language file, independently of game saves.
 
+enum DisplayMode { WINDOWED, FULLSCREEN, BORDERLESS }
 enum FullResolution { NATIVE, BASE, NATIVE_16_9, BASE_16_9 }
 
 const WINDOW_SIZES: Array[Vector2i] = [
@@ -17,7 +18,10 @@ static var show_prompts := true
 static var show_amounts := true
 static var muted := false
 static var volumes: Dictionary[String, int] = {}
-static var fullscreen := false
+static var display_mode := DisplayMode.WINDOWED
+## Zero follows the current monitor.
+static var borderless_size := Vector2i.ZERO
+static var _before_borderless := Rect2i()
 ## Zero leaves the startup size (including --resolution) to the engine.
 static var window_size := Vector2i.ZERO
 static var full_resolution := FullResolution.NATIVE
@@ -39,9 +43,11 @@ static func apply_config(file: ConfigFile) -> void:
 	for bus: String in BUSES:
 		var raw: Variant = file.get_value("audio", bus, 100)
 		set_volume(bus, clampi(raw, 0, 100) if raw is int else 100)
-	fullscreen = _flag(file, "display", "fullscreen", false)
-	var saved_size: Variant = file.get_value("display", "window_size", Vector2i.ZERO)
-	window_size = saved_size if saved_size is Vector2i and saved_size in WINDOW_SIZES else Vector2i.ZERO
+	var legacy_mode := DisplayMode.FULLSCREEN if _flag(file, "display", "fullscreen", false) else DisplayMode.WINDOWED
+	var mode: Variant = file.get_value("display", "mode", legacy_mode)
+	display_mode = mode if mode is int and mode in DisplayMode.values() else DisplayMode.WINDOWED
+	window_size = _load_size(file, "window_size")
+	borderless_size = _load_size(file, "borderless_size")
 	var preset: Variant = file.get_value("display", "full_resolution", FullResolution.NATIVE)
 	full_resolution = preset if preset is int and preset in FullResolution.values() else FullResolution.NATIVE
 	vsync = _flag(file, "display", "vsync", true)
@@ -49,6 +55,10 @@ static func apply_config(file: ConfigFile) -> void:
 	fps_limit = limit if limit is int and limit in FRAME_LIMITS else 0
 	apply_display(true)
 	KeyBindings.restore(file)
+
+static func _load_size(file: ConfigFile, key: String) -> Vector2i:
+	var size: Variant = file.get_value("display", key, Vector2i.ZERO)
+	return size if size is Vector2i and size in WINDOW_SIZES else Vector2i.ZERO
 
 static func _flag(file: ConfigFile, section: String, key: String, fallback: bool) -> bool:
 	var raw: Variant = file.get_value(section, key, fallback)
@@ -90,14 +100,55 @@ static func fullscreen_options(screen: Vector2i, base: Vector2i) -> Dictionary[i
 			options[FullResolution.BASE_16_9] = base
 	return options
 
+static func monitor_size() -> Vector2i:
+	if DisplayServer.get_name() == "headless":
+		return WINDOW_SIZES.back()
+	return DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
+
+static func _set_borderless(window: Window, enabled: bool, resize: bool) -> void:
+	if enabled == window.borderless and not (enabled and resize):
+		return
+	if not enabled:
+		window.borderless = false
+		if _before_borderless.has_area():
+			window.size = _before_borderless.size
+			window.position = _before_borderless.position
+			_before_borderless = Rect2i()
+		return
+	if not window.borderless:
+		window.mode = Window.MODE_WINDOWED
+		_before_borderless = Rect2i(window.position, window.size)
+		window.borderless = true
+	var screen := window.current_screen
+	var bounds := DisplayServer.screen_get_size(screen)
+	window.size = borderless_size
+	window.position = DisplayServer.screen_get_position(screen) + (bounds - borderless_size) / 2
+
 static func apply_display(resize: bool = false) -> void:
 	Engine.max_fps = fps_limit
 	if DisplayServer.get_name() == "headless":
 		return
 	var window := (Engine.get_main_loop() as SceneTree).root
+	var fullscreen := display_mode == DisplayMode.FULLSCREEN
+	var borderless := display_mode == DisplayMode.BORDERLESS
+	if borderless and borderless_size != Vector2i.ZERO:
+		var bounds := monitor_size()
+		if borderless_size == bounds or borderless_size not in window_options(bounds):
+			borderless_size = Vector2i.ZERO
+	# Windows treats an exactly screen-sized undecorated window as exclusive.
+	# Use Godot's multi-window fullscreen mode for the native borderless choice.
+	var target := Window.MODE_WINDOWED
+	if fullscreen:
+		target = Window.MODE_EXCLUSIVE_FULLSCREEN
+	elif borderless and borderless_size == Vector2i.ZERO:
+		target = Window.MODE_FULLSCREEN
+	var was_borderless := window.borderless
 	var was_fullscreen := window.mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
-	if fullscreen != was_fullscreen:
-		window.mode = Window.MODE_FULLSCREEN if fullscreen else Window.MODE_WINDOWED
+	if was_fullscreen and window.mode != target:
+		window.mode = Window.MODE_WINDOWED
+	_set_borderless(window, borderless and target == Window.MODE_WINDOWED, resize)
+	if target != Window.MODE_WINDOWED and window.mode != target:
+		window.mode = target
 	if fullscreen:
 		var screen := DisplayServer.screen_get_size(window.current_screen)
 		if not fullscreen_options(screen, window.content_scale_size).has(full_resolution):
@@ -106,7 +157,7 @@ static func apply_display(resize: bool = false) -> void:
 	var keep_aspect := fullscreen and full_resolution in [FullResolution.NATIVE_16_9, FullResolution.BASE_16_9]
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP if keep_aspect else Window.CONTENT_SCALE_ASPECT_EXPAND
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if render_at_base else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-	if not fullscreen and (resize or was_fullscreen) and window_size != Vector2i.ZERO:
+	if display_mode == DisplayMode.WINDOWED and (resize or was_fullscreen or was_borderless) and window_size != Vector2i.ZERO:
 		if window.mode == Window.MODE_MAXIMIZED:
 			window.mode = Window.MODE_WINDOWED
 		var options := window_options(window_bounds())
@@ -127,7 +178,10 @@ static func save() -> bool:
 	file.set_value("audio", "muted", muted)
 	for bus: String in BUSES:
 		file.set_value("audio", bus, volumes[bus])
-	file.set_value("display", "fullscreen", fullscreen)
+	file.set_value("display", "mode", display_mode)
+	if file.has_section_key("display", "fullscreen"):
+		file.erase_section_key("display", "fullscreen")
+	file.set_value("display", "borderless_size", borderless_size)
 	file.set_value("display", "window_size", window_size)
 	file.set_value("display", "full_resolution", full_resolution)
 	file.set_value("display", "vsync", vsync)

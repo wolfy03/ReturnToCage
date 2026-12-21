@@ -66,9 +66,13 @@ SETTINGS_PREVIEW_FLOW,,Preview ambience,환경음 미리 듣기
 SETTINGS_PREVIEW_DROP,,Preview effects,효과음 미리 듣기
 SETTINGS_RESOLUTION,,Resolution,해상도
 SETTINGS_NATIVE,,{size} (Native),{size} (기본)
-SETTINGS_WINDOW_HINT,,Choose a window size that fits this screen. Fullscreen uses a separate setting.,현재 화면에 맞는 창 크기를 선택하세요. 전체 화면 해상도는 따로 저장됩니다.
+SETTINGS_WINDOW_HINT,,Choose a window size that fits this screen. Each display mode remembers its own resolution.,현재 화면에 맞는 창 크기를 선택하세요. 화면 모드마다 해상도가 따로 저장됩니다.
 SETTINGS_FULL_HINT,,This changes the game’s rendering resolution. Different aspect ratios may add black bars.,게임을 그리는 해상도를 변경합니다. 화면 비율이 다르면 검은 여백이 생길 수 있습니다.
+SETTINGS_DISPLAY_MODE,,Display mode,화면 모드
+SETTINGS_WINDOWED,,Windowed,창 모드
 SETTINGS_FULLSCREEN,,Fullscreen,전체 화면
+SETTINGS_BORDERLESS,,Borderless window,테두리 없는 창 모드
+SETTINGS_BORDERLESS_HINT,,Native resolution fills the screen. Smaller windows are centered without a title bar.,기본 해상도에서는 화면을 채웁니다. 더 작은 크기를 고르면 제목 표시줄 없이 화면 가운데에 표시됩니다.
 SETTINGS_VSYNC,,Vertical sync,수직 동기화
 SETTINGS_LIMIT,,Frame rate limit (FPS),최대 프레임 수 (FPS)
 SETTINGS_UNLIMITED,,Unlimited,제한 없음
