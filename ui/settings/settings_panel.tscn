@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/settings/settings_panel.gd" id="1"]
-[ext_resource type="Script" path="res://ui/settings/language_option_button.gd" id="2"]
+[ext_resource type="Script" path="res://ui/settings/settings_tabs.gd" id="2"]
 
 [node name="SettingsPanel" type="CanvasLayer"]
 layer = 90
@@ -35,7 +35,6 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="Overlay/Center"]
-custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="Overlay/Center/Panel"]
@@ -54,30 +53,10 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "SETTINGS_TITLE"
 
-[node name="LanguageRow" type="HBoxContainer" parent="Overlay/Center/Panel/Margin/Content"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="LanguageLabel" type="Label" parent="Overlay/Center/Panel/Margin/Content/LanguageRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-text = "SETTINGS_LANGUAGE"
-autowrap_mode = 3
-
-[node name="LanguageOption" type="OptionButton" parent="Overlay/Center/Panel/Margin/Content/LanguageRow"]
+[node name="Tabs" type="VBoxContainer" parent="Overlay/Center/Panel/Margin/Content"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
-size_flags_horizontal = 3
-text_overrun_behavior = 3
 script = ExtResource("2")
-
-[node name="Hint" type="Label" parent="Overlay/Center/Panel/Margin/Content"]
-modulate = Color(1, 1, 1, 0.7)
-custom_minimum_size = Vector2(392, 0)
-layout_mode = 2
-text = "SETTINGS_LANGUAGE_HINT"
-autowrap_mode = 3
 
 [node name="Buttons" type="HBoxContainer" parent="Overlay/Center/Panel/Margin/Content"]
 layout_mode = 2

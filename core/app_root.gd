@@ -52,6 +52,9 @@ func _ready() -> void:
 	%LoadGameButton.pressed.connect(_load_game)
 	recover_identity_button.pressed.connect(_open_recovery_dialog)
 	%SettingsButton.pressed.connect(settings_panel.open)
+	settings_panel.tabs.bindings_changed.connect(_refresh_bindings)
+	%GameHUD.settings.bindings_changed.connect(_refresh_bindings)
+	_refresh_bindings()
 	multiplayer_panel.host_requested.connect(_host_game)
 	multiplayer_panel.host_saved_requested.connect(_host_saved_game)
 	multiplayer_panel.join_requested.connect(_join_game)
@@ -372,9 +375,18 @@ func _render_error() -> void:
 	error_label.text = LocalizationManager.text(_error_message, _error_args) \
 			if LocalizationManager.is_key(_error_message) else _error_message
 
+func _refresh_bindings() -> void:
+	%GameHUD.refresh_bindings()
+	var keys := {}
+	for action: StringName in KeyBindings.ACTIONS:
+		keys[String(action)] = KeyBindings.caption(action)
+	%Controls.text = LocalizationManager.text("MENU_CONTROLS_HINT", keys)
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and not _error_message.is_empty():
-		_render_error()
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_refresh_bindings()
+		if not _error_message.is_empty():
+			_render_error()
 
 func _enter_tree() -> void:
 	# Re-entering after a detach restores the bindings released by _exit_tree.
@@ -384,6 +396,7 @@ func _enter_tree() -> void:
 		# The saved language (or the system one) applies before any screen is
 		# built, so the first frame is already in the player's language.
 		LocalizationManager.initialize()
+		LocalSettings.initialize()
 
 func _exit_tree() -> void:
 	autoload_signals.disconnect_all()

@@ -8,6 +8,11 @@ func _ready() -> void:
 	# follows the OS language or the player's saved choice, and saves none.
 	LocalizationManager.set_language(LocalizationManager.DEFAULT_LANGUAGE, false)
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
+	if arguments.has("--restart-read"):
+		LocalizationManager.settings_path = "user://return_to_cage_restart_settings.cfg"
+		LocalSettings.initialize()
+	else:
+		LocalSettings.apply_config(ConfigFile.new())
 	if arguments.has("--skill-definitions-only"):
 		preload("res://tests/unit/test_skill_definition.gd").new().run(self)
 		_finish_tests()
@@ -885,8 +890,17 @@ func test_restart_persistence(write_phase: bool) -> void:
 		GameSession.start_new_game()
 		GameSession.restore_state(expected)
 		assert_true(SaveManager.save_game(path), "restart phase 1 saves changed session")
+		LocalizationManager.settings_path = "user://return_to_cage_restart_settings.cfg"
+		LocalSettings.show_amounts = false
+		LocalSettings.vsync = false
+		LocalSettings.set_volume("Effects", 42)
+		KeyBindings.rebind(&"use_skill_1", KEY_Z)
+		assert_true(LocalSettings.save(), "save installation preferences separately")
 	else:
 		assert_true(GameSession.session_id.is_empty(), "restart phase 2 starts in a fresh process")
+		assert_true(not LocalSettings.show_amounts and not LocalSettings.vsync and LocalSettings.volumes["Effects"] == 42, "restart restores presentation options")
+		assert_equal(KeyBindings.primary(&"use_skill_1"), KEY_Z, "restart restores physical hotkey")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(LocalizationManager.settings_path))
 		assert_true(SaveManager.load_game(path), "restart phase 2 loads saved session")
 		_assert_saved_fields(GameSession.export_state(), expected, "process restart restores all fields")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

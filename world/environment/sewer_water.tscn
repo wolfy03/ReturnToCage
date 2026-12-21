@@ -14,18 +14,22 @@ shader = ExtResource("6_mist")
 script = ExtResource("1_water")
 
 [node name="Flow" type="AudioStreamPlayer" parent="."]
+bus = &"Ambience"
 stream = ExtResource("2_flow")
 volume_db = -12.0
 
 [node name="Tunnel" type="AudioStreamPlayer" parent="."]
+bus = &"Effects"
 stream = ExtResource("3_tunnel")
 volume_db = -9.0
 
 [node name="Left" type="AudioStreamPlayer" parent="."]
+bus = &"Effects"
 stream = ExtResource("4_left")
 volume_db = -10.0
 
 [node name="Right" type="AudioStreamPlayer" parent="."]
+bus = &"Effects"
 stream = ExtResource("5_right")
 volume_db = -10.0
 

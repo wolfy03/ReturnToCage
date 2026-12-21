@@ -68,12 +68,7 @@ func run(t: Node) -> void:
 			t.assert_true(perks.is_confirming() and menu.current == Page.PERKS and menu.tabs[page].button_pressed, "changing tabs cannot bypass confirmation")
 			await InputProbe.key(t, KEY_ESCAPE)
 			t.assert_true(not perks.is_confirming() and perks.is_open(), "Escape dismisses the confirmation first")
-	await InputProbe.click(t, hud.settings_button)
-	t.assert_true(app.settings_panel.is_open(), "settings opens from system")
-	await InputProbe.key(t, KEY_I)
-	t.assert_true(not items.inventory_window.visible, "settings blocks window shortcuts")
-	await InputProbe.key(t, KEY_ESCAPE)
-	t.assert_true(menu.visible and not app.settings_panel.is_open(), "Escape closes just the settings")
+	await _exercise_settings(t, app, hud)
 	await InputProbe.key(t, KEY_ESCAPE)
 	t.assert_true(not menu.visible and not t.get_tree().paused and not LocalInputContext.is_gameplay_blocked(), "Escape closes status without pausing")
 	LocalizationManager.set_language("en", false)
@@ -99,6 +94,64 @@ func run(t: Node) -> void:
 	await InputProbe._frames(t)
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
+
+func _exercise_settings(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
+	var old_path := LocalizationManager.settings_path
+	LocalizationManager.settings_path = "user://test_system_%d.cfg" % Time.get_ticks_usec()
+	var settings: SettingsTabs = hud.settings
+	var viewport := t.get_viewport().get_visible_rect()
+	t.assert_equal(settings.tabs.size(), 5, "five inline settings tabs")
+	await InputProbe.click(t, settings.prompts)
+	await InputProbe.click(t, settings.amounts)
+	hud._update_vitals_label()
+	t.assert_true(not LocalSettings.show_prompts and not hud.health_gauge.amount.visible, "HUD preferences apply")
+	for page in [SettingsTabs.Page.AUDIO, SettingsTabs.Page.DISPLAY, SettingsTabs.Page.KEYS, SettingsTabs.Page.LANGUAGE]:
+		await InputProbe.click(t, settings.tabs[page])
+		t.assert_true(settings.pages[page].is_visible_in_tree() and not hud.save_button.is_visible_in_tree(), "only the selected options are visible")
+		t.assert_true(viewport.encloses(settings.get_global_rect()) and not settings.get_global_rect().intersects(app.multiplayer_panel._panel.get_global_rect()), "settings fit next to network panel")
+		await _shot(t, "settings_%d" % page)
+		match page:
+			SettingsTabs.Page.AUDIO:
+				await InputProbe.click(t, settings._preview_buttons[0])
+				t.assert_true(settings._preview.playing and settings._preview.bus == &"Ambience", "preview routed to ambience")
+				await InputProbe.click(t, settings.mute)
+				settings.sliders[1].value = 35
+				t.assert_true(AudioServer.is_bus_mute(0), "master muted")
+				var bus := AudioServer.get_bus_index("Ambience")
+				t.assert_true(bus > 0 and is_equal_approx(AudioServer.get_bus_volume_linear(bus), 0.35), "independent ambience level")
+			SettingsTabs.Page.DISPLAY:
+				t.assert_true(not settings._preview.playing, "audio preview stops when leaving the tab")
+				settings.limit.select(3)
+				settings.limit.item_selected.emit(3)
+				t.assert_equal(Engine.max_fps, 90, "frame limit applies")
+			SettingsTabs.Page.KEYS:
+				await InputProbe.click(t, settings.bindings[&"jump"])
+				await InputProbe.key(t, KEY_I)
+				t.assert_true(hud.status_menu.current == Page.SYSTEM and KeyBindings.primary(&"jump") == KEY_SPACE, "reject conflicts before shortcuts")
+				await InputProbe.key(t, KEY_ESCAPE)
+				t.assert_true(settings.pages[page].is_visible_in_tree(), "Escape cancels just the capture")
+				await InputProbe.click(t, settings.bindings[&"move_left"])
+				await InputProbe.key(t, KEY_Z)
+				var events := InputMap.action_get_events(&"move_left")
+				t.assert_true(events[0].physical_keycode == KEY_Z and events[1].physical_keycode == KEY_LEFT and events[2] is InputEventJoypadMotion, "remap keeps alternate inputs")
+			SettingsTabs.Page.LANGUAGE:
+				var option := settings.language_option
+				option.item_selected.emit(1)
+				await InputProbe._frames(t)
+				t.assert_equal(TranslationServer.get_locale(), "en", "language applies in place")
+				await _shot(t, "settings_en")
+	var saved := ConfigFile.new()
+	t.assert_equal(saved.load(LocalizationManager.settings_path), OK, "settings written to local file")
+	LocalSettings.apply_config(ConfigFile.new())
+	LocalSettings.apply_config(saved)
+	t.assert_true(not LocalSettings.show_amounts and not LocalSettings.show_prompts and LocalSettings.muted and Engine.max_fps == 90, "restores local options")
+	t.assert_true(KeyBindings.primary(&"move_left") == KEY_Z and LocalizationManager.load_preference() == "en", "bindings and language share the file")
+	await InputProbe.click(t, settings.tabs[SettingsTabs.Page.KEYS])
+	await InputProbe.click(t, settings.reset)
+	t.assert_equal(KeyBindings.primary(&"move_left"), KEY_A, "reset project keys")
+	LocalSettings.apply_config(ConfigFile.new())
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(LocalizationManager.settings_path))
+	LocalizationManager.settings_path = old_path
 
 func _exercise_item_drag(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
 	var bar: SkillSlotBar = hud.skill_bar

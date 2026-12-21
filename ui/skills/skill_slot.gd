@@ -21,7 +21,7 @@ func _init(key: int) -> void:
 	rows.add_child(top)
 	var bottom := HBoxContainer.new()
 	rows.add_child(bottom)
-	_number.text = str(key)
+	set_key(KeyBindings.caption(LocalInputContext.SKILL_ACTIONS[key - 1]))
 	_number.custom_minimum_size = Vector2(24, 20)
 	_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_number.add_theme_font_size_override("font_size", 14)
@@ -48,6 +48,9 @@ func _init(key: int) -> void:
 		child.mouse_filter = MOUSE_FILTER_IGNORE
 	mouse_entered.connect(_hover.bind(true))
 	mouse_exited.connect(_hover.bind(false))
+
+func set_key(caption: String) -> void:
+	_number.text = caption
 
 func set_editing(value: bool) -> void:
 	_editing = value

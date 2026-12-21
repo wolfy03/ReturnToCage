@@ -97,6 +97,14 @@ PlayerInputComponent는 Input Map에서 수평·수직 축을 제공한다. Move
 
 전역 EventBus, 주민 AI, 슬롯형 인벤토리, 장비 Instance 전면 재작성은 도입하지 않았다. 기존 Component와 Enemy 상태 노드는 유지한다.
 
+## 로컬 설정
+
+`AppRoot`는 화면을 만들기 전에 `LocalSettings`를 초기화한다. 메인 메뉴와 상태창이 공유하는
+`SettingsTabs`는 HUD 표시·음향·화면·키 배치를 `user://settings.cfg`에 보관한다.
+`KeyBindings`는 project.godot에 정의된 액션의 첫 물리 키만 교체하고, 방향키와 스틱 입력을 유지한다.
+환경음과 효과음은 각각 Ambience와 Effects 버스를 거쳐 Master로 보낸다.
+저장·불러오기와 원정 규칙은 기존 세션 UI가 게임플레이 탭에 추가하며 개인 설정으로 저장하지 않는다.
+
 ## 다국어 표시
 
 화면 텍스트는 Godot CSV 번역(`localization/translations.csv`, `en`/`ko`, fallback `en`)으로 표시한다.

@@ -56,6 +56,7 @@ func _draw_ticks() -> void:
 		bar.draw_line(Vector2(x, 0), Vector2(x, bar.size.y), Color(0, 0, 0, 0.26), 1.0)
 
 func display(current: float, maximum: float) -> void:
+	amount.visible = LocalSettings.show_amounts
 	bar.max_value = maxf(maximum, 1.0)
 	bar.value = clampf(current, 0.0, maximum)
 	amount.text = "%.0f / %.0f" % [bar.value, maximum] if maximum > 0.0 else "—"

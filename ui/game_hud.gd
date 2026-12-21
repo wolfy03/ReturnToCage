@@ -32,7 +32,7 @@ var direct_player_buttons: Array[Button] = []
 var craft_buttons: Dictionary[StringName, Button] = {}
 var _potion_outputs: Dictionary[StringName, ItemDefinition] = {}
 var upgrade_buttons: Dictionary[StringName, Button] = {}
-var settings_button: Button
+var settings := SettingsTabs.new()
 var bound_player: PlayerActor
 var _refresh_remaining: float = 0.0
 var _binding_generation: int = 0
@@ -286,13 +286,16 @@ func _build_pages() -> void:
 	else:
 		potions.free()
 
-	var system := status_menu.pages[StatusMenu.Page.SYSTEM]
+	status_menu.pages[StatusMenu.Page.SYSTEM].add_child(settings)
+	var system := settings.session_rules
 	var files := HBoxContainer.new()
 	files.add_theme_constant_override("separation", 10)
 	system.add_child(files)
 	save_button = _button(files, "UI_SAVE", func() -> void: SaveManager.save_game())
 	load_button = _button(files, "UI_LOAD", _load_game)
-	_label(system, "HUD_RULES")
+	var rules := HBoxContainer.new()
+	system.add_child(rules)
+	_label(rules, "HUD_RULES").size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	difficulty = OptionButton.new()
 	for difficulty_id: StringName in [&"story", &"normal", &"survival"]:
 		difficulty.add_item(String(difficulty_id))
@@ -302,7 +305,8 @@ func _build_pages() -> void:
 		GameSession.set_difficulty(difficulty.get_item_metadata(index))
 		refresh_all()
 	)
-	system.add_child(difficulty)
+	difficulty.custom_minimum_size = Vector2(274, 38)
+	rules.add_child(difficulty)
 	no_loss = CheckButton.new()
 	no_loss.text = "HUD_NO_LOSS_OVERRIDE"
 	no_loss.toggled.connect(func(enabled: bool) -> void:
@@ -313,7 +317,7 @@ func _build_pages() -> void:
 		refresh_all()
 	)
 	system.add_child(no_loss)
-	settings_button = _button(system, "MENU_SETTINGS", _open_settings)
+	system.add_child(HSeparator.new())
 	_refresh_captions()
 
 func _consume(item: StringName) -> void:
@@ -373,10 +377,11 @@ func _refresh_captions() -> void:
 	for facility_id in upgrade_buttons:
 		upgrade_buttons[facility_id].text = LocalizationManager.text("HUD_UPGRADE", {"facility": QuestDisplay.name_for(facility_id)})
 
-func _open_settings() -> void:
-	var panel := get_tree().get_first_node_in_group(&"settings_panel") as SettingsPanel
-	if panel != null:
-		panel.open()
+func refresh_bindings() -> void:
+	status_menu.refresh_shortcuts()
+	skill_bar.refresh_keys()
+	if is_instance_valid(bound_player):
+		bound_player.refresh_interaction_prompt()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and inventory_label != null:
@@ -648,7 +653,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_message_time = maxf(0.0, _message_time - delta)
-	prompt_label.visible = not status_menu.visible
+	prompt_label.visible = LocalSettings.show_prompts and not status_menu.visible
 	message_label.visible = not status_menu.visible and (_message_time > 0.0 or get_tree().paused)
 	_refresh_remaining -= delta
 	if visible and _refresh_remaining <= 0.0:

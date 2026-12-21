@@ -35,7 +35,7 @@ MENU_NEW_GAME,,New Game,새 게임
 MENU_LOAD_GAME,,Load Game,불러오기
 MENU_RECOVER_IDENTITY,,Recover Identity,신원 복구
 MENU_SETTINGS,,Settings,설정
-MENU_CONTROLS_HINT,,A/D move | W/S climb | Space jump | E interact | J attack | Q quick item | Tab status | I inventory | F10 debug,A/D 이동 | W/S 오르내리기 | Space 점프 | E 상호작용 | J 공격 | Q 퀵 아이템 | Tab 상태창 | I 인벤토리 | F10 디버그
+MENU_CONTROLS_HINT,,{move_left}/{move_right} move | {move_up}/{move_down} climb | {jump} jump | {interact} interact | {primary_attack} attack | {use_quick_item} quick item | Tab status | {open_inventory} inventory | F10 debug,{move_left}/{move_right} 이동 | {move_up}/{move_down} 오르내리기 | {jump} 점프 | {interact} 상호작용 | {primary_attack} 공격 | {use_quick_item} 퀵 아이템 | Tab 상태창 | {open_inventory} 인벤토리 | F10 디버그
 MENU_ERROR_CONTENT_VALIDATION,,Content validation failed:\n{errors},콘텐츠 검증에 실패했습니다:\n{errors}
 MENU_ERROR_PROFILE_INACTIVE,,Local profile is valid but its GameSession identity is not active,로컬 프로필은 정상이지만 게임 세션 신원이 활성화되지 않았습니다
 MENU_ERROR_PROFILE_PERSISTENCE,,Local profile persistence failed: {detail},로컬 프로필을 저장하지 못했습니다: {detail}
@@ -52,6 +52,38 @@ MENU_ERROR_APPLY_SAVE,,Cannot apply the staged Save session,준비된 저장 세
 MENU_ERROR_RESTORE_FALLBACK,,{error}; offline identity fallback failed: {detail},{error}; 오프라인 신원으로 되돌리지 못했습니다: {detail}
 MENU_ERROR_ASSIGNED_WORLD,,Cannot enter the assigned world,배정된 월드에 들어갈 수 없습니다
 MENU_ERROR_HOST_DISCONNECTED,,Host disconnected,호스트와의 연결이 끊어졌습니다
+SETTINGS_GAMEPLAY,,Gameplay,게임플레이
+SETTINGS_AUDIO,,Audio,음향
+SETTINGS_DISPLAY,,Display,디스플레이
+SETTINGS_KEYS,,Key bindings,키설정
+SETTINGS_PROMPTS,,Show interaction prompts,상호작용 안내 표시
+SETTINGS_AMOUNTS,,Show health / mana / stamina values,체력 · 마나 · 스태미너 수치 표시
+SETTINGS_MUTE,,Mute all audio,전체 음소거
+SETTINGS_MASTER,,Master volume,전체 음량
+SETTINGS_AMBIENCE,,Ambience (flowing water),환경음 (물 흐르는 소리)
+SETTINGS_EFFECTS,,Effects (water drops),효과음 (물방울 소리)
+SETTINGS_PREVIEW_FLOW,,Preview ambience,환경음 미리 듣기
+SETTINGS_PREVIEW_DROP,,Preview effects,효과음 미리 듣기
+SETTINGS_FULLSCREEN,,Fullscreen,전체 화면
+SETTINGS_VSYNC,,Vertical sync,수직 동기화
+SETTINGS_LIMIT,,Frame rate limit (FPS),최대 프레임 수 (FPS)
+SETTINGS_UNLIMITED,,Unlimited,제한 없음
+SETTINGS_LEFT,,Move left,왼쪽 이동
+SETTINGS_RIGHT,,Move right,오른쪽 이동
+SETTINGS_UP,,Climb up,올라가기
+SETTINGS_DOWN,,Climb down,내려가기
+SETTINGS_JUMP,,Jump,점프
+SETTINGS_ATTACK,,Attack,공격
+SETTINGS_DODGE,,Dodge,회피
+SETTINGS_INTERACT,,Interact,상호작용
+SETTINGS_QUICK,,Quick item,퀵 아이템
+SETTINGS_SLOT,,Hotbar {slot},퀵슬롯 {slot}
+SETTINGS_KEYS_HINT,,Select a key to change it.,변경할 키를 선택하세요.
+SETTINGS_PRESS_KEY,,Press a key or Esc to cancel.,새 키를 누르세요. Esc로 취소합니다.
+SETTINGS_KEY_CONFLICT,,Key in use. Try another or press Esc.,이미 사용 중인 키입니다. 다른 키 또는 Esc를 누르세요.
+SETTINGS_KEY_RESERVED,,Unavailable key. Try another or press Esc.,지정할 수 없는 키입니다. 다른 키 또는 Esc를 누르세요.
+SETTINGS_RESET_KEYS,,Reset keys,기본 키 복원
+SETTINGS_SAVE_ERROR,,Could not save settings on this device.,이 기기에 설정을 저장하지 못했습니다.
 SETTINGS_TITLE,,Settings,설정
 SETTINGS_LANGUAGE,,Language,언어
 SETTINGS_LANGUAGE_SYSTEM,,System default ({language}),시스템 기본 언어 ({language})
@@ -292,7 +324,7 @@ INVENTORY_WAIT_WORLD,,"Wait for the world to finish loading, then try again.",�
 INVENTORY_PLAYER_BUSY,,Wait until your character finishes the current action.,캐릭터가 지금 동작을 마칠 때까지 기다리세요.
 INVENTORY_ACTION_REJECTED,,That inventory action was rejected.,인벤토리 동작이 거절되었습니다.
 INVENTORY_USE_MAIN_BAG,,Equip or use items from the main bag.,장착과 사용은 기본 가방에서만 할 수 있습니다.
-INVENTORY_RETURN_ITEM_HINT,,Use the return shortcut [Q] in an Adventure.,원정 중에 귀환 단축키 [Q]로 사용하세요.
+INVENTORY_RETURN_ITEM_HINT,,Use the return shortcut [{key}] in an Adventure.,원정 중에 귀환 단축키 [{key}]로 사용하세요.
 INVENTORY_WRONG_EQUIPMENT_SLOT,,This item belongs in a different equipment slot.,이 아이템은 다른 장비 칸에 장착해야 합니다.
 INVENTORY_NO_ITEM_IDENTITY,,This equipment has no item identity.,이 장비에는 개별 식별 정보가 없습니다.
 INVENTORY_USE_BY_TYPE_REJECTED,,Items with individual identities cannot be used by item type.,개별 식별 정보가 있는 아이템은 종류 단위로 사용할 수 없습니다.
@@ -310,7 +342,7 @@ EQUIPMENT_SLOT_ACCESSORY_1,,ACCESSORY 1,장신구 1
 EQUIPMENT_SLOT_ACCESSORY_2,,ACCESSORY 2,장신구 2
 EQUIPMENT_EMPTY_SLOT,,Empty slot,빈 칸
 EQUIPMENT_DURABILITY,,Durability {current} / {max},내구도 {current} / {max}
-EQUIPMENT_OPEN_INVENTORY_HINT,,Open the inventory [I] to drag gear out.,장비를 꺼내려면 인벤토리 [I]를 여세요.
+EQUIPMENT_OPEN_INVENTORY_HINT,,Open the inventory [{key}] to drag gear out.,장비를 꺼내려면 인벤토리 [{key}]를 여세요.
 STAT_MAX_HEALTH,,Max health,최대 체력
 STAT_ATTACK_POWER,,Attack power,공격력
 STAT_DEFENSE,,Defense,방어력
@@ -340,10 +372,10 @@ ITEM_TOOLTIP_EQUIPPED,,Equipped: {item},장착 중: {item}
 ITEM_TOOLTIP_CHANGE_HEADER,,Change if equipped,장착 시 변화
 ITEM_TOOLTIP_STAT_CHANGE,,{stat}  {delta}  ({before} → {after}),{stat}  {delta}  ({before} → {after})
 ITEM_TOOLTIP_NO_CHANGE,,No stat change,능력치 변화 없음
-PROMPT_INTERACT,,[E] {prompt},[E] {prompt}
+PROMPT_INTERACT,,[{key}] {prompt},[{key}] {prompt}
 PROMPT_INTERACT_DEFAULT,,Interact,상호작용
-PROMPT_CLIMB_GRIP,,[E] Grip  [W/S] Climb  [Space] Jump off,[E] 붙잡기  [W/S] 오르내리기  [Space] 뛰어내리기
-PROMPT_CLIMB,,[W/S] Climb  [Space] Jump off,[W/S] 오르내리기  [Space] 뛰어내리기
+PROMPT_CLIMB_GRIP,,[{key}] Grip  [{up}/{down}] Climb  [{jump}] Jump off,[{key}] 붙잡기  [{up}/{down}] 오르내리기  [{jump}] 뛰어내리기
+PROMPT_CLIMB,,[{up}/{down}] Climb  [{jump}] Jump off,[{up}/{down}] 오르내리기  [{jump}] 뛰어내리기
 PROMPT_ESCAPE,,Escape to settlement,정착지로 탈출
 PROMPT_GATHER,,Gather {item} x{quantity},{item} 채집 x{quantity}
 PROMPT_PICK_UP,,Pick up {item} x{quantity},{item} 줍기 x{quantity}

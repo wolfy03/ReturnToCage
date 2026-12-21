@@ -345,7 +345,7 @@ func _on_inventory_activation(view: ItemSlotView) -> void:
 	elif view.definition is EquipmentDefinition:
 		_request_item(Command.EQUIP, view.stack)
 	elif view.definition.category == ItemDefinition.ItemCategory.RETURN_ITEM:
-		_show_item_status("INVENTORY_RETURN_ITEM_HINT")
+		_show_item_status(LocalizationManager.text("INVENTORY_RETURN_ITEM_HINT", {"key": KeyBindings.caption(&"use_quick_item")}))
 	elif view.definition.is_consumable():
 		_request_item(Command.USE_ITEM, view.stack)
 
@@ -369,7 +369,7 @@ func _equipment_drag_data(_position: Vector2, view: ItemSlotView, slot: int) -> 
 	if _pending_sequence >= 0 or _pending_item_type >= 0 or view.stack == null:
 		return null
 	if not inventory_window.is_visible_in_tree():
-		equipment_window.show_status("EQUIPMENT_OPEN_INVENTORY_HINT")
+		equipment_window.show_status(LocalizationManager.text("EQUIPMENT_OPEN_INVENTORY_HINT", {"key": KeyBindings.caption(&"open_inventory")}))
 		return null
 	var drag := EquipmentWindow.EquippedDrag.new()
 	drag.slot = slot

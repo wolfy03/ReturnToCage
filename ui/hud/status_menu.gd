@@ -91,11 +91,6 @@ func _build_tabs() -> void:
 		tab.custom_minimum_size = Vector2(99, 42)
 		tab.toggle_mode = true
 		tab.button_group = group
-		for action: StringName in SHORTCUTS:
-			if SHORTCUTS[action] == page:
-				var keys := InputMap.action_get_events(action)
-				if not keys.is_empty():
-					tab.tooltip_text = keys[0].as_text()
 		tab.add_theme_stylebox_override("normal", ItemUIStyle.box(Color("192624"), Color("8b805c")))
 		tab.add_theme_stylebox_override("pressed", ItemUIStyle.box(Color("edd398"), Color("fff1c9"), 2))
 		tab.add_theme_color_override("font_pressed_color", Color("20281f"))
@@ -109,6 +104,11 @@ func _build_tabs() -> void:
 	exit.custom_minimum_size.x = 82
 	exit.pressed.connect(close)
 	strip.add_child(exit)
+	refresh_shortcuts()
+
+func refresh_shortcuts() -> void:
+	for action: StringName in SHORTCUTS:
+		tabs[SHORTCUTS[action]].tooltip_text = KeyBindings.caption(action)
 
 func configure(quests: QuestInterface, perks: ConstellationWindow, network: MultiplayerPanel, menu: Control) -> void:
 	_quests = quests

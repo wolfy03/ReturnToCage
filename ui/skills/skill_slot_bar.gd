@@ -213,6 +213,11 @@ func refresh() -> void:
 		cards[slot].display(ContentText.display_name(view.skill), ICONS.get(view.skill.id),
 				status, color, view.state == STATE_LOCKED, text + "\n" + ContentText.description(view.skill))
 
+func refresh_keys() -> void:
+	for slot: int in cards:
+		cards[slot].set_key(KeyBindings.caption(LocalInputContext.SKILL_ACTIONS[slot - 1]))
+	refresh()
+
 func slot_state(slot: int) -> StringName:
 	var view := _view(slot)
 	return view.get("state", STATE_NONE)
@@ -236,10 +241,10 @@ func _slot_text(slot: int, view: Dictionary) -> String:
 		return ""
 	if view.has("item"):
 		return LocalizationManager.text("HUD_HOTBAR_ITEM", {
-			"key": slot, "name": ContentText.display_name(view.item), "quantity": view.quantity,
+			"key": KeyBindings.caption(LocalInputContext.SKILL_ACTIONS[slot - 1]), "name": ContentText.display_name(view.item), "quantity": view.quantity,
 		})
 	return LocalizationManager.text("HUD_SKILL_SLOT", {
-		"key": str(slot) if slot > 0 else LocalizationManager.text("HUD_SKILL_UNBOUND"),
+		"key": KeyBindings.caption(LocalInputContext.SKILL_ACTIONS[slot - 1]) if slot > 0 else LocalizationManager.text("HUD_SKILL_UNBOUND"),
 		"name": ContentText.display_name(view.skill), "cost": "%.0f" % view.cost, "status": _status(view),
 	})
 

@@ -146,8 +146,8 @@ func _ready() -> void:
 	var difficulty := GameSession.current_difficulty_for_world(world_id) if not world_id.is_empty() else GameSession.current_difficulty()
 	survival.configure(config, difficulty.survival_drain_multiplier if difficulty != null else 1.0, _bound_state.survival)
 	survival.survival_changed.connect(_on_survival_changed)
-	movement.climb_hint_changed.connect(_refresh_interaction_prompt)
-	movement.mode_changed.connect(_refresh_interaction_prompt)
+	movement.climb_hint_changed.connect(refresh_interaction_prompt)
+	movement.mode_changed.connect(refresh_interaction_prompt)
 	(get_node("Camera2D") as Camera2D).enabled = is_local_player()
 	if not is_simulation_authority():
 		health.set_process(false)
@@ -242,7 +242,7 @@ func _on_interact() -> void:
 		movement.grant_climb_interaction()
 
 func _on_target_changed(target: InteractionTarget) -> void:
-	_refresh_interaction_prompt()
+	refresh_interaction_prompt()
 
 func _on_quick_item() -> void:
 	if not GameSession.is_peer_in_adventure(peer_id):
@@ -402,21 +402,24 @@ func _on_damaged(context: DamageContext) -> void:
 		return
 	hurt.begin_hurt()
 
-func _refresh_interaction_prompt() -> void:
+func refresh_interaction_prompt() -> void:
 	var target: InteractionTarget = interaction.current_target
 	if target != null and target.can_interact(self):
-		interaction_prompt_changed.emit(LocalizationManager.text("PROMPT_INTERACT", {"prompt": target.display_prompt()}))
+		interaction_prompt_changed.emit(LocalizationManager.text("PROMPT_INTERACT", {
+			"key": KeyBindings.caption(&"interact"), "prompt": target.display_prompt()}))
 	elif movement.climb_candidate() != null or movement.mode == MovementComponent.Mode.CLIMB:
 		var candidate: ClimbableArea2D = movement.climb_candidate()
 		interaction_prompt_changed.emit(LocalizationManager.text("PROMPT_CLIMB_GRIP" if candidate != null \
-				and candidate.definition.requires_interaction else "PROMPT_CLIMB"))
+				and candidate.definition.requires_interaction else "PROMPT_CLIMB", {
+					"key": KeyBindings.caption(&"interact"), "up": KeyBindings.caption(&"move_up"),
+					"down": KeyBindings.caption(&"move_down"), "jump": KeyBindings.caption(&"jump")}))
 	else:
 		interaction_prompt_changed.emit("")
 
 func _notification(what: int) -> void:
 	# The prompt is presentation text; a language change re-emits it.
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and interaction != null:
-		_refresh_interaction_prompt()
+		refresh_interaction_prompt()
 
 func _on_stat_changed(stat_id: StringName, value: float) -> void:
 	if stat_id == &"defense":

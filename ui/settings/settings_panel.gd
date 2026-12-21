@@ -1,13 +1,12 @@
 class_name SettingsPanel
 extends CanvasLayer
-## Local game settings, reachable from the main menu and in game. Settings are
-## presentation preferences of this installation: changing one never touches the
-## session, the Save or another player.
+## Title screen modal. The in-game System page embeds SettingsTabs directly.
 
 signal closed
 
 @onready var overlay: Control = %Overlay
-@onready var language_option: LanguageOptionButton = %LanguageOption
+@onready var tabs: SettingsTabs = %Tabs
+@onready var language_option: LanguageOptionButton = tabs.language_option
 @onready var close_button: Button = %CloseButton
 
 func _ready() -> void:
@@ -15,9 +14,12 @@ func _ready() -> void:
 	add_to_group(&"settings_panel")
 	close_button.pressed.connect(close)
 	overlay.visible = false
+	overlay.theme = ItemUIStyle.make_theme()
+	overlay.theme.default_font_size = 16
+	var panel := $Overlay/Center/Panel as PanelContainer
+	panel.add_theme_stylebox_override("panel", ItemUIStyle.box(Color("192725"), ItemUIStyle.ACCENT, 2))
 
 func open() -> void:
-	language_option.refresh()
 	overlay.visible = true
 	LocalInputContext.acquire(self)
 	close_button.grab_focus()

@@ -928,6 +928,13 @@ release build(`tools/build_windows_demo.py`)는 검증 전후로 `git status`가
 
 러너는 실패 시 1을 반환한다. tools/check_project.py는 각 실행을 120초로 제한하고 종료 코드 외에도 SCRIPT ERROR, ERROR/WARNING, orphan/leak 경고와 성공 마커를 검사한다. GitHub Actions는 공식 Godot 4.8 Linux 바이너리로 같은 project check, 2-player valid/invalid 및 3-player valid process-restart E2E, 2/3-player individual-world E2E, 2/3-player world-runtime E2E를 실행한다. CI 원격 실행 결과는 실제 push 이후 별도로 확인해야 한다.
 
+## 시스템 설정 검증
+
+`tests/integration/test_status_menu.gd`는 다섯 탭의 전환과 화면 배치, HUD 표시, 음소거와 환경음 버스,
+FPS 제한, 키 충돌 및 취소·재지정·복원, 언어와 개인 설정의 동시 저장 및 재적용을 검사한다.
+`-- --status-menu-only`로 실행할 수 있다. 테스트 러너는 개인 설정을 기본값으로 초기화하고
+이 테스트는 별도 임시 설정 파일을 사용한다. 재시작 검사에서는 다른 프로세스가 저장한 HUD·음향·화면 설정과 퀵슬롯 키를 복원한다.
+
 ## 다국어 검증
 
 `check_project.py`는 테스트 러너 전에 `res://core/validation/validate_localization.tscn`을 실행한다

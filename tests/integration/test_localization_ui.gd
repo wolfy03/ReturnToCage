@@ -32,6 +32,8 @@ func _test_settings_panel(t: Node) -> void:
 	await t.get_tree().process_frame
 	panel.open()
 	t.assert_true(panel.is_open() and LocalInputContext.is_gameplay_blocked(), "the settings screen opens and holds gameplay input")
+	panel.tabs.select(SettingsTabs.Page.LANGUAGE)
+	t.assert_true(panel.language_option.is_visible_in_tree(), "language is inline on the language tab")
 	var option := panel.language_option
 	var names := []
 	for index in option.item_count:
