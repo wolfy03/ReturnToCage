@@ -33,7 +33,11 @@ extends RefCounted
 # a requester-only PlayerSkillResult, the owner-only PlayerSkillStateSnapshot
 # and a same-world PlayerSkillPresentation. No earlier shape changes, but a v22
 # peer has none of these RPCs, so the generations do not mix.
-const VERSION := 23
+# v24 adds constellation perks (P7): a reliable PerkPurchaseIntent, the
+# requester-only PerkPurchaseResult and the owner-only PerkStateSnapshot (ranks,
+# points, revisions), and PlayerSkillStateSnapshot gains perk_revision. A v23
+# peer has neither the RPCs nor that field, so the generations do not mix.
+const VERSION := 24
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

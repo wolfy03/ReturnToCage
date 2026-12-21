@@ -7,7 +7,7 @@ const OWNER: StringName = &"player_11111111111111111111111111111111"
 const OTHER: StringName = &"player_22222222222222222222222222222222"
 
 func run(t: Node) -> void:
-	t.assert_equal(NetworkProtocol.VERSION, 23, "skill messages travel in protocol v23")
+	t.assert_true(NetworkProtocol.VERSION >= 23, "skill messages travel in protocol v23 and later")
 	_test_command(t)
 	_test_result(t)
 	_test_state(t)
@@ -67,7 +67,7 @@ func _test_result(t: Node) -> void:
 
 func _state_payload() -> Dictionary:
 	return {
-		"session_id": "1766280000.5-42", "player_id": String(OWNER), "connection": 3, "revision": 7,
+		"session_id": "1766280000.5-42", "player_id": String(OWNER), "connection": 3, "revision": 7, "perk_revision": 0,
 		"slots": [
 			{"slot": 1, "skill_id": "skill_sprint", "stamina_cost": 20.0, "granted": true, "cooldown": 8.0, "effect": 0.0},
 			{"slot": 2, "skill_id": "skill_guard", "stamina_cost": 25.0, "granted": false, "cooldown": 0.0, "effect": 0.0},

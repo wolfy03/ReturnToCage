@@ -180,10 +180,12 @@ func send_owner_state(peer_id: int) -> bool:
 		return true
 	return bool(send_state_to.call(snapshot))
 
-## What makes a new owner state necessary: access, cost, and whether each
-## cooldown and effect is running. The countdown itself is not a reason.
+## What makes a new owner state necessary: access, cost, whether each cooldown
+## and effect is running, and the perk revision the access was computed from
+## (so the client can pair it with its perk state, P7). The countdown itself is
+## not a reason.
 static func _signature(snapshot: PlayerSkillStateSnapshot) -> Array:
-	var result: Array = []
+	var result: Array = [snapshot.perk_revision]
 	var slots: Array = snapshot.slots.keys()
 	slots.sort()
 	for slot in slots:
@@ -346,6 +348,10 @@ static func apply_mirror(state: PlayerState, snapshot: PlayerSkillStateSnapshot)
 			state.effects.remove_effect(key)
 	state.skill_mirror_received_msec = Time.get_ticks_msec()
 	return true
+
+## The perk revision of the mirrored skill state, or -1 without one.
+func mirrored_perk_revision() -> int:
+	return _mirror.perk_revision if _mirror != null and _mirror.session_id == GameSession.session_id else -1
 
 ## The mirrored slot of the local player (client view), or null.
 func mirrored_slot(slot: int) -> PlayerSkillStateSnapshot.SlotState:

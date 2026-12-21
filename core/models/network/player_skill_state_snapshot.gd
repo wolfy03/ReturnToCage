@@ -12,7 +12,7 @@ extends RefCounted
 ## connection, echoed by PlayerSkillCommand. cooldown and effect are remaining
 ## seconds (0 when none). Nothing of another player is ever in it.
 
-const KEYS := ["session_id", "player_id", "connection", "revision", "slots"]
+const KEYS := ["session_id", "player_id", "connection", "revision", "perk_revision", "slots"]
 const SLOT_KEYS := ["slot", "skill_id", "stamina_cost", "granted", "cooldown", "effect"]
 const MAX_REVISION := 0x7fffffff
 const MAX_ID_LENGTH := 64
@@ -34,6 +34,8 @@ var session_id: String = ""
 var player_id: StringName = &""
 var connection: int = 0
 var revision: int = 0
+## The owner's PerkState.revision the access and costs were computed from (v24).
+var perk_revision: int = 0
 ## Slot number -> SlotState, every fixed slot present.
 var slots: Dictionary[int, SlotState] = {}
 var error_message: String = ""
@@ -46,6 +48,8 @@ static func capture(p_session_id: String, p_player_id: StringName, p_connection:
 	snapshot.player_id = p_player_id
 	snapshot.connection = p_connection
 	snapshot.revision = p_revision
+	var personal := GameSession.progression.get_personal_progression(p_player_id) if GameSession != null else null
+	snapshot.perk_revision = personal.perks.revision if personal != null else 0
 	for slot: int in SkillDefinition.SLOT_STATS.keys():
 		var skill := registry.get_skill_by_slot(slot) as SkillDefinition
 		if skill == null or state == null:
@@ -71,7 +75,7 @@ func to_payload() -> Dictionary:
 	for slot in ordered:
 		entries.append(slots[slot].to_payload())
 	return {"session_id": session_id, "player_id": String(player_id), "connection": connection,
-		"revision": revision, "slots": entries}
+		"revision": revision, "perk_revision": perk_revision, "slots": entries}
 
 ## Validates the whole payload against the registry and the expected owner
 ## before anything is accepted. On any error the result has error_message set
@@ -99,13 +103,13 @@ static func _read(snapshot: PlayerSkillStateSnapshot, payload: Variant, registry
 		if not data.has(key):
 			return "Skill state is missing %s" % key
 	if not data.session_id is String or not data.player_id is String or not data.connection is int \
-			or not data.revision is int or not data.slots is Array:
+			or not data.revision is int or not data.perk_revision is int or not data.slots is Array:
 		return "Skill state has a wrong type"
 	if (data.session_id as String).is_empty() or (data.session_id as String).length() > PlayerSkillCommand.MAX_SESSION_LENGTH:
 		return "Skill state session is malformed"
 	if expected_player_id.is_empty() or data.player_id != String(expected_player_id):
 		return "Skill state belongs to another player"
-	if data.connection <= 0 or data.revision <= 0 or data.revision > MAX_REVISION:
+	if data.connection <= 0 or data.revision <= 0 or data.revision > MAX_REVISION or data.perk_revision < 0:
 		return "Skill state context is out of range"
 	var expected_slots: Array = SkillDefinition.SLOT_STATS.keys()
 	if (data.slots as Array).size() != expected_slots.size():
@@ -132,6 +136,7 @@ static func _read(snapshot: PlayerSkillStateSnapshot, payload: Variant, registry
 	snapshot.player_id = StringName(data.player_id)
 	snapshot.connection = data.connection
 	snapshot.revision = data.revision
+	snapshot.perk_revision = data.perk_revision
 	snapshot.slots = read
 	return ""
 

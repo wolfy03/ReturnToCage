@@ -693,6 +693,35 @@ v22↔v23 pairs are refused by version in both roles (measured with `tools/test_
 - Verified over real ENet with `tools/test_multiplayer_skills.py --players 2|3|4` (2-4 processes; with 3-4 players one or
   two players play in the Sewer while the host and B stay in the Settlement).
 
+## Constellation perks (P7, Protocol v24)
+
+`NetworkProtocol.VERSION` is **24**. v24 adds the perk channel and `PlayerSkillStateSnapshot.perk_revision`; v23, v22 and
+v21 peers are refused at the handshake in both roles (`tools/test_quest_v21_compat.py` pairs the v23 build as `v23base`).
+The RPCs live on `PerkChannel` (`/root/NetworkManager/Perks`), so `NetworkManager` keeps its 41 RPC methods.
+
+| Message | Direction | Shape (all fields required, no others) |
+|---|---|---|
+| `PerkPurchaseIntent` (`Perks._request`, reliable, any_peer) | client -> host | `perk_id`, `expected_rank`, `expected_revision`, `sequence`, `session_id`, `connection`, `world_id`, `world_revision` |
+| `PerkPurchaseResult` (`Perks._receive_result`) | host -> requester only | `sequence`, `perk_id`, `code` (GameSession perk code or `invalid`), `revision` |
+| `PerkStateSnapshot` (`Perks._receive_state`) | host -> owner only | `session_id`, `player_id`, `connection`, `revision`, `perk_revision`, `total_points`, `available_points`, `ranks[{perk_id, rank}]` |
+
+- **Host** (`PerkReplicationService`, `NetworkServices`). A connection serial is given when a peer's world first becomes
+  ready (a reconnect gets a new one). A request is handled only for a known connection; the sequence must grow and is
+  consumed before any rule; a malformed request is answered `invalid`; another session, connection, world or revision is
+  `invalid`; then `GameSession.rank_up_perk_command()` (P6) decides and the code goes back to the requester only.
+- **Owner state.** The whole state (an empty rank list too, which completes the sync) goes to the owner on every world
+  ready (join, reconnect, load, transitions) and on every `perk_state_changed`. A change while the owner's world is loading
+  waits for the next ready, which sends the latest full state. It is independent of the quest/achievement baseline.
+  Nobody else receives a player's ranks, points, revision or skill costs; presentation stays as it was.
+- **Pairing with skills.** The skill owner state carries the `perk_revision` its access and costs came from, and a change of
+  that revision resends it. A client enables purchases only when both mirrors carry the same perk revision; until then
+  (e.g. the two arrived in reverse order) it waits.
+- **Client.** Requests only after the first perk state of this session and connection, while the world is ready, one at a
+  time. A reply is accepted only for the pending request; a world assignment, a new connection or the end of the session
+  discards it. The mirror replaces the local ranks, adopts the host's perk revision and points (a late achievement mirror
+  never adds points; clients never recompute the budget) and re-applies the perk effects to the mirrored stats.
+- Verified over real ENet with `tools/test_multiplayer_skills.py` (B buys First Breath; only B's ranks and points change).
+
 ## Not synchronized yet
 
 Stage 2 player presentation roster recovery is described in

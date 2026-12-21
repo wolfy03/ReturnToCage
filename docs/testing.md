@@ -36,6 +36,36 @@ Godot `4.8.stable.official.6b1d9928d`의 헤드리스 검증 결과는 다음과
 S1은 정적 정의만 검증한다. 실제 입력·발동·쿨다운 진행·저장 복원·HUD·별도 프로세스 간 스킬 동기화는 후속 단계에서 검증한다.
 수치와 설명 문구의 일치 여부는 자동 검사하지 않으므로 밸런스 변경 시 한영 설명도 함께 검토한다.
 
+## 별자리 퍽 동기화 (P7, Protocol v24)
+
+```powershell
+& $Godot --headless --path . res://tests/test_runner.tscn -- --perk-replication-only
+python tools/test_multiplayer_skills.py --godot $Godot --players 2     # 3, 4도 같은 방식(퍽 구매 단계 포함)
+python tools/test_quest_v21_compat.py --godot $Godot                   # v21·v22·v23 세대 거절
+```
+
+- `tests/unit/test_perk_protocol.gd`: 의도·결과·소유자 퍽 상태의 왕복과 거절(형식·길이·범위·추가 필드·다른 소유자·없는/중복 별·
+  등급 범위·선행 누락·점수 불일치·초과 지출·최대 점수 초과), 형식이 틀린 의도의 sequence 반환, 스킬 소유자 상태의 `perk_revision`
+  (없으면 v23 형태로 거절).
+- `tests/integration/test_perk_replication.gd`(실제 로컬 호스트 + 서버 월드 런타임, 전송 기록 seam): 연결 전 요청 무시, 준비된
+  피어마다 자기 상태(빈 등급도 완료), 구매 응답·상태는 요청자에게만, 다른 플레이어 불변, 같은 sequence 무시, 오래된 화면 `stale`,
+  거절된 번호 재사용 불가, C·E 구매로 B만 2번 개방, 형식 오류 `invalid`·번호 소비, 이전 세션·연결·월드 revision `invalid`, 월드
+  로딩 중 `transition`, 로딩 중 변경 보류 후 준비 시 최신 전체 상태, 재접속 시 새 연결·revision 1. 클라이언트 처리: 오래된 상태
+  무시, 다른 소유자 무시, 대기 중이 아닌 응답 무시, 새 연결 시 revision·대기 초기화.
+- 실제 ENet(`test_multiplayer_skills.py` 2·3·4인): B가 첫숨을 사서 호스트 확정·B 미러(잔여 0, 기력 회복 20)·다른 피어 등급 없음.
+  처음 실행에서 첫숨처럼 스킬에 영향 없는 퍽은 스킬 소유자 상태를 다시 보내지 않아 B의 두 미러 revision이 어긋났다 → 스킬 상태
+  재전송 서명에 `perk_revision`을 넣어 고쳤다.
+- 세대 호환 9쌍(현재 쌍, v21 plain·structured, v22base·v23base 양방향) 통과. `NetworkManager` RPC는 41개 그대로(`PerkChannel`).
+
+| 검사 | 변경 전 `be16c96`(P6) | P7 |
+|---|---:|---:|
+| P7 단독 검사 | 미등록 | 92개 단언 통과 |
+| 전체 검사 | 10,172개 단언 | 10,264개 단언 통과 |
+| 재시작 쓰기 / 읽기, 콘텐츠, 번역, 스프라이트, 60프레임 부팅, `git diff --check` | 통과 | 통과 |
+| 멀티플레이 E2E 9종 + 스킬·퍽 ENet 2·3·4인 + 세대 호환 9쌍 | 통과 | 순차 실행 전부 통과 |
+
+미검증: 원격 구매 UI는 P9에서 연다(이 단계는 서비스 API만). 실제 소켓 재접속은 단위 수준과 최초 동기화로 확인했다.
+
 ## 별자리 퍽 구매 확정 (P6)
 
 ```powershell

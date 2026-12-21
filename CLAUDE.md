@@ -306,7 +306,7 @@ python tools/test_multiplayer_skills.py       --godot <godot> --players 4
 
 ### payload 를 바꿀 때 함께 볼 것
 
-`NetworkProtocol.VERSION`(현재 **23**, 플레이어 스킬 채널) 상향 → 해당 DTO 의 `to_payload()`/`from_payload()`
+`NetworkProtocol.VERSION`(현재 **24**, 플레이어 스킬 v23 + 별자리 퍽 v24 채널) 상향 → 해당 DTO 의 `to_payload()`/`from_payload()`
 validator → 관련 unit test(인라인 payload 를 쓰는 테스트 포함) → handshake mismatch 테스트.
 같은 버전 안에서 구/신 payload 를 섞어 허용하지 않는다.
 

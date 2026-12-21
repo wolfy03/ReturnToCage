@@ -37,6 +37,11 @@ func _ready() -> void:
 		await preload("res://tests/integration/test_skill_playthrough.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--perk-replication-only"):
+		preload("res://tests/unit/test_perk_protocol.gd").new().run(self)
+		await preload("res://tests/integration/test_perk_replication.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--perk-purchase-only"):
 		await preload("res://tests/integration/test_perk_purchase.gd").new().run(self)
 		_finish_tests()
@@ -248,6 +253,7 @@ func run_all() -> void:
 	preload("res://tests/unit/test_perk_definition.gd").new().run(self)
 	preload("res://tests/unit/test_perk_graph.gd").new().run(self)
 	preload("res://tests/unit/test_perk_service.gd").new().run(self)
+	preload("res://tests/unit/test_perk_protocol.gd").new().run(self)
 	preload("res://tests/unit/test_skill_state.gd").new().run(self)
 	preload("res://tests/unit/test_player_skill_protocol.gd").new().run(self)
 	preload("res://tests/unit/test_quest_objective_stages.gd").new().run(self)
@@ -349,6 +355,7 @@ func run_all() -> void:
 	preload("res://tests/integration/test_save_v8_perks.gd").new().run(self)
 	await preload("res://tests/integration/test_perk_effects.gd").new().run(self)
 	await preload("res://tests/integration/test_perk_purchase.gd").new().run(self)
+	await preload("res://tests/integration/test_perk_replication.gd").new().run(self)
 	_finish_tests()
 
 func _finish_tests() -> void:

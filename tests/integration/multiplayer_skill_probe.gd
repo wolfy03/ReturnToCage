@@ -50,6 +50,10 @@ func _ready() -> void:
 		_results[_result_count] = result.code)
 	service.skill_presented.connect(func(peer_id: int, skill_id: StringName, sequence: int) -> void:
 		_presented.append({"peer": peer_id, "skill": String(skill_id), "sequence": sequence}))
+	# P7: the perk service the boot scene also places under NetworkServices.
+	var perks := PerkReplicationService.new()
+	perks.name = "PerkReplicationService"
+	add_child(perks)
 	NetworkManager.local_world_assignment_received.connect(_on_world_assignment)
 	NetworkManager.connection_failed.connect(func() -> void: _fail(NetworkManager.last_error))
 	if role == "host":
@@ -78,6 +82,9 @@ func _process(_delta: float) -> void:
 
 func _service() -> PlayerSkillReplicationService:
 	return get_node("PlayerSkillReplicationService") as PlayerSkillReplicationService
+
+func _perks() -> PerkReplicationService:
+	return get_node("PerkReplicationService") as PerkReplicationService
 
 func _on_host_skill_used(peer_id: int, result: SkillUseResult) -> void:
 	_uses.append({"peer": peer_id, "cost": result.stamina_cost})
@@ -174,6 +181,20 @@ func _run_host_scenario() -> void:
 	if not _check(not _presented.any(func(entry: Dictionary) -> bool: return away.has(entry.peer)),
 			"the settlement host sees no Sewer presentation"):
 		return
+	# P7: B buys First Breath over ENet; only B's ranks and points change.
+	_send_command(b, "PERK")
+	if not await _wait_until(func() -> bool: return _confirmed("PERK", b), 8.0):
+		_fail("B's perk purchase did not finish")
+		return
+	var perk := _confirmation("PERK", b)
+	var b_personal := GameSession.progression.get_personal_progression(GameSession.get_player_id(b))
+	if not _check(perk.code == "ok" and int(perk.available) == 0 and float(perk.regen) == 20.0 \
+			and b_personal.perks.rank(&"perk_first_breath") == 1, "B's perk is confirmed by the host and mirrored: %s" % perk):
+		return
+	for peer_id in NetworkManager.players:
+		if peer_id != b and not GameSession.progression.get_personal_progression(GameSession.get_player_id(peer_id)).perks.is_empty():
+			_fail("peer %d received a rank it did not buy" % peer_id)
+			return
 	for peer_id in _remote_peers:
 		_send_command(peer_id, "REPORT")
 	if not await _wait_until(func() -> bool:
@@ -198,6 +219,10 @@ func _run_host_scenario() -> void:
 		if not away.has(peer_id) and report.presented.any(func(entry: Dictionary) -> bool: return away.has(int(entry.peer))):
 			_fail("a settlement client saw a Sewer sprint")
 			return
+		var expected_ranks := ["perk_first_breath"] if peer_id == b else []
+		if report.perk_ranks != expected_ranks:
+			_fail("peer %d mirrors perk ranks %s" % [peer_id, report.perk_ranks])
+			return
 	for peer_id in NetworkManager.players:
 		var used := _uses.filter(func(entry: Dictionary) -> bool: return entry.peer == peer_id).size()
 		if int(_drops.get(peer_id, 0)) != used:
@@ -220,7 +245,8 @@ func _command(command: String) -> void:
 			await _wait_until(func() -> bool: return SceneRouter.current_world_id() == SEWER and NetworkManager.is_local_world_ready() and _local_actor() != null, 15.0)
 			_confirm.rpc_id(1, command, {})
 		"SYNCED":
-			if await _wait_until(func() -> bool: return service.can_request() and service.mirrored_slot(1) != null and _local_actor() != null, 10.0):
+			if await _wait_until(func() -> bool: return service.can_request() and service.mirrored_slot(1) != null and _local_actor() != null \
+					and _perks().mirror != null and _perks().is_synchronised(), 10.0):
 				_confirm.rpc_id(1, command, {"connection": service.client_connection})
 		"USE":
 			var actor := _local_actor()
@@ -268,8 +294,22 @@ func _command(command: String) -> void:
 			if await _wait_until(func() -> bool: return not GameSession.player.effects.active_effects.has(_effect_key()) \
 					and GameSession.player.skills.remaining(SPRINT) > 0.0, 7.0):
 				_confirm.rpc_id(1, command, {})
+		"PERK":
+			var perks := _perks()
+			var outcome := [""]
+			perks.local_purchase_resolved.connect(func(result: PerkPurchaseResult) -> void: outcome[0] = String(result.code), CONNECT_ONE_SHOT)
+			if perks.request_rank_up(&"perk_first_breath") <= 0:
+				_fail("the perk request was not sent")
+				return
+			if not await _wait_until(func() -> bool: return not outcome[0].is_empty() and perks.mirror.ranks.has(&"perk_first_breath") \
+					and perks.is_synchronised(), 6.0):
+				_fail("the perk purchase did not resolve: %s" % outcome[0])
+				return
+			_confirm.rpc_id(1, command, {"code": outcome[0], "available": perks.mirror.available_points,
+				"regen": GameSession.player.stats.value(&"stamina_regen")})
 		"REPORT":
-			_confirm.rpc_id(1, command, {"presented": _presented.duplicate(true)})
+			_confirm.rpc_id(1, command, {"presented": _presented.duplicate(true),
+				"perk_ranks": _perks().mirror.ranks.keys().map(func(id: StringName) -> String: return String(id)) if _perks().mirror != null else []})
 
 func _effect_key() -> StringName:
 	return StringName("%s/%s" % [SkillCooldownSaveCodec.effect_source(SPRINT), &"effect_skill_sprint"])

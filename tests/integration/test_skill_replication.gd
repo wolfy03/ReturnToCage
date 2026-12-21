@@ -213,7 +213,7 @@ func _test_client_mirror(t: Node) -> void:
 	var effects_model := state.effects
 	var stats_model := state.stats
 	var snapshot := PlayerSkillStateSnapshot.from_payload({
-		"session_id": "s", "player_id": String(PLAYER_TWO), "connection": 1, "revision": 1,
+		"session_id": "s", "player_id": String(PLAYER_TWO), "connection": 1, "revision": 1, "perk_revision": 0,
 		"slots": [
 			{"slot": 1, "skill_id": "skill_sprint", "stamina_cost": 20.0, "granted": true, "cooldown": 10.0, "effect": 2.0},
 			{"slot": 2, "skill_id": "skill_guard", "stamina_cost": 25.0, "granted": false, "cooldown": 0.0, "effect": 0.0},

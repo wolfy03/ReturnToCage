@@ -870,6 +870,8 @@ func _on_perk_state_for_effects(player_id: StringName, _revision: int) -> void:
 	apply_perks(player_id)
 
 func _on_achievement_state_for_perks(player_id: StringName, _revision: int) -> void:
+	if not can_mutate_authoritative_state():
+		return
 	var personal := progression.get_personal_progression(player_id)
 	if personal != null and perks().refresh_budget(personal):
 		perk_state_changed.emit(player_id, personal.perks.revision)
