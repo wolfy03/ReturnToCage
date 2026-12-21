@@ -5,6 +5,10 @@
 [ext_resource type="AudioStream" path="res://assets/audio/sewer/drip_tunnel.ogg" id="3_tunnel"]
 [ext_resource type="AudioStream" path="res://assets/audio/sewer/drip_left.ogg" id="4_left"]
 [ext_resource type="AudioStream" path="res://assets/audio/sewer/drip_right.ogg" id="5_right"]
+[ext_resource type="Shader" path="res://world/environment/sewer_mist.gdshader" id="6_mist"]
+
+[sub_resource type="ShaderMaterial" id="Mist"]
+shader = ExtResource("6_mist")
 
 [node name="SewerWater" type="Node"]
 script = ExtResource("1_water")
@@ -24,3 +28,10 @@ volume_db = -10.0
 [node name="Right" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("5_right")
 volume_db = -10.0
+
+[node name="FloorMist" type="Polygon2D" parent="."]
+top_level = true
+z_index = -100
+material = SubResource("Mist")
+position = Vector2(750, 535)
+polygon = PackedVector2Array(-800, -112, 800, -112, 800, 0, -800, 0)

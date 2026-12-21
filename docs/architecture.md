@@ -156,6 +156,8 @@ SceneRouter는 배경을 관리하지 않으며 각 world scene이 presenter의 
 반사광을 그린다. `sewer_water.tscn`은 물소리를 재생하고 물방울 세 곳의 착수 시간을
 Sprite2D 인스턴스 셰이더 파라미터 `since_impact`로 전달한다. 각 시간이 0을 지날 때
 파문과 물방울 소리가 시작된다. 재생 위치와 난수는 화면에 표시하는 씬에만 둔다.
+조명 아래 먼지는 배경 UV를 따라 움직인다. 같은 씬의 `FloorMist`는 `top_level`을 켠
+Polygon2D로 월드의 바닥에 위치하며 플레이어와 지형 뒤(z -100)에 그린다.
 
 `server_runtime_mode`인 scene(ServerWorldRuntime이 instantiate하는 Settlement/AdventureRegion)은
 `_create_environment()`를 호출하지 않으므로 EnvironmentPresenter도, 배경 Texture 로드도 없다.

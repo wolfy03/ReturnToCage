@@ -8,6 +8,7 @@ const vec3 WATER = vec3(0.40, 0.73, 0.80);
 uniform float flow_speed : hint_range(0.0, 2.0) = 1.0;
 uniform float glint_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float drip_strength : hint_range(0.0, 1.0) = 0.85;
+uniform float dust_strength : hint_range(0.0, 1.5) = 0.85;
 instance uniform vec3 since_impact = vec3(-0.83, -2.78, -4.78);
 
 varying vec4 tint;
@@ -49,6 +50,23 @@ vec3 surface(vec2 p, float time) {
 	float crest = smoothstep(0.44, 0.99, 0.6 * broad + 0.4 * fine);
 	float light = 1.0 - smoothstep(3.0, 46.0, abs(p.x + 9.0 * fine));
 	return mix(WATER * 0.12, GOLD * 0.42, light) * crest * glint_strength;
+}
+
+// A drifting grid keeps each mote within its own cell, even during a sway.
+// The two scales travel independently so the dust never moves as one sheet.
+float motes(vec2 p, float spacing, float time) {
+	vec2 cell = p / spacing;
+	vec3 seed = fract(floor(cell).xyx * vec3(0.1031, 0.1030, 0.0973));
+	seed += dot(seed, seed.yzx + 33.33);
+	vec3 rnd = fract((seed.xxy + seed.yzz) * seed.zyx);
+	float phase = rnd.z * TAU + time * (0.48 + 0.52 * rnd.x);
+	vec2 sway = vec2(sin(phase), cos(phase * 0.77 + rnd.y * TAU));
+	vec2 center = 0.5 + (rnd.xy - 0.5) * 0.54 + sway * 0.14;
+	float d = length(fract(cell) - center) * spacing;
+	float radius = mix(1.1, 2.6, rnd.z);
+	float core = 1.0 - smoothstep(0.0, radius, d);
+	float halo = 1.0 - smoothstep(0.0, 2.2 * radius, d);
+	return (core + 0.16 * halo) * (0.64 + 0.36 * sin(phase * 1.3));
 }
 
 void fragment() {
@@ -93,6 +111,17 @@ void fragment() {
 				drip(p - vec2(236.0, 380.0), 228.0, since_impact.x)
 				+ drip(p - vec2(179.0, 663.0), 113.0, since_impact.y)
 				+ drip(p - vec2(1454.0, 572.0), 112.0, since_impact.z));
+	}
+
+	// Feather the widening cone below the painted ceiling grate.
+	vec2 light = p - vec2(836.0, 112.0);
+	float width_at_y = 94.0 + 0.51 * light.y;
+	if (light.y > 0.0 && light.y < 490.0 && abs(light.x) < width_at_y) {
+		float beam = 1.0 - smoothstep(width_at_y * 0.42, width_at_y, abs(light.x));
+		beam *= smoothstep(0.0, 30.0, light.y) * (1.0 - smoothstep(235.0, 490.0, light.y));
+		float dust = motes(p - vec2(2.5, 6.5) * TIME, 54.0, TIME);
+		dust += 0.65 * motes(p + vec2(3.2, 2.4) * TIME, 76.0, TIME * 0.74);
+		shine += vec3(0.46, 0.39, 0.26) * beam * dust * dust_strength;
 	}
 
 	COLOR = tint * (texture(TEXTURE, UV + shift / ART_SIZE) + vec4(shine, 0.0));

@@ -248,6 +248,13 @@ Polygon2D 외곽을 함께 편집한다. 일반 지형의 layer와 mask는 1이�
 그림의 구도가 바뀌면 셰이더의 수면 경계, 물길 시작점(`lip`), 낙하 위치와 높이(`drip`)를
 함께 맞춘다. 인스펙터에서 `flow_speed`는 물결과 물줄기 속도, `glint_strength`는
 수면 반사광 강도, `drip_strength`는 물방울과 파문의 밝기를 조절한다.
+천장 먼지는 그림의 (836, 112)에서 아래로 넓어지는 빛 안에만 나타난다.
+`dust_strength`로 밝기를 조절하며 0으로 설정하면 사라진다.
+
+`world/environment/sewer_water.tscn`의 `FloorMist`는 바닥 윗면 중앙 (750, 535)에 놓인
+너비 1600, 높이 112의 안개 영역이다. 바닥을 편집할 때 이 노드의 위치와 가로 스케일을
+함께 맞춘다. `sewer_mist.gdshader`의 `mist_color` 알파로 농도를, `drift_speed`로
+흐르는 속도를 조절한다.
 
 `sewer_wall`의 `texture_effect`는 `world/environment/sewer_water.tscn`을 가리킨다.
 `assets/audio/sewer/`에 있는 음원은 이 배경을 위해 합성한 스테레오 Ogg 파일이다.

@@ -282,6 +282,7 @@ func _test_real_presets(t: Node) -> void:
 	t.assert_true(not presenter.is_loading() and presenter.layer_count() >= 3 and presenter.environment_path == SETTLEMENT_PRESET, "threaded preset load builds the same layers without blocking the caller")
 	t.assert_true(presenter.get_layer_node(&"sky").get_node("Texture").material == null, "switching back to settlement clears the sewer effect")
 	t.assert_true(presenter.find_children("*", "AudioStreamPlayer", true, false).is_empty(), "leaving the sewer removes all water audio players")
+	t.assert_true(presenter.find_child("FloorMist", true, false) == null, "the mist leaves with the sewer preset")
 	presenter.queue_free()
 	await t.get_tree().process_frame
 
@@ -390,6 +391,14 @@ func _test_adventure_presentation_boundary(t: Node) -> void:
 	t.assert_equal(presenter.environment_path, SEWER_PRESET, "Adventure environment comes from the region definition of the context")
 	t.assert_equal(presenter.fallback_color(), Color("091a24"), "Adventure presenter applies the region preset")
 	t.assert_true(presenter.get_layer_node(&"sewer_wall") != null, "the visible sewer loads its background layer")
+	var wall := presenter.get_layer_node(&"sewer_wall").get_node("Texture") as Sprite2D
+	var mist := wall.get_node("SewerWater/FloorMist") as Polygon2D
+	var ground := visible.get_node("Terrain/Floor") as FieldPlatform
+	var top := ground.global_position - Vector2(0.0, ground.size.y * 0.5)
+	t.assert_true(mist.top_level and mist.z_index < EnvironmentPresenter.Z_GAMEPLAY, "mist stays in world space behind the actors")
+	t.assert_true(mist.global_position.is_equal_approx(top), "the mist rests on the top of the sewer floor")
+	t.assert_true(mist.polygon[2].x - mist.polygon[3].x == ground.size.x, "the mist covers the width of the floor")
+	t.assert_true(mist.material is ShaderMaterial and (mist.material as ShaderMaterial).shader != null, "the mist uses its animated material")
 	visible.queue_free()
 	await t.get_tree().process_frame
 
