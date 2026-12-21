@@ -36,6 +36,33 @@ Godot `4.8.stable.official.6b1d9928d`의 헤드리스 검증 결과는 다음과
 S1은 정적 정의만 검증한다. 실제 입력·발동·쿨다운 진행·저장 복원·HUD·별도 프로세스 간 스킬 동기화는 후속 단계에서 검증한다.
 수치와 설명 문구의 일치 여부는 자동 검사하지 않으므로 밸런스 변경 시 한영 설명도 함께 검토한다.
 
+## 별자리 창과 투자 (P9)
+
+```powershell
+& $Godot --headless --path . res://tests/test_runner.tscn -- --constellation-window-only
+& $Godot --path . --resolution 1280x720  res://tests/integration/constellation_capture_probe.tscn -- --shots <dir> --app
+& $Godot --path . --resolution 1920x1080 res://tests/integration/constellation_capture_probe.tscn -- --shots <dir> --app
+```
+
+- `tests/integration/test_constellation_window.gd`(21개 단언, 오프라인 실제 액터): `open_perks`=U, U로 열고 게임 입력 차단, 첫 선택 A,
+  투자… → 확인창(되돌릴 수 없음·투자 후 잔액), Esc는 확인창 먼저 닫기, 취소는 1점 유지, 확인 두 번 눌러도 요청 1회(0점, A 1),
+  최대 등급·포인트 부족은 버튼 꺼짐과 이유, Esc로 창 닫고 입력 반환. 업적 2개 뒤 C·E를 창으로 구매, 창에서 누른 2를 누른 채 닫으면
+  발동하지 않고 뗀 뒤 다시 누르면 수비 태세 사용. 원정 중에는 열람만("Invest in the Settlement"), 사망하면 창이 닫히고 입력 반환.
+- 실제 앱(`--app`, 두 해상도 `CONSTELLATION CAPTURE PASS`): 부팅 화면 → 새 게임 → U → 투자… → 확인창 → 취소(1점 유지) → 투자 → 확인
+  (A 1, 0점) → 한국어 → Esc로 닫기. 첫 캡처에서 성공 안내가 언어 변경 뒤에도 영어로 남고 최대 등급 문구가 두 번 보여, 안내를 코드로
+  저장해 다시 번역하고 최대 등급 줄을 하나로 줄였다.
+- 실제 ENet(`test_multiplayer_skills.py` 2·4인): 원격 B가 `ConstellationWindow`로 첫숨을 산다. 확인 직후 대기 상태, 호스트 확정 후
+  잔액 "0 / 1"(언어와 무관하게 숫자로 비교 — 프로브는 OS 언어로 실행된다).
+
+| 검사 | 변경 전 `e51e23e`(P8) | P9 |
+|---|---:|---:|
+| P9 단독 검사 | 미등록 | 21개 단언 통과 |
+| 전체 검사 | 10,301개 단언 | 10,322개 단언 통과 |
+| 번역 키 | 448개 | 460개, 미사용 0개 |
+| 재시작 쓰기 / 읽기, 콘텐츠, 스프라이트, 60프레임 부팅, `git diff --check` | 통과 | 통과 |
+| 멀티플레이 E2E 9종 + 스킬·퍽 ENet 2·3·4인 | 통과 | 순차 실행 전부 통과 |
+| 실제 앱 화면 1280×720 / 1920×1080 | — | 통과 |
+
 ## 별자리 지도 읽기 전용 (P8)
 
 ```powershell

@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource path="res://core/app_root.gd" type="Script" id="1"]
 [ext_resource path="res://ui/game_hud.gd" type="Script" id="2"]
@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://ui/settings/settings_panel.tscn" id="11"]
 [ext_resource type="Script" path="res://world/multiplayer/player_skill_replication_service.gd" id="12"]
 [ext_resource type="Script" path="res://world/multiplayer/perk_replication_service.gd" id="13"]
+[ext_resource type="Script" path="res://ui/perks/constellation_window.gd" id="14"]
 
 [node name="Boot" type="Node"]
 script = ExtResource("1")
@@ -47,6 +48,9 @@ unique_name_in_owner = true
 script = ExtResource("2")
 
 [node name="QuestInterface" parent="UILayer" instance=ExtResource("10")]
+
+[node name="ConstellationWindow" type="CanvasLayer" parent="UILayer"]
+script = ExtResource("14")
 
 [node name="TransitionLayer" type="CanvasLayer" parent="."]
 layer = 50

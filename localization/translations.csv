@@ -2,6 +2,18 @@ keys,?plural,en,ko
 LANGUAGE_NATIVE_NAME,,English,한국어
 UI_CANCEL,,Cancel,취소
 UI_PERK_AVAILABLE,,Can be invested,투자할 수 있습니다
+UI_PERK_BOUGHT,,Invested.,투자했습니다.
+UI_PERK_CONFIRM,,Invest,투자
+UI_PERK_CONFIRM_COST,,Costs {cost}; {after} left afterwards,"비용 {cost}점, 투자 후 {after}점 남음"
+UI_PERK_CONFIRM_TITLE,,Invest in {name} rank {rank}?,{name} {rank}등급에 투자할까요?
+UI_PERK_IRREVERSIBLE,,This cannot be undone.,투자는 되돌릴 수 없습니다.
+UI_PERK_RANK_UP,,Invest…,투자…
+UI_PERK_REASON_EXPEDITION,,Invest in the Settlement,정착지에서 투자할 수 있습니다
+UI_PERK_REASON_PENDING,,Waiting for the host…,호스트의 응답을 기다리는 중…
+UI_PERK_REASON_STALE,,The map changed; check it again,별자리가 바뀌었습니다. 다시 확인하세요
+UI_PERK_REASON_SYNC,,Synchronizing…,동기화 중…
+UI_PERK_REASON_UNAVAILABLE,,Cannot invest right now,지금은 투자할 수 없습니다
+UI_PERK_TIMEOUT,,No answer from the host; showing the latest state,호스트 응답이 없어 최신 상태를 표시합니다
 UI_PERK_COST,,Cost: {cost},비용: {cost}점
 UI_PERK_EFFECT_COST,,{skill} costs {amount} less stamina,{skill} 기력 비용 {amount} 감소
 UI_PERK_EFFECT_STAT,,{stat} +{amount},{stat} {amount} 증가

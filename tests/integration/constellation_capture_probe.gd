@@ -7,6 +7,7 @@ extends Node
 ##   godot --path . --resolution 1920x1080 res://tests/integration/constellation_capture_probe.tscn -- --shots <dir>
 
 const PREVIEW := preload("res://ui/perks/constellation_preview.tscn")
+const InputProbe := preload("res://tests/integration/test_inventory_windows.gd")
 
 var _shots := ""
 var _failed := false
@@ -23,6 +24,9 @@ func _run() -> void:
 		return
 	_shots = args[at + 1]
 	DirAccess.make_dir_recursive_absolute(_shots)
+	if args.has("--app"):
+		await _run_app()
+		return
 	var preview := PREVIEW.instantiate()
 	add_child(preview)
 	await _frames(10)
@@ -37,6 +41,64 @@ func _run() -> void:
 			_check_view(view, size, "%s %s" % [language, perk_id])
 			await _shot("%s_%s_%s" % [tag, language, perk_id])
 	LocalizationManager.set_language("en", false)
+	print("CONSTELLATION CAPTURE %s" % ("FAIL" if _failed else "PASS"))
+	get_tree().quit(1 if _failed else 0)
+
+## P9: the real app. A new game from the menu, U opens the window, Invest asks,
+## Cancel keeps the point, Confirm spends it, Escape and U close and reopen.
+func _run_app() -> void:
+	LocalizationManager.set_language("en", false)
+	var boot := preload("res://core/boot.tscn").instantiate() as AppRoot
+	add_child(boot)
+	for attempt in 5:
+		await _frames(15)
+		if GameSession.phase == GameSession.Phase.MENU:
+			await InputProbe.click(self, boot.new_game_button)
+	var arrived := false
+	for frame in 600:
+		if SceneRouter.current_world_id() == &"settlement" and NetworkManager.authoritative_actor(GameSession.get_local_peer_id()) != null:
+			arrived = true
+			break
+		await get_tree().process_frame
+	_check(arrived, "the settlement loads")
+	await _frames(30)
+	var window := get_tree().get_first_node_in_group(&"constellation_window") as ConstellationWindow
+	_check(window != null, "the boot scene has the constellation window")
+	if window == null:
+		_finish()
+		return
+	var size := get_viewport().get_visible_rect().size
+	var tag := "%dx%d" % [size.x, size.y]
+	await InputProbe.key(self, KEY_U, 117)
+	await _frames(5)
+	_check(window.is_open() and LocalInputContext.is_gameplay_blocked(), "U opens the window")
+	_check_view(window.view, size, "app open")
+	await _shot("%s_app_01_open" % tag)
+	await InputProbe.click(self, window._invest_button)
+	await _frames(5)
+	_check(window.is_confirming(), "Invest asks for confirmation")
+	await _shot("%s_app_02_confirm" % tag)
+	await InputProbe.click(self, window._cancel_button)
+	await _frames(5)
+	var personal := GameSession.progression.get_personal_progression(GameSession.get_local_player_id())
+	_check(not window.is_confirming() and GameSession.perks().points(personal).available == 1, "Cancel keeps the point")
+	await InputProbe.click(self, window._invest_button)
+	await _frames(5)
+	await InputProbe.click(self, window._confirm_button)
+	await _frames(5)
+	_check(personal.perks.rank(&"perk_first_breath") == 1 and GameSession.perks().points(personal).available == 0, "Confirm buys A for the point")
+	await _shot("%s_app_03_bought" % tag)
+	LocalizationManager.set_language("ko", false)
+	await _frames(5)
+	_check_view(window.view, size, "app ko")
+	await _shot("%s_app_04_bought_ko" % tag)
+	LocalizationManager.set_language("en", false)
+	await InputProbe.key(self, KEY_ESCAPE)
+	await _frames(5)
+	_check(not window.is_open() and not LocalInputContext.is_gameplay_blocked(), "Escape closes the window")
+	_finish()
+
+func _finish() -> void:
 	print("CONSTELLATION CAPTURE %s" % ("FAIL" if _failed else "PASS"))
 	get_tree().quit(1 if _failed else 0)
 

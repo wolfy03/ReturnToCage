@@ -188,7 +188,8 @@ func _run_host_scenario() -> void:
 		return
 	var perk := _confirmation("PERK", b)
 	var b_personal := GameSession.progression.get_personal_progression(GameSession.get_player_id(b))
-	if not _check(perk.code == "ok" and int(perk.available) == 0 and float(perk.regen) == 20.0 \
+	if not _check(perk.code == "ok" and int(perk.available) == 0 and float(perk.regen) == 20.0 and bool(perk.pending) \
+			and String(perk.balance).ends_with("0 / 1") \
 			and b_personal.perks.rank(&"perk_first_breath") == 1, "B's perk is confirmed by the host and mirrored: %s" % perk):
 		return
 	for peer_id in NetworkManager.players:
@@ -295,18 +296,31 @@ func _command(command: String) -> void:
 					and GameSession.player.skills.remaining(SPRINT) > 0.0, 7.0):
 				_confirm.rpc_id(1, command, {})
 		"PERK":
+			# P9: the remote player invests through the constellation window.
 			var perks := _perks()
+			var window := ConstellationWindow.new()
+			add_child(window)
+			await get_tree().process_frame
 			var outcome := [""]
-			perks.local_purchase_resolved.connect(func(result: PerkPurchaseResult) -> void: outcome[0] = String(result.code), CONNECT_ONE_SHOT)
-			if perks.request_rank_up(&"perk_first_breath") <= 0:
-				_fail("the perk request was not sent")
+			window.purchase_finished.connect(func(code: StringName) -> void: outcome[0] = String(code))
+			if not window.open():
+				_fail("the constellation window did not open on the client")
 				return
+			window.open_confirmation()
+			if not window.is_confirming():
+				_fail("the client could not ask to invest: %s" % window.reason())
+				return
+			window.confirm_purchase()
+			var waiting := window.is_pending()
 			if not await _wait_until(func() -> bool: return not outcome[0].is_empty() and perks.mirror.ranks.has(&"perk_first_breath") \
 					and perks.is_synchronised(), 6.0):
 				_fail("the perk purchase did not resolve: %s" % outcome[0])
 				return
-			_confirm.rpc_id(1, command, {"code": outcome[0], "available": perks.mirror.available_points,
-				"regen": GameSession.player.stats.value(&"stamina_regen")})
+			var balance := window.view.points_label.text
+			window.close()
+			window.queue_free()
+			_confirm.rpc_id(1, command, {"code": outcome[0], "available": perks.mirror.available_points, "pending": waiting,
+				"balance": balance, "regen": GameSession.player.stats.value(&"stamina_regen")})
 		"REPORT":
 			_confirm.rpc_id(1, command, {"presented": _presented.duplicate(true),
 				"perk_ranks": _perks().mirror.ranks.keys().map(func(id: StringName) -> String: return String(id)) if _perks().mirror != null else []})

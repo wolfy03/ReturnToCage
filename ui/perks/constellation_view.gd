@@ -169,7 +169,7 @@ static func status_text(q: PerkQuote) -> String:
 		PerkQuote.Code.OK:
 			return LocalizationManager.text("UI_PERK_AVAILABLE")
 		PerkQuote.Code.MAX_RANK:
-			return LocalizationManager.text("UI_PERK_MAX")
+			return "" # The next-rank line already says it is the maximum.
 		PerkQuote.Code.NO_POINTS:
 			return LocalizationManager.text("UI_PERK_NO_POINTS")
 		PerkQuote.Code.PREREQUISITE:

@@ -12,8 +12,10 @@ var _registry: Node
 func _init(registry: Node) -> void:
 	_registry = registry
 
-func points(progression: PersonalProgressionState) -> Dictionary:
-	var total := PerkPointPolicy.total(progression.achievements if progression != null else null)
+## total_override >= 0 uses that total (a client's host-sent mirror) instead of
+## computing it from achievements.
+func points(progression: PersonalProgressionState, total_override: int = -1) -> Dictionary:
+	var total := total_override if total_override >= 0 else PerkPointPolicy.total(progression.achievements if progression != null else null)
 	var spent := 0
 	if progression != null:
 		var ranks := progression.perks.ranks()
@@ -23,12 +25,12 @@ func points(progression: PersonalProgressionState) -> Dictionary:
 				spent += perk.cost_up_to(ranks[perk_id])
 	return {"total": total, "spent": spent, "available": total - spent}
 
-func quote(progression: PersonalProgressionState, perk_id: StringName) -> PerkQuote:
+func quote(progression: PersonalProgressionState, perk_id: StringName, total_override: int = -1) -> PerkQuote:
 	var result := PerkQuote.new()
 	result.perk_id = perk_id
 	if progression == null:
 		return result
-	var budget := points(progression)
+	var budget := points(progression, total_override)
 	result.total_points = budget.total
 	result.spent_points = budget.spent
 	result.available_points = budget.available
