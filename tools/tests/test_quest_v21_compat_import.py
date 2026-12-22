@@ -51,8 +51,12 @@ class ImportVerdictTests(unittest.TestCase):
                 mock.patch.object(compat, "import_project", side_effect=lambda godot, root, kind, *rest: kind != "plain"), \
                 mock.patch.object(compat, "run_pair", return_value=True) as run_pair, mock.patch("builtins.print"):
             self.assertEqual(compat.main(), 1)
+        # PAIRS grows with every protocol generation, so the expectation follows it: every pair without the
+        # failed checkout still runs, in order, and no pair with it does.
+        skipped = [pair for pair in compat.PAIRS if "plain" in pair]
+        self.assertEqual(skipped, [("plain", "gui"), ("gui", "plain")])
         self.assertEqual([call.args[2:4] for call in run_pair.call_args_list],
-                         [("gui", "gui"), ("gui", "structured"), ("structured", "gui")])
+                         [pair for pair in compat.PAIRS if pair not in skipped])
 
 
 if __name__ == "__main__":
