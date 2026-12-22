@@ -471,6 +471,10 @@ func _finish_success() -> void:
 	for peer_id in NetworkManager.players:
 		if peer_id != 1 and NetworkManager.can_send_to_peer(peer_id):
 			_finish_remote.rpc_id(peer_id)
+	# Godot retires a stopped playback only on the audio thread's next mix, and
+	# quit() frees the tree and closes the driver without waiting for it. Release
+	# the presented world first so the ambience is gone before the settle delay ends.
+	SceneRouter.clear_presented_world()
 	print("FOREST PROBE PASS players=%d" % expected_players)
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(0)
@@ -480,6 +484,10 @@ func _finish_remote() -> void:
 	if _finished:
 		return
 	_finished = true
+	# Godot retires a stopped playback only on the audio thread's next mix, and
+	# quit() frees the tree and closes the driver without waiting for it. Release
+	# the presented world first so the ambience is gone before the settle delay ends.
+	SceneRouter.clear_presented_world()
 	print("FOREST PROBE PASS client=%d" % index)
 	await get_tree().create_timer(0.35).timeout
 	get_tree().quit(0)
