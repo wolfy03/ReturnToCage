@@ -293,6 +293,16 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 배수관은 하수구 출구, 나무뿌리는 숲 출구, 돌은 잠긴 필드 출구에 붙는다.
 지형 크기와 출입구 판정은 정착지의 기존 코드에서 정의한다.
 
+공원 그림(1672×941)에 맞춘 `park_breeze.gdshader`에서 `wind_strength`는 식물의
+흔들림, `cloud_opacity`는 구름 농도, `sunlight`는 햇살의 밝기를 조절한다.
+그림을 바꾸면 트럭과 우리를 고정하는 `outside_box` 영역, 해의 중심 `SUN`,
+`park_ambience.gd`의 나비 비행 중심도 새 그림에 맞춘다.
+
+`world/environment/park_ambience.tscn`의 `AcornRoad`가 정착지 테마곡
+〈도토리 한 알의 여행〉(`assets/audio/settlement/acorn_road.ogg`)을 재생한다.
+사장조 6/8박자의 오리지널 곡으로 48마디가 한 주기다. 오디오 임포트의 Loop를 켜고
+시작 오프셋은 0으로 둔다. 기본 음량은 플레이어의 `volume_db`로 조절한다.
+
 무당벌레의 비행 범위는 이 씬의 `Ladybug`를 선택해 인스펙터의 `Flight Bounds`에서 조정한다.
 `ParkVisuals` 기준의 사각형이며, 무당벌레의 중심이 상하 움직임을 포함해 이 안에 머문다.
 `Transform > Position`은 범위 안에 두고, 사각형 아래쪽은 펼친 날개가 잔디 발판에 닿지 않도록 여유를 둔다.

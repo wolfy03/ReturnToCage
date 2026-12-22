@@ -382,6 +382,14 @@ func _test_settlement_presentation_boundary(t: Node) -> void:
 	t.assert_equal(presenter.environment_path, visible.environment_path, "Settlement presenter uses the scene environment path")
 	var roadside := presenter.get_layer_node(&"roadside")
 	t.assert_true(roadside != null and roadside.scroll_scale == Vector2.ZERO, "first Settlement scene uses the fixed park background")
+	var backdrop := roadside.get_node("Texture") as Sprite2D
+	var breeze := backdrop.material as ShaderMaterial
+	t.assert_true(breeze != null and breeze.shader != null, "park breeze uses the fitted image")
+	var music := backdrop.get_node("ParkAmbience/AcornRoad") as AudioStreamPlayer
+	t.assert_true(music.playing and music.bus == &"Music", "settlement starts its music on the music bus")
+	t.assert_true((music.stream as AudioStreamOggVorbis).loop, "the settlement theme loops")
+	presenter.relayout()
+	t.assert_equal(presenter.find_children("*", "AudioStreamPlayer", true, false).size(), 1, "relayout preserves one music player")
 	var park := visible.get_node_or_null("ParkVisuals") as Node2D
 	t.assert_true(park != null, "visible Settlement builds the park art")
 	if park != null:
@@ -395,6 +403,8 @@ func _test_settlement_presentation_boundary(t: Node) -> void:
 			t.assert_equal(portal.position, Vector2(gate.position.x, 535), "portal matches its existing gate " + gate_name)
 		var ladybug := park.get_node("Ladybug") as AnimatedSprite2D
 		t.assert_true(ladybug.is_playing(), "Settlement ladybug plays its wing animation")
+	t.assert_true(presenter.configure_from_path(FOREST_PRESET, true), "the forest can replace the park")
+	t.assert_true(not music.is_inside_tree(), "leaving settlement detaches the theme")
 	visible.queue_free()
 	await t.get_tree().process_frame
 
@@ -404,6 +414,7 @@ func _test_settlement_presentation_boundary(t: Node) -> void:
 	t.assert_true(server.get_node_or_null("EnvironmentPresenter") == null, "server runtime Settlement creates no EnvironmentPresenter")
 	t.assert_true(server.environment_presenter == null, "server runtime Settlement keeps no presenter reference")
 	t.assert_true(server.get_node_or_null("ParkVisuals") == null, "server runtime Settlement creates no park art")
+	t.assert_true(server.find_child("ParkAmbience", true, false) == null, "server runtime never creates settlement music")
 	server.queue_free()
 	await t.get_tree().process_frame
 

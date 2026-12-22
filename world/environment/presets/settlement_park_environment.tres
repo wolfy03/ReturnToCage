@@ -3,11 +3,18 @@
 [ext_resource type="Script" path="res://world/environment/background_layer_definition.gd" id="1"]
 [ext_resource type="Script" path="res://world/environment/environment_definition.gd" id="2"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/settlement/park_roadside.png" id="3"]
+[ext_resource type="Shader" path="res://world/environment/park_breeze.gdshader" id="4_wind"]
+[ext_resource type="PackedScene" path="res://world/environment/park_ambience.tscn" id="5_park"]
+
+[sub_resource type="ShaderMaterial" id="Breeze"]
+shader = ExtResource("4_wind")
 
 [sub_resource type="Resource" id="Roadside"]
 script = ExtResource("1")
 layer_name = &"roadside"
 texture = ExtResource("3")
+texture_material = SubResource("Breeze")
+texture_effect = ExtResource("5_park")
 fit_mode = 1
 
 [resource]

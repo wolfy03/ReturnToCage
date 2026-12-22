@@ -62,6 +62,7 @@ SETTINGS_MUTE,,Mute all audio,전체 음소거
 SETTINGS_MASTER,,Master volume,전체 음량
 SETTINGS_AMBIENCE,,Ambience (flowing water),환경음 (물 흐르는 소리)
 SETTINGS_EFFECTS,,Effects (water drops),효과음 (물방울 소리)
+SETTINGS_MUSIC,,Music,배경 음악
 SETTINGS_PREVIEW_FLOW,,Preview ambience,환경음 미리 듣기
 SETTINGS_PREVIEW_DROP,,Preview effects,효과음 미리 듣기
 SETTINGS_RESOLUTION,,Resolution,해상도

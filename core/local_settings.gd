@@ -13,7 +13,7 @@ const WINDOW_SIZES: Array[Vector2i] = [
 ]
 const UI_SCALES := [80, 90, 100, 110, 120]
 const FRAME_LIMITS := [0, 30, 60, 90, 120, 144, 165, 240]
-const BUSES := ["Master", "Ambience", "Effects"]
+const BUSES := ["Master", "Ambience", "Effects", "Music"]
 
 static var show_prompts := true
 static var show_amounts := true

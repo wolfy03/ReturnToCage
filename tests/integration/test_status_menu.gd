@@ -142,9 +142,12 @@ func _exercise_settings(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 				t.assert_true(settings._preview.playing and settings._preview.bus == &"Ambience", "preview routed to ambience")
 				await InputProbe.click(t, settings.mute)
 				settings.sliders[1].value = 35
+				settings.sliders[LocalSettings.BUSES.find("Music")].value = 62
 				t.assert_true(AudioServer.is_bus_mute(0), "master muted")
 				var bus := AudioServer.get_bus_index("Ambience")
 				t.assert_true(bus > 0 and is_equal_approx(AudioServer.get_bus_volume_linear(bus), 0.35), "independent ambience level")
+				var music := AudioServer.get_bus_index("Music")
+				t.assert_true(music > 0 and is_equal_approx(AudioServer.get_bus_volume_linear(music), 0.62), "independent music level")
 			SettingsTabs.Page.DISPLAY:
 				t.assert_true(not settings._preview.playing, "audio preview stops when leaving the tab")
 				settings.limit.select(3)
@@ -172,6 +175,7 @@ func _exercise_settings(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 	t.assert_equal(saved.load(LocalizationManager.settings_path), OK, "settings written to local file")
 	LocalSettings.apply_config(ConfigFile.new())
 	LocalSettings.apply_config(saved)
+	t.assert_equal(LocalSettings.volumes["Music"], 62, "music volume survives restoring settings")
 	t.assert_true(not LocalSettings.show_amounts and not LocalSettings.show_prompts and LocalSettings.muted and Engine.max_fps == 90, "restores local options")
 	t.assert_true(KeyBindings.primary(&"move_left") == KEY_Z and LocalizationManager.load_preference() == "en", "bindings and language share the file")
 	await InputProbe.click(t, settings.tabs[SettingsTabs.Page.KEYS])
