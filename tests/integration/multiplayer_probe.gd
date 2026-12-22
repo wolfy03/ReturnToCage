@@ -1062,6 +1062,9 @@ func _on_session_synchronized() -> void:
 		print("PROBE OWNER-PRIVATE RECONNECT SYNC OK")
 	_build_world()
 	await get_tree().create_timer(0.5).timeout
+	# _quit_success() retired the world while this timer was pending.
+	if _quitting:
+		return
 	var local_actor := _actor(NetworkManager.local_peer_id())
 	if local_actor == null:
 		_fail("client local actor was not spawned by the server roster")
@@ -1409,6 +1412,9 @@ func _probe_done() -> void:
 	peer_ids.sort()
 	var disconnect_delay := 0.2 + maxf(0.0, float(peer_ids.find(NetworkManager.local_peer_id()) - 1)) * 0.5
 	await get_tree().create_timer(disconnect_delay).timeout
+	# _quit_success() retired the world while this timer was pending.
+	if _quitting:
+		return
 	var own_notice := NOTICE_PREFIX + String(GameSession.get_local_player_id())
 	if not client_received_notices.has(own_notice):
 		_fail("client did not show its own personal notification (log=%s)" % [client_received_notices])
@@ -1431,6 +1437,9 @@ func _probe_done() -> void:
 		remove_child(retired_world)
 		retired_world.queue_free()
 	await get_tree().create_timer(1.0).timeout
+	# _quit_success() retired the world while this timer was pending.
+	if _quitting:
+		return
 	reconnecting = true
 	session_end_verified = false
 	if NetworkManager.join_game("127.0.0.1", port) != OK:
@@ -1520,6 +1529,9 @@ func _quit_success() -> void:
 		retired.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# The world is already freed; give the audio thread one mix to retire its
+	# playbacks before quit() closes the driver (docs/testing.md).
+	await get_tree().create_timer(0.15).timeout
 	# Keep the abrupt Host-exit case abrupt. Other successful paths can retire
 	# transport while the autoload domain still exists, before engine teardown.
 	if not (role == "host" and disconnect_host):

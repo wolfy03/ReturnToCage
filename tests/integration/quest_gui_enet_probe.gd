@@ -221,6 +221,9 @@ func _run() -> void:
 			return
 	_boot.queue_free()
 	await get_tree().process_frame
+	# The world is already freed; give the audio thread one mix to retire its
+	# playbacks before quit() closes the driver (docs/testing.md).
+	await get_tree().create_timer(0.15).timeout
 	if not _check(not LocalInputContext.is_gameplay_blocked(), "exit releases local input"):
 		return
 	print("QUEST GUI ENET PASS role=", _index)

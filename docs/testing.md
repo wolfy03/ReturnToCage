@@ -936,7 +936,12 @@ playback을 오디오 스레드의 다음 mix에서만 `AudioServer` 목록에�
 `sewer_flow.ogg` 등)를 출력하고, E2E 도구는 이를 실패로 본다. 빈 `AudioStreamPlayer` 하나로도 재현되는 엔진 종료
 순서 문제라 프로젝트 쪽 소유권으로는 없앨 수 없고, 메시지를 필터링하지 않고 종료 전에 재생을 끝내는 것으로 피한다.
 `multiplayer_skill_probe`, `multiplayer_forest_probe`, `multiplayer_world_probe`,
-`multiplayer_world_runtime_probe`가 이 순서를 따른다. 새 probe가 환경음 월드에서 끝나면 같은 순서를 쓴다.
+`multiplayer_world_runtime_probe`(상속하는 `multiplayer_authority_probe` 포함), `multiplayer_traffic_probe`가 이
+순서를 따른다. 종료 전에 월드를 이미 해제하는 probe(`multiplayer_probe`, `multiplayer_disconnect_probe`,
+`quest_gui_enet_probe`, `quest_gui_host_change_probe`, `production_playthrough_probe`,
+`production_quest_enet_probe`)는 해제 뒤 0.15초 대기만 둔다. `--fixed-fps`로 도는 production probe는 시뮬레이션
+시간이 실제 시간보다 빨라 SceneTree timer가 mix 주기를 보장하지 못하므로 `_settle_audio()`가 실제 시계로 기다린다.
+새 probe가 환경음 월드에서 끝나면 같은 순서를 쓴다.
 
 ## 시스템 설정 검증
 

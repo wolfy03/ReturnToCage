@@ -169,6 +169,9 @@ func _execute(command: Dictionary) -> void:
 			if coordinator != null and not await _wait(func() -> bool: return coordinator.pending_path_count() == 0):
 				_fail("background resource loads did not finish before process teardown")
 				return
+			# The world is already freed; give the audio thread one mix to retire its
+			# playbacks before quit() closes the driver (docs/testing.md).
+			await get_tree().create_timer(0.15).timeout
 			if not await _write("pass"):
 				return
 			print("DISCONNECT RECOVERY PROBE PASS %s" % role)
