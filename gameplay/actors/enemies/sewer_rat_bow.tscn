@@ -1,9 +1,10 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://gameplay/actors/enemies/sewer_rat.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://gameplay/actors/enemies/rat/armed_rat.tscn" id="1"]
 [ext_resource type="Script" path="res://gameplay/actors/enemies/rat/bow_attack.gd" id="2"]
 
 [node name="SewerRatBow" instance=ExtResource("1")]
+role = 2
 animation_profile_path = "res://presentation/enemy/profiles/sewer_rat_bow_animation_profile.tres"
 
 [node name="Health" parent="." index="2"]
