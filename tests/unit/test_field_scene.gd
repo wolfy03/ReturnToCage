@@ -25,6 +25,8 @@ func run(t: Node) -> void:
 	t.assert_true(scene.get_node("Landing/CollisionShape2D").one_way_collision, "ladder landing remains one-way")
 	var enemy := scene.get_node("SpawnPoints/SewerBeetle") as FieldEnemySpawnPoint
 	t.assert_equal([enemy.enemy_id, enemy.position], [&"sewer_beetle", Vector2(970, 525)], "original enemy placement preserved")
+	var rat := scene.get_node("SpawnPoints/SewerRat") as FieldEnemySpawnPoint
+	t.assert_equal([rat.enemy_id, rat.position], [&"sewer_rat", Vector2(650, 517)], "sewer rat guards the rope")
 	var gathers := {
 		"ScrapCacheA": [&"scrap_cache_a", &"rusty_scrap", 2, Vector2(430, 395)],
 		"ScrapCacheB": [&"scrap_cache_b", &"rusty_scrap", 2, Vector2(760, 305)],

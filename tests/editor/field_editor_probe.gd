@@ -48,6 +48,7 @@ func _run() -> void:
 	_enabled.button_pressed = true
 
 	var group := root.get_node("SpawnPoints") as Node2D
+	var original_spawn_count := group.get_child_count()
 	group.position = Vector2(40, -20)
 	root.position = Vector2(70, 32)
 	var position := Vector2(800, 495)
@@ -90,7 +91,7 @@ func _run() -> void:
 	var saved := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	var instance := saved.instantiate() as Node2D
 	_check(instance.get_node("PlayerSpawnPoint1").spawn_index == 1, "reloaded slot retains corrected index")
-	_check(instance.get_node("SpawnPoints").get_child_count() == 2, "saved enemy marker is present")
+	_check(instance.get_node("SpawnPoints").get_child_count() == original_spawn_count + 1, "saved enemy marker is present")
 	var area := instance.get_node("Climbables").get_child(0) as ClimbableArea2D
 	_check(area.top_marker != null and area.bottom_marker != null and area.top_marker.owner == instance, "climb paths and owners survive reload")
 	_check(instance.get_node("Decorations").get_child(-1).asset_path.ends_with("sewer_wall_mark.tscn"), "decoration path survives reload")
@@ -106,7 +107,7 @@ func _run() -> void:
 			if _field_root() != null and _field_root().scene_file_path == path:
 				break
 		var reopened := _field_root()
-		_check(reopened != null and reopened != root and reopened.get_node("SpawnPoints").get_child_count() == 2, "reopen saved field tab")
+		_check(reopened != null and reopened != root and reopened.get_node("SpawnPoints").get_child_count() == original_spawn_count + 1, "reopen saved field tab")
 	await _exercise_step5()
 	await _finish_dependency_scan()
 	await preload("res://tests/editor/traversal_editor_checks.gd").run(self)

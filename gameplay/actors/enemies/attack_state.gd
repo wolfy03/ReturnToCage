@@ -20,5 +20,8 @@ func physics_tick(delta: float) -> StringName:
 	remaining -= delta
 	if not attacked and remaining <= recovery_seconds:
 		attacked = true
-		agent.perform_attack()
+		strike()
 	return &"chase" if remaining <= 0.0 else &""
+
+func strike() -> void:
+	agent.perform_attack()

@@ -491,6 +491,7 @@ SKILL_SKILL_SPRINT_DESC,,Increase movement speed by 45 for 4 seconds.,4초 동�
 SKILL_SKILL_SPRINT_NAME,,Sprint,질주
 ENEMY_FROG_NAME,,Trail Frog,숲길 개구리
 ENEMY_SEWER_BEETLE_NAME,,Sewer Beetle,하수도 딱정벌레
+ENEMY_SEWER_RAT_NAME,,Sewer Rat,시궁쥐
 EXIT_FIELD_GATE_NAME,,Field Gate,들판 관문
 EXIT_FIELD_GATE_PROMPT,,Locked route,잠긴 길
 EXIT_FOREST_GATE_NAME,,Forest Gate,숲 관문
@@ -557,7 +558,7 @@ QUEST_SEWER_SUPPLIES_TITLE,,A Bench Worth Using,쓸 만한 작업대
 REGION_FOREST_REGION_DESC,,A sunlit trail of roots and fallen logs. Beetles patrol the flats and frogs hop through the hollow.,뿌리와 쓰러진 통나무가 이어진 햇살 가득한 숲길. 평지에는 딱정벌레가 순찰하고 우묵한 땅에는 개구리가 뛰어다닙니다.
 REGION_FOREST_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_FOREST_REGION_NAME,,Forest Trail,숲길
-REGION_SEWER_REGION_DESC,,"A damp first expedition with scrap, beetles, and two escape routes.","고철과 딱정벌레, 두 갈래 탈출로가 있는 축축한 첫 원정지."
+REGION_SEWER_REGION_DESC,,"A damp first expedition with scrap, beetles, rats, and two escape routes.","고철과 딱정벌레, 시궁쥐, 두 갈래 탈출로가 있는 축축한 첫 원정지."
 REGION_SEWER_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_SEWER_REGION_NAME,,Old Drainage Route,오래된 배수로
 REGION_TEST_REGION_NAME,,test!,테스트!

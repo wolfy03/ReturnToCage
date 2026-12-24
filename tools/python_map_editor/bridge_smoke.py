@@ -131,7 +131,7 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
         checkpoint("packaged V6 enemy placement requested")
         authored = window.draft.design.enemy_spawns
         offered = {window.enemy_palette.itemText(index) for index in range(window.enemy_palette.count())}
-        require(authored and {row.enemy_id for row in authored} == {"sewer_beetle"} and {"frog", "sewer_beetle"} <= offered
+        require(authored and {row.enemy_id for row in authored} == {"sewer_beetle", "sewer_rat"} and {"frog", "sewer_beetle", "sewer_rat"} <= offered
                 and read_document_version(window.draft) == 7,
                 "frozen V6 import read the Sewer enemy spawns and the registry's enemy list")
         window.tool_actions["place_enemy"].trigger()
@@ -181,7 +181,7 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
                 and (reloaded["frog_spawn_1"].enemy_id, reloaded["frog_spawn_1"].position) == ("frog", placed.position)
                 and all(reloaded[row.spawn_id].enemy_id == row.enemy_id and reloaded[row.spawn_id].position == row.position
                         for row in authored),
-                "published frog and the authored beetles reloaded from Godot")
+                "published frog and the authored enemies reloaded from Godot")
         require(gather in window.draft.design.gather_points
                 and all(row in window.draft.design.gather_points for row in gather_before)
                 and "gather_visuals.gd" in scene.read_text(encoding="utf-8"),

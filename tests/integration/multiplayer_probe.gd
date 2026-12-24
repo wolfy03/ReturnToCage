@@ -1207,7 +1207,7 @@ func _enemy() -> EnemyAgent:
 	if world == null:
 		return null
 	for child in world.get_children():
-		if child is EnemyAgent:
+		if child is EnemyAgent and child.definition.id == &"sewer_beetle":
 			return child
 	return null
 

@@ -1,0 +1,63 @@
+[gd_scene load_steps=15 format=3]
+
+[ext_resource path="res://gameplay/actors/enemies/enemy_agent.gd" type="Script" id="1"]
+[ext_resource path="res://gameplay/components/health_component.gd" type="Script" id="2"]
+[ext_resource path="res://gameplay/components/hurtbox_component.gd" type="Script" id="3"]
+[ext_resource path="res://gameplay/actors/enemies/idle_state.gd" type="Script" id="4"]
+[ext_resource path="res://gameplay/actors/enemies/patrol_state.gd" type="Script" id="5"]
+[ext_resource path="res://gameplay/actors/enemies/rat/rat_chase_state.gd" type="Script" id="6"]
+[ext_resource path="res://gameplay/actors/enemies/rat/rat_attack_state.gd" type="Script" id="7"]
+[ext_resource path="res://gameplay/actors/enemies/hurt_state.gd" type="Script" id="8"]
+[ext_resource path="res://gameplay/actors/enemies/dead_state.gd" type="Script" id="9"]
+[ext_resource path="res://gameplay/components/network_enemy_component.gd" type="Script" id="10"]
+[ext_resource path="res://gameplay/actors/enemies/rat/rat_retreat_state.gd" type="Script" id="11"]
+
+[sub_resource type="RectangleShape2D" id="BodyShape"]
+size = Vector2(26, 36)
+[sub_resource type="RectangleShape2D" id="HurtShape"]
+size = Vector2(32, 44)
+
+[node name="SewerRat" type="CharacterBody2D"]
+collision_layer = 1
+collision_mask = 1
+script = ExtResource("1")
+animation_profile_path = "res://presentation/enemy/profiles/sewer_rat_animation_profile.tres"
+[node name="Visual" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-12, -18, 9, -16, 20, -8, 10, -4, 10, 18, -12, 18)
+color = Color(0.42, 0.31, 0.24, 1)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("BodyShape")
+[node name="Health" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+max_health = 30.0
+[node name="NetworkEnemy" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("10")
+[node name="Hurtbox" type="Area2D" parent="."]
+unique_name_in_owner = true
+collision_layer = 2
+collision_mask = 4
+script = ExtResource("3")
+faction = &"hostile"
+health_path = NodePath("../Health")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("HurtShape")
+[node name="States" type="Node" parent="."]
+unique_name_in_owner = true
+[node name="Idle" type="Node" parent="States"]
+script = ExtResource("4")
+[node name="Patrol" type="Node" parent="States"]
+script = ExtResource("5")
+[node name="Chase" type="Node" parent="States"]
+script = ExtResource("6")
+[node name="Attack" type="Node" parent="States"]
+script = ExtResource("7")
+duration_seconds = 0.72
+recovery_seconds = 0.4
+[node name="Retreat" type="Node" parent="States"]
+script = ExtResource("11")
+[node name="Hurt" type="Node" parent="States"]
+script = ExtResource("8")
+[node name="Dead" type="Node" parent="States"]
+script = ExtResource("9")

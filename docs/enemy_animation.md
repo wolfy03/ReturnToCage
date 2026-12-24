@@ -31,13 +31,33 @@ EnemyAgent.animation_profile_path (문자열 경로)
 
 | Enemy | clip | 상태 |
 |---|---|---|
+| `sewer_rat` | idle 4f / move 4f / attack 4f / hurt 2f / death 4f, 384×256 | 햄스터 원화를 참고해 이미지 생성으로 제작한 손그림풍 시트 |
 | `sewer_beetle` | idle 4f / move 6f / attack 7f / hurt 3f / death 5f, 64×48 | **임시 프로그래머 아트** |
 | `frog` | idle 4f / jump_start 2f / jump 2f / fall 2f / land 2f / attack 6f / hurt 3f / death 5f, 64×64 | **임시 프로그래머 아트** |
 
 저장소에 있는 딱정벌레·개구리 sheet는 **전부 임시**다. 저장소 밖 스크립트로 그린 저해상도 도형이고,
-프레임마다 실제로 다른 그림이긴 하지만 정식 아트가 아니다. 정식 아트는 아직 한 장도 없다.
+프레임마다 실제로 다른 그림이긴 하지만 정식 아트가 아니다.
 임시 sheet는 정식 아트가 들어올 때까지 그대로 두며, 아래 "정식 아트 제작 명세"는 교체할 그림의 규격이다
 — 지금 파일의 규격이 아니다.
+
+## 시궁쥐 (`sewer_rat`) 공통 AI
+
+하수도 밧줄 옆의 기본형은 맨손으로 공격한다. `gameplay/actors/enemies/sewer_rat.tscn`은
+기본 `EnemyAgent`의 표적 선택·순찰·피격·사망 처리를 쓰고, `rat/` 아래 세 상태를 공유한다.
+
+- `Chase`는 장애물이 없는 곳에서 비스듬히 접근하고, 공격할 때마다 다음 접근 방향을 바꾼다.
+- `Attack`은 시작할 때 표적과 방향을 기억한다. 0.32초 후 세 번째 프레임에서 한 번 판정한다.
+  표적이 바뀌거나 뒤로 돌아가거나 깊이 범위를 벗어나면 빗나간다.
+- `Retreat`는 공격 시작 후 0.72초에 시작해 0.27초간 물러난다. 네트워크에는 이동 상태로 전송한다.
+
+방패·창·활 변형은 이 씬을 상속하고 별도의 `EnemyDefinition`과 `animation_profile_path`를 지정한다.
+사거리와 공격력은 정의에서, 접근 각도와 후퇴 시간은 상태 노드에서 조정한다.
+무기 판정이 달라지면 `States/Attack`에 `RatAttackState`를 상속한 스크립트를 붙이고
+`can_start()`와 `strike()`를 재정의한다. 예를 들어 활은 발사 가능 거리와 시야를 확인한 후
+저장한 `aim` 방향으로 투사체를 발사할 수 있다. 공격 시점은 `duration_seconds - recovery_seconds`다.
+
+`godot --fixed-fps 60 res://tests/sewer_rat_smoke.tscn`으로 순찰부터 전리품 드롭까지 검증한다.
+렌더링 모드에서는 `user://validation/`에 보행과 공격 화면도 저장한다.
 
 ## 개구리 (`frog`) AI
 
@@ -99,12 +119,13 @@ ReturnToCage의 정식 아트는 픽셀 아트가 아니라 **손그림 기반 2
 
 | Enemy | 충돌체 | hurtbox | 화면 목표 크기 | frame 안 그림 크기 (`visual_scale` 0.35 기준) |
 |---|---|---|---|---|
+| `sewer_rat` | 26×36 | 32×44 | 약 49×49 | 약 140×140 |
 | `sewer_beetle` | 34×22 | 40×28 | 약 48×30 | 약 137×86 |
 | `frog` | 30×22 | 36×28 | 약 44×36 | 약 126×103 |
 
 - `visual_scale`은 주인공과 같은 **0.35**를 기준으로 한다(같은 화면 픽셀 밀도). 양수여야 한다.
-- `visual_offset.y = 충돌체 높이/2 − (frame 높이/2 − 발 여백) × visual_scale`.
-  256 frame·50px 여백·scale 0.35·충돌체 높이 22이면 `11 − 78 × 0.35 ≈ −16.3`.
+- 부모 presenter가 위치까지 확대·축소하므로 `visual_offset.y = 충돌체 높이 / (2 × visual_scale.y) − (frame 높이/2 − 발 여백)`이다.
+  시궁쥐는 `18 / 0.35 − 78 ≈ −26.57`에서 발끝이 지면에 가리지 않도록 `−28.5`로 조정했다.
 - `visual_offset.x`는 0. 그림의 좌우 중심이 frame 중심에 있어야 좌우 반전에서 몸이 튀지 않는다.
 - **Texture filter:** 손그림을 0.35로 줄여 그리므로 profile의 `texture_filter`를
   `TEXTURE_FILTER_LINEAR`(주인공과 동일)로 둔다. 축소에서 선이 깨지면 import의 mipmap을 켜고
@@ -128,10 +149,9 @@ ReturnToCage의 정식 아트는 픽셀 아트가 아니라 **손그림 기반 2
 
 **공격.** 피해 판정 시각은 상태 노드가 정한다: 딱정벌레는 공격 시작 **0.20초**에 타격(전체 0.7초),
 개구리는 **0.20초**에 도약을 시작하고 도약 중 접촉한 순간 한 번 타격한다(지상 기준 전체 0.6초).
-profile의 `attack_hit_frame`은 "타격이 보이는 첫 frame"이고, 그 frame의 시작 시각
-(`attack_hit_frame ÷ fps`)이 0.20초여야 한다. 예: 10fps면 frame 2, 15fps면 frame 3.
-`tests/unit/test_enemy_animation.gd`가 이 정합이 어긋나면 실패한다. 준비 동작이 0.20초보다 길어 보여야
-한다면 준비 frame의 그림을 과장할 뿐, 0.20초를 늘리지 않는다.
+시궁쥐의 첫 타격은 **0.32초**다. profile의 `attack_hit_frame`은 타격이 보이는 첫 프레임이다.
+앞 프레임의 duration 합을 fps로 나눈 값이 상태 노드의 타격 시각과 맞아야 한다.
+`tests/unit/test_enemy_animation.gd`가 이 정합이 어긋나면 실패한다.
 
 ### 교체 절차
 

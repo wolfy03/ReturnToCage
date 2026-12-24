@@ -53,7 +53,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 77, "the shipped registry includes both mana perks")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 79, "the shipped registry includes the sewer rat and its loot table")
 	_t.assert_true(ContentRegistry.validate_all().is_empty(), "the shipped set validates, graph included")
 	var shipped: Array[StringName] = []
 	for definition in ContentRegistry.all_definitions():
@@ -103,7 +103,7 @@ func _test_sources() -> void:
 	# What one visit holds; the balance section of the report reads these.
 	_t.assert_equal([found[T.COLLECT_ITEM], found[T.KILL_ENEMY]],
 		[{&"rusty_scrap": 4, &"berry": 4, &"moss_fiber": 2, &"tree_bark": 8, &"clean_pebble": 8},
-		{&"sewer_beetle": 3, &"frog": 2}], "one visit to each region holds these")
+		{&"sewer_beetle": 3, &"sewer_rat": 1, &"frog": 2}], "one visit to each region holds these")
 
 func _add(counts: Dictionary, id: StringName, amount: int) -> void:
 	counts[id] = counts.get(id, 0) + amount

@@ -231,6 +231,12 @@ script = ExtResource("11")
 spawn_id = &"sewer_beetle_a"
 enemy_id = &"sewer_beetle"
 
+[node name="SewerRat" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(650, 517)
+script = ExtResource("11")
+spawn_id = &"sewer_rat_rope"
+enemy_id = &"sewer_rat"
+
 [node name="GatherPoints" type="Node2D" parent="."]
 script = ExtResource("gather_art")
 scenes_by_item = Dictionary[StringName, String]({

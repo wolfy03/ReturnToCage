@@ -4,6 +4,7 @@ const FRAME := 1.0 / 60.0
 
 func run(t: Node) -> void:
 	await _check_enemy(t, &"sewer_beetle", false)
+	await _check_enemy(t, &"sewer_rat", false)
 	await _check_enemy(t, &"frog", true)
 
 func _check_enemy(t: Node, enemy_id: StringName, expects_airborne: bool) -> void:
@@ -50,7 +51,8 @@ func _check_enemy(t: Node, enemy_id: StringName, expects_airborne: bool) -> void
 	t.assert_true(not (enemy.get_node("Visual") as CanvasItem).visible, label + " hides the placeholder polygon behind the sprite")
 	if presenter != null and presenter.sprite != null:
 		t.assert_equal(presenter.sprite.texture_filter, profile.texture_filter, label + " sprite samples with the profile's texture filter")
-		t.assert_equal(profile.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, label + " placeholder sheets keep nearest sampling")
+		var sampling := CanvasItem.TEXTURE_FILTER_LINEAR if enemy_id == &"sewer_rat" else CanvasItem.TEXTURE_FILTER_NEAREST
+		t.assert_equal(profile.texture_filter, sampling, label + " samples the sheet at its intended resolution")
 	enemy.set_physics_process(false)
 	presenter.set_process(false)
 	var body_shape := (enemy.get_node("CollisionShape2D") as CollisionShape2D).shape

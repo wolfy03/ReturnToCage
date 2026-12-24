@@ -1004,9 +1004,13 @@ func _command(command: String, value: int) -> void:
 			):
 				_fail("same-world gather consumption was not replicated")
 				return
-			if command == "REPORT_LATE_GATHER_ABSENT" and _first_presentation_enemy() != null:
-				_fail("late entrant received an enemy already killed in the occupied Sewer")
-				return
+			if command == "REPORT_LATE_GATHER_ABSENT":
+				if not await _wait_until(func() -> bool:
+					var survivor := _first_presentation_enemy()
+					return survivor != null and survivor.definition.id == &"sewer_rat" and _enemy_manager()._enemies.size() == 1
+				):
+					_fail("late entrant should see only the surviving sewer rat")
+					return
 			_confirm.rpc_id(1, command, {"absent": true})
 
 func _confirm_when_world_ready(command: String, world_id: StringName) -> void:
