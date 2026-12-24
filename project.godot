@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="ReturnToCage"
+config/name="ReturnToCage 2.5D"
 run/main_scene="res://core/boot.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"

@@ -77,6 +77,8 @@ func _ready() -> void:
 		push_error("Missing region entry marker: %s" % context.entry_point_id)
 		return
 	(get_node("PlayerSpawnManager") as PlayerSpawnManager).initialize_spawns()
+	if not server_runtime_mode:
+		add_child((load("res://presentation/diorama/diorama.tscn") as PackedScene).instantiate())
 
 func _exit_tree() -> void:
 	if NetworkManager.gather_consumed_received.is_connected(_on_gather_consumed_received):

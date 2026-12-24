@@ -34,16 +34,16 @@ func _ready() -> void:
 	var milo_position := to_local($PlacementMarkers/Milo.global_position)
 	var workbench_position := to_local($PlacementMarkers/Workbench.global_position)
 	WorldHelpers.add_label(self, "SIGN_SETTLEMENT", Vector2(38, 38), Color("294530"))
-	WorldHelpers.add_label(self, "SIGN_SEWER", Vector2(800, 455))
-	WorldHelpers.add_label(self, "SIGN_FOREST", Vector2(976, 455))
-	WorldHelpers.add_label(self, "SIGN_FIELD_GATE", Vector2(1110, 455), Color("a7a7a7"))
 	_create_facility(workbench_position)
 	_create_npc(milo_position)
 	_create_exits()
 	_create_save_post()
 	if not server_runtime_mode:
+		_center_label(WorldHelpers.add_label($save_post, "SIGN_ARCHIVE_POST", Vector2(0, -65)))
 		_create_park_visuals(floor_body, ledge_body)
 	(get_node("PlayerSpawnManager") as PlayerSpawnManager).initialize_spawns()
+	if not server_runtime_mode:
+		add_child((load("res://presentation/diorama/diorama.tscn") as PackedScene).instantiate())
 
 func _create_environment() -> void:
 	environment_presenter = EnvironmentPresenter.new()
@@ -60,13 +60,16 @@ func _create_park_visuals(floor_body: StaticBody2D, ledge_body: StaticBody2D) ->
 	_fit_platform_art(art.get_node("Ground") as NinePatchRect, floor_body, FLOOR_SIZE)
 	_fit_platform_art(art.get_node("Ledge") as NinePatchRect, ledge_body, LEDGE_SIZE)
 	var ground_y := floor_body.position.y - FLOOR_SIZE.y * 0.5
-	for gate_name: String in ["sewer_gate", "forest_gate", "field_gate"]:
+	var signs := {"sewer_gate": "SIGN_SEWER", "forest_gate": "SIGN_FOREST", "field_gate": "SIGN_FIELD_GATE"}
+	for gate_name: String in signs:
 		var portal := art.get_node(NodePath(gate_name)) as Sprite2D
 		var gate := get_node_or_null(NodePath(gate_name)) as InteractionTarget
 		if gate == null:
 			portal.hide()
 			continue
 		portal.position = Vector2(gate.position.x, ground_y)
+		var color := Color.WHITE if gate.enabled else Color("d2cabe")
+		_center_label(WorldHelpers.add_label(gate, signs[gate_name], Vector2(0, -78), color))
 		_hide_placeholder(gate)
 
 
@@ -210,6 +213,5 @@ static func _exit_prompt_args(data: SettlementExitDefinition) -> Dictionary:
 	return {"action": ContentText.key(data, &"prompt"), "exit": data.id}
 
 func _create_save_post() -> void:
-	WorldHelpers.add_label(self, "SIGN_ARCHIVE_POST", Vector2(30, 455))
 	var post := WorldHelpers.add_interaction(self, &"save_post", "PROMPT_SAVE_GAME", Vector2(85, 520), Vector2(60, 70), Color("486581"), 2)
 	post.activated.connect(func(_actor: Node) -> void: SaveManager.save_game())

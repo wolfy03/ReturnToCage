@@ -116,7 +116,8 @@ func _run() -> void:
 	SceneRouter.clear_presented_world()
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
-	await _frames(2)
+	# Allow the audio mixer to release the forest loop after world teardown.
+	await _frames(12)
 	if missing.is_empty() and alive == 0:
 		print("FOREST VISUAL PROBE PASS")
 		get_tree().quit()
