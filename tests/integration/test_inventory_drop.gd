@@ -146,6 +146,8 @@ func _test_offline(t: Node) -> void:
 	var bag := GameSession.get_local_player().inventory
 	bag.initialize([ItemStack.new(&"berry", 2)])
 	var main := PlayerItemCommandService.SlotInventory.MAIN
+	var dropper := NetworkManager.authoritative_actor(1)
+	dropper.movement.depth = 120.0
 	var settlement_loot := layer.get_child(0).get_node_or_null("LootSpawnManager") as LootSpawnManager
 	t.assert_true(service.request_drop_slot(main, 0) > 0 and responses.pop_back().success, "Settlement accepts a drop")
 	t.assert_true(settlement_loot != null, "Settlement owns a loot manager")
@@ -155,6 +157,12 @@ func _test_offline(t: Node) -> void:
 		t.assert_equal(loot.stack.quantity, 2, "Settlement field holds the entire dropped stack")
 		var visual := loot.get_node_or_null("Visual") as Sprite2D
 		t.assert_true(visual != null and visual.texture == authored_berry.icon, "inventory drop displays its authored icon")
+		t.assert_equal(loot.depth, dropper.movement.depth, "inventory drops inherit the authoritative depth")
+		var projected := dropper.item_throw_origin() + Vector2.DOWN * loot.depth * sin(GroundSpace.PITCH)
+		t.assert_true(visual.global_position.is_equal_approx(projected), "throw starts at the projected head")
+		dropper.movement.depth = 0.0
+		t.assert_true(not settlement_loot.server_try_pickup(1, id).success, "cannot recover a foreground drop from the center")
+		dropper.movement.depth = 120.0
 		var almost_full := ContentRegistry.get_item(&"berry").max_stack - 1
 		bag.initialize([ItemStack.new(&"berry", almost_full)], 1)
 		var full := bag.to_slot_dict()
@@ -174,6 +182,7 @@ func _test_offline(t: Node) -> void:
 		t.assert_equal(bag.count(&"berry"), 2, "Settlement interaction restores the full stack to MAIN")
 		t.assert_equal(nested, [false], "reentrant pickup cannot claim the same stack")
 		t.assert_true(settlement_loot.get_loot(id) == null, "successful pickup removes Settlement loot")
+	dropper.movement.depth = 0.0
 	await _test_throw(t, settlement_loot)
 	t.assert_true(NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region").success, "offline fixture enters Sewer through the gameplay path")
 	t.assert_equal(SceneRouter.current_world_id(), &"adventure:sewer_region", "offline Sewer scene loads")

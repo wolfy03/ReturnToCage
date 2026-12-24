@@ -409,7 +409,7 @@ func _on_presented_received(event: PlayerSkillPresentation) -> void:
 				if skill.slot == SkillDefinition.HEAL_SLOT:
 					HealBurst.play(actor)
 				else:
-					Fireball.launch(actor, skill, event.origin, event.facing, false)
+					Fireball.launch(actor, skill, event.origin, event.depth, event.facing, false)
 				break
 	if event.peer_id != NetworkManager.local_peer_id():
 		skill_presented.emit(event.peer_id, event.skill_id, event.sequence)

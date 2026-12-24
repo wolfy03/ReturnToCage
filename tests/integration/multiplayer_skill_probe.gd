@@ -219,10 +219,15 @@ func _run_host_scenario() -> void:
 	if not _check(GameSession.get_player(b).mana == 65 and GameSession.player.mana == 100 \
 			and GameSession.get_player(b).inventory.count(&"mana_potion") == 0, "only B recovers mana"):
 		return
+	var caster := NetworkManager.authoritative_actor(b)
+	caster.movement.depth = 110.0
 	_send_command(b, "FIREBALL")
 	if not await _wait_until(func() -> bool: return _confirmed("FIREBALL", b), 5.0):
 		_fail("B did not see its own fireball or mana payment")
 		return
+	if not _check(_confirmation("FIREBALL", b).get("depth") == 110.0, "B sees the host's launch depth"):
+		return
+	caster.movement.depth = 0.0
 	if not _check(GameSession.get_player(b).mana == 45 and GameSession.player.mana == 100 and _presented.any(
 			func(entry: Dictionary) -> bool: return entry.peer == b and entry.skill == "skill_fireball"), "the host sees B's cast and charges B"):
 		return
@@ -338,7 +343,8 @@ func _command(command: String) -> void:
 			_local_actor().input.skill_requested.emit(4)
 			if await _wait_until(func() -> bool: return GameSession.player.mana == 45 and GameSession.player.skills.is_cooling_down(&"skill_fireball") \
 					and get_tree().get_nodes_in_group(&"fireballs").size() == 1, 3.0):
-				_confirm.rpc_id(1, command, {})
+				var shot := get_tree().get_first_node_in_group(&"fireballs") as Fireball
+				_confirm.rpc_id(1, command, {"depth": shot._depth})
 		"USE":
 			var actor := _local_actor()
 			var before := _result_count
@@ -509,20 +515,15 @@ func _finish_success() -> void:
 		if peer_id != 1 and NetworkManager.can_send_to_peer(peer_id):
 			_finish_remote.rpc_id(peer_id)
 	print("SKILL PROBE PASS players=%d" % expected_players)
-	await get_tree().create_timer(0.15).timeout
-	get_tree().quit(0)
+	SceneRouter.quit_after_world_cleanup()
 
 @rpc("authority", "call_remote", "reliable")
 func _finish_remote() -> void:
 	if _finished:
 		return
 	_finished = true
-	# Release the Sewer scene before shutdown so the audio mixer has time
-	# to finish its pending Ogg playbacks while the tree is still running.
-	SceneRouter.clear_presented_world()
 	print("SKILL PROBE PASS client=%d" % index)
-	await get_tree().create_timer(0.35).timeout
-	get_tree().quit(0)
+	SceneRouter.quit_after_world_cleanup(350)
 
 func _fail(message: String) -> void:
 	if _finished:

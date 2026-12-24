@@ -15,6 +15,7 @@ var context: DamageContext
 var active: bool = false
 var _attack_depth := 0.0
 var _hit_targets: Array[int] = []
+var _out_of_depth: Dictionary[int, bool] = {}
 
 func _ready() -> void:
 	area_entered.connect(_on_area_entered)
@@ -42,6 +43,7 @@ func activate(p_context: DamageContext) -> void:
 	_attack_depth = context.source.movement.depth if context != null and context.source is PlayerActor else 0.0
 	active = true
 	_hit_targets.clear()
+	_out_of_depth.clear()
 	set_deferred("monitoring", true)
 	_sweep_overlaps_now()
 
@@ -51,6 +53,7 @@ func deactivate() -> void:
 	active = false
 	context = null
 	_hit_targets.clear()
+	_out_of_depth.clear()
 	set_deferred("monitoring", false)
 
 ## Resolves everything currently inside the hitbox shape without waiting for the
@@ -71,12 +74,21 @@ func _sweep_overlaps_now() -> void:
 	for hit in space.intersect_shape(query, IMMEDIATE_SWEEP_MAX_RESULTS):
 		_on_area_entered(hit.get("collider") as Area2D)
 
+func _physics_process(_delta: float) -> void:
+	# Moving in depth alone does not retrigger Area2D.area_entered.
+	if active and monitoring and not _out_of_depth.is_empty():
+		for area in get_overlapping_areas():
+			if _out_of_depth.has(area.get_instance_id()):
+				_on_area_entered(area)
+
 func _on_area_entered(area: Area2D) -> void:
 	if active and area is HurtboxComponent and not _hit_targets.has(area.get_instance_id()):
 		var depth := _attack_depth
 		if get_parent() is PlayerActor:
 			depth = get_parent().movement.depth
 		if area.get_parent() is EnemyAgent and absf(depth - area.get_parent().depth) > GroundSpace.MELEE_REACH:
+			_out_of_depth[area.get_instance_id()] = true
 			return
+		_out_of_depth.erase(area.get_instance_id())
 		if area.receive_hit(context):
 			_hit_targets.append(area.get_instance_id())

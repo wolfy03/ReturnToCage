@@ -24,8 +24,6 @@ func bind(item: Node2D, unit: float, rise: float) -> void:
 	var owner_node := item.get_parent()
 	if owner_node is PlayerAnimationPresenter:
 		_player = owner_node
-		if _player.actor != null and _player.actor.is_local_player():
-			_enable_silhouette(Color(1.0, 0.77, 0.38, 0.58))
 	elif owner_node is EnemyAnimationPresenter:
 		_enemy = owner_node
 		_enable_silhouette(Color(1.0, 0.26, 0.14, 0.46))
@@ -71,6 +69,13 @@ func _sync() -> void:
 	if not is_instance_valid(source) or not source.is_inside_tree():
 		hide()
 		return
+	# A respawn adds the sprite to the tree before configuring its presenter.
+	if _player != null:
+		if not is_instance_valid(_player.actor):
+			hide()
+			return
+		if _silhouette == null and _player.actor.is_local_player():
+			_enable_silhouette(Color(1.0, 0.77, 0.38, 0.58))
 	visible = source.is_visible_in_tree()
 	if not visible:
 		return
@@ -91,7 +96,7 @@ func _sync() -> void:
 		hframes = sprite.hframes
 		vframes = sprite.vframes
 		frame = sprite.frame
-	if _player != null and is_instance_valid(_player.actor):
+	if _player != null:
 		_depth = _player.actor.movement.depth + 2.0
 	elif _enemy != null and is_instance_valid(_enemy.agent):
 		_depth = _enemy.agent.depth - 1.0

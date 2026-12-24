@@ -1240,8 +1240,7 @@ func _finish_success() -> void:
 		if peer_id != 1 and NetworkManager.can_send_to_peer(peer_id):
 			_finish_remote.rpc_id(peer_id)
 	print("WORLD RUNTIME PROBE PASS players=%d" % expected_players)
-	await get_tree().create_timer(0.15).timeout
-	get_tree().quit(0)
+	SceneRouter.quit_after_world_cleanup()
 
 @rpc("authority", "call_remote", "reliable")
 func _finish_remote() -> void:
@@ -1249,8 +1248,7 @@ func _finish_remote() -> void:
 		return
 	_finished = true
 	print("WORLD RUNTIME PROBE PASS client=%d" % index)
-	await get_tree().create_timer(0.35).timeout
-	get_tree().quit(0)
+	SceneRouter.quit_after_world_cleanup(350)
 
 func _fail(message: String) -> void:
 	if _finished:

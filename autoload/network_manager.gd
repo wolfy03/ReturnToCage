@@ -727,6 +727,7 @@ func broadcast_player_skill_presentation(source_peer_id: int, skill_id: StringNa
 		if actor == null:
 			return
 		event.origin = actor.global_position
+		event.depth = actor.movement.depth
 		event.facing = -1.0 if actor.facing < 0.0 else 1.0
 	for peer_id in ready_remote_peer_ids(world_id):
 		var ready: PeerWorldReadyState = world_ready_peers.get(peer_id)

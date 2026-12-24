@@ -1755,7 +1755,7 @@ func execute_slot_command(peer_id: int, command: Dictionary) -> CommandResult:
 	if manager == null or manager.world_id != world.world_id or (NetworkManager.is_multiplayer_active() and not manager.authoritative_runtime):
 		return CommandResult.make(false, "Item drops require an active field")
 	return _player_item_command_service.try_slot_command(
-		player, command, manager, actor.item_drop_point.global_position, actor.item_throw_origin()
+		player, command, manager, actor.item_drop_point.global_position, actor.item_throw_origin(), actor.movement.depth
 	)
 
 func apply_settlement_network_snapshot(snapshot: SettlementStateSnapshot) -> bool:

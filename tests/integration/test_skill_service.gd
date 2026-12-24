@@ -28,6 +28,7 @@ func run(t: Node) -> void:
 	var actor := await _spawn(t, layer)
 	_test_access(t)
 	await _test_fireball(t, actor)
+	await _test_delayed_fireball(t, layer)
 	_test_heal(t, actor)
 	_test_sprint_cycle(t, actor)
 	_test_refusals(t, actor)
@@ -122,6 +123,27 @@ func _test_fireball(t: Node, actor: PlayerActor) -> void:
 	await t.get_tree().process_frame
 	state.stats.set_base(&"mana", 100)
 	_reset(actor)
+
+func _test_delayed_fireball(t: Node, layer: Node) -> void:
+	var replica := PLAYER_SCENE.instantiate() as PlayerActor
+	replica.setup_player(GameSession.get_local_peer_id(), false, true, &"settlement")
+	layer.add_child(replica)
+	var service := PlayerSkillReplicationService.new()
+	layer.add_child(service)
+	var event := PlayerSkillPresentation.make(replica.world_id, 1, replica.peer_id, &"skill_fireball", 1)
+	event.origin = Vector2(180, 515)
+	event.depth = 110.0
+	event.facing = -1.0
+	replica.movement.depth = 70.0
+	service._on_presented_received(PlayerSkillPresentation.from_payload(event.to_payload(), ContentRegistry))
+	var shot := t.get_tree().get_first_node_in_group(&"fireballs") as Fireball
+	t.assert_true(shot != null and not shot._authoritative and shot._depth == event.depth \
+		and shot.global_position == event.origin, "delayed fireball uses launch depth instead of interpolated depth")
+	if shot != null:
+		shot.queue_free()
+	service.queue_free()
+	replica.queue_free()
+	await t.get_tree().process_frame
 
 func _test_heal(t: Node, actor: PlayerActor) -> void:
 	_reset(actor)

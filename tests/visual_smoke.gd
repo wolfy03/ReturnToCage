@@ -39,7 +39,14 @@ func _ready() -> void:
 	await frames(8)
 	check(GameSession.phase == GameSession.Phase.SETTLEMENT, "rendered ladder escape returns to settlement")
 	print("VISUAL SMOKE %s: %d failures; images: %s" % ["PASS" if failures == 0 else "FAIL", failures, ProjectSettings.globalize_path("user://validation")])
-	get_tree().quit(0 if failures == 0 else 1)
+	if failures > 0:
+		get_tree().quit(1)
+		return
+	# Exercise the game window's normal audio teardown on return to the park.
+	get_tree().root.close_requested.emit()
+	await get_tree().create_timer(3.0, true, false, true).timeout
+	push_error("Window close did not finish")
+	get_tree().quit(1)
 
 func capture(name: String) -> void:
 	await RenderingServer.frame_post_draw

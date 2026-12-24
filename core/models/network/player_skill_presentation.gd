@@ -16,6 +16,7 @@ var sequence: int = -1
 ## Only a projectile carries the host's launch pose. Movement updates can
 ## arrive on a different channel, after the caster has already turned.
 var origin := Vector2.ZERO
+var depth := 0.0
 var facing := 0.0
 var error_message: String = ""
 
@@ -34,6 +35,7 @@ func to_payload() -> Dictionary:
 		"skill_id": String(skill_id), "sequence": sequence}
 	if facing != 0.0:
 		data.origin = origin
+		data.depth = depth
 		data.facing = facing
 	return data
 
@@ -60,15 +62,18 @@ static func from_payload(payload: Variant, registry: Node) -> PlayerSkillPresent
 		event.error_message = "Skill presentation names no skill"
 		return event
 	var projectile := skill.slot == SkillDefinition.FIREBALL_SLOT
-	if data.size() != KEYS.size() + (2 if projectile else 0):
+	if data.size() != KEYS.size() + (3 if projectile else 0):
 		event.error_message = "Skill presentation has unexpected fields"
 		return event
 	if projectile:
 		if not data.get("origin") is Vector2 or not data.origin.is_finite() \
+				or not data.get("depth") is float or not is_finite(data.depth) \
+				or data.depth < GroundSpace.BACK or data.depth > GroundSpace.FRONT \
 				or not data.get("facing") is float or absf(data.facing) != 1.0:
 			event.error_message = "Invalid skill projectile pose"
 			return event
 		event.origin = data.origin
+		event.depth = data.depth
 		event.facing = data.facing
 	event.world_id = StringName(data.world_id)
 	event.world_revision = data.world_revision

@@ -80,7 +80,7 @@ func _ready() -> void:
 
 func _play_throw(visual: Sprite2D) -> void:
 	var landing := visual.position
-	var origin := to_local(_throw_origin)
+	var origin := to_local(_throw_origin) + Vector2.DOWN * depth * sin(GroundSpace.PITCH)
 	visual.position = origin
 	visual.set_instance_shader_parameter(&"float_weight", 0.0)
 	_throw_tween = visual.create_tween()

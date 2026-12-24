@@ -9,9 +9,22 @@ var _world_layer: Node
 var _current_world_id: StringName = &""
 var _assignment_session_id: String = ""
 var _assignment_revision: int = 0
+var _quitting := false
 
 func _ready() -> void:
 	GameSession.phase_changed.connect(_on_phase_changed)
+
+## Detach the world while the audio mixer and network poll are still running.
+## Mixer time is real time even during pause or accelerated physics tests.
+func quit_after_world_cleanup(grace_msec: int = 200) -> void:
+	if _quitting:
+		return
+	_quitting = true
+	clear_presented_world()
+	var deadline := Time.get_ticks_msec() + grace_msec
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	get_tree().quit()
 
 func _on_phase_changed() -> void:
 	if GameSession.phase == GameSession.Phase.MENU:
@@ -93,6 +106,8 @@ func go_to_adventure(context: AdventureContext) -> bool:
 	)
 
 func _replace_world(scene_path: String, destination: StringName, context: AdventureContext) -> bool:
+	if _quitting:
+		return false
 	if not is_instance_valid(_world_layer):
 		_report_failure("World layer is not registered")
 		return false

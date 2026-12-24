@@ -2,6 +2,12 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
+## Protocol 32 and ground depth
+
+The host includes the launch depth with the origin and facing of each Fireball. Replicas use this pose even when the caster's movement snapshot arrives later. Only Fireball events carry these three fields. Receivers require a finite float depth within the playable ground bounds and reject previous protocol versions during the handshake.
+
+Inventory drops use the authoritative actor's depth. The existing loot snapshot carries it to all viewers. Throw origins remain in map coordinates, and the visual applies the same depth offset at both ends of the arc.
+
 ## Authority model
 
 The host finishes canonical GameplayEvent mutations before publishing their quest revisions or releasing pending inventory and facility notifications. Save, New Game and network session replacement respect the same synchronous transaction boundary. The protocol and movement snapshot channels retain their existing contracts.
@@ -657,7 +663,7 @@ v22↔v23 pairs are refused by version in both roles (measured with `tools/test_
 | `PlayerSkillCommand` (`PlayerSkills._request`, reliable, any_peer) | client -> host | `slot` (1/2), `sequence` (1..2^31-1), `session_id`, `connection` (host serial from the owner state), `world_id`, `world_revision`, `life_id` |
 | `PlayerSkillResult` (`PlayerSkills._receive_result`) | host -> requester only | `sequence`, `slot`, `code` (`SkillUseResult.Code`), `skill_id` (must match the slot's content, empty only for `INVALID_SLOT`), `stamina_cost` (finite, >= 0) |
 | `PlayerSkillStateSnapshot` (`PlayerSkills._receive_state`) | host -> owner only | `session_id`, `player_id` (must be the receiver's profile), `connection`, `revision` (> 0), `slots`: exactly one entry per fixed slot `{slot, skill_id, stamina_cost, granted, cooldown, effect}` |
-| `PlayerSkillPresentation` (`PlayerSkills._receive_presented`) | host -> ready peers of the user's world | `world_id`, `world_revision`, `peer_id`, `skill_id`, `sequence` |
+| `PlayerSkillPresentation` (`PlayerSkills._receive_presented`) | host -> ready peers of the user's world | `world_id`, `world_revision`, `peer_id`, `skill_id`, `sequence`, plus `origin`, `depth`, `facing` for Fireball |
 
 - The sender of a request is `multiplayer.get_remote_sender_id()`; nothing in the payload names a player, a cost, an effect
   or a perk. A malformed command is still delivered parsed so the host can consume its `sequence` first (S8).

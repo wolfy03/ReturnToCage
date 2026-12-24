@@ -404,6 +404,9 @@ func _notification(what: int) -> void:
 			_render_error()
 
 func _enter_tree() -> void:
+	if get_tree().auto_accept_quit:
+		get_tree().auto_accept_quit = false
+		get_tree().root.close_requested.connect(_on_close_requested, CONNECT_DEFERRED)
 	# Re-entering after a detach restores the bindings released by _exit_tree.
 	if is_node_ready():
 		autoload_signals.connect_all()
@@ -413,5 +416,11 @@ func _enter_tree() -> void:
 		LocalizationManager.initialize()
 		LocalSettings.initialize()
 
+func _on_close_requested() -> void:
+	SceneRouter.quit_after_world_cleanup()
+
 func _exit_tree() -> void:
+	if get_tree().root.close_requested.is_connected(_on_close_requested):
+		get_tree().root.close_requested.disconnect(_on_close_requested)
+		get_tree().auto_accept_quit = true
 	autoload_signals.disconnect_all()

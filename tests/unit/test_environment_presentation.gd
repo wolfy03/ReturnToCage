@@ -2,6 +2,7 @@ extends RefCounted
 ## Background environment system: presentation-only resources, the presenter's
 ## failure tolerance, and the client-vs-server-runtime boundary.
 
+const Billboard := preload("res://presentation/diorama/billboard.gd")
 const SETTLEMENT_PRESET := "res://world/environment/presets/settlement_environment.tres"
 const SEWER_PRESET := "res://world/environment/presets/sewer_environment.tres"
 const FOREST_PRESET := "res://world/environment/presets/forest_environment.tres"
@@ -403,6 +404,19 @@ func _test_settlement_presentation_boundary(t: Node) -> void:
 			t.assert_equal(portal.position, Vector2(gate.position.x, 535), "portal matches its existing gate " + gate_name)
 		var ladybug := park.get_node("Ladybug") as AnimatedSprite2D
 		t.assert_true(ladybug.is_playing(), "Settlement ladybug plays its wing animation")
+	var spawns := visible.get_node("PlayerSpawnManager") as PlayerSpawnManager
+	var peer := GameSession.get_local_peer_id()
+	var original := spawns.get_actor(peer)
+	spawns._replace_actor_local(peer, original.position)
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+	var replacement := spawns.get_actor(peer)
+	var sprite := (replacement.player_visual() as PlayerVisual).presenter.sprite
+	var overlay: ShaderMaterial
+	for card in visible.get_node("Diorama/Stage/Set").get_children():
+		if card is Billboard and card.source == sprite:
+			overlay = card.material_overlay as ShaderMaterial
+	t.assert_true(overlay != null and overlay.get_shader_parameter("sheet") != null, "respawn restores the local silhouette and its texture")
 	t.assert_true(presenter.configure_from_path(FOREST_PRESET, true), "the forest can replace the park")
 	t.assert_true(not music.is_inside_tree(), "leaving settlement detaches the theme")
 	visible.queue_free()

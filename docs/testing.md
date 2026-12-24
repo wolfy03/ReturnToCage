@@ -2,6 +2,12 @@
 
 게임의 공식 검증 대상은 Windows x86-64의 공식 Godot Windows 엔진, Compatibility와 Forward+, 오프라인 및 호스트 포함 2~4인 ENet, Windows 배포 EXE다. Linux와 WSL 게임 실행은 지원 범위 밖이다. 과거 Linux 검증 실패의 기록과 독립 Python 편집 도구 테스트는 유지한다. Godot CI는 Windows 소스 검증을 출시 체인의 선행 조건으로 사용한다.
 
+## 2.5D 회귀 검사
+
+- `tools/check_project.py`는 근접 공격 도중 앞뒤 거리만 바뀔 때 한 번만 맞는지, 전경에 버린 아이템을 같은 깊이에서만 회수할 수 있는지, 플레이어 재생성 후 실루엣이 복구되는지 검사한다.
+- 화염구는 표시 캐릭터의 깊이가 발사 위치와 다른 상황을 재현한다. 이벤트 직렬화와 잘못된 깊이 거절도 검사한다. `tools/test_multiplayer_skills.py`는 호스트가 지정한 발사 깊이를 참가자가 받는지 확인한다. `tools/test_multiplayer_protocol.py`는 직전 버전의 접속이 거절되는지 확인한다.
+- 월드 분리, 월드 런타임, 숲, 스킬의 분리 프로세스 검사에서는 호스트와 참가자가 각각 월드를 해제하고 종료한다. 게임 내 성공 메시지 이후에도 Godot이 리소스 해제 오류를 남기면 검사 실패다.
+
 ## 플레이어 액티브 스킬 정의 (S1)
 
 Windows에서 `$Godot`을 Godot 4.8 콘솔 실행 파일 경로로 지정한다. 테스트 전용 PowerShell에서 사용자 경로를 분리해 실행한다.

@@ -135,7 +135,7 @@ func _cast_spell(actor: PlayerActor, state: PlayerState, skill: SkillDefinition)
 			if actor.presentation_enabled:
 				HealBurst.play(actor)
 		else:
-			Fireball.launch(actor, skill, actor.global_position, actor.facing, true)
+			Fireball.launch(actor, skill, actor.global_position, actor.movement.depth, actor.facing, true)
 	else:
 		state.stats.set_base(&"mana", previous)
 	state.stats.end_update()

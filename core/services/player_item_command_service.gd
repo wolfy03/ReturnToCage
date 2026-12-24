@@ -193,7 +193,8 @@ func try_slot_command(
 	command: Dictionary,
 	loot_manager: LootSpawnManager = null,
 	drop_position: Vector2 = Vector2.INF,
-	throw_origin: Vector2 = Vector2.INF
+	throw_origin: Vector2 = Vector2.INF,
+	drop_depth: float = 0.0
 ) -> CommandResult:
 	if player == null or not valid_slot_command(command):
 		return CommandResult.make(false, "Malformed inventory slot command")
@@ -201,7 +202,7 @@ func try_slot_command(
 		return CommandResult.make(false, "Stale inventory revision")
 	var inventory := slot_inventory(player, command.inventory)
 	if command.action == SlotAction.DROP:
-		return _try_drop_slot(inventory, command, loot_manager, drop_position, throw_origin)
+		return _try_drop_slot(inventory, command, loot_manager, drop_position, throw_origin, drop_depth)
 	if command.action == SlotAction.SORT:
 		if command.from != -1 or command.to != -1 or command.amount != 0 or not command.source.is_empty() or not command.target.is_empty():
 			return CommandResult.make(false, "Invalid inventory sort")
@@ -223,7 +224,7 @@ func try_slot_command(
 
 func _try_drop_slot(
 	inventory: InventoryModel, command: Dictionary, loot_manager: LootSpawnManager,
-	position: Vector2, throw_origin: Vector2
+	position: Vector2, throw_origin: Vector2, drop_depth: float
 ) -> CommandResult:
 	if command.inventory != SlotInventory.MAIN:
 		return CommandResult.make(false, "Only the main inventory can drop items")
@@ -245,7 +246,7 @@ func _try_drop_slot(
 	inventory.begin_update()
 	var commit_source := func() -> bool:
 		return inventory.remove_from_slot(command.from, source, command.amount).success
-	var entity_id := loot_manager.spawn_loot(dropped, position, commit_source, throw_origin)
+	var entity_id := loot_manager.spawn_loot(dropped, position, commit_source, throw_origin, drop_depth)
 	inventory.end_update()
 	if entity_id <= 0:
 		return CommandResult.make(false, "Could not drop item")

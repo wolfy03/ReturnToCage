@@ -222,8 +222,7 @@ func _finish_success() -> void:
 			_finish_remote.rpc_id(peer_id)
 	print("WORLD PARTICIPATION PROBE PASS players=%d" % expected_players)
 	# Give the reliable completion RPC a network poll before the host closes.
-	await get_tree().create_timer(0.15).timeout
-	get_tree().quit(0)
+	SceneRouter.quit_after_world_cleanup()
 
 @rpc("authority", "call_remote", "reliable")
 func _finish_remote() -> void:
@@ -232,8 +231,7 @@ func _finish_remote() -> void:
 	_finishing = true
 	print("WORLD PARTICIPATION PROBE PASS client=%d" % index)
 	# Let the host own transport teardown after receiving all logical assertions.
-	await get_tree().create_timer(0.35).timeout
-	get_tree().quit(0)
+	SceneRouter.quit_after_world_cleanup(350)
 
 func _fail(message: String) -> void:
 	push_error("WORLD PARTICIPATION PROBE FAIL: %s" % message)

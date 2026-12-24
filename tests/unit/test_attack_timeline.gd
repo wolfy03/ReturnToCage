@@ -11,6 +11,7 @@ func run(t: Node) -> void:
 	await _test_phase_durations_and_commit(t)
 	await _test_large_delta(t)
 	await _test_hitbox_lifecycle_and_abort(t)
+	await _test_depth_entry(t)
 	await _test_large_delta_still_hits(t)
 	await _test_death_during_active(t)
 	await _test_projectile_commits_once(t)
@@ -334,6 +335,29 @@ func _test_hitbox_lifecycle_and_abort(t: Node) -> void:
 
 	layer.queue_free()
 	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+
+func _test_depth_entry(t: Node) -> void:
+	GameSession.start_new_game()
+	var layer := Node.new()
+	t.add_child(layer)
+	var actor: PlayerActor = await _spawn_settlement_player(t, layer)
+	actor.set_physics_process(false)
+	var enemy: EnemyAgent = await _spawn_enemy_in_range(t, actor)
+	var hitbox := actor.combat.hitbox
+	hitbox.configure_geometry(Vector2(52, 30), Vector2(26, 0), 1.0)
+	enemy.depth = GroundSpace.MELEE_REACH + 3.0
+	var before := enemy.health.current_health
+	hitbox.activate(DamageContext.new(7.0, &"physical", actor, &"player"))
+	for tick in 3:
+		await t.get_tree().physics_frame
+	t.assert_true(hitbox.overlaps_area(enemy.hurtbox) and enemy.health.current_health == before, "projected overlap alone misses")
+	enemy.depth = GroundSpace.MELEE_REACH
+	for tick in 3:
+		await t.get_tree().physics_frame
+	t.assert_equal(enemy.health.current_health, before - 7.0, "depth-only entry during one active window hits exactly once")
+	hitbox.deactivate()
+	layer.queue_free()
 	await t.get_tree().process_frame
 
 func _test_large_delta_still_hits(t: Node) -> void:

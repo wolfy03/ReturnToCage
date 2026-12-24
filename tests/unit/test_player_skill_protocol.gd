@@ -136,9 +136,17 @@ func _test_state(t: Node) -> void:
 func _test_presentation(t: Node) -> void:
 	var shot := PlayerSkillPresentation.make(&"settlement", 2, 42, &"skill_fireball", 7)
 	shot.origin = Vector2(145, 515)
+	shot.depth = -108.0
 	shot.facing = -1.0
 	var mapped := PlayerSkillPresentation.from_payload(shot.to_payload(), ContentRegistry)
-	t.assert_true(mapped.error_message.is_empty() and mapped.origin == shot.origin and mapped.facing == -1.0, "the host supplies the launch pose")
+	t.assert_true(mapped.error_message.is_empty() and mapped.origin == shot.origin and mapped.depth == shot.depth and mapped.facing == -1.0, "the host supplies the launch pose")
+	var missing := shot.to_payload()
+	missing.erase("depth")
+	t.assert_true(not PlayerSkillPresentation.from_payload(missing, ContentRegistry).error_message.is_empty(), "v31 shot lacks launch depth")
+	for invalid in [null, 0, "1", NAN, INF, GroundSpace.BACK - 1.0, GroundSpace.FRONT + 1.0]:
+		var malformed := shot.to_payload()
+		malformed.depth = invalid
+		t.assert_true(not PlayerSkillPresentation.from_payload(malformed, ContentRegistry).error_message.is_empty(), "invalid fireball depth")
 	shot.facing = 0.0
 	t.assert_true(not PlayerSkillPresentation.from_payload(shot.to_payload(), ContentRegistry).error_message.is_empty(), "a projectile requires a launch pose")
 	var good := PlayerSkillPresentation.make(&"adventure:sewer_region", 3, 42, &"skill_sprint", 9)
@@ -150,6 +158,7 @@ func _test_presentation(t: Node) -> void:
 	var cases := {
 		"unknown skill": {"skill_id": "berry"}, "peer 0": {"peer_id": 0}, "sequence 0": {"sequence": 0},
 		"negative revision": {"world_revision": -1}, "bad world": {"world_id": "Bad World"}, "private field": {"cooldown": 8.0},
+		"non-projectile depth": {"depth": 0.0},
 	}
 	for name in cases:
 		var payload := good.to_payload()

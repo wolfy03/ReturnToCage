@@ -15,10 +15,10 @@ var _query := PhysicsShapeQueryParameters2D.new()
 var _age := 0.0
 var _burst := -1.0
 
-static func launch(actor: PlayerActor, skill: SkillDefinition, origin: Vector2, facing: float, authoritative: bool) -> Fireball:
+static func launch(actor: PlayerActor, skill: SkillDefinition, origin: Vector2, depth: float, facing: float, authoritative: bool) -> Fireball:
 	var shot := Fireball.new()
 	shot._caster = actor
-	shot._depth = actor.movement.depth
+	shot._depth = depth
 	shot._skill = skill
 	shot._direction = -1.0 if facing < 0.0 else 1.0
 	shot._remaining = skill.projectile_range
