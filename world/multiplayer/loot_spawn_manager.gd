@@ -57,9 +57,9 @@ func _exit_tree() -> void:
 ## Re-picking carried drops does not grant quest collection credit.
 func spawn_loot(
 	stack: ItemStack, position: Vector2, commit_source: Callable = Callable(),
-	throw_origin: Vector2 = Vector2.INF
+	throw_origin: Vector2 = Vector2.INF, depth: float = 0.0
 ) -> int:
-	if not _can_mutate_loot() or not position.is_finite():
+	if not _can_mutate_loot() or not position.is_finite() or not is_finite(depth) or depth < GroundSpace.BACK or depth > GroundSpace.FRONT:
 		return 0
 	var world := get_parent()
 	if not is_instance_valid(_registry) or _registry.is_queued_for_deletion():
@@ -75,7 +75,7 @@ func spawn_loot(
 		actor.free()
 		return 0
 	actor.name = "Loot_%d" % entity_id
-	actor.configure(entity_id, stack, self, throw_origin)
+	actor.configure(entity_id, stack, self, throw_origin, depth)
 	actor.dropped_from_inventory = commit_source.is_valid()
 	actor.position = (world as Node2D).to_local(position) if world is Node2D else position
 	world.add_child(actor, true)
@@ -195,7 +195,7 @@ func _play_pickup_effect(actor: LootActor, collector_peer_id: int, collector_pos
 		var destination := collector_position
 		var target := collector_ref.get_ref() as PlayerActor if collector_ref != null else null
 		if target != null and target.is_inside_tree() and not target.is_queued_for_deletion():
-			destination = target.global_position
+			destination = target.global_position + Vector2.DOWN * target.movement.depth * sin(GroundSpace.PITCH)
 		visual.global_position = start.lerp(destination, progress)
 		visual.scale = start_scale * lerpf(1.0, 0.2, progress)
 	, 0.0, 1.0, PICKUP_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -212,6 +212,7 @@ func _snapshot(actor: LootActor) -> LootEntitySnapshot:
 	var snapshot := LootEntitySnapshot.new()
 	snapshot.entity_id = actor.network_entity_id
 	snapshot.position = actor.global_position
+	snapshot.depth = actor.depth
 	snapshot.stack = actor.stack # to_payload() immediately copies the wire fields.
 	return snapshot
 
@@ -236,7 +237,7 @@ func _on_loot_spawn_received(p_world_id: StringName, payload: Dictionary) -> voi
 		actor.free()
 		return
 	actor.name = "Loot_%d" % snapshot.entity_id
-	actor.configure(snapshot.entity_id, snapshot.stack, self, snapshot.throw_origin)
+	actor.configure(snapshot.entity_id, snapshot.stack, self, snapshot.throw_origin, snapshot.depth)
 	var world := get_parent()
 	actor.position = (world as Node2D).to_local(snapshot.position) if world is Node2D else snapshot.position
 	world.add_child(actor, true)

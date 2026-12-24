@@ -4,7 +4,7 @@ var remaining: float
 
 func enter() -> void:
 	remaining = 1.0
-	agent.velocity.x = 0.0
+	agent.set_ground_velocity(Vector2.ZERO)
 
 func physics_tick(delta: float) -> StringName:
 	remaining -= delta

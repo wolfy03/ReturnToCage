@@ -61,7 +61,7 @@ func _wanted_animation() -> StringName:
 		return profile.land_animation
 	if _is_preparing(state) and profile.has_animation(profile.jump_start_animation):
 		return profile.jump_start_animation
-	return profile.move_animation if absf(agent.velocity.x) > profile.move_speed_threshold else profile.idle_animation
+	return profile.move_animation if agent.ground_velocity().length() > profile.move_speed_threshold else profile.idle_animation
 
 ## The authority knows its Prepare state by name. A replica only mirrors the
 ## coarse snapshot state, where a hopper that is "moving" yet standing on the
@@ -70,7 +70,7 @@ func _is_preparing(state: StringName) -> bool:
 	if state == &"prepare":
 		return true
 	return not agent.is_simulation_authority() and state == &"chase" \
-		and absf(agent.velocity.x) <= profile.move_speed_threshold
+		and agent.ground_velocity().length() <= profile.move_speed_threshold
 
 ## Replicated actors do not run physics, so "airborne" is read from the vertical
 ## velocity both sides have. The short confirmation time hides the apex, where

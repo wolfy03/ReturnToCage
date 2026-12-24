@@ -31,8 +31,11 @@ func display_prompt() -> String:
 func can_interact(actor: Node) -> bool:
 	return enabled and (not actor is PlayerActor or within_depth(actor))
 
+func interaction_depth() -> float:
+	return GroundSpace.target_z(interaction_id)
+
 func within_depth(actor: PlayerActor) -> bool:
-	return absf(actor.movement.depth - GroundSpace.target_z(interaction_id)) <= 58.0
+	return absf(actor.movement.depth - interaction_depth()) <= 58.0
 
 ## Reuse the authored interaction shapes, independent of broadphase timing.
 ## Both transforms come from the server world, never from an intent payload.

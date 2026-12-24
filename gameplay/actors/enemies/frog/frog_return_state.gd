@@ -13,7 +13,7 @@ func enter() -> void:
 		stuck = 0.0
 	frog.hop_resume_state = &"idle"
 	wait = frog.chase_hop_interval
-	frog.velocity.x = 0.0
+	frog.set_ground_velocity(Vector2.ZERO)
 
 func physics_tick(delta: float) -> StringName:
 	var frog := agent as FrogAgent
@@ -27,17 +27,19 @@ func physics_tick(delta: float) -> StringName:
 	wait -= delta
 	if wait > 0.0:
 		return &""
-	var direction := signf(frog.patrol_origin.x - frog.global_position.x)
+	var direction := frog.approach_offset(frog.home_position())
 	var speed := frog.effect_stats.value(&"move_speed")
 	var lift := frog.chase_hop_lift
 	if frog.distance_from_origin() < frog.hop_reach(speed, lift):
 		speed *= frog.patrol_speed_scale
 		lift = frog.patrol_hop_lift
+	speed = minf(speed, direction.length() / frog.hop_reach(1.0, lift))
 	if frog.can_hop_toward(direction, speed, lift):
 		return frog.request_hop(direction, speed, lift, &"return")
 	stuck += delta
 	if stuck >= frog.stuck_seconds:
 		# The way home is cut off: settle here instead of waiting forever.
 		frog.patrol_origin = frog.global_position
+		frog.patrol_depth = frog.depth
 		return &"idle"
 	return &""

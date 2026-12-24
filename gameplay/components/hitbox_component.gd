@@ -76,7 +76,7 @@ func _on_area_entered(area: Area2D) -> void:
 		var depth := _attack_depth
 		if get_parent() is PlayerActor:
 			depth = get_parent().movement.depth
-		if area.get_parent() is EnemyAgent and absf(depth) > GroundSpace.MELEE_REACH:
+		if area.get_parent() is EnemyAgent and absf(depth - area.get_parent().depth) > GroundSpace.MELEE_REACH:
 			return
 		if area.receive_hit(context):
 			_hit_targets.append(area.get_instance_id())

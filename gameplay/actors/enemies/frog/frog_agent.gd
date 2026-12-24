@@ -23,7 +23,7 @@ extends EnemyAgent
 @export_range(0.0, 10.0, 0.05) var attack_cooldown_seconds: float = 1.2
 @export_range(50.0, 800.0, 1.0) var attack_leap_lift: float = 250.0
 @export_range(1.0, 4.0, 0.05) var attack_leap_speed_scale: float = 1.5
-## Horizontal centre distance at which the leap connects.
+## Ground-plane centre distance at which the leap connects.
 @export_range(8.0, 200.0, 1.0) var attack_contact_distance: float = 44.0
 ## Height difference the leap can cover. A target further above or below is
 ## approached by hopping instead of attacked from the wrong level.
@@ -38,11 +38,11 @@ extends EnemyAgent
 const GROUND_GRACE_SECONDS := 0.06
 const GROUND_BRAKE := 1400.0
 
-var hop_direction: float = 1.0
+var hop_direction := Vector2.RIGHT
 var hop_speed: float = 0.0
 var hop_lift: float = 0.0
 var hop_resume_state: StringName = &"idle"
-## Horizontal distance covered by the most recent finished hop.
+## Ground distance covered by the most recent finished hop.
 var last_hop_travel: float = 0.0
 var attack_cooldown_remaining: float = 0.0
 var _since_floor: float = 0.0
@@ -76,17 +76,19 @@ func target_offset() -> Vector2:
 
 func target_in_attack_reach() -> bool:
 	var offset := target_offset()
-	return offset.is_finite() and distance_to_player() <= definition.attack_range and absf(player.movement.depth) <= GroundSpace.MELEE_REACH and absf(offset.y) <= attack_vertical_reach
+	return offset.is_finite() and distance_to_player() <= definition.attack_range and absf(offset.y) <= attack_vertical_reach
 
 func target_in_contact() -> bool:
 	var offset := target_offset()
-	return offset.is_finite() and absf(player.movement.depth) <= GroundSpace.MELEE_REACH and absf(offset.x) <= attack_contact_distance and absf(offset.y) <= attack_vertical_reach
+	return offset.is_finite() and absf(offset.y) <= attack_vertical_reach \
+		and absf(player.movement.depth - depth) <= GroundSpace.MELEE_REACH \
+		and ground_position().distance_to(target_position()) <= attack_contact_distance
 
 func distance_from_origin() -> float:
-	return absf(global_position.x - patrol_origin.x)
+	return ground_position().distance_to(home_position())
 
 func target_inside_leash() -> bool:
-	return has_target() and absf(player.global_position.x - patrol_origin.x) <= leash_distance
+	return has_target() and target_position().distance_to(home_position()) <= leash_distance
 
 func face(direction: float) -> void:
 	if not is_zero_approx(direction):
@@ -98,30 +100,33 @@ func hop_reach(speed: float, lift: float) -> float:
 
 ## True when a hop in this direction would come down on terrain no lower than
 ## max_drop and is not walled off at body height.
-func can_hop_toward(direction: float, speed: float, lift: float) -> bool:
-	if is_zero_approx(direction) or not is_inside_tree():
+func can_hop_toward(direction: Vector2, speed: float, lift: float) -> bool:
+	if direction.is_zero_approx() or not is_inside_tree():
 		return false
 	var space := get_world_2d().direct_space_state
-	var reach := hop_reach(speed, lift) * signf(direction)
-	var wall := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(reach * 0.5, 0.0), collision_mask, [get_rid()])
+	var travel := direction.normalized() * hop_reach(speed, lift)
+	var reach := travel.x
+	var exclusions := _ground.ray_exclusions(self, depth + travel.y * 0.5)
+	var wall := PhysicsRayQueryParameters2D.create(global_position, global_position + Vector2(reach * 0.5, 0.0), collision_mask, exclusions)
 	var wall_hit := space.intersect_ray(wall)
 	if not wall_hit.is_empty() and not wall_hit.collider is CharacterBody2D:
 		# A low step can still be cleared; a wall taller than the hop cannot.
 		var over := PhysicsRayQueryParameters2D.create(global_position + Vector2(0.0, -lift * lift / (2.0 * GRAVITY) * 0.8),
-			global_position + Vector2(reach * 0.5, -lift * lift / (2.0 * GRAVITY) * 0.8), collision_mask, [get_rid()])
+			global_position + Vector2(reach * 0.5, -lift * lift / (2.0 * GRAVITY) * 0.8), collision_mask, exclusions)
 		var over_hit := space.intersect_ray(over)
 		if not over_hit.is_empty() and not over_hit.collider is CharacterBody2D:
 			return false
 	for share in [0.5, 1.0]:
 		var top := global_position + Vector2(reach * share, -lift * lift / (2.0 * GRAVITY))
-		var down := PhysicsRayQueryParameters2D.create(top, Vector2(top.x, global_position.y + max_drop + 24.0), collision_mask, [get_rid()])
+		exclusions = _ground.ray_exclusions(self, depth + travel.y * share)
+		var down := PhysicsRayQueryParameters2D.create(top, Vector2(top.x, global_position.y + max_drop + 24.0), collision_mask, exclusions)
 		if space.intersect_ray(down).is_empty():
 			return false
 	return true
 
 ## Queues one hop. The Prepare state crouches, then launches it.
-func request_hop(direction: float, speed: float, lift: float, resume_state: StringName) -> StringName:
-	hop_direction = signf(direction) if not is_zero_approx(direction) else facing
+func request_hop(direction: Vector2, speed: float, lift: float, resume_state: StringName) -> StringName:
+	hop_direction = direction.normalized()
 	hop_speed = maxf(speed, 0.0)
 	hop_lift = maxf(lift, 0.0)
 	hop_resume_state = resume_state

@@ -120,18 +120,11 @@ func _walk(delta: float) -> void:
 		body.velocity.x = planar.x
 		depth_speed = planar.y
 	var old_depth := depth
-	if not is_zero_approx(depth_speed):
-		depth = _ground.clip_z(body, depth, depth + depth_speed * delta)
-		if is_equal_approx(depth, old_depth):
-			depth_speed = 0.0
-		if (absf(old_depth) <= GroundSpace.CLIMB_REACH) != (absf(depth) <= GroundSpace.CLIMB_REACH):
-			climb_hint_changed.emit()
-	_ground.sync_collisions(body, depth)
-	var start := body.global_position.x
-	var end := _ground.clip_x(start, start + body.velocity.x * delta, depth)
-	if not is_equal_approx(start + body.velocity.x * delta, end):
-		body.velocity.x = (end - start) / delta
-	body.move_and_slide()
+	depth = _ground.move_body(body, depth, depth_speed, delta)
+	if is_equal_approx(depth, old_depth):
+		depth_speed = 0.0
+	if (absf(old_depth) <= GroundSpace.CLIMB_REACH) != (absf(depth) <= GroundSpace.CLIMB_REACH):
+		climb_hint_changed.emit()
 
 func _climb_tick(delta: float) -> void:
 	var definition: ClimbableDefinition = climb_area.definition

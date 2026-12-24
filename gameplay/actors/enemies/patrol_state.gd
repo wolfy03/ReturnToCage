@@ -7,9 +7,10 @@ func enter() -> void:
 func physics_tick(_delta: float) -> StringName:
 	if agent.distance_to_player() <= agent.definition.chase_range:
 		return &"chase"
-	if agent.global_position.x < agent.patrol_origin.x - 90.0:
-		agent.patrol_direction = 1.0
-	elif agent.global_position.x > agent.patrol_origin.x + 90.0:
-		agent.patrol_direction = -1.0
-	agent.velocity.x = agent.patrol_direction * agent.effect_stats.value(&"move_speed") * 0.55
+	# Stay on the narrow starting ledge while patrolling.
+	var goal := agent.home_position() + Vector2(90.0 * agent.patrol_direction, -18.0 - 18.0 * agent.patrol_direction)
+	var offset := agent.approach_offset(goal)
+	if offset.length() < 2.0 or agent.is_on_wall():
+		agent.patrol_direction *= -1.0
+	agent.set_ground_velocity(offset.normalized() * agent.effect_stats.value(&"move_speed") * 0.55)
 	return &""

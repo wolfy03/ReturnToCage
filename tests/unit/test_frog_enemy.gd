@@ -99,14 +99,15 @@ func run(t: Node) -> void:
 
 	# Edge and wall sensing at the hollow rim.
 	var speed := frog.effect_stats.value(&"move_speed")
-	t.assert_true(frog.can_hop_toward(signf(origin.x - frog.global_position.x + 0.01), speed * frog.patrol_speed_scale, frog.patrol_hop_lift), "open ground allows a hop")
-	t.assert_true(not frog.can_hop_toward(0.0, speed, frog.chase_hop_lift), "no direction means no hop")
+	t.assert_true(frog.can_hop_toward(Vector2.RIGHT * signf(origin.x - frog.global_position.x + 0.01), speed * frog.patrol_speed_scale, frog.patrol_hop_lift), "open ground allows a hop")
+	t.assert_true(not frog.can_hop_toward(Vector2.ZERO, speed, frog.chase_hop_lift), "no direction means no hop")
 	var overlook := layer.get_child(0).get_node("Terrain/Overlook") as FieldPlatform
 	frog.set_physics_process(false)
+	frog.depth = 0.0
 	frog.global_position = Vector2(overlook.global_position.x - overlook.size.x / 2.0 + 12.0, overlook.global_position.y - overlook.size.y / 2.0 - 11.0)
 	await t.get_tree().physics_frame
-	t.assert_true(not frog.can_hop_toward(-1.0, speed, frog.chase_hop_lift), "a platform edge above a long drop blocks the hop")
-	t.assert_true(frog.can_hop_toward(1.0, speed * frog.patrol_speed_scale, frog.patrol_hop_lift), "the same platform still allows a hop inward")
+	t.assert_true(not frog.can_hop_toward(Vector2.LEFT, speed, frog.chase_hop_lift), "a platform edge above a long drop blocks the hop")
+	t.assert_true(frog.can_hop_toward(Vector2.RIGHT, speed * frog.patrol_speed_scale, frog.patrol_hop_lift), "the same platform still allows a hop inward")
 	frog.global_position = origin
 	frog.velocity = Vector2.ZERO
 	frog.set_physics_process(true)

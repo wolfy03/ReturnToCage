@@ -28,7 +28,11 @@ var player: PlayerActor
 var states: Dictionary[StringName, EnemyState] = {}
 var current_state: EnemyState
 var current_state_id: StringName
+var depth := 0.0
+var depth_speed := 0.0
+var _ground := GroundSpace.new()
 var patrol_origin: Vector2
+var patrol_depth := 0.0
 var patrol_direction := 1.0
 var last_damage_player_id: StringName = &""
 var last_damage_attachment_id := 0
@@ -58,6 +62,9 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	patrol_origin = global_position
+	patrol_depth = depth
+	if is_simulation_authority():
+		_ground.configure(get_parent())
 	var difficulty := GameSession.current_difficulty_for_world(world_id) if not world_id.is_empty() else GameSession.current_difficulty()
 	health.max_health = definition.max_health * difficulty.enemy_health_multiplier
 	health.current_health = health.max_health
@@ -116,7 +123,10 @@ func _physics_process(delta: float) -> void:
 		var next := current_state.physics_tick(delta)
 		if not next.is_empty():
 			change_state(next)
-	move_and_slide()
+	var old_depth := depth
+	depth = _ground.move_body(self, depth, depth_speed, delta)
+	if is_equal_approx(depth, old_depth):
+		depth_speed = 0.0
 	if absf(velocity.x) > 0.01:
 		facing = signf(velocity.x)
 
@@ -157,13 +167,34 @@ func change_state(id: StringName) -> void:
 	if not states.has(id):
 		push_error("Missing enemy state: %s" % id)
 		return
+	if id == &"hurt" or id == &"dead":
+		depth_speed = 0.0
 	current_state_id = id
 	current_state = states[id]
 	current_state.enter()
 	state_changed.emit(id)
 
+func ground_position() -> Vector2:
+	return Vector2(global_position.x, depth)
+
+func ground_velocity() -> Vector2:
+	return Vector2(velocity.x, depth_speed)
+
+func set_ground_velocity(speed: Vector2) -> void:
+	velocity.x = speed.x
+	depth_speed = speed.y
+
+func home_position() -> Vector2:
+	return Vector2(patrol_origin.x, patrol_depth)
+
+func target_position() -> Vector2:
+	return Vector2(player.global_position.x, player.movement.depth)
+
+func approach_offset(destination: Vector2) -> Vector2:
+	return _ground.waypoint(self, ground_position(), destination) - ground_position()
+
 func _distance_squared(candidate: PlayerActor) -> float:
-	var z := candidate.movement.depth
+	var z := candidate.movement.depth - depth
 	return global_position.distance_squared_to(candidate.global_position) + z * z
 
 func distance_to_player() -> float:
@@ -171,7 +202,7 @@ func distance_to_player() -> float:
 
 func perform_attack() -> void:
 	if not is_simulation_authority() or not _valid_target(player) or distance_to_player() > definition.attack_range + 12.0 \
-			or absf(player.movement.depth) > GroundSpace.MELEE_REACH:
+			or absf(player.movement.depth - depth) > GroundSpace.MELEE_REACH:
 		return
 	var target_health := player.get_node_or_null("Health") as HealthComponent
 	if target_health != null:

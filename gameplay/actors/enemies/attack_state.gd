@@ -11,7 +11,7 @@ var remaining := 0.0
 func enter() -> void:
 	attacked = false
 	remaining = duration_seconds
-	agent.velocity.x = 0.0
+	agent.set_ground_velocity(Vector2.ZERO)
 
 func hit_seconds() -> float:
 	return duration_seconds - recovery_seconds

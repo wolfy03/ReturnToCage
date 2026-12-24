@@ -65,6 +65,7 @@ func _run() -> void:
 		var enemy := enemies[index]
 		var id := "%s_%d" % [enemy.definition.id, index]
 		player.global_position = enemy.global_position + Vector2(-90.0, -30.0)
+		player.movement.depth = enemy.depth
 		player.velocity = Vector2.ZERO
 		var shot_attack := false
 		for frame in 240:
@@ -78,8 +79,10 @@ func _run() -> void:
 				break
 			# Only the positioning is synthetic: an enemy that was knocked back or
 			# hopped away is approached again. Facing and the swing use real input.
-			if absf(enemy.global_position.x - player.global_position.x) > 48.0 or absf(enemy.global_position.y - player.global_position.y) > 40.0:
+			if absf(enemy.global_position.x - player.global_position.x) > 48.0 or absf(enemy.global_position.y - player.global_position.y) > 40.0 \
+					or absf(player.movement.depth - enemy.depth) > GroundSpace.MELEE_REACH:
 				player.global_position = enemy.global_position + Vector2(-34.0, -12.0)
+				player.movement.depth = enemy.depth
 				player.velocity = Vector2.ZERO
 				await _frames(4)
 			var side := "move_right" if enemy.global_position.x >= player.global_position.x else "move_left"

@@ -8,7 +8,7 @@ func snapshot_state() -> int:
 func enter() -> void:
 	var frog := agent as FrogAgent
 	remaining = frog.alert_seconds
-	frog.velocity.x = 0.0
+	frog.set_ground_velocity(Vector2.ZERO)
 	frog.face(frog.target_direction())
 
 func physics_tick(delta: float) -> StringName:

@@ -6,6 +6,7 @@ var source: Node2D
 var _unit: float
 var _rise: float
 var _depth := -8.0
+var _enemy: EnemyAnimationPresenter
 var _player: PlayerAnimationPresenter
 var _silhouette: ShaderMaterial
 
@@ -24,11 +25,10 @@ func bind(item: Node2D, unit: float, rise: float) -> void:
 	if owner_node is PlayerAnimationPresenter:
 		_player = owner_node
 		if _player.actor != null and _player.actor.is_local_player():
-			_silhouette = ShaderMaterial.new()
-			_silhouette.shader = preload("res://presentation/diorama/player_occlusion.gdshader")
-			material_overlay = _silhouette
+			_enable_silhouette(Color(1.0, 0.77, 0.38, 0.58))
 	elif owner_node is EnemyAnimationPresenter:
-		_depth = -1.0
+		_enemy = owner_node
+		_enable_silhouette(Color(1.0, 0.26, 0.14, 0.46))
 	elif owner_node is ResidentAgent:
 		_depth = -15.0
 	elif item.name == &"MiloVisual" or item.name == &"WorkbenchVisual":
@@ -51,6 +51,12 @@ func bind(item: Node2D, unit: float, rise: float) -> void:
 	item.tree_exiting.connect(queue_free, CONNECT_ONE_SHOT)
 	process_priority = 100
 	_sync()
+
+func _enable_silhouette(tint: Color) -> void:
+	_silhouette = ShaderMaterial.new()
+	_silhouette.shader = preload("res://presentation/diorama/player_occlusion.gdshader")
+	_silhouette.set_shader_parameter("tint", tint)
+	material_overlay = _silhouette
 
 static func oak_material(leaves: Texture2D) -> ShaderMaterial:
 	var wind := ShaderMaterial.new()
@@ -87,6 +93,8 @@ func _sync() -> void:
 		frame = sprite.frame
 	if _player != null and is_instance_valid(_player.actor):
 		_depth = _player.actor.movement.depth + 2.0
+	elif _enemy != null and is_instance_valid(_enemy.agent):
+		_depth = _enemy.agent.depth - 1.0
 	var pose := source.global_transform
 	position = Vector3(pose.origin.x * _unit, -pose.origin.y * _rise, _depth * _unit)
 	scale = Vector3(pose.x.length(), pose.y.length() * _rise / _unit, 1.0)

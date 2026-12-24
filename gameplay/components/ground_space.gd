@@ -40,7 +40,7 @@ static func target_z(id: StringName) -> float:
 func configure(world: Node) -> void:
 	var settlement := world.has_node("PlacementMarkers/Workbench")
 	if settlement:
-		# Solid footprints include clearance for the player's feet.
+		# Solid footprints include clearance for the actor’s feet.
 		_props.append(Rect2(HOUSE_X - 122, HOUSE_Z - 82, 244, 110))
 		var bench := world.get_node("workbench") as Node2D
 		_props.append(Rect2(bench.global_position.x - 51, FACILITY_Z - 21, 102, 42))
@@ -61,6 +61,61 @@ func configure(world: Node) -> void:
 				_max_x = maxf(_max_x, shape.global_position.x + size.x / 2 - FOOT_RADIUS)
 			elif size.x >= size.y:
 				_ledges.append(shape)
+
+## Route ground movement around a blocking trunk or solid step. The footprints
+## already include body clearance. A small margin keeps turns clear of corners.
+func waypoint(body: CharacterBody2D, start: Vector2, goal: Vector2) -> Vector2:
+	for prop in _props:
+		if _crosses(prop, start, goal):
+			return _corner(prop, start, goal)
+	for ledge in _ledges:
+		if not is_instance_valid(ledge) or ledge.one_way_collision:
+			continue
+		var size: Vector2 = ledge.shape.size
+		if body.global_position.y <= ledge.global_position.y - size.y / 2.0:
+			continue
+		var width := size.x + 2.0 * FOOT_RADIUS
+		var step := Rect2(ledge.global_position.x - width / 2.0, LEDGE_BACK, width, LEDGE_FRONT - LEDGE_BACK)
+		if not step.has_point(goal) and _crosses(step, start, goal):
+			return _corner(step, start, goal)
+	return goal
+
+static func _crosses(rect: Rect2, start: Vector2, goal: Vector2) -> bool:
+	# Treat travel along a boundary as clear.
+	var r := rect.grow(-0.1)
+	var box := AABB(Vector3(r.position.x, 0, r.position.y), Vector3(r.size.x, 1, r.size.y))
+	return box.intersects_segment(Vector3(start.x, 0.5, start.y), Vector3(goal.x, 0.5, goal.y)) != null
+
+static func _corner(rect: Rect2, start: Vector2, goal: Vector2) -> Vector2:
+	var r := rect.grow(4.0)
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var best := goal
+	var cost := INF
+	for point: Vector2 in corners:
+		if start.distance_to(point) < 2.0 or _crosses(rect, start, point):
+			continue
+		# For opposite sides, account for the second turn as well.
+		for exit_point: Vector2 in corners:
+			if _crosses(rect, point, exit_point) or _crosses(rect, exit_point, goal):
+				continue
+			var length := start.distance_to(point) + point.distance_to(exit_point) + exit_point.distance_to(goal)
+			if length < cost:
+				best = point
+				cost = length
+	return best
+
+## Apply the same terrain bounds and per-body exceptions to players and enemies.
+func move_body(body: CharacterBody2D, z: float, speed_z: float, delta: float) -> float:
+	if not is_zero_approx(speed_z):
+		z = clip_z(body, z, z + speed_z * delta)
+	sync_collisions(body, z)
+	var start := body.global_position.x
+	var end := start + body.velocity.x * delta
+	var clipped := clip_x(start, end, z)
+	if not is_equal_approx(end, clipped):
+		body.velocity.x = (clipped - start) / delta
+	body.move_and_slide()
+	return z
 
 ## Resolve each axis separately so a diagonal input slides along a fence.
 func clip_x(start: float, end: float, z: float) -> float:
@@ -94,6 +149,14 @@ static func _clip(start: float, end: float, low: float, high: float) -> float:
 		return maxf(end, high)
 	return end
 
+func ray_exclusions(body: CharacterBody2D, z: float) -> Array[RID]:
+	var excluded: Array[RID] = [body.get_rid()]
+	if not on_ledge(z):
+		for ledge in _ledges:
+			if is_instance_valid(ledge):
+				excluded.append(ledge.get_parent().get_rid())
+	return excluded
+
 func sync_collisions(body: CharacterBody2D, z: float) -> void:
 	for ledge in _ledges:
 		if is_instance_valid(ledge):
@@ -104,7 +167,7 @@ func sync_collisions(body: CharacterBody2D, z: float) -> void:
 		if other == body:
 			continue
 		if other is EnemyAgent:
-			_filter(body, other, absf(z) > 24.0)
+			_filter(body, other, absf(z - other.depth) > 24.0)
 		elif other is PlayerActor and other.is_node_ready():
 			_filter(body, other, absf(z - other.movement.depth) > 24.0)
 

@@ -72,9 +72,10 @@ func _impact() -> bool:
 			continue
 		if body is StaticBody2D or body is TileMapLayer:
 			return true
-		if absf(_depth) > GroundSpace.MELEE_REACH:
-			continue
 		if body is HurtboxComponent and body.faction == &"hostile" and body.health != null and body.health.current_health > 0.0:
+			var enemy := body.get_parent() as EnemyAgent
+			if absf(_depth - (enemy.depth if enemy != null else 0.0)) > GroundSpace.MELEE_REACH:
+				continue
 			if target == null or (body.global_position.x - target.global_position.x) * _direction < 0.0:
 				target = body
 	if target == null:
