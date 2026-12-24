@@ -2,7 +2,11 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
-## Protocol 32 and ground depth
+## Ground depth
+
+The host initializes enemies from the spawn marker's depth before patrol setup and the first snapshot.
+The existing depth motion field carries this value to clients. Gather requests still carry only an ID.
+The server checks the player's depth against the authored pickup within 58 px, including on custom sites.
 
 The host includes the launch depth with the origin and facing of each Fireball. Replicas use this pose even when the caster's movement snapshot arrives later. Only Fireball events carry these three fields. Receivers require a finite float depth within the playable ground bounds and reject previous protocol versions during the handshake.
 

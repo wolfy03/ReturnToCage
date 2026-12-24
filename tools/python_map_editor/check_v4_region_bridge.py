@@ -9,7 +9,8 @@ from threading import Event
 from document import decode, encode
 from godot_bridge import BridgeError, GodotSession, ProjectSettings, file_hash, project_manifest, write_json
 from publish_region import publish_pair, recover_project
-from region_design import RegionEnvironment, RegionPoint, SpawnPoint
+from objects import MapObject, ObjectProperties
+from region_design import EnemySpawn, GatherPoint, RegionEnvironment, RegionPoint, SpawnPoint
 from region_wizard import create_region
 
 SEWER = "data/content/regions/sewer_region.tres"
@@ -125,11 +126,36 @@ def publication(settings):
             entry, *others = reopened.design.region_points
             design = replace(reopened.design, region_points=(replace(entry, position=(160, 520)), *others),
                              environment=replace(reopened.design.environment, loading_color="#123456"))
-            edited = replace(reopened, design=design)
+            design = replace(design,
+                             enemy_spawns=(EnemySpawn("bug", "bug_east", "sewer_beetle", (900, 515), depth=73),),
+                             gather_points=(GatherPoint("oak", "tree", "tree_bark", (650, 505), depth=-110),
+                                            GatherPoint("berry", "berries", "berry", (750, 505), depth=0)))
+            extra = (MapObject("step", "platform", "terrain", (500, 410), (240, 22), depth=84),
+                     MapObject("leaf", "decoration", "decorations", (815, 430), (64, 64),
+                               properties=ObjectProperties(texture_path="assets/decorations/forest/gather/oak.png"),
+                               depth=-65))
+            edited = replace(reopened, design=design, objects=(*reopened.objects, *extra))
+            assert decode(encode(edited)) == edited
             updated, receipt = session.stage_design(edited)
             assert publish_pair(session, edited, receipt) == (scene, definition)
             assert file_hash(scene) == updated.source.scene_hash and file_hash(definition) == updated.source.region_hash
             assert updated.source.scene_uid == saved.source.scene_uid and updated.source.region_uid == saved.source.region_uid
+            assert any(row["stage"] == "Placement Z" and row["status"] == "PASS" for row in receipt["runtime"]["results"])
+        with GodotSession(isolated, cancel, print) as session:
+            final, _ = session.import_region(saved.source.region_path, design=True)
+            assert final.design.enemy_spawns == design.enemy_spawns
+            assert final.design.gather_points == design.gather_points
+            depths = {item.id: item.depth for item in final.objects}
+            assert depths["step"] == 84 and depths["leaf"] == -65
+            # Change only Z, including resets to omitted defaults. XY transforms must stay unchanged.
+            moved = replace(final,
+                            objects=tuple(replace(item, depth=0 if item.type == "platform" else -36)
+                                          for item in final.objects),
+                            design=replace(final.design, enemy_spawns=(replace(final.design.enemy_spawns[0], depth=-94),),
+                                           gather_points=(replace(final.design.gather_points[0], depth=70),
+                                                          final.design.gather_points[1])))
+            staged, receipt = session.stage_design(moved)
+            assert staged.design == moved.design and receipt["scene_hash"] != updated.source.scene_hash
             assert project_manifest(settings.project, cancel) == original and recover_project(project) == []
             write_json(session.evidence / "publish-v4-check.json", {"new": True, "edited": True, "uid_preserved": True})
             print("V4 PAIR PUBLICATION PASS", session.evidence, flush=True)

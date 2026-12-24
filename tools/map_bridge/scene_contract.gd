@@ -126,6 +126,7 @@ static func inventory(root: Node, region_id: String) -> Dictionary:
 			"local_transform": affine(node.transform), "world_transform": affine(transform),
 			"collision": collision}
 		objects.append({"id": key, "type": kind, "layer_id": "terrain" if kind == "platform" else "decorations",
+			"depth": node.depth if node is FieldPlatform or node is FieldDecoration else 0.0,
 			"position": vector(transform.origin), "size": vector(extent),
 			"rotation": rad_to_deg(transform.x.angle()), "properties": data.properties})
 		size = size.max(transform.origin + extent / 2)
@@ -306,6 +307,8 @@ static func object_error(object: Dictionary) -> String:
 	if not object.get("id") is String or id_pattern.search(object.id) == null:
 		return "INVALID_DOCUMENT: invalid object ID"
 	var kind: Variant = object.get("type")
+	if not GroundSpace.valid_depth(object.get("depth", 0.0)):
+		return "INVALID_DOCUMENT: invalid Z depth for %s" % object.id
 	if kind != "platform" and kind != "decoration":
 		return "INVALID_DOCUMENT: unsupported object type"
 	if object.get("layer_id") != ("terrain" if kind == "platform" else "decorations"):
@@ -433,12 +436,13 @@ static func apply(root: Node2D, node: Node2D, object: Dictionary) -> String:
 		var texture := "res://" + String(object.properties.texture_path)
 		var scale := size / texture_size(texture)
 		node.asset_path = texture
+		node.depth = object.get("depth", -36.0)
 		set_world(node, Transform2D(radians, scale, 0.0, offset))
 	else:
 		var scale := Vector2(old.x.length(), old.y.length())
 		var local_size := size / scale
 		var terrain: Variant = object.properties.get("terrain")
-		if terrain != null:
+		if terrain != null or (not node is FieldPlatform and object.get("depth", 0.0) != 0.0):
 			if not _can_texture_platform(node):
 				return "UNSUPPORTED_NODE: terrain requires a standard rectangular visual and unit world scale"
 			if not node is FieldPlatform:
@@ -451,6 +455,7 @@ static func apply(root: Node2D, node: Node2D, object: Dictionary) -> String:
 				node.set_meta(EDIT_ID, object.id)
 		set_world(node, Transform2D(radians, scale, 0.0, offset))
 		if node is FieldPlatform:
+			node.depth = object.get("depth", 0.0)
 			node.size = local_size
 			node.one_way = object.properties.get("one_way", false)
 			if terrain is Dictionary:

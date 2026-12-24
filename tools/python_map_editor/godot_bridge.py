@@ -559,5 +559,6 @@ def _verify_objects(expected, actual, bindings):
         numbers = zip((*item.position, *item.size), (*other.position, *other.size))
         geometry_matches = all(abs(a - b) <= max(0.0002, abs(a) * 0.000001) for a, b in numbers)
         if (not geometry_matches or abs((item.rotation - other.rotation + 180) % 360 - 180) > 0.0002
-                or other.type != item.type or other.layer_id != item.layer_id or other.properties != item.properties):
+                or other.depth != item.depth or other.type != item.type or other.layer_id != item.layer_id
+                or other.properties != item.properties):
             raise BridgeError("EXPORT_FAILED", f"reloaded geometry or properties differ for {item.id}")

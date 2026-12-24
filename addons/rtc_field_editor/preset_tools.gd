@@ -35,6 +35,8 @@ static func capture(nodes: Array[Node], root: Node2D, label: String) -> Resource
 				"collision_transform": node.global_transform.affine_inverse() * collision.global_transform}, true)
 		else:
 			return null
+		if node is FieldPlatform or node is FieldEnemySpawnPoint or node is FieldDecoration or (node is FieldGatherPoint and node.custom_depth):
+			entry.depth = node.depth
 		if not _valid(entry) or not valid_world(node, node.global_transform):
 			return null
 		result.objects.append(entry)
@@ -52,6 +54,8 @@ static func build(preset: Resource, root: Node2D, catalog: RefCounted) -> Array[
 		if node == null:
 			break
 		node.transform = entry.transform
+		if entry.has("depth"):
+			node.depth = entry.depth
 		if node is FieldPlatform:
 			node.size = entry.size
 			node.tint = entry.tint
@@ -77,6 +81,8 @@ static func build(preset: Resource, root: Node2D, catalog: RefCounted) -> Array[
 	return nodes
 
 static func _valid(entry: Dictionary) -> bool:
+	if entry.has("depth") and (entry.get("kind") == "climb" or not GroundSpace.valid_depth(entry.depth)):
+		return false
 	if not valid_transform(entry.get("transform")):
 		return false
 	if not entry.get("id") is StringName:

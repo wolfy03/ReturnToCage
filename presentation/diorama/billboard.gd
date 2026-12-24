@@ -36,8 +36,22 @@ func bind(item: Node2D, unit: float, rise: float) -> void:
 		material_override = oak_material(item.texture)
 	elif String(item.name).ends_with("_gate"):
 		_depth = GroundSpace.GATE_Z
-	elif owner_node is FieldDecoration:
-		_depth = -36.0
+	# Harvest moves from the gather scene to its target. The trunk stays at the marker.
+	if owner_node is InteractionTarget and is_finite(owner_node.gather_depth):
+		_depth = owner_node.gather_depth
+		for child in item.get_children():
+			if child is Polygon2D:
+				child.global_position.y += _depth * sin(GroundSpace.PITCH)
+	else:
+		var ancestor := owner_node
+		while ancestor is Node2D:
+			if ancestor is FieldDecoration:
+				_depth = ancestor.depth
+				break
+			if ancestor is FieldGatherPoint and ancestor.custom_depth:
+				_depth = ancestor.depth
+				break
+			ancestor = ancestor.get_parent()
 	if item.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR:
 		texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	# Preserve visible/is_visible_in_tree and the presenter's normal logic.

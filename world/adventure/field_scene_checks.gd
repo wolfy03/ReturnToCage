@@ -13,6 +13,9 @@ static func validate(root: Node, inspect_decoration_assets: bool) -> PackedStrin
 		if not node is Node2D:
 			continue
 		var path := root.get_path_to(node)
+		if node is FieldEnemySpawnPoint or node is FieldGatherPoint or node is FieldDecoration or node is FieldPlatform:
+			if not GroundSpace.valid_depth(node.depth):
+				errors.append("%s: invalid ground depth" % path)
 		var transform: Transform2D = node.global_transform
 		if not transform.is_finite():
 			errors.append("%s: non-finite Node2D transform or coordinates" % path)

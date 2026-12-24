@@ -57,6 +57,19 @@ func draw(root: Node2D, overlay: Control, canvas: Transform2D, hidden: Dictionar
 		overlay.draw_string(font, point + Vector2(8, -5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
 
 func _draw_depth(root: Node2D, overlay: Control, canvas: Transform2D, hidden: Dictionary) -> void:
+	for marker in root.find_children("*", "Marker2D", true, false):
+		if not (marker is FieldEnemySpawnPoint or marker is FieldDecoration or marker is FieldGatherPoint):
+			continue
+		if hidden.get(Layers.for_node(marker, root), false):
+			continue
+		var z: float = marker.depth
+		if marker is FieldGatherPoint and not marker.custom_depth:
+			z = GroundSpace.OAK_Z if marker.item_id == &"tree_bark" else 0.0
+		var anchor: Vector2 = canvas * marker.global_position
+		var projected: Vector2 = canvas * (marker.global_position + Vector2.DOWN * z * sin(GroundSpace.PITCH))
+		overlay.draw_line(anchor, projected, Color.AQUAMARINE, 1)
+		overlay.draw_circle(projected, 4, Color.AQUAMARINE)
+		overlay.draw_string(overlay.get_theme_default_font(), projected + Vector2(6, 12), "Z " + str(z), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 	for body in root.find_children("*", "StaticBody2D", true, false):
 		var platform := body as FieldPlatform
 		if platform == null:
@@ -64,8 +77,8 @@ func _draw_depth(root: Node2D, overlay: Control, canvas: Transform2D, hidden: Di
 		if hidden.get(Layers.for_node(platform, root), false) or platform.size.y > platform.size.x:
 			continue
 		var floor_tile := platform.size.y >= GroundSpace.MIN_GROUND_HEIGHT
-		var back := GroundSpace.BACK if floor_tile else GroundSpace.LEDGE_BACK
-		var front := GroundSpace.FRONT if floor_tile else GroundSpace.LEDGE_FRONT
+		var back := GroundSpace.BACK if floor_tile else GroundSpace.LEDGE_BACK + platform.depth
+		var front := GroundSpace.FRONT if floor_tile else GroundSpace.LEDGE_FRONT + platform.depth
 		var color := Color.AQUAMARINE if floor_tile else Color.ORANGE
 		if not is_zero_approx(sin(platform.global_rotation)):
 			color = Color.TOMATO

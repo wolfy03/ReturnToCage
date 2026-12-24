@@ -100,6 +100,7 @@ def make_sprites(model, textures, basis):
                 return ()
             image = _tint(image, _color(body, "modulate"))
             item = MarkerSprite(image, model.id, int(property_value(body, "z_index", "0")))
+            item.oak = name == "Oak"
             transform = QTransform(*basis, 0, 0)
             transform.translate(*vector(body, "position", (0, 0)))
             transform.scale(*vector(body, "scale", (1, 1)))

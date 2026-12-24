@@ -4,12 +4,12 @@ from dataclasses import replace
 import math
 
 from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPainterPathStroker, QPen
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPainterPathStroker, QPen, QTransform
 from PySide6.QtWidgets import QGraphicsItem, QGraphicsScene, QGraphicsView
 
 from environment_preview import EnvironmentPreview, environment_path
 from graphics import ObjectItem, TextureCache
-from ground_space import BACK, OAK_Z, PROJECTION, depth_span
+from ground_space import OAK_Z, PROJECTION, depth_span, is_ledge
 from actor_preview import MarkerSprite
 from climb_preview import ClimbPreview, fixed_climbs
 from marker_item import MarkerItem
@@ -227,6 +227,7 @@ class MapView(CanvasView):
                     scene.addItem(item)
                 item.set_model(model)
                 item.set_layer(layer, order)
+                self._project_object(item)
                 item.setSelected(key in selection and layer.visible and not layer.locked)
         finally:
             scene.blockSignals(old)
@@ -252,6 +253,7 @@ class MapView(CanvasView):
                 self.map_scene.addItem(self.markers[key])
             self.markers[key].set_model(model)
             self.markers[key].sync_sprites(self.textures, bases.get(key, (1, 0, 0, 1)))
+            self._project_marker(self.markers[key])
         self._position_badges(self.zoom)
         key = (self.textures.terrain_root, source.scene_hash if source else None)
         if key != self.climb_key:
@@ -310,8 +312,44 @@ class MapView(CanvasView):
             return items[0], HANDLES
         return None, ()
 
+    def placement_point(self, point):
+        # Convert the click back to the XY collision plane before snapping.
+        return point - QPointF(0, (self.depth or 0) * PROJECTION)
+
+    def _project_object(self, item):
+        offset = item.model.depth * PROJECTION if self.depth is not None and item.model.depth_editable else 0
+        item.setTransform(QTransform.fromTranslate(0, offset))
+        if item.model.type == "decoration":
+            item.setZValue(item.layer_order if self.depth is None else 400 + item.model.depth)
+
+    def _project_marker(self, item, position=None):
+        pos = QPointF(*item.model.position) if position is None else position
+        z = getattr(item.model, "depth", None)
+        if self.depth is not None and z is not None:
+            pos += QPointF(0, z * PROJECTION)
+        item.setPos(pos)
+        for sprite in item.sprites:
+            if self.depth is None:
+                sprite.setZValue(sprite.original_order)
+                sprite.setPos(pos)
+            else:
+                at = z or 0
+                if z is None and item.gather:
+                    at = OAK_Z if getattr(sprite, "oak", False) else -8
+                # Put sprites above the 2D terrain but below the selection handles.
+                sprite.setZValue(400 + at + sprite.original_order / 1000)
+                sprite.setPos(pos if z is not None else pos + QPointF(0, at * PROJECTION))
+
     def set_depth(self, z):
+        projection_changed = (self.depth is None) != (z is None)
         self.depth = z
+        if projection_changed:
+            self.cancel_gesture()
+            for item in self.objects.values():
+                self._project_object(item)
+            for item in self.markers.values():
+                self._project_marker(item)
+            self.map_scene.refresh_world_rect()
         # The projected surface extends outside the edited item's dirty rectangle.
         mode = QGraphicsView.ViewportUpdateMode
         self.setViewportUpdateMode(mode.FullViewportUpdate if z is not None else mode.MinimalViewportUpdate)
@@ -324,19 +362,21 @@ class MapView(CanvasView):
         for item in self.map_scene.items(visible, Qt.ItemSelectionMode.IntersectsItemBoundingRect):
             if isinstance(item, MarkerItem) and item.gather and item.model.enabled and item.model.item_id == "tree_bark":
                 # GroundSpace blocks the trunk at every elevation.
-                area = QRectF(item.x() - 55, item.y() + (OAK_Z - 43) * PROJECTION, 110, 86 * PROJECTION)
-                painter.fillRect(area, QColor(252, 91, 78, 88 if abs(self.depth - OAK_Z) < 43 else 30))
+                z = OAK_Z if item.model.depth is None else item.model.depth
+                base_y = item.y() + (OAK_Z * PROJECTION if item.model.depth is None else 0)
+                area = QRectF(item.x() - 55, base_y - 43 * PROJECTION, 110, 86 * PROJECTION)
+                painter.fillRect(area, QColor(252, 91, 78, 88 if abs(self.depth - z) < 43 else 30))
                 painter.setPen(QPen(QColor("#ff7369"), 0))
                 painter.drawRect(area)
                 continue
             if not isinstance(item, ObjectItem) or item.model.type != "platform":
                 continue
-            span = depth_span(item.model.size)
+            span = depth_span(item.model.size, item.model.depth)
             if span is None:
                 continue
             back, front = span
             active = back <= self.depth <= front
-            color = QColor("#59e5c0" if back == BACK else "#ffbe62")
+            color = QColor("#ffbe62" if is_ledge(item.model.size) else "#59e5c0")
             if item.rotation() % 180:
                 color = QColor("#ff7369")
             x, top = item.x() + item.rect().left(), item.y() + item.rect().top()
@@ -372,7 +412,7 @@ class MapView(CanvasView):
             painter.drawRect(QRectF(g["anchor"], g["current"]).normalized())
         if self.gesture and self.gesture["mode"] == "paint":
             for x, y in self.gesture["points"]:
-                painter.drawEllipse(QPointF(x, y), radius, radius)
+                painter.drawEllipse(QPointF(x, y + (self.depth or 0) * PROJECTION), radius, radius)
         if self.issue_position is not None:
             painter.setPen(QPen(QColor("#ff626a"), 0))
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -389,6 +429,8 @@ class MapView(CanvasView):
         point = self.mapToScene(position)
         mode = self.tool
         if mode in ("place_entry", "place_escape", "place_spawn", "place_enemy", "place_gather"):
+            if mode in ("place_enemy", "place_gather"):
+                point = self.placement_point(point)
             self.marker_placed.emit(mode, self.snapped(point).toTuple())
             event.accept()
             return
@@ -422,7 +464,7 @@ class MapView(CanvasView):
             if direction:
                 mode = "resize"
                 data = {"before": {item.model.id: item.model}, "direction": direction,
-                        "offset": item.handle_point(direction) - point}
+                        "offset": item.handle_point(direction) - point - QPointF(0, item.transform().dy())}
             else:
                 item = self.hit_object(position)
                 extend = event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
@@ -442,6 +484,8 @@ class MapView(CanvasView):
                     mode = "move"
                     data = {"before": {key: self.objects[key].model for key in self.selected_ids()},
                             "primary": item.model.id}
+        if mode == "paint":
+            point = self.placement_point(point)
         anchor = self.snapped(point) if mode == "rectangle" else point
         self.gesture = {"mode": mode, "start": position, "anchor": anchor, "current": anchor,
                         "active": False, "points": {}, "removed": set(), **data}
@@ -459,7 +503,8 @@ class MapView(CanvasView):
             g["active"] = True
         if mode == "marker":
             item = g["item"]
-            item.setPos(self.snapped(QPointF(*item.model.position) + point - g["anchor"]))
+            g["position"] = self.snapped(QPointF(*item.model.position) + point - g["anchor"])
+            self._project_marker(item, QPointF(g["position"]))
         elif mode == "move":
             primary = QPointF(*g["before"][g["primary"]].position)
             delta = self.snapped(primary + point - g["anchor"]) - primary
@@ -484,6 +529,7 @@ class MapView(CanvasView):
             self.preview_changed.emit()
         elif mode == "paint":
             # Fill cells along fast moves as well as discrete mouse events.
+            point = self.placement_point(point)
             previous = g["current"]
             stride = self.map_scene.grid_size if self.snap_enabled else self.brush_spacing
             delta = point - previous
@@ -532,7 +578,7 @@ class MapView(CanvasView):
         payload = None
         if mode == "marker" and g["active"]:
             item = g["item"]
-            key, position = item.model.id, item.pos().toTuple()
+            key, position = item.model.id, g["position"].toTuple()
             self.cancel_gesture()
             self.marker_moved.emit(key, position)
             event.accept()
@@ -545,7 +591,9 @@ class MapView(CanvasView):
         elif mode == "rectangle":
             rect = QRectF(g["anchor"], g["current"]).normalized()
             if (event.position().toPoint() - g["start"]).manhattanLength() >= 4:
-                payload = rect.center().toTuple(), (max(MIN_SIZE, rect.width()), max(MIN_SIZE, rect.height()))
+                size = max(MIN_SIZE, rect.width()), max(MIN_SIZE, rect.height())
+                center = self.placement_point(rect.center()) if is_ledge(size) else rect.center()
+                payload = center.toTuple(), size
         elif mode == "paint":
             payload = tuple(g["points"])
         elif mode == "erase":
@@ -565,7 +613,7 @@ class MapView(CanvasView):
             return
         g, self.gesture = self.gesture, None
         if g["mode"] == "marker":
-            g["item"].setPos(*g["item"].model.position)
+            self._project_marker(g["item"])
         for key, model in g.get("before", {}).items():
             item = self.objects[key]
             item.model = None
@@ -597,5 +645,5 @@ class MapView(CanvasView):
     def dropEvent(self, event):
         if event.mimeData().hasFormat(LIBRARY_MIME):
             self.asset_dropped.emit(bytes(event.mimeData().data(LIBRARY_MIME)),
-                                    self.snapped(self.mapToScene(event.position().toPoint())))
+                                    self.snapped(self.placement_point(self.mapToScene(event.position().toPoint()))))
             event.acceptProposedAction()

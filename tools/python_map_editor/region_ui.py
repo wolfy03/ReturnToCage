@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from actor_preview import actor_frame
 from gather_preview import GATHER_ICONS, gather_icon
+from ground_space import BACK, FRONT
 from objects import MAX_GEOMETRY, DocumentError
 from placement_presets import capture_preset, load_preset
 from region_design import (
@@ -99,6 +100,8 @@ class RegionMixin:
         self.point_name = QLineEdit()
         self.point_name.setMaxLength(64)
         self.marker_x, self.marker_y = QDoubleSpinBox(), QDoubleSpinBox()
+        self.marker_z = QDoubleSpinBox()
+        self.marker_z.setDecimals(3)
         for field in (self.marker_x, self.marker_y):
             field.setRange(-MAX_GEOMETRY, MAX_GEOMETRY)
             field.setDecimals(6)
@@ -121,7 +124,7 @@ class RegionMixin:
                            ("enemy_spawn_id", self.enemy_spawn_id),
                            ("gather_item", self.gather_item), ("gather_id", self.gather_id),
                            ("gather_amount", self.gather_amount), ("gather_enabled", self.gather_enabled), ("x", self.marker_x), ("y", self.marker_y),
-                           ("requires_landing", self.landing), ("spawn_slot", self.slot),
+                           ("z", self.marker_z), ("requires_landing", self.landing), ("spawn_slot", self.slot),
                            ("enemy_enabled", self.enemy_enabled)):
             form.addRow(tr(key), field)
         form.addRow(_button("apply_region", self._save_marker), _button("delete", self._delete_marker))
@@ -265,6 +268,8 @@ class RegionMixin:
                 text = f"{tr('enemy_spawn')} · {row.enemy_id} · {row.spawn_id}" + ("" if row.enabled else f" · {tr('enemy_disabled')}")
             else:
                 text = f"{row.kind} · {row.point_id}" if isinstance(row, RegionPoint) else f"{tr('spawn_slot')} {row.spawn_index + 1}"
+            if isinstance(row, (EnemySpawn, GatherPoint)) and row.depth is not None:
+                text += f" · Z {row.depth:+g}"
             self.marker_list.addItem(text)
         self._refresh_enemy_choices()
         self._refresh_gather_choices()
@@ -290,7 +295,7 @@ class RegionMixin:
         if index >= 0:
             row = self.marker_rows[index]
             self.view.select_marker(row.id)
-            self.view.centerOn(*row.position)
+            self.view.centerOn(self.view.markers[row.id].pos())
 
     def _show_marker(self, key):
         index = next((i for i, row in enumerate(self.marker_rows) if row.id == key), -1)
@@ -307,6 +312,11 @@ class RegionMixin:
         self.marker_form.layout().setRowVisible(self.point_name, point)
         self.marker_form.layout().setRowVisible(self.landing, point)
         gather = isinstance(row, GatherPoint)
+        self.marker_form.layout().setRowVisible(self.marker_z, enemy or gather)
+        if enemy or gather:
+            self.marker_z.setRange(BACK - 1 if gather else BACK, FRONT)
+            self.marker_z.setSpecialValueText(tr("z_auto") if gather else "")
+            self.marker_z.setValue(row.depth if row.depth is not None else BACK - 1)
         self.marker_form.layout().setRowVisible(self.slot, isinstance(row, SpawnPoint))
         for field in (self.gather_item, self.gather_id, self.gather_amount, self.gather_enabled):
             self.marker_form.layout().setRowVisible(field, gather)
@@ -349,8 +359,9 @@ class RegionMixin:
                 raise DocumentError(tr("gather_reimport"))
             item = _resource_id(self.gather_palette)
             if self.gather_snap.isChecked():
-                position = gather_ground_position(position, item, self.draft.objects)
-            row = GatherPoint(self._new_id("gather"), unique_gather_id(item, design), item, position, 2)
+                position = gather_ground_position(position, item, self.draft.objects, depth=self.view.depth)
+            row = GatherPoint(self._new_id("gather"), unique_gather_id(item, design), item, position, 2,
+                              depth=self.view.depth)
             self._change_design(replace(design, gather_points=(*(design.gather_points or ()), row)), row.id)
             return
         if mode == "place_enemy":
@@ -364,7 +375,7 @@ class RegionMixin:
                 spawn_id = unique_spawn_id(enemy, (row.spawn_id for row in design.enemy_spawns or ()))
             except DocumentError as error:
                 raise DocumentError(tr("enemy_id_invalid")) from error
-            row = EnemySpawn(self._new_id("enemy"), spawn_id, enemy, position)
+            row = EnemySpawn(self._new_id("enemy"), spawn_id, enemy, position, depth=self.view.depth or 0)
             self._change_design(replace(design, enemy_spawns=(*(design.enemy_spawns or ()), row)), row.id)
             return
         if mode == "place_spawn":
@@ -397,7 +408,7 @@ class RegionMixin:
             if isinstance(row, GatherPoint) and self.gather_snap.isChecked():
                 bindings = self.draft.source.bindings if self.draft.source else ()
                 scale_y = next((b.world_transform[3] for b in bindings if b.id == key), 1)
-                position = gather_ground_position(position, row.item_id, self.draft.objects, scale_y)
+                position = gather_ground_position(position, row.item_id, self.draft.objects, scale_y, row.depth)
             self._replace_marker(key, position=position)
         except DocumentError as error:
             self._edit_error(error)
@@ -417,6 +428,10 @@ class RegionMixin:
             change = {"point_id": self.point_name.text().strip(), "requires_landing": self.landing.isChecked()} if isinstance(row, RegionPoint) else {"spawn_index": self.slot.value() - 1}
         try:
             # Spin boxes round for display. Preserve components the user did not edit.
+            if isinstance(row, (EnemySpawn, GatherPoint)):
+                z = self.marker_z.value()
+                if row.depth is None or abs(z - row.depth) > 0.0005:
+                    change["depth"] = None if z < BACK else z
             position = tuple(old if abs(field.value() - old) <= 0.0000005 else field.value()
                              for field, old in zip((self.marker_x, self.marker_y), row.position))
             self._replace_marker(key, position=position, **change)

@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from objects import rotate
-from ground_space import BACK, FRONT, depth_span
+from ground_space import BACK, FRONT, depth_span, is_ledge, supports_depth
 from terrain_atlas import BUILTIN_ROOT, atlas_error
 from region_index import INDEXED, INVALID, MISSING, MODIFIED
 
@@ -146,6 +146,8 @@ def validate_region(document, index=None, project=None, enemies=()):
                 add(WARNING, "coincident_spawn", spawn.id, target)
             if slots[spawn.spawn_index] == 1:
                 for obj in platforms:
+                    if is_ledge(obj.size) and not supports_depth(obj.size, 0, obj.depth):
+                        continue
                     delta = spawn.position[0] - obj.position[0], spawn.position[1] - obj.position[1]
                     x, y = rotate(delta, -obj.rotation)
                     if abs(x) < obj.size[0] / 2 and abs(y) < obj.size[1] / 2:

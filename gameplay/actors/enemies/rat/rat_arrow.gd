@@ -49,8 +49,7 @@ func _impact() -> bool:
 	_query.position = global_position
 	for hit in get_world_2d().direct_space_state.intersect_point(_query):
 		var body: Object = hit.collider
-		if body is FieldPlatform and body.size.x >= body.size.y and not GroundSpace.is_ground(body.size) \
-				and not GroundSpace.on_ledge(_point.z):
+		if body is FieldPlatform and not body.supports_depth(_point.z):
 			continue
 		if body is StaticBody2D or body is TileMapLayer:
 			return true

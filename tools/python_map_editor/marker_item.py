@@ -37,6 +37,8 @@ class MarkerItem(QGraphicsItem):
             self.label = f"{model.enemy_id} · {model.spawn_id}"
         else:
             self.label = model.point_id if self.point else f"Slot {model.spawn_index + 1}"
+        if getattr(model, "depth", None) is not None:
+            self.label += f" · Z {model.depth:+g}"
         self.setToolTip(f"{model.kind} · {self.label}" if self.point else self.label)
         self.setPos(*model.position)
         self.update()

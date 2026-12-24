@@ -390,7 +390,9 @@ func _same_json(a: Variant, b: Variant) -> bool:
 	return a == b
 
 func _same_object(a: Dictionary, b: Dictionary) -> bool:
+	var default_z := -36.0 if a.type == "decoration" else 0.0
 	return _same_json(a.position, b.position) and _same_json(a.size, b.size) and a.rotation == b.rotation \
+		and a.get("depth", default_z) == b.get("depth", default_z) \
 		and a.properties.get("one_way", false) == b.properties.get("one_way", false) \
 		and a.properties.get("texture_path", "") == b.properties.get("texture_path", "") \
 		and _same_json(a.properties.get("terrain"), b.properties.get("terrain"))

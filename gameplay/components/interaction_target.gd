@@ -12,6 +12,7 @@ var prompt_args: Dictionary = {}
 @export var interaction_priority: int = 0
 @export var interaction_id: StringName
 @export var enabled: bool = true
+var gather_depth := NAN
 
 ## The caption in the current language.
 func display_prompt() -> String:
@@ -32,7 +33,7 @@ func can_interact(actor: Node) -> bool:
 	return enabled and (not actor is PlayerActor or within_depth(actor))
 
 func interaction_depth() -> float:
-	return GroundSpace.target_z(interaction_id)
+	return gather_depth if is_finite(gather_depth) else GroundSpace.target_z(interaction_id)
 
 func within_depth(actor: PlayerActor) -> bool:
 	return absf(actor.movement.depth - interaction_depth()) <= 58.0

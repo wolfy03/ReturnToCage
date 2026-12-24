@@ -13,6 +13,7 @@ from PySide6.QtGui import QActionGroup, QKeySequence, QUndoCommand, QUndoStack
 from PySide6.QtWidgets import QApplication, QFileDialog
 
 from document import MAX_FILE_BYTES
+from ground_space import DECORATION_Z, is_ledge
 from objects import DocumentError, MapObject, ObjectProperties
 from panels import Asset, LayerPanel, LibraryPanel, ObjectInspector
 from strings import tr
@@ -265,7 +266,7 @@ class EditingMixin:
 
     def _place_at_center(self, item, column):
         if self.library.asset:
-            center = self.view.mapToScene(self.view.viewport().rect().center())
+            center = self.view.placement_point(self.view.mapToScene(self.view.viewport().rect().center()))
             try:
                 self._place(self.library.asset, (self.view.snapped(center).toTuple(),))
             except DocumentError as error:
@@ -283,14 +284,18 @@ class EditingMixin:
         surface = self.terrain_themes.get(self.library.brush_theme.currentData()) if asset.type == "platform" else None
         if surface:
             size = tuple(max(n, minimum) for n, minimum in zip(size, surface.minimum_size))
-        occupied = {obj.position for obj in self.draft.objects
-                    if obj.layer_id == layer_id and obj.type == asset.type and obj.properties.texture_path == asset.path}
+        depth = DECORATION_Z if asset.type == "decoration" else 0
+        if self.view.depth is not None and (asset.type == "decoration" or is_ledge(size)):
+            depth = self.view.depth
+        occupied = {obj.position for obj in self.draft.objects if obj.depth == depth
+                    and obj.layer_id == layer_id and obj.type == asset.type and obj.properties.texture_path == asset.path}
         added = []
         for point in points:
             if label == "paint" and point in occupied:
                 continue
             properties = ObjectProperties(texture_path=asset.path, terrain=surface)
-            added.append(MapObject(self._new_id(asset.type), asset.type, layer_id, point, size, properties=properties))
+            added.append(MapObject(self._new_id(asset.type), asset.type, layer_id, point, size, properties=properties,
+                                   depth=depth))
         self._commit(label, (*self.draft.objects, *added), selection=[obj.id for obj in added])
 
     @staticmethod
@@ -368,6 +373,8 @@ class EditingMixin:
                     position = list(obj.position)
                     position[key == "y"] = float(value)
                     new = replace(obj, position=position)
+                elif key == "z" and obj.depth_editable:
+                    new = replace(obj, depth=float(value))
                 elif key in ("object_width", "object_height", "scale_x", "scale_y"):
                     size = list(obj.size)
                     axis = int(key in ("object_height", "scale_y"))

@@ -16,7 +16,7 @@ from region_design import RegionDesign
 from source_region import GodotSource
 
 SUFFIX = ".rtcmap"
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 TERRAIN_VERSION = 5
 MAX_FILE_BYTES = 32 * 1024 * 1024
 MIN_EXTENT = 64
@@ -90,11 +90,25 @@ def encode(document):
         if document.design.gather_points is None:
             del data["design"]["gather_points"]
         else:
-            data.update(schema_version=SCHEMA_VERSION, source=data.get("source"))
+            data.update(schema_version=7, source=data.get("source"))
+        for group, default in (("enemy_spawns", 0), ("gather_points", None)):
+            for row in data["design"].get(group, ()):
+                if row["depth"] == default:
+                    del row["depth"]
+    if _has_depth(data):
+        data.update(schema_version=SCHEMA_VERSION, source=data.get("source"), design=data.get("design"))
     payload = (json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n").encode("utf-8")
     if len(payload) > MAX_FILE_BYTES:
         raise DocumentError("draft exceeds the schema's size limit")
     return payload
+
+
+def _has_depth(data):
+    design = data["design"] if isinstance(data.get("design"), dict) else {}
+    for rows in (data.get("objects"), design.get("enemy_spawns"), design.get("gather_points")):
+        if isinstance(rows, (tuple, list)) and any(isinstance(row, dict) and "depth" in row for row in rows):
+            return True
+    return False
 
 
 def _unique_fields(pairs):
@@ -128,6 +142,8 @@ def _decode_versioned(payload):
     version = data.pop("schema_version")
     if version not in _MIGRATIONS:
         raise DocumentError("unsupported draft version")
+    if version < 8 and _has_depth(data):
+        raise DocumentError("Z placement requires Schema V8")
     document = MapDocument(**_MIGRATIONS[version](data))
     if version < 5 and any(item.properties.terrain is not None for item in document.objects):
         raise DocumentError("terrain surfaces require Schema V5")
@@ -191,7 +207,11 @@ def _decode_v7(data):
     return _decode_v4(data, enemy_spawns=None, gather_points=True)
 
 
-_MIGRATIONS = {1: _migrate_v1, 2: _migrate_v2, 3: _migrate_v3, 4: _decode_v4, 5: _decode_v5, 6: _decode_v6, 7: _decode_v7}
+def _decode_v8(data):
+    return _decode_v4(data, allow_draft=True, enemy_spawns=None, gather_points=None)
+
+
+_MIGRATIONS = {1: _migrate_v1, 2: _migrate_v2, 3: _migrate_v3, 4: _decode_v4, 5: _decode_v5, 6: _decode_v6, 7: _decode_v7, 8: _decode_v8}
 
 
 def _draft_path(path):

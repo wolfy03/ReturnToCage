@@ -205,7 +205,7 @@ class ObjectInspector(QWidget):
         self.form = QFormLayout(self)
         self.form.setContentsMargins(0, 0, 0, 0)
         self.fields = {}
-        for key in ("object_id", "x", "y", "object_width", "object_height", "rotation", "scale_x", "scale_y", "texture", "terrain_texture", "terrain_margins", "terrain_repeat"):
+        for key in ("object_id", "x", "y", "z", "object_width", "object_height", "rotation", "scale_x", "scale_y", "texture", "terrain_texture", "terrain_margins", "terrain_repeat"):
             field = self.fields[key] = QLineEdit()
             field.setReadOnly(key in ("object_id", "terrain_repeat"))
             field.editingFinished.connect(lambda key=key: self._submit(key))
@@ -242,6 +242,7 @@ class ObjectInspector(QWidget):
             "object_id": [obj.id for obj in models],
             "x": [obj.position[0] for obj in models],
             "y": [obj.position[1] for obj in models],
+            "z": [obj.depth for obj in models] if all(obj.depth_editable for obj in models) else [],
             "object_width": [obj.size[0] for obj in models],
             "object_height": [obj.size[1] for obj in models],
             "rotation": [obj.rotation for obj in models],

@@ -86,6 +86,8 @@ static func extract(root: Node2D, region: RegionDefinition = null) -> Dictionary
 	for node in root.find_children("*", "CollisionShape2D", true, false):
 		var shape := node as CollisionShape2D
 		var body := shape.get_parent()
+		if body is FieldPlatform and not body.supports_depth(0.0):
+			continue
 		if body is StaticBody2D and not shape.disabled and shape.shape != null and body.collision_layer & int(physics.mask) != 0 and not _disabled(body, root) and world_transform(shape).is_finite() and not is_zero_approx(world_transform(shape).determinant()):
 			shapes.append(shape)
 	if shapes.size() > SHAPE_LIMIT:

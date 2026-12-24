@@ -44,10 +44,12 @@ static func inventory(root: Node2D, region: RegionDefinition, enemies: bool = fa
 				"requires_landing": node.requires_landing})
 			design.region_points.append(row)
 		elif node is FieldGatherPoint:
+			row.depth = node.depth if node.custom_depth else null
 			row.merge({"interaction_id": String(node.interaction_id), "item_id": String(node.item_id),
 				"amount": node.amount, "enabled": node.enabled})
 			design.gather_points.append(row)
 		elif node is FieldEnemySpawnPoint:
+			row.depth = node.depth
 			row.merge({"spawn_id": String(node.spawn_id), "enemy_id": String(node.enemy_id), "enabled": node.enabled})
 			design.enemy_spawns.append(row)
 		else:
@@ -252,7 +254,7 @@ static func _apply_enemy_spawns(root: Node2D, region: RegionDefinition, original
 			return "INVALID_DOCUMENT: invalid or duplicate marker"
 		seen[row.id] = true
 		kept[row.id] = true
-		if not _point_id(row.get("spawn_id")) or not _point_id(row.get("enemy_id")) or not row.get("enabled") is bool:
+		if not GroundSpace.valid_depth(row.get("depth", 0)) or not _point_id(row.get("spawn_id")) or not _point_id(row.get("enemy_id")) or not row.get("enabled") is bool:
 			return "INVALID_DOCUMENT: invalid enemy spawn %s" % row.id
 		if spawn_ids.has(row.spawn_id):
 			return "INVALID_DOCUMENT: duplicate enemy spawn ID %s" % row.spawn_id
@@ -297,6 +299,7 @@ static func _apply_enemy_spawns(root: Node2D, region: RegionDefinition, original
 			node.spawn_id = StringName(row.spawn_id)
 		if before.is_empty() or before.enemy_id != row.enemy_id:
 			node.enemy_id = enemy
+		node.depth = row.get("depth", 0.0)
 		if node.enabled != row.enabled:
 			node.enabled = row.enabled
 	for key: String in previous:
@@ -339,6 +342,8 @@ static func _apply_gather_points(root: Node2D, original: Dictionary, rows: Varia
 		if not row is Dictionary or not _point_id(row.get("id")) or seen.has(row.id) or not _position(row.get("position")):
 			return "INVALID_DOCUMENT: invalid or duplicate gather marker"
 		seen[row.id] = true
+		if row.get("depth") != null and not GroundSpace.valid_depth(row.depth):
+			return "INVALID_DOCUMENT: invalid gather depth %s" % row.id
 		if not _point_id(row.get("interaction_id")) or not _point_id(row.get("item_id")) \
 				or not row.get("enabled") is bool or not Contract._number_in(row.get("amount"), 1, 2147483647) \
 				or row.amount != int(row.amount):
@@ -382,6 +387,8 @@ static func _apply_gather_points(root: Node2D, original: Dictionary, rows: Varia
 		node.interaction_id = StringName(row.interaction_id)
 		node.item_id = item_id
 		node.amount = int(row.amount)
+		node.depth = row.depth if row.get("depth") != null else 0.0
+		node.custom_depth = row.get("depth") != null
 		node.enabled = row.enabled
 		if before.is_empty() or before.item_id != row.item_id:
 			_register_gather_art(root, node)
