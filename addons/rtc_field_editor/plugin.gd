@@ -397,7 +397,7 @@ func _place(entry: Dictionary, world: Vector2) -> bool:
 	var new_group: Node2D
 	if _nested.button_pressed and entry.kind != "player":
 		var selected := EditorInterface.get_selection().get_selected_nodes()
-		if selected.size() == 1 and selected[0].get_class() == "Node2D" and selected[0].get_script() == null and selected[0].owner == root and selected[0].scene_file_path.is_empty():
+		if selected.size() == 1 and _editable_group(selected[0], root):
 			var parent_layer := Layers.for_node(selected[0], root)
 			var target_layer := "SpawnPoints" if entry.kind == "player" else group_name
 			if not parent_layer.is_empty() and parent_layer != target_layer:
@@ -409,7 +409,7 @@ func _place(entry: Dictionary, world: Vector2) -> bool:
 		if existing == null:
 			new_group = Node2D.new()
 			new_group.name = group_name
-		elif existing.get_class() != "Node2D" or existing.get_script() != null or existing.owner != root or not existing.scene_file_path.is_empty():
+		elif not _editable_group(existing, root):
 			_status.text = "%s must be an editable Node2D group." % group_name
 			return false
 		else:
@@ -616,7 +616,11 @@ func _terrain_parent(root: Node2D, layer: String = "Terrain") -> Node2D:
 	return group as Node2D if _editable_group(group, root) else null
 
 static func _editable_group(node: Node, root: Node2D) -> bool:
-	return node.get_class() == "Node2D" and node.get_script() == null and node.owner == root and node.scene_file_path.is_empty()
+	if node.get_class() != "Node2D" or node.owner != root or not node.scene_file_path.is_empty():
+		return false
+	# Both shipped regions attach the presentation script to their editable gather group.
+	return node.get_script() == null or (node == root.get_node_or_null("GatherPoints")
+		and node.get_script() == preload("res://world/adventure/gather/gather_visuals.gd"))
 
 func _begin_stroke(world: Vector2) -> void:
 	_cancel_stroke()
@@ -1156,7 +1160,8 @@ func _show_region_recovery() -> void:
 		dialog.queue_free()
 		_filesystem.scan()
 		_status.text = "Region creation recovery completed.")
-	dialog.popup_centered(Vector2i(750, 340))
+	if DisplayServer.get_name() != "headless":
+		dialog.popup_centered(Vector2i(750, 340))
 
 func _save_preset() -> void:
 	var root := _field_root()

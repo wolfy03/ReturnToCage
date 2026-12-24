@@ -510,7 +510,7 @@ def test_a_stage_runs_in_the_copy_and_never_in_the_project(staged, tmp_path, bee
     assert not result.is_current(beetle.apply(set_value(("presentation", "visual_offset"), [1, 2])))
     assert result.project_fingerprint == staging.source_fingerprint(project, beetle)
     assert set(result.resources) == {FRAMES, PROFILE} and all(len(value) == 64 for value in result.resources.values())
-    assert result.godot_version.startswith("4.7.2")
+    assert result.godot_version.startswith("4.8")
     assert result.areas == {"staging": "PASS", "resources": "PASS", "readback": "PASS", "images": "PASS",
                             "attach": "PASS", "rendering": "NOT_EVALUATED", "combat_runtime": "NOT_EVALUATED",
                             "network": "NOT_EVALUATED", "publish": "NOT_EVALUATED"}

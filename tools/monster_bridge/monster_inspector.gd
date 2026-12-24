@@ -13,6 +13,7 @@ static func environment() -> Dictionary:
 		"godot_version": Engine.get_version_info().string,
 		"physics_ticks_per_second": Engine.physics_ticks_per_second,
 		"network_protocol_version": NetworkProtocol.VERSION,
+		"melee_depth": GroundSpace.MELEE_REACH,
 		"gravity": EnemyAgent.GRAVITY,
 		"target_keep_range_scale": EnemyAgent.TARGET_KEEP_RANGE_SCALE,
 		"snapshot_states": EnemyRuntimeSnapshot.State.keys(),

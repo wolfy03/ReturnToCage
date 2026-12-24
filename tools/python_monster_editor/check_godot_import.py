@@ -122,6 +122,16 @@ def check_game(checks, godot, artifacts, timings):
     checks.add("game", "every baseline monster is registered", set(EXPECTED) <= set(rows), sorted(rows))
     checks.add("game", "the game's own content validation is clean", listing.data.get("content_errors") == [],
                listing.data.get("content_errors"))
+    for monster_id in ("sewer_rat", "sewer_rat_shield", "sewer_rat_spear", "sewer_rat_bow"):
+        row = rows.get(monster_id, {})
+        checks.add("game", f"{monster_id}: partial weapon support", row.get("import_support") == importer.PARTIAL, row)
+        if row:
+            result, _ = client.import_monster(godot, ROOT, monster_id)
+            binding = result.document.data["source_binding"]
+            checks.add("game", f"{monster_id}: registry and distance preview agree",
+                       result.status == importer.PARTIAL and result.profile == "rat_distance"
+                       and binding["passthrough"].get("attack_script") == row.get("attack_script"),
+                       result.notes)
     for monster_id, (status, profile, unsupported) in EXPECTED.items():
         if monster_id not in rows:
             continue

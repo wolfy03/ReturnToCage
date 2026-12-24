@@ -22,7 +22,7 @@ from PySide6.QtGui import QInputMethodEvent, QKeySequence  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialogButtonBox  # noqa: E402
 
-from conftest import PROJECT, load  # noqa: E402
+from conftest import GAME_IDS, PROJECT, load  # noqa: E402
 from application.settings import Settings  # noqa: E402
 from gui import dialogs, panels, strings  # noqa: E402
 from gui.inspector import ReadOnlyValue, editor_for, register_editor, _EDITORS  # noqa: E402
@@ -83,7 +83,7 @@ def click(checkbox):
 def test_the_window_starts_empty_and_closes(window):
     assert window.session is None and not window.project.connected
     assert window.windowTitle() == strings.APP_NAME and window.overview.empty.isVisible()
-    assert set(window.docks) == {"catalog", "inspector", "validation"} and window.workspaces.count() == 2
+    assert set(window.docks) == {"catalog", "inspector", "validation"} and window.workspaces.count() == 3
     actions = window.actions_by_name
     for name, shortcut in (("new", "Ctrl+N"), ("open", "Ctrl+O"), ("save", "Ctrl+S"), ("save_as", "Ctrl+Shift+S"),
                            ("undo", "Ctrl+Z"), ("refresh", "F5")):
@@ -96,6 +96,23 @@ def test_the_window_starts_empty_and_closes(window):
     later = [action for menu in window.menuBar().actions() for action in menu.menu().actions()
              if "후속 단계" in action.text()]
     assert later and not any(action.isEnabled() for action in later)      # shown, never pretending to work
+
+
+def test_ground_view_tracks_edits_and_keeps_target_out_of_document(window, app):
+    from application.session import DocumentSession
+    window.set_session(DocumentSession.open(PROJECT / "tools/python_monster_editor/examples/sewer_beetle.rtcmonster"))
+    view = window.ground
+    window.workspaces.setCurrentWidget(view)
+    app.processEvents()
+    view.set_target(40, 0)
+    assert view.plot.areas[1].contains(40, 0) and not window.session.dirty
+    assert not view.plot.grab().isNull()
+    window.apply_edits([set_value(("stats", "attack_range"), 35)], "공격 거리 변경")
+    assert not view.plot.areas[1].contains(40, 0)
+    window.undo()
+    assert view.plot.areas[1].contains(40, 0)
+    window.set_session(None)
+    assert not view.plot.areas
 
 
 def test_a_workspace_can_be_added_next_to_the_overview(window):
@@ -636,7 +653,7 @@ def test_project_settings_are_applied_or_refused_as_a_whole(window, drafts, tmp_
     assert window.project.connected and str(PROJECT) in window._project_label.text()
     assert "Registry: 미확인" in window._project_label.text()
     game = [entry for entry in window.catalog_panel.entries_shown() if entry.source == "game"]
-    assert {entry.monster_id for entry in game} == {"frog", "sewer_beetle"}
+    assert {entry.monster_id for entry in game} == GAME_IDS
     assert {entry.registration for entry in game} == {"discovered"}      # found on disk, not "registered"
     assert "등록 여부는 Godot Registry 검증" in window.catalog_panel.state.text()
     assert not window.actions_by_name["import"].isEnabled()              # no Godot executable configured
@@ -674,7 +691,7 @@ def test_input_the_catalog_groups_filters_searches_and_keeps_the_selection(windo
     window.refresh_catalog()
     panel = window.catalog_panel
     groups = [panel.tree.topLevelItem(index).text(0) for index in range(panel.tree.topLevelItemCount())]
-    assert groups == ["게임 콘텐츠 (2)", "작업 중인 초안 (4)", "문제가 발견된 콘텐츠 (3)"]
+    assert groups == [f"게임 콘텐츠 ({len(GAME_IDS)})", "작업 중인 초안 (4)", "문제가 발견된 콘텐츠 (3)"]
     problems = panel.tree.topLevelItem(2)
     assert sorted(problems.child(index).text(0).split("  ")[0] for index in range(3)) == sorted([
         strings.PROBLEMS["draft_duplicate_id"], strings.PROBLEMS["draft_duplicate_id"],
@@ -684,13 +701,13 @@ def test_input_the_catalog_groups_filters_searches_and_keeps_the_selection(windo
     assert {entry.monster_id for entry in panel.entries_shown()} == {"bog_wasp"}
     panel.search.clear()
     for text, expected in (("web", {"cave_spider"}), ("elite", {"cave_spider"}), ("insect", {"bog_wasp"}),
-                           ("Sewer", {"sewer_beetle"}), ("zzz", set())):
+                           ("Sewer", {name for name in GAME_IDS if name.startswith("sewer_")}), ("zzz", set())):
         panel.search.setText(text)
         assert {entry.monster_id for entry in panel.entries_shown()} == expected, text
     panel.search.clear()
     assert panel.selected_entry().monster_id == "cave_spider"            # survived every rebuild
-    for key, expected in (("game", {"frog", "sewer_beetle"}), ("draft", {"cave_spider", "bog_wasp", "sewer_beetle"}),
-                          ("problem", {"bog_wasp"}), ("all", {"frog", "sewer_beetle", "cave_spider", "bog_wasp"})):
+    for key, expected in (("game", GAME_IDS), ("draft", {"cave_spider", "bog_wasp", "sewer_beetle"}),
+                          ("problem", {"bog_wasp"}), ("all", GAME_IDS | {"cave_spider", "bog_wasp"})):
         panel.filter.setCurrentIndex(panel.filter.findData(key))
         assert {entry.monster_id for entry in panel.entries_shown()} == expected, key
     bound = [entry for entry in panel.entries_shown() if entry.source == "draft" and entry.bound_to]
@@ -843,7 +860,7 @@ def test_a_failed_import_keeps_the_open_document(window, game, drafts, tmp_path)
         assert window.session is session and session.document.monster_id == "cave_spider"
     kept = sorted(path.name for path in logs.iterdir())             # failures that produced engine output keep it
     assert kept and all(name.startswith("godot-") and name.endswith(".log") for name in kept)
-    set_mode("ok", version="4.8.0.stable.official.abc")
+    set_mode("ok", version="4.9.0.stable.official.abc")
     window.import_monster("frog")
     window.wait_for_jobs(60000)
     assert "GODOT_VERSION_MISMATCH" in window.prompts.last_error()[1] and window.session is session
@@ -895,15 +912,16 @@ def test_cancelling_and_closing_stop_only_what_the_editor_started(window, game, 
 def test_a_registry_answer_marks_monsters_verified_until_the_files_change(window, game, drafts):
     godot, set_mode = game
     connect(window, godot, drafts)
-    rows = [{"monster_id": "frog", "agent_script": "res://gameplay/actors/enemies/frog/frog_agent.gd"},
-            {"monster_id": "sewer_beetle", "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd"}]
+    rows = [{"monster_id": name, "agent_script": entry["agent_script"]}
+            for name, entry in json.loads(FIXTURE.read_text(encoding="utf-8"))["enemies"].items()]
     set_mode("ok", data=json.dumps({"monsters": rows}))
     window.verify_registry()
     assert window.wait_for_jobs(60000), window.prompts.last_error()
     game_entries = [entry for entry in window.catalog_panel.entries_shown() if entry.source == "game"]
     assert {entry.registration for entry in game_entries} == {"registry_verified"}
     assert "Registry: 확인됨" in window._project_label.text()
-    frog = window.catalog_panel.tree.topLevelItem(0).child(0)
+    window.catalog_panel.select("game", "frog")
+    frog = window.catalog_panel.tree.currentItem()
     assert strings.IMPORT_STATUS["partial"] in frog.text(1)                # import support, per monster
     window.apply_project_settings({"project_root": str(PROJECT), "godot_path": str(godot), "drafts_folder": ""})
     assert "Registry: 미확인" in window._project_label.text()             # another project state: forgotten

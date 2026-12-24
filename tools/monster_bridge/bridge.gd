@@ -66,12 +66,15 @@ func _inspect_monsters() -> Dictionary:
 	var monsters: Array[Dictionary] = []
 	for definition in Inspector.enemy_definitions():
 		var actor := definition.actor_scene.instantiate() as EnemyAgent if definition.actor_scene != null else null
+		var attack := actor.get_node_or_null("States/Attack") if actor != null else null
+		var attack_script := attack.get_script() as Script if attack != null else null
 		var row := {
 			"monster_id": String(definition.id),
 			"display_name": definition.display_name,
 			"definition_path": definition.resource_path,
 			"actor_scene_path": definition.actor_scene.resource_path if definition.actor_scene != null else "",
 			"agent_script": (actor.get_script() as Script).resource_path if actor != null else "",
+			"attack_script": attack_script.resource_path if attack_script != null else "",
 			"has_animation_profile": actor != null and not actor.animation_profile_path.is_empty(),
 			"loot_table_id": String(definition.loot_table_id),
 			"definition_errors": Array(definition.validate_definition(ContentRegistry)),

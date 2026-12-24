@@ -2,9 +2,9 @@
 extends RefCounted
 
 const Layers := preload("field_layers.gd")
-const LABELS := ["Enemy Spawns", "Gather Points", "Player Spawns", "Region Points", "Climbables", "IDs", "Spawn Clearance", "Spawn Warnings", "Walkable Surfaces", "Verified Jumps", "Candidate Jumps", "Drop Connections", "Climb Connections", "Unreachable Areas", "Escape Reachability"]
+const LABELS := ["Enemy Spawns", "Gather Points", "Player Spawns", "Region Points", "Climbables", "IDs", "Spawn Clearance", "Spawn Warnings", "Walkable Surfaces", "Verified Jumps", "Candidate Jumps", "Drop Connections", "Climb Connections", "Unreachable Areas", "Escape Reachability", "2.5D Ground Depth"]
 
-var enabled: Array[bool] = [false, false, false, false, false, true, false, false, false, false, false, false, false, false, false]
+var enabled: Array[bool] = [false, false, false, false, false, true, false, false, false, false, false, false, false, false, false, false]
 var spawn_results: Array[Dictionary] = []
 var traversal: Dictionary = {}
 var selected_edge := -1
@@ -13,6 +13,8 @@ func draw(root: Node2D, overlay: Control, canvas: Transform2D, hidden: Dictionar
 	if root == null:
 		return
 	_draw_traversal(root, overlay, canvas, hidden)
+	if enabled.size() > 15 and enabled[15]:
+		_draw_depth(root, overlay, canvas, hidden)
 	if enabled.size() > 7 and (enabled[6] or enabled[7]):
 		_draw_spawn_results(overlay, canvas, hidden)
 	if not enabled.slice(0, 5).has(true):
@@ -54,6 +56,27 @@ func draw(root: Node2D, overlay: Control, canvas: Transform2D, hidden: Dictionar
 		overlay.draw_string_outline(font, point + Vector2(8, -5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, Color.BLACK)
 		overlay.draw_string(font, point + Vector2(8, -5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
 
+func _draw_depth(root: Node2D, overlay: Control, canvas: Transform2D, hidden: Dictionary) -> void:
+	for body in root.find_children("*", "StaticBody2D", true, false):
+		var platform := body as FieldPlatform
+		if platform == null:
+			continue
+		if hidden.get(Layers.for_node(platform, root), false) or platform.size.y > platform.size.x:
+			continue
+		var floor_tile := platform.size.y >= GroundSpace.MIN_GROUND_HEIGHT
+		var back := GroundSpace.BACK if floor_tile else GroundSpace.LEDGE_BACK
+		var front := GroundSpace.FRONT if floor_tile else GroundSpace.LEDGE_FRONT
+		var color := Color.AQUAMARINE if floor_tile else Color.ORANGE
+		if not is_zero_approx(sin(platform.global_rotation)):
+			color = Color.TOMATO
+		var top := platform.global_position - platform.size / 2
+		var start := canvas * (top + Vector2.DOWN * back * sin(GroundSpace.PITCH))
+		var end := canvas * (top + Vector2(platform.size.x, front * sin(GroundSpace.PITCH)))
+		var area := Rect2(start, end - start).abs()
+		overlay.draw_rect(area, Color(color, 0.17))
+		overlay.draw_rect(area, color, false, 1)
+		overlay.draw_dashed_line(canvas * top, canvas * (top + Vector2.RIGHT * platform.size.x), color, 1)
+
 static func describe(node: Node) -> Dictionary:
 	if node is FieldEnemySpawnPoint:
 		return {"index": 0, "color": Color.SALMON, "label": "Enemy" if node.enabled else "Enemy (off)", "id": "%s / %s" % [node.enemy_id, node.spawn_id]}
@@ -93,7 +116,7 @@ func _draw_spawn_results(overlay: Control, canvas: Transform2D, hidden: Dictiona
 			overlay.draw_string(overlay.get_theme_default_font(), point + Vector2(8, 14), result.severity + " | " + result.message, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
 
 func _draw_traversal(root: Node2D, overlay: Control, canvas: Transform2D, hidden: Dictionary) -> void:
-	if traversal.is_empty() or enabled.size() < 15 or not enabled.slice(8).has(true):
+	if traversal.is_empty() or enabled.size() < 15 or not enabled.slice(8, 15).has(true):
 		return
 	var clip := Rect2(Vector2.ZERO, overlay.size).grow(20)
 	if enabled[8] and not hidden.get("Terrain", false):

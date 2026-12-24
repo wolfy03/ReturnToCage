@@ -8,10 +8,7 @@ func _run() -> void:
 	var scene := packed.instantiate()
 	match mode:
 		"normal":
-			for node in scene.get_children():
-				if node is PlayerSpawnPoint:
-					node.position.y -= 10
-			scene.get_node("RegionPoints/Entry").position.y -= 10
+			pass # Exercise the wizard's original spawn positions.
 		"warn":
 			scene.get_node("PlayerSpawnPoint3").free()
 		"blocked":

@@ -395,7 +395,7 @@ def test_fix25_the_fingerprint_covers_more_than_the_images(staged, beetle, relat
     godot, project, _set_mode, work = staged
     result = staging.stage_presentation(godot, project, beetle, work)
     # The engine pin must stay a version the stand-in engine has, or the second stage would not start.
-    (project / relative).write_text("4.7.2\n\n" if relative == ".godot-version" else "changed after the stage\n",
+    (project / relative).write_text("4.8\n\n" if relative == ".godot-version" else "changed after the stage\n",
                                     encoding="utf-8")
     assert staging.changed_dependencies(project, result) == [relative]
     again = staging.stage_presentation(godot, project, beetle, work)

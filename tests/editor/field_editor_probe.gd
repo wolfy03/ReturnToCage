@@ -40,8 +40,10 @@ func _run() -> void:
 	_check(slot_history.undo() and RegionDefinition.validate_field_nodes(definition, root, _catalog).is_empty(), "undo clears duplicate validation")
 	_check(slot_history.redo() and RegionDefinition.validate_field_nodes(definition, root, _catalog) == duplicate_errors, "redo restores identical diagnostics")
 	_check(slot_history.undo(), "restore valid slot before saving")
-	_check(_catalog.search("SEWER_BEETLE").size() == 1, "content ID search")
-	_check(_catalog.search("world/decorations").size() == 1, "asset path search")
+	var matches := _catalog.search("SEWER_BEETLE").filter(func(e: Dictionary) -> bool: return e.kind == "enemy" and e.id == &"sewer_beetle")
+	_check(matches.size() == 1, "content ID search")
+	_check(_catalog.search("world/decorations").any(func(e: Dictionary) -> bool:
+		return e.kind == "scene" and e.path == "res://world/decorations/sewer_wall_mark.tscn"), "asset path search")
 	_check(not _place({"kind": "enemy", "id": &"berry"}, Vector2.ZERO), "wrong content type rejected")
 	_enabled.button_pressed = false
 	_check(not _place({"kind": "platform"}, Vector2.ZERO), "disabled placement rejected")
@@ -702,6 +704,10 @@ func _exercise_step5() -> void:
 		var instance := packed.instantiate()
 		_check(region.scene_path == options.scene and region.entry_point_ids == [&"step5_entry"], "region links survive reload")
 		_check(instance.get_node("PlayerSpawnPoint3").get_parent() == instance and instance.get_node("Terrain").get_child_count() == [0, 1, 3][template], "template terrain and direct slots")
+		if template != 0:
+			var base := instance.get_node("Terrain").get_child(0) as FieldPlatform
+			_check(base.size.y >= GroundSpace.MIN_GROUND_HEIGHT and base.size.x >= base.size.y
+				and base.position.y - base.size.y / 2 == 535, "template keeps the walking surface across all depths")
 		if template == 2:
 			_check(instance.get_node("Climbables").get_child_count() == 1 and instance.get_node("Climbables").get_child(0).top_marker != null, "platform template preserves climb marker ownership")
 		instance.free()
@@ -816,7 +822,7 @@ func _exercise_step5() -> void:
 	target_parent.transform = old_target
 	_check(Visualization.describe(enemies[0]).index == 0 and Visualization.describe(gathers[0]).index == 1
 		and Visualization.describe(root.get_node("PlayerSpawnPoint0")).index == 2 and Visualization.describe(root.get_node("RegionPoints/Escape")).label.begins_with("ESCAPE"), "preview describes gameplay markers")
-	_visualization.enabled = [true, true, true, true, true, true]
+	_visualization.enabled.fill(true)
 	update_overlays()
 	await get_tree().process_frame
 	_check(_save_probe_scene(root) == OK, "save generated region with presets")

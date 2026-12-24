@@ -6,6 +6,7 @@ extends RefCounted
 const PITCH := deg_to_rad(27.0)
 const BACK := -164.0
 const FRONT := 128.0
+const MIN_GROUND_HEIGHT := 64.0
 const LEDGE_BACK := -46.0
 const LEDGE_FRONT := 6.0
 const CLIMB_REACH := 25.0
@@ -25,7 +26,7 @@ var _ledges: Array[CollisionShape2D] = []
 var _ignored: Dictionary[int, bool] = {}
 
 static func is_ground(size: Vector2) -> bool:
-	return size.y >= 64.0 and size.y <= size.x
+	return size.y >= MIN_GROUND_HEIGHT and size.y <= size.x
 
 static func on_ledge(z: float) -> bool:
 	return z >= LEDGE_BACK and z <= LEDGE_FRONT

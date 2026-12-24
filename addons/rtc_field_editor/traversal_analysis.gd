@@ -42,6 +42,7 @@ static func fingerprint(root: Node2D, region: RegionDefinition) -> String:
 	if region != null:
 		values.append(_value_key(region))
 	for path in ["res://gameplay/components/movement_component.gd", "res://gameplay/components/climbable_area_2d.gd",
+		"res://gameplay/components/ground_space.gd",
 		"res://gameplay/actors/player/player.tscn", "res://data/content/game_start/default_game_start.tres",
 		"res://project.godot", "res://world/adventure/field_platform.gd", "res://gameplay/actors/player/player.gd",
 		"res://gameplay/components/player_input_component.gd", "res://gameplay/components/interaction_target.gd",
@@ -60,6 +61,13 @@ static func _value_key(value: Variant) -> String:
 		return str(properties)
 	if value is Array:
 		return str(value.map(func(item: Variant) -> String: return _value_key(item)))
+	if value is Dictionary:
+		# ResourceSaver sorts dictionaries such as GatherPoints.scenes_by_item.
+		var entries: Array[String] = []
+		for key in value:
+			entries.append(str([typeof(key), _value_key(key), typeof(value[key]), _value_key(value[key])]))
+		entries.sort()
+		return str(entries)
 	return str(value)
 
 static func extract(root: Node2D, region: RegionDefinition = null) -> Dictionary:

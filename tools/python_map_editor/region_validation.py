@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from objects import rotate
+from ground_space import BACK, FRONT, depth_span
 from terrain_atlas import BUILTIN_ROOT, atlas_error
 from region_index import INDEXED, INVALID, MISSING, MODIFIED
 
@@ -56,8 +57,16 @@ def validate_region(document, index=None, project=None, enemies=()):
         add(WARNING, "display_name_missing")
     texture_checks = {}
     terrain_checks = {}
+    platforms = [obj for obj in document.objects if obj.type == "platform"]
+    if platforms and not any(depth_span(obj.size) == (BACK, FRONT) for obj in platforms):
+        add(WARNING, "missing_full_ground", target=f"object:{max(platforms, key=lambda p: p.size[0]).id}")
     for obj in document.objects:
-        if document.source is None and not in_bounds(obj.position):
+        if obj.type == "platform" and obj.rotation % 180:
+            add(WARNING, "rotated_ground", obj.id, f"object:{obj.id}")
+        # Deep floors can extend below the map while their walking surface is in bounds.
+        surface_inside = (obj.type == "platform" and not obj.rotation % 180
+                          and in_bounds((obj.position[0], obj.position[1] - obj.size[1] / 2)))
+        if document.source is None and not surface_inside and not in_bounds(obj.position):
             add(WARNING, "outside_bounds", obj.id, f"object:{obj.id}")
         surface = obj.properties.terrain
         if surface is not None:
@@ -121,7 +130,6 @@ def validate_region(document, index=None, project=None, enemies=()):
             else:
                 add(PASS, "destination_verified", detail, connection=offset, domain=EXTERNAL)
 
-        platforms = [obj for obj in document.objects if obj.type == "platform"]
         slots = Counter(spawn.spawn_index for spawn in design.spawn_points)
         positions = Counter(spawn.position for spawn in design.spawn_points)
         if not slots:

@@ -9,6 +9,7 @@ from rtcmonster import MonsterDocument, read_document
 
 TOOL = Path(__file__).resolve().parents[1]
 PROJECT = TOOL.parents[1]
+GAME_IDS = frozenset(("frog", "sewer_beetle", "sewer_rat", "sewer_rat_bow", "sewer_rat_shield", "sewer_rat_spear"))
 EXAMPLES = TOOL / "examples"
 EXAMPLE_IDS = ("sewer_beetle", "frog", "sewer_rat_prototype")
 
@@ -55,7 +56,7 @@ FAKE = textwrap.dedent('''
     if args == ["--version"]:
         if mode == "not_godot":
             sys.exit(7)
-        print(os.environ.get("RTC_FAKE_VERSION", "4.7.2.stable.official.ed1daf0bf"))
+        print(os.environ.get("RTC_FAKE_VERSION", "4.8.stable.official.6b1d9928d"))
         sys.exit(0)
     if "--import" in args:                # the editor's asset import of a staging copy
         note("import")
@@ -79,8 +80,8 @@ FAKE = textwrap.dedent('''
                 stream.write("[gd_resource] " + relative)
     result = {"protocol": 1, "request_id": request["request_id"], "operation": operation,
               "project_path": project, "status": "PASS", "error_code": "", "message": "",
-              "godot_version": "4.7.2-stable (official)", "physics_ticks_per_second": 60,
-              "network_protocol_version": 22, "gravity": 1100.0, "target_keep_range_scale": 1.35,
+              "godot_version": "4.8-stable (official)", "physics_ticks_per_second": 60,
+              "network_protocol_version": 33, "gravity": 1100.0, "target_keep_range_scale": 1.35,
               "snapshot_states": ["IDLE", "MOVING", "ATTACKING", "HURT", "DEAD"],
               "data": json.loads(os.environ.get("RTC_FAKE_DATA", '{"monsters": []}'))}
     if render and os.environ.get("RTC_FAKE_RENDER"):
@@ -151,7 +152,7 @@ def fake(tmp_path, monkeypatch):
     (project / "tools/monster_bridge").mkdir(parents=True)
     (project / "project.godot").write_text("", encoding="utf-8")
     (project / "tools/monster_bridge/bridge.tscn").write_text("", encoding="utf-8")
-    (project / ".godot-version").write_text("4.7.2\n", encoding="utf-8")
+    (project / ".godot-version").write_text("4.8\n", encoding="utf-8")
     from bridge import staging
     for relative in staging.TOOL_DEPENDENCIES:                 # what every stage requires of a project
         target = project / relative

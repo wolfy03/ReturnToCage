@@ -46,10 +46,13 @@ func _run() -> void:
 	static_body.process_mode = Node.PROCESS_MODE_DISABLED
 	check(not Analysis.extract(root, region).surfaces.any(func(surface: Dictionary) -> bool: return surface.body_path == "Terrain/Floor"), "disabled physics body is not a standing candidate")
 	static_body.process_mode = Node.PROCESS_MODE_INHERIT
-	var saved_shape := floor_shape.shape
-	floor_shape.shape = CircleShape2D.new()
+	# FieldPlatform rebuilds its primary rectangle from size. Use a separate shape.
+	var circle := CollisionShape2D.new()
+	circle.shape = CircleShape2D.new()
+	floor_body.add_child(circle)
+	circle.owner = root
 	check(Analysis.extract(root, region).issues.any(func(issue: Dictionary) -> bool: return issue.reason.contains("Only rectangular")), "unsupported shape never promoted to rectangular surface")
-	floor_shape.shape = saved_shape
+	circle.free()
 	# Default-root runtime is covered by the editor integration; verify the
 	# complete sewer input routes again with a translated Scene root here.
 	root.position = Vector2(70, 32)

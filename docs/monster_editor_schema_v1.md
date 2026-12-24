@@ -320,10 +320,11 @@ Reserved module IDs (rejected by validation until they get a contract): `Walk`, 
 | `Always` | – | Unconditional. | timer-less fallthrough | contract |
 | `HasTarget` | – | A valid living player in the same world is selected. | EnemyAgent._valid_target | contract |
 | `LostTarget` | – | No valid target is selected. | EnemyAgent._valid_target | contract |
-| `TargetDistance` | `op` choice < \| <= \| > \| >=<br>`value` number or stat reference [0, 1000000] px | Distance between actor and target origins. Infinite without a target. | EnemyAgent.distance_to_player | contract |
+| `TargetDistance` | `op` choice < \| <= \| > \| >=<br>`value` number or stat reference [0, 1000000] px | XYZ distance between actor and target origins. Infinite without a target. | EnemyAgent.distance_to_player | contract |
+| `TargetDepthDistance` | `op` choice < \| <= \| > \| >=<br>`value` number or stat reference [0, 1000000] px | Absolute Z difference to the target. | ChaseState / GroundSpace.MELEE_REACH | contract |
 | `TargetVerticalDistance` | `op` choice < \| <= \| > \| >=<br>`value` number or stat reference [0, 1000000] px | Absolute height difference to the target. | FrogAgent.attack_vertical_reach | contract |
-| `TargetOriginDistance` | `op` choice < \| <= \| > \| >=<br>`value` number or stat reference [0, 1000000] px | Horizontal distance between the target and the spawn origin. | FrogAgent.target_inside_leash | contract |
-| `DistanceFromOrigin` | `op` choice < \| <= \| > \| >=<br>`value` number or stat reference [0, 1000000] px | Horizontal distance between the actor and the spawn origin. | FrogAgent.distance_from_origin | contract |
+| `TargetOriginDistance` | `op` choice < \| <= \| > \| >=<br>`value` number or stat reference [0, 1000000] px | XZ distance between the target and the spawn origin. | FrogAgent.target_inside_leash | contract |
+| `DistanceFromOrigin` | `op` choice < \| <= \| > \| >=<br>`value` number or stat reference [0, 1000000] px | XZ distance between the actor and the spawn origin. | FrogAgent.distance_from_origin | contract |
 | `StateElapsedTime` | `op` choice < \| <= \| > \| >=<br>`value` number or stat reference [0, 3600] s | Time since the state was entered. | state timers | contract |
 | `ActionCompleted` | – | The state's module finished. | timer expiry / landing | contract |
 | `ActionFailed` | – | The state's module gave up. | stuck clock | contract |
@@ -360,7 +361,7 @@ Reserved module IDs (rejected by validation until they get a contract): `Walk`, 
 <!-- generated:events -->
 | Event | Side | Parameters | Meaning | Legacy equivalent | Support |
 |---|---|---|---|---|---|
-| `RangeStrike` | gameplay | `reach` number or stat reference [0, 4000] px<br>`slack` number = 12 [0, 1000] px | Instant hit on the current target if it is within reach + slack. No hitbox. Allowed inside an active phase or exactly where a windup ends. | EnemyAgent.perform_attack | contract |
+| `RangeStrike` | gameplay | `reach` number or stat reference [0, 4000] px<br>`slack` number = 12 [0, 1000] px | Instant hit within XYZ reach + slack and the melee depth limit. No hitbox. Allowed inside an active phase or exactly where a windup ends. | EnemyAgent.perform_attack | contract |
 | `EnableHitbox` | gameplay | `hitbox` id | Arm a hitbox from collision.hitboxes until DisableHitbox or the pattern ends. | – | planned |
 | `DisableHitbox` | gameplay | `hitbox` id | Disarm a hitbox. | – | planned |
 | `ApplyImpulse` | gameplay | `velocity` [number, number] = [0, 0] each [-10000, 10000] px/s<br>`x_scales_move_speed` boolean = false<br>`mode` choice = set set \| add<br>`requires_grounded` boolean = true | Change the velocity once. x points forward and is mirrored by facing. | FrogAttackState leap | contract |

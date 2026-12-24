@@ -2,6 +2,9 @@
 
 ## 실행과 결과 읽기
 
+동선 검사는 Z=0에서 X·Y 이동을 확인한다. 앞뒤로 우회해야 하는 경로나 발판의 다른 깊이에서
+착지할 수 있는지는 **2.5D Ground Depth** 표시와 실제 플레이로 확인한다.
+
 1. Godot 4.8에서 등록된 모험 지역 씬을 연다. Field Editor의 **Region Design**에서
    **Traversal & Reachability** 페이지를 선택한다.
 2. **Analyze Traversal**을 누른다. 연결된 RegionDefinition은 디스크와 일치해야 한다.

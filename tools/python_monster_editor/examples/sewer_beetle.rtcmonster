@@ -507,13 +507,22 @@
             "to": "attack",
             "priority": 10,
             "condition": {
-              "type": "TargetDistance",
-              "op": "<=",
-              "value": {
-                "stat": "attack_range",
-                "scale": 1,
-                "offset": 0
-              }
+              "all": [
+                {
+                  "type": "TargetDistance",
+                  "op": "<=",
+                  "value": {
+                    "stat": "attack_range",
+                    "scale": 1,
+                    "offset": 0
+                  }
+                },
+                {
+                  "type": "TargetDepthDistance",
+                  "op": "<=",
+                  "value": 34
+                }
+              ]
             }
           }
         ]
@@ -617,7 +626,7 @@
       },
       {
         "path": "core/models/network/enemy_runtime_snapshot.gd",
-        "sha256": "3c03e43e3c23a191f79f043cb3135ca04b81d83fe928148f1ac7f606f5e8089e"
+        "sha256": "9149a1b6e0f47b7720774b7074a33efdd2b1d0ffc83a3abc78ea4a126b81f18e"
       },
       {
         "path": "data/content/enemies/sewer_beetle.tres",
@@ -633,11 +642,11 @@
       },
       {
         "path": "gameplay/actors/enemies/attack_state.gd",
-        "sha256": "3ff1e226948c9b6a007244eca2bc65a4b8c4862c8f902e38ea9cb16a38b0fb3d"
+        "sha256": "96edde9678217fa8a638285c659379f3ba22d4ac3ce149beb153a9230136dc23"
       },
       {
         "path": "gameplay/actors/enemies/chase_state.gd",
-        "sha256": "6358cddb9aaaa77ea381bcff9cbd000934423ad977e598f7904ce52831525e93"
+        "sha256": "4ed3e2ffc159fc9aa225af926ad296947ee123768341932badc923ac4b035780"
       },
       {
         "path": "gameplay/actors/enemies/dead_state.gd",
@@ -645,7 +654,7 @@
       },
       {
         "path": "gameplay/actors/enemies/enemy_agent.gd",
-        "sha256": "a2fe2ae051452c89d652a6adac04db03b2b0b04d6fafe972a5a32312cabbfbd2"
+        "sha256": "a82562795322720fbdeb1fc061b8f6caa4875d8d902551e1053139c47aa82478"
       },
       {
         "path": "gameplay/actors/enemies/enemy_state.gd",
@@ -657,19 +666,23 @@
       },
       {
         "path": "gameplay/actors/enemies/idle_state.gd",
-        "sha256": "8b23151c2035761c5f74400559d54141ebc3983d5f5130fee1cb73d97a7a680b"
+        "sha256": "34ee7e37be56ae6fde6886df9790c83cf6f46c0136a069f51a598a2ab423ad5a"
       },
       {
         "path": "gameplay/actors/enemies/patrol_state.gd",
-        "sha256": "a392f2011d5695811b1e3ccb8e2725a36ce4d820ec05b97f2aa175804cab78bf"
+        "sha256": "c59589c314c9aa71f15c32d70a17a70bf24cb535c1ec7748bdc7448ab441af5f"
       },
       {
         "path": "gameplay/actors/enemies/sewer_beetle.tscn",
         "sha256": "3d5387d234d9350c5871a5442dba934f86184ab71cf13d7e1f5f81c9cf8540d4"
       },
       {
+        "path": "gameplay/components/ground_space.gd",
+        "sha256": "2394e6c8c6cb8853098f977574082f55a8cf7448e4297d954b251fa2eba6e52c"
+      },
+      {
         "path": "gameplay/components/network_enemy_component.gd",
-        "sha256": "1b082a948caa563e3d42a8a21fcfd51d85b81ad92d5d128905022989449a921a"
+        "sha256": "29a752803823285c3b92981fe2470bf4bdfe2bc9c8dce51263b42b6a393d2f77"
       },
       {
         "path": "presentation/definitions/enemy_animation_profile.gd",
@@ -677,7 +690,7 @@
       },
       {
         "path": "presentation/enemy/enemy_animation_presenter.gd",
-        "sha256": "4e9226f6aaba537e678f2ad4430f388ab13dbbbb68e6a7476e23a2f477cf872c"
+        "sha256": "9653103b374f5bf26d26371c153a47a2f739da32714115ae9c15dd2b7713c5a3"
       },
       {
         "path": "presentation/enemy/profiles/sewer_beetle_animation_profile.tres",

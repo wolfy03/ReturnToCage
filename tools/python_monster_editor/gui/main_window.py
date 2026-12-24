@@ -30,6 +30,7 @@ from .dialogs import DISCARD, OVERWRITE, RELOAD, SAVE, SAVE_AS, Prompts
 from .inspector import InspectorPanel
 from .lists import CatalogPanel, ValidationPanel
 from .panels import LootEditor, OverviewPanel, SummaryPanel
+from .ground_view import GroundView
 
 VALIDATION_DELAY_MS = 300
 
@@ -80,6 +81,9 @@ class MainWindow(QMainWindow):
         self.animation = AnimationWorkspace()
         self.animation.prompts = self.prompts
         self.workspaces.addTab(self.animation, strings.ANIMATION["title"])
+        self.ground = GroundView()
+        self.workspaces.addTab(self.ground, "2.5D 전투 거리")
+        self.document_changed.connect(self.ground.set_session)
         self.setCentralWidget(self.workspaces)
         self.catalog_panel, self.inspector = CatalogPanel(), InspectorPanel()
         self.validation_panel, self.loot_editor, self.summary = ValidationPanel(), LootEditor(), SummaryPanel()

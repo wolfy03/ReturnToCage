@@ -1,7 +1,7 @@
 """GATE E: the contract evaluation, exercised on a recorded probe.
 
 ``fixtures/contract_probe.json`` is real output of tools/monster_bridge/contract_probe.tscn
-(Godot 4.7.2), recorded when the examples were last verified. These tests do
+(Godot 4.8), recorded when the examples were last verified. These tests do
 not run Godot; they prove how the evaluation reacts to what a probe reports -
 in particular to an enemy nobody wrote an example for. The run against the
 live engine is check_godot_contract.py, and check_contract_extensibility.py
@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
-from conftest import EXAMPLES, PROJECT, edit, load
+from conftest import EXAMPLES, GAME_IDS, PROJECT, edit, load
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import godot_contract as contract  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures/contract_probe.json"
-STATIC_IDS = ("frog", "sewer_beetle")
+STATIC_IDS = GAME_IDS
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def documents():
 
 def run(probe, documents, clean=True, static_ids=None, profiles=None):
     ids = sorted(probe["enemies"]) if static_ids is None else static_ids
-    report, _stale = contract.evaluate(probe, documents, PROJECT, "4.7.2", clean, ids, profiles)
+    report, _stale = contract.evaluate(probe, documents, PROJECT, "4.8", clean, ids, profiles)
     return report
 
 
@@ -62,8 +62,7 @@ def test_the_recorded_probe_and_the_examples_agree(probe, documents):
                                 "data_driven": "NOT_EVALUATED", "behavior": "NOT_EVALUATED"}
     assert len(report.passed) > 190
     assert {row.monster for row in report.results if row.section == "legacy"} == {"sewer_beetle", "frog"}
-    assert {row.monster for row in report.results if row.section == "registry"} == {
-        "sewer_beetle", "frog", "sewer_rat_prototype"}
+    assert {row.monster for row in report.results if row.section == "registry"} == GAME_IDS | {"sewer_rat_prototype"}
 
 
 def test_the_data_driven_contract_is_never_passed_by_anything(probe, documents):
@@ -178,9 +177,10 @@ def test_an_unclean_engine_log_fails_even_when_every_value_matches(probe, docume
 
 
 @pytest.mark.parametrize("change, name", [
-    (lambda p: p.update(godot_version="4.8.0-stable (official)"), "Godot is the pinned version"),
+    (lambda p: p.update(godot_version="4.9.0-stable (official)"), "Godot is the pinned version"),
     (lambda p: p.update(physics_ticks_per_second=120), "physics tick rate is the validator's default"),
     (lambda p: p.update(network_protocol_version=23), "network protocol version is unchanged"),
+    (lambda p: p.update(melee_depth=35), "2.5D melee depth"),
     (lambda p: p.update(snapshot_states=["IDLE", "MOVING"]), "EnemyRuntimeSnapshot.State names"),
     (lambda p: p.update(content_errors=["boom"]), "ContentRegistry validates"),
 ])
@@ -195,7 +195,7 @@ def test_a_draft_that_became_game_content_is_reported(probe, documents):
 
 
 def test_the_fixture_is_a_real_probe_of_the_pinned_engine(probe):
-    assert probe["protocol"] == 1 and probe["godot_version"].startswith("4.7.2-")
+    assert probe["protocol"] == 1 and probe["godot_version"].startswith("4.8-")
     assert set(probe["enemies"]) == set(STATIC_IDS) and (EXAMPLES / "frog.rtcmonster").is_file()
     for entry in probe["enemies"].values():
         assert entry["components"] == {"health": True, "hurtbox": True, "network_enemy": True, "states": True}

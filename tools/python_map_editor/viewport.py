@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsScene, QGraphicsView
 
 from environment_preview import EnvironmentPreview, environment_path
 from graphics import ObjectItem, TextureCache
+from ground_space import BACK, OAK_Z, PROJECTION, depth_span
 from actor_preview import MarkerSprite
 from climb_preview import ClimbPreview, fixed_climbs
 from marker_item import MarkerItem
@@ -178,6 +179,7 @@ class MapView(CanvasView):
         self.climb_key = None
         self.zoom_changed.connect(self._position_badges)
         self.issue_position = None
+        self.depth = None
         self.tool = "select"
         self.snap_enabled = True
         self.brush_spacing = 32
@@ -308,7 +310,54 @@ class MapView(CanvasView):
             return items[0], HANDLES
         return None, ()
 
+    def set_depth(self, z):
+        self.depth = z
+        # The projected surface extends outside the edited item's dirty rectangle.
+        mode = QGraphicsView.ViewportUpdateMode
+        self.setViewportUpdateMode(mode.FullViewportUpdate if z is not None else mode.MinimalViewportUpdate)
+        self.viewport().update()
+
+    def _draw_depth(self, painter, rect):
+        painter.save()
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        visible = rect.adjusted(-55, -80, 55, 80)
+        for item in self.map_scene.items(visible, Qt.ItemSelectionMode.IntersectsItemBoundingRect):
+            if isinstance(item, MarkerItem) and item.gather and item.model.enabled and item.model.item_id == "tree_bark":
+                # GroundSpace blocks the trunk at every elevation.
+                area = QRectF(item.x() - 55, item.y() + (OAK_Z - 43) * PROJECTION, 110, 86 * PROJECTION)
+                painter.fillRect(area, QColor(252, 91, 78, 88 if abs(self.depth - OAK_Z) < 43 else 30))
+                painter.setPen(QPen(QColor("#ff7369"), 0))
+                painter.drawRect(area)
+                continue
+            if not isinstance(item, ObjectItem) or item.model.type != "platform":
+                continue
+            span = depth_span(item.model.size)
+            if span is None:
+                continue
+            back, front = span
+            active = back <= self.depth <= front
+            color = QColor("#59e5c0" if back == BACK else "#ffbe62")
+            if item.rotation() % 180:
+                color = QColor("#ff7369")
+            x, top = item.x() + item.rect().left(), item.y() + item.rect().top()
+            area = QRectF(x, top + back * PROJECTION, item.rect().width(), (front - back) * PROJECTION)
+            painter.setPen(QPen(color, 0))
+            color.setAlpha(54 if active else 14)
+            painter.fillRect(area, color)
+            painter.drawRect(area)
+            if active:
+                y = top + self.depth * PROJECTION
+                line = QLineF(area.left(), y, area.right(), y)
+                for ink, width in (("#192332", 4), ("#ffffff", 2)):
+                    pen = QPen(QColor(ink), width)
+                    pen.setCosmetic(True)
+                    painter.setPen(pen)
+                    painter.drawLine(line)
+        painter.restore()
+
     def drawForeground(self, painter, rect):
+        if self.depth is not None:
+            self._draw_depth(painter, rect)
         item, handles = self._handles()
         radius = 4 / self.zoom
         painter.setPen(QPen(QColor("#17232a"), 0))

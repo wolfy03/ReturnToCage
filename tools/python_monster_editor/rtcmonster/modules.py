@@ -173,7 +173,7 @@ _MODULES = (
            {"seconds": Num(1, 0, 600, "s")},
            completes=True, can_fail=False, required_roles=("idle",),
            legacy="IdleState (1.0 s), FrogIdleState.wait_seconds", cleanup="none"),
-    Module("GroundPatrol", "movement", "Walk back and forth around the spawn origin.",
+    Module("GroundPatrol", "movement", "Walk between spawn-relative XZ offsets (-radius, 0) and (radius, -36).",
            {"radius": Num(90, 8, 4000, "px"), "speed_scale": Num(0.55, 0.05, 10, "x move_speed")},
            completes=False, can_fail=False, snapshot="MOVING", required_roles=("move",),
            legacy="PatrolState", cleanup="horizontal velocity is left to the next state"),
@@ -232,13 +232,15 @@ _CONDITIONS = (
     Condition("Always", "Unconditional.", {}, legacy="timer-less fallthrough", immediate=True),
     Condition("HasTarget", "A valid living player in the same world is selected.", {}, "EnemyAgent._valid_target"),
     Condition("LostTarget", "No valid target is selected.", {}, "EnemyAgent._valid_target"),
-    Condition("TargetDistance", "Distance between actor and target origins. Infinite without a target.",
+    Condition("TargetDistance", "XYZ distance between actor and target origins. Infinite without a target.",
               _compare("px"), "EnemyAgent.distance_to_player"),
+    Condition("TargetDepthDistance", "Absolute Z difference to the target.",
+              _compare("px"), "ChaseState / GroundSpace.MELEE_REACH"),
     Condition("TargetVerticalDistance", "Absolute height difference to the target.",
               _compare("px"), "FrogAgent.attack_vertical_reach"),
-    Condition("TargetOriginDistance", "Horizontal distance between the target and the spawn origin.",
+    Condition("TargetOriginDistance", "XZ distance between the target and the spawn origin.",
               _compare("px"), "FrogAgent.target_inside_leash"),
-    Condition("DistanceFromOrigin", "Horizontal distance between the actor and the spawn origin.",
+    Condition("DistanceFromOrigin", "XZ distance between the actor and the spawn origin.",
               _compare("px"), "FrogAgent.distance_from_origin"),
     Condition("StateElapsedTime", "Time since the state was entered.", _compare("s", 0, 3600), "state timers"),
     Condition("ActionCompleted", "The state's module finished.", {}, "timer expiry / landing", signal=COMPLETED),
@@ -263,7 +265,7 @@ _CONDITIONS = (
 )
 
 _EVENTS = (
-    Event("RangeStrike", GAMEPLAY, "Instant hit on the current target if it is within reach + slack. No hitbox. "
+    Event("RangeStrike", GAMEPLAY, "Instant hit within XYZ reach + slack and the melee depth limit. No hitbox. "
                                     "Allowed inside an active phase or exactly where a windup ends.",
           {"reach": ("quantity", "px", 0, 4000), "slack": Num(12, 0, 1000, "px")},
           legacy="EnemyAgent.perform_attack", damaging=True, instant_strike=True),

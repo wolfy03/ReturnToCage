@@ -1,5 +1,9 @@
 # ReturnToCage Field Editor
 
+시각화 메뉴의 **2.5D Ground Depth**를 켜면 바닥의 앞뒤 이동 범위(청록색)와 좁은 발판(주황색)이 표시된다.
+점선은 스폰 깊이 Z=0이다. 빨간색은 회전 때문에 충돌과 게임 화면이 어긋날 수 있는 지형이다.
+동선 분석은 기존 X·Y 단면을 기준으로 하며, Z축 우회와 낙하는 플레이하면서 확인해야 한다.
+
 STEP 7의 실제 물리 기반 동선 분석은 [Traversal & Reachability 가이드](traversal_analysis.md)를 참고한다.
 
 Godot 4.8에서 프로젝트를 열고 **Project → Project Settings → Plugins**에서

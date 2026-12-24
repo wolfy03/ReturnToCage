@@ -8,7 +8,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QFormLayout, QLabel, QLineEdit, QMainWindow,
     QMessageBox, QPlainTextEdit, QScrollArea, QSpinBox, QToolBar, QTreeWidget, QTreeWidgetItem,
-    QVBoxLayout, QWidget,
+    QHBoxLayout, QPushButton, QSlider, QVBoxLayout, QWidget,
 )
 
 from document import (
@@ -17,6 +17,7 @@ from document import (
 )
 from editing import EditingMixin, MetadataEdit
 from godot_ui import GodotMixin
+from ground_space import BACK, FRONT, LEDGE_BACK, LEDGE_FRONT
 from region_ui import RegionMixin
 from strings import tr
 from validation_ui import ValidationMixin
@@ -56,6 +57,24 @@ class MainWindow(GodotMixin, ValidationMixin, RegionMixin, EditingMixin, QMainWi
         layout = QVBoxLayout(content)
         layout.setContentsMargins(4, 4, 4, 3)
         layout.addWidget(self.view, 1)
+        self.depth_bar = QWidget()
+        bar = QHBoxLayout(self.depth_bar)
+        bar.setContentsMargins(4, 0, 4, 0)
+        self.depth_label = QLabel()
+        self.depth_slider = QSlider(Qt.Orientation.Horizontal)
+        self.depth_slider.setRange(BACK, FRONT)
+        self.depth_slider.valueChanged.connect(self._update_depth)
+        reset = QPushButton(tr("depth_reset"))
+        reset.clicked.connect(lambda: self.depth_slider.setValue(0))
+        bar.addWidget(self.depth_label)
+        bar.addWidget(self.depth_slider, 1)
+        bar.addWidget(reset)
+        self.depth_bar.hide()
+        layout.addWidget(self.depth_bar)
+        self.depth_hint = QLabel(tr("depth_guide"))
+        self.depth_hint.setWordWrap(True)
+        self.depth_hint.hide()
+        layout.addWidget(self.depth_hint)
         hint = QLabel(tr("quick_help"))
         hint.setObjectName("viewportHint")
         layout.addWidget(hint)
@@ -84,6 +103,15 @@ class MainWindow(GodotMixin, ValidationMixin, RegionMixin, EditingMixin, QMainWi
         if root := self.settings.value("library/root", type=str):
             self._set_project_root(Path(root))
         QTimer.singleShot(0, self.view.fit_map)
+
+    def _update_depth(self):
+        enabled = self.depth_action.isChecked()
+        self.depth_bar.setVisible(enabled)
+        self.depth_hint.setVisible(enabled)
+        z = self.depth_slider.value()
+        status = tr("depth_active" if LEDGE_BACK <= z <= LEDGE_FRONT else "depth_bypass")
+        self.depth_label.setText(f"Z {z:+d} px  ·  {status} ({LEDGE_BACK}…+{LEDGE_FRONT})")
+        self.view.set_depth(z if enabled else None)
 
     def _dock(self, key, widget, area):
         dock = QDockWidget(tr(key), self)
@@ -172,6 +200,9 @@ class MainWindow(GodotMixin, ValidationMixin, RegionMixin, EditingMixin, QMainWi
         file_menu.addAction(self.wizard_action)
         toolbar.addSeparator()
         view_menu = self.menuBar().addMenu(tr("view"))
+        self.depth_action = self._action("depth_view", self._update_depth, "Ctrl+Shift+D", checked=False)
+        view_menu.addAction(self.depth_action)
+        toolbar.addAction(self.depth_action)
         self._build_editing_actions(toolbar, view_menu)
         self._region_actions()
         toolbar.addAction(self.tool_actions["place_gather"])

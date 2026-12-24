@@ -1002,25 +1002,1629 @@
           "snapshot_state": -1
         }
       ]
+    },
+    "sewer_rat": {
+      "actor_scene_path": "res://gameplay/actors/enemies/sewer_rat.tscn",
+      "agent_constants": {
+        "GRAVITY": 1100.0,
+        "TARGET_KEEP_RANGE_SCALE": 1.35
+      },
+      "agent_properties": {
+        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_animation_profile.tres"
+      },
+      "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd",
+      "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_animation_profile.tres",
+      "attack_damage": 8.0,
+      "attack_range": 45.0,
+      "body": [
+        {
+          "class": "RectangleShape2D",
+          "disabled": false,
+          "position": [
+            0.0,
+            0.0
+          ],
+          "size": [
+            26.0,
+            36.0
+          ]
+        }
+      ],
+      "chase_range": 215.0,
+      "collision_layer": 1,
+      "collision_mask": 1,
+      "components": {
+        "health": true,
+        "hurtbox": true,
+        "network_enemy": true,
+        "states": true
+      },
+      "definition_errors": [],
+      "definition_path": "res://data/content/enemies/sewer_rat.tres",
+      "display_name": "Sewer Rat",
+      "faction": "hostile",
+      "hurtbox": {
+        "collision_layer": 2,
+        "collision_mask": 4,
+        "shapes": [
+          {
+            "class": "RectangleShape2D",
+            "disabled": false,
+            "position": [
+              0.0,
+              0.0
+            ],
+            "size": [
+              32.0,
+              44.0
+            ]
+          }
+        ]
+      },
+      "invulnerability_seconds": 0.35,
+      "loot": {
+        "apply_difficulty_multiplier": true,
+        "item_ids": [
+          "moss_fiber",
+          "rusty_scrap"
+        ],
+        "max_amounts": [
+          2,
+          1
+        ],
+        "min_amounts": [
+          1,
+          1
+        ],
+        "path": "res://data/content/loot/sewer_rat_loot.tres",
+        "weights": [
+          3.0,
+          1.0
+        ]
+      },
+      "loot_table_id": "sewer_rat_loot",
+      "max_health": 30.0,
+      "move_speed": 88.0,
+      "profile": {
+        "airborne_speed": 30.0,
+        "animations": {
+          "attack": {
+            "fps": 6.25,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/attack.png"
+              },
+              {
+                "duration": 0.75,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/attack.png"
+              },
+              {
+                "duration": 1.25,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/attack.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.64
+          },
+          "death": {
+            "fps": 10.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/death.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/death.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/death.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/death.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.4
+          },
+          "hurt": {
+            "fps": 10.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/hurt.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/hurt.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.2
+          },
+          "idle": {
+            "fps": 3.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/idle.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/idle.png"
+              },
+              {
+                "duration": 0.699999988079071,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/idle.png"
+              },
+              {
+                "duration": 0.349999994039536,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/idle.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 1.0166666607062
+          },
+          "move": {
+            "fps": 7.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/move.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/move.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/move.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat/move.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 0.571428571428571
+          }
+        },
+        "attack_hit_frame": 2,
+        "attack_hit_seconds": 0.32,
+        "errors": [],
+        "faces_right_by_default": true,
+        "move_speed_threshold": 8.0,
+        "roles": {
+          "attack": "attack",
+          "death": "death",
+          "fall": "",
+          "hurt": "hurt",
+          "idle": "idle",
+          "jump": "",
+          "jump_start": "",
+          "land": "",
+          "move": "move"
+        },
+        "sprite_frames_path": "res://assets/characters/enemies/sewer_rat/sprite_frames.tres",
+        "texture_filter": 2,
+        "visual_offset": [
+          0.0,
+          -28.5
+        ],
+        "visual_scale": [
+          0.349999994039536,
+          0.349999994039536
+        ]
+      },
+      "run": {
+        "instantiated": true,
+        "max_health": 30.0,
+        "presenter_in_presentation_mode": true,
+        "presenter_in_server_mode": false,
+        "states_seen": [
+          "idle",
+          "patrol"
+        ]
+      },
+      "states": [
+        {
+          "constants": {},
+          "id": "idle",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/idle_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "patrol",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/patrol_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "chase",
+          "properties": {
+            "flank_bias": 0.32
+          },
+          "script": "res://gameplay/actors/enemies/rat/rat_chase_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "attack",
+          "properties": {
+            "duration_seconds": 0.72,
+            "recovery_seconds": 0.4
+          },
+          "script": "res://gameplay/actors/enemies/rat/rat_attack_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "retreat",
+          "properties": {
+            "retreat_seconds": 0.27
+          },
+          "script": "res://gameplay/actors/enemies/rat/rat_retreat_state.gd",
+          "snapshot_state": 1
+        },
+        {
+          "constants": {},
+          "id": "hurt",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/hurt_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "dead",
+          "properties": {
+            "removal_seconds": 0.45
+          },
+          "script": "res://gameplay/actors/enemies/dead_state.gd",
+          "snapshot_state": -1
+        }
+      ]
+    },
+    "sewer_rat_bow": {
+      "actor_scene_path": "res://gameplay/actors/enemies/sewer_rat_bow.tscn",
+      "agent_constants": {
+        "GRAVITY": 1100.0,
+        "TARGET_KEEP_RANGE_SCALE": 1.35
+      },
+      "agent_properties": {
+        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_bow_animation_profile.tres"
+      },
+      "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd",
+      "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_bow_animation_profile.tres",
+      "attack_damage": 7.0,
+      "attack_range": 228.0,
+      "body": [
+        {
+          "class": "RectangleShape2D",
+          "disabled": false,
+          "position": [
+            0.0,
+            0.0
+          ],
+          "size": [
+            26.0,
+            36.0
+          ]
+        }
+      ],
+      "chase_range": 270.0,
+      "collision_layer": 1,
+      "collision_mask": 1,
+      "components": {
+        "health": true,
+        "hurtbox": true,
+        "network_enemy": true,
+        "states": true
+      },
+      "definition_errors": [],
+      "definition_path": "res://data/content/enemies/sewer_rat_bow.tres",
+      "display_name": "Bow Sewer Rat",
+      "faction": "hostile",
+      "hurtbox": {
+        "collision_layer": 2,
+        "collision_mask": 4,
+        "shapes": [
+          {
+            "class": "RectangleShape2D",
+            "disabled": false,
+            "position": [
+              0.0,
+              0.0
+            ],
+            "size": [
+              32.0,
+              44.0
+            ]
+          }
+        ]
+      },
+      "invulnerability_seconds": 0.35,
+      "loot": {
+        "apply_difficulty_multiplier": true,
+        "item_ids": [
+          "moss_fiber",
+          "rusty_scrap"
+        ],
+        "max_amounts": [
+          2,
+          1
+        ],
+        "min_amounts": [
+          1,
+          1
+        ],
+        "path": "res://data/content/loot/sewer_rat_loot.tres",
+        "weights": [
+          3.0,
+          1.0
+        ]
+      },
+      "loot_table_id": "sewer_rat_loot",
+      "max_health": 24.0,
+      "move_speed": 84.0,
+      "profile": {
+        "airborne_speed": 30.0,
+        "animations": {
+          "attack": {
+            "fps": 5.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  512.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 2.5,
+                "region": [
+                  384.0,
+                  512.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  512.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 2.79999995231628,
+                "region": [
+                  1152.0,
+                  512.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 1.45999999046326
+          },
+          "death": {
+            "fps": 10.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.4
+          },
+          "hurt": {
+            "fps": 10.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.2
+          },
+          "idle": {
+            "fps": 3.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 0.699999988079071,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 0.349999994039536,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 1.0166666607062
+          },
+          "move": {
+            "fps": 7.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  256.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  256.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  256.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  256.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_bow/poses.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 0.571428571428571
+          }
+        },
+        "attack_hit_frame": 2,
+        "attack_hit_seconds": 0.7,
+        "errors": [],
+        "faces_right_by_default": true,
+        "move_speed_threshold": 8.0,
+        "roles": {
+          "attack": "attack",
+          "death": "death",
+          "fall": "",
+          "hurt": "hurt",
+          "idle": "idle",
+          "jump": "",
+          "jump_start": "",
+          "land": "",
+          "move": "move"
+        },
+        "sprite_frames_path": "res://assets/characters/enemies/sewer_rat_bow/sprite_frames.tres",
+        "texture_filter": 2,
+        "visual_offset": [
+          0.0,
+          -28.5
+        ],
+        "visual_scale": [
+          0.349999994039536,
+          0.349999994039536
+        ]
+      },
+      "run": {
+        "instantiated": true,
+        "max_health": 24.0,
+        "presenter_in_presentation_mode": true,
+        "presenter_in_server_mode": false,
+        "states_seen": [
+          "idle",
+          "patrol"
+        ]
+      },
+      "states": [
+        {
+          "constants": {},
+          "id": "idle",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/idle_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "patrol",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/patrol_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "chase",
+          "properties": {
+            "flank_bias": 0.32
+          },
+          "script": "res://gameplay/actors/enemies/rat/rat_chase_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "attack",
+          "properties": {
+            "duration_seconds": 1.46,
+            "recovery_seconds": 0.76
+          },
+          "script": "res://gameplay/actors/enemies/rat/bow_attack.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "retreat",
+          "properties": {
+            "retreat_seconds": 0.55
+          },
+          "script": "res://gameplay/actors/enemies/rat/rat_retreat_state.gd",
+          "snapshot_state": 1
+        },
+        {
+          "constants": {},
+          "id": "hurt",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/hurt_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "dead",
+          "properties": {
+            "removal_seconds": 0.45
+          },
+          "script": "res://gameplay/actors/enemies/dead_state.gd",
+          "snapshot_state": -1
+        }
+      ]
+    },
+    "sewer_rat_shield": {
+      "actor_scene_path": "res://gameplay/actors/enemies/sewer_rat_shield.tscn",
+      "agent_constants": {
+        "GRAVITY": 1100.0,
+        "TARGET_KEEP_RANGE_SCALE": 1.35
+      },
+      "agent_properties": {
+        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_shield_animation_profile.tres"
+      },
+      "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd",
+      "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_shield_animation_profile.tres",
+      "attack_damage": 9.0,
+      "attack_range": 46.0,
+      "body": [
+        {
+          "class": "RectangleShape2D",
+          "disabled": false,
+          "position": [
+            0.0,
+            0.0
+          ],
+          "size": [
+            26.0,
+            36.0
+          ]
+        }
+      ],
+      "chase_range": 165.0,
+      "collision_layer": 1,
+      "collision_mask": 1,
+      "components": {
+        "health": true,
+        "hurtbox": true,
+        "network_enemy": true,
+        "states": true
+      },
+      "definition_errors": [],
+      "definition_path": "res://data/content/enemies/sewer_rat_shield.tres",
+      "display_name": "Shield Sewer Rat",
+      "faction": "hostile",
+      "hurtbox": {
+        "collision_layer": 2,
+        "collision_mask": 4,
+        "shapes": [
+          {
+            "class": "RectangleShape2D",
+            "disabled": false,
+            "position": [
+              0.0,
+              0.0
+            ],
+            "size": [
+              32.0,
+              44.0
+            ]
+          }
+        ]
+      },
+      "invulnerability_seconds": 0.35,
+      "loot": {
+        "apply_difficulty_multiplier": true,
+        "item_ids": [
+          "moss_fiber",
+          "rusty_scrap"
+        ],
+        "max_amounts": [
+          2,
+          1
+        ],
+        "min_amounts": [
+          1,
+          1
+        ],
+        "path": "res://data/content/loot/sewer_rat_loot.tres",
+        "weights": [
+          3.0,
+          1.0
+        ]
+      },
+      "loot_table_id": "sewer_rat_loot",
+      "max_health": 42.0,
+      "move_speed": 60.0,
+      "profile": {
+        "airborne_speed": 30.0,
+        "animations": {
+          "attack": {
+            "fps": 5.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  512.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.79999995231628,
+                "region": [
+                  384.0,
+                  512.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  512.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 2.0,
+                "region": [
+                  1152.0,
+                  512.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 1.15999999046326
+          },
+          "death": {
+            "fps": 10.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.4
+          },
+          "hurt": {
+            "fps": 10.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  768.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.2
+          },
+          "idle": {
+            "fps": 3.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 0.699999988079071,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 0.349999994039536,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 1.0166666607062
+          },
+          "move": {
+            "fps": 5.5,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  256.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  256.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  256.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  256.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_shield/poses.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 0.727272727272727
+          }
+        },
+        "attack_hit_frame": 2,
+        "attack_hit_seconds": 0.559999990463257,
+        "errors": [],
+        "faces_right_by_default": true,
+        "move_speed_threshold": 8.0,
+        "roles": {
+          "attack": "attack",
+          "death": "death",
+          "fall": "",
+          "hurt": "hurt",
+          "idle": "idle",
+          "jump": "",
+          "jump_start": "",
+          "land": "",
+          "move": "move"
+        },
+        "sprite_frames_path": "res://assets/characters/enemies/sewer_rat_shield/sprite_frames.tres",
+        "texture_filter": 2,
+        "visual_offset": [
+          0.0,
+          -28.5
+        ],
+        "visual_scale": [
+          0.349999994039536,
+          0.349999994039536
+        ]
+      },
+      "run": {
+        "instantiated": true,
+        "max_health": 42.0,
+        "presenter_in_presentation_mode": true,
+        "presenter_in_server_mode": false,
+        "states_seen": [
+          "idle",
+          "patrol"
+        ]
+      },
+      "states": [
+        {
+          "constants": {},
+          "id": "idle",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/idle_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "patrol",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/patrol_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "chase",
+          "properties": {
+            "flank_bias": 0.32
+          },
+          "script": "res://gameplay/actors/enemies/rat/rat_chase_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "attack",
+          "properties": {
+            "duration_seconds": 1.16,
+            "recovery_seconds": 0.6
+          },
+          "script": "res://gameplay/actors/enemies/rat/shield_attack.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "retreat",
+          "properties": {
+            "retreat_seconds": 0.2
+          },
+          "script": "res://gameplay/actors/enemies/rat/rat_retreat_state.gd",
+          "snapshot_state": 1
+        },
+        {
+          "constants": {},
+          "id": "hurt",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/hurt_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "dead",
+          "properties": {
+            "removal_seconds": 0.45
+          },
+          "script": "res://gameplay/actors/enemies/dead_state.gd",
+          "snapshot_state": -1
+        }
+      ]
+    },
+    "sewer_rat_spear": {
+      "actor_scene_path": "res://gameplay/actors/enemies/sewer_rat_spear.tscn",
+      "agent_constants": {
+        "GRAVITY": 1100.0,
+        "TARGET_KEEP_RANGE_SCALE": 1.35
+      },
+      "agent_properties": {
+        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_spear_animation_profile.tres"
+      },
+      "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd",
+      "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_spear_animation_profile.tres",
+      "attack_damage": 12.0,
+      "attack_range": 86.0,
+      "body": [
+        {
+          "class": "RectangleShape2D",
+          "disabled": false,
+          "position": [
+            0.0,
+            0.0
+          ],
+          "size": [
+            26.0,
+            36.0
+          ]
+        }
+      ],
+      "chase_range": 205.0,
+      "collision_layer": 1,
+      "collision_mask": 1,
+      "components": {
+        "health": true,
+        "hurtbox": true,
+        "network_enemy": true,
+        "states": true
+      },
+      "definition_errors": [],
+      "definition_path": "res://data/content/enemies/sewer_rat_spear.tres",
+      "display_name": "Spear Sewer Rat",
+      "faction": "hostile",
+      "hurtbox": {
+        "collision_layer": 2,
+        "collision_mask": 4,
+        "shapes": [
+          {
+            "class": "RectangleShape2D",
+            "disabled": false,
+            "position": [
+              0.0,
+              0.0
+            ],
+            "size": [
+              32.0,
+              44.0
+            ]
+          }
+        ]
+      },
+      "invulnerability_seconds": 0.35,
+      "loot": {
+        "apply_difficulty_multiplier": true,
+        "item_ids": [
+          "moss_fiber",
+          "rusty_scrap"
+        ],
+        "max_amounts": [
+          2,
+          1
+        ],
+        "min_amounts": [
+          1,
+          1
+        ],
+        "path": "res://data/content/loot/sewer_rat_loot.tres",
+        "weights": [
+          3.0,
+          1.0
+        ]
+      },
+      "loot_table_id": "sewer_rat_loot",
+      "max_health": 32.0,
+      "move_speed": 81.0,
+      "profile": {
+        "airborne_speed": 30.0,
+        "animations": {
+          "attack": {
+            "fps": 5.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  512.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.29999995231628,
+                "region": [
+                  512.0,
+                  512.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1024.0,
+                  512.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.79999995231628,
+                "region": [
+                  1536.0,
+                  512.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 1.01999998092651
+          },
+          "death": {
+            "fps": 10.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  768.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  512.0,
+                  768.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1024.0,
+                  768.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1536.0,
+                  768.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.4
+          },
+          "hurt": {
+            "fps": 10.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  768.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  512.0,
+                  768.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.2
+          },
+          "idle": {
+            "fps": 3.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  512.0,
+                  0.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 0.699999988079071,
+                "region": [
+                  1024.0,
+                  0.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 0.349999994039536,
+                "region": [
+                  1536.0,
+                  0.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 1.0166666607062
+          },
+          "move": {
+            "fps": 7.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  256.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  512.0,
+                  256.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1024.0,
+                  256.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1536.0,
+                  256.0,
+                  512.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_rat_spear/poses.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 0.571428571428571
+          }
+        },
+        "attack_hit_frame": 2,
+        "attack_hit_seconds": 0.459999990463257,
+        "errors": [],
+        "faces_right_by_default": true,
+        "move_speed_threshold": 8.0,
+        "roles": {
+          "attack": "attack",
+          "death": "death",
+          "fall": "",
+          "hurt": "hurt",
+          "idle": "idle",
+          "jump": "",
+          "jump_start": "",
+          "land": "",
+          "move": "move"
+        },
+        "sprite_frames_path": "res://assets/characters/enemies/sewer_rat_spear/sprite_frames.tres",
+        "texture_filter": 2,
+        "visual_offset": [
+          0.0,
+          -28.5
+        ],
+        "visual_scale": [
+          0.349999994039536,
+          0.349999994039536
+        ]
+      },
+      "run": {
+        "instantiated": true,
+        "max_health": 32.0,
+        "presenter_in_presentation_mode": true,
+        "presenter_in_server_mode": false,
+        "states_seen": [
+          "idle",
+          "patrol"
+        ]
+      },
+      "states": [
+        {
+          "constants": {},
+          "id": "idle",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/idle_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "patrol",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/patrol_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "chase",
+          "properties": {
+            "flank_bias": 0.32
+          },
+          "script": "res://gameplay/actors/enemies/rat/rat_chase_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {
+            "STEP_SECONDS": 0.12,
+            "THRUST_HALF_WIDTH": 13.0
+          },
+          "id": "attack",
+          "properties": {
+            "duration_seconds": 1.02,
+            "recovery_seconds": 0.56
+          },
+          "script": "res://gameplay/actors/enemies/rat/spear_attack.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "retreat",
+          "properties": {
+            "retreat_seconds": 0.34
+          },
+          "script": "res://gameplay/actors/enemies/rat/rat_retreat_state.gd",
+          "snapshot_state": 1
+        },
+        {
+          "constants": {},
+          "id": "hurt",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/hurt_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "dead",
+          "properties": {
+            "removal_seconds": 0.45
+          },
+          "script": "res://gameplay/actors/enemies/dead_state.gd",
+          "snapshot_state": -1
+        }
+      ]
     }
   },
-  "godot_version": "4.7.2-stable (official)",
+  "godot_version": "4.8-stable (official)",
   "gravity": 1100.0,
   "items": [
     "acorn_necklace",
     "berry",
     "clean_pebble",
+    "health_potion",
     "leaf_hat",
     "leaf_vest",
+    "mana_potion",
     "moss_fiber",
     "mushroom_stew",
     "return_seed",
     "rusty_scrap",
     "seed_ring",
+    "stamina_potion",
+    "tree_bark",
     "twig_sword",
     "water_drop"
   ],
-  "network_protocol_version": 22,
+  "melee_depth": 34.0,
+  "network_protocol_version": 33,
   "physics_ticks_per_second": 60,
   "protocol": 1,
   "snapshot_states": [

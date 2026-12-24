@@ -869,7 +869,7 @@
       },
       {
         "path": "core/models/network/enemy_runtime_snapshot.gd",
-        "sha256": "3c03e43e3c23a191f79f043cb3135ca04b81d83fe928148f1ac7f606f5e8089e"
+        "sha256": "9149a1b6e0f47b7720774b7074a33efdd2b1d0ffc83a3abc78ea4a126b81f18e"
       },
       {
         "path": "data/content/enemies/frog.tres",
@@ -889,7 +889,7 @@
       },
       {
         "path": "gameplay/actors/enemies/enemy_agent.gd",
-        "sha256": "a2fe2ae051452c89d652a6adac04db03b2b0b04d6fafe972a5a32312cabbfbd2"
+        "sha256": "a82562795322720fbdeb1fc061b8f6caa4875d8d902551e1053139c47aa82478"
       },
       {
         "path": "gameplay/actors/enemies/enemy_state.gd",
@@ -901,47 +901,51 @@
       },
       {
         "path": "gameplay/actors/enemies/frog/frog_agent.gd",
-        "sha256": "035560a49e99cae7de48a04f07d2b7c8d45a75442436be26c923e671563453e8"
+        "sha256": "c9d37a129b7369a874bc285d68c1b78ba51204b7ee92146d67e1156595f0f189"
       },
       {
         "path": "gameplay/actors/enemies/frog/frog_alert_state.gd",
-        "sha256": "a3fc55ef78b66748b1623a6e5530a277342a2c02f5a3858996309f52696cbc25"
+        "sha256": "e143abfc0df970f32bd74ee5656429ab0adaaaf0cee479caa0ff522299b284d5"
       },
       {
         "path": "gameplay/actors/enemies/frog/frog_attack_state.gd",
-        "sha256": "f405eb996fd0b0d16639ac0789b7e38f4335ff3e78caabb6e01cfd71087f3145"
+        "sha256": "f50ca6c66ca2a906aaee2dc69ecf3fb2742d3074259a1861a2b0414f9e048541"
       },
       {
         "path": "gameplay/actors/enemies/frog/frog_chase_state.gd",
-        "sha256": "a6663d304e1c47ff5c7ffbce3dfdefd599163822d267c24ac2cc3027acfee478"
+        "sha256": "80a2427622f6258cbbd2ecab891212b05cbb49368cf884e16c00e6961e8886ad"
       },
       {
         "path": "gameplay/actors/enemies/frog/frog_hop_state.gd",
-        "sha256": "6a5e86f3246531bb3ccc8c2c36c740d2dfaeb3278b49c33490cec13bbc624eb1"
+        "sha256": "9a375a64a86074e10c8b03b6a4c50b35fac48a3bf0a5f059d316374ef5ab5b67"
       },
       {
         "path": "gameplay/actors/enemies/frog/frog_idle_state.gd",
-        "sha256": "df103c41ec326a759d3bd47eec0ec5646b9d5e637fb9e03992fde7d1c1a757a2"
+        "sha256": "60126c21cd3c8952dc7e511cffdcb2b53406439ba7ed806f765515673060941a"
       },
       {
         "path": "gameplay/actors/enemies/frog/frog_patrol_state.gd",
-        "sha256": "9a1690112208a851d6d023e21a5cf4acb321ef691aba13aa3718f3b542ac2944"
+        "sha256": "38a67a044c4dc3ebb28fa0f88fdf3f60723d175293454a028e296b7aa1327fd6"
       },
       {
         "path": "gameplay/actors/enemies/frog/frog_prepare_state.gd",
-        "sha256": "f7736c7b6e4d81833bb6a32cae5c206565acd01734135fbffdabe2f2d168ffa2"
+        "sha256": "c5cf34912ebdd852616ca31d9c0ce48ebd5db069c7fd22e502472c5c9db45746"
       },
       {
         "path": "gameplay/actors/enemies/frog/frog_return_state.gd",
-        "sha256": "b56db74bf4f1eba62e9cacef3beecf0ef0e61dfeebb64a447a9df9766ea74823"
+        "sha256": "16f8cef8d799dc1b12c0237bdd8379bd0df1f8da28b511cc1131471d68a10525"
       },
       {
         "path": "gameplay/actors/enemies/hurt_state.gd",
         "sha256": "8fd65a6b4ebded4603a593f0450c346f2d1ef95678ad18f3fed75ffe22a5ee41"
       },
       {
+        "path": "gameplay/components/ground_space.gd",
+        "sha256": "2394e6c8c6cb8853098f977574082f55a8cf7448e4297d954b251fa2eba6e52c"
+      },
+      {
         "path": "gameplay/components/network_enemy_component.gd",
-        "sha256": "1b082a948caa563e3d42a8a21fcfd51d85b81ad92d5d128905022989449a921a"
+        "sha256": "29a752803823285c3b92981fe2470bf4bdfe2bc9c8dce51263b42b6a393d2f77"
       },
       {
         "path": "presentation/definitions/enemy_animation_profile.gd",
@@ -949,7 +953,7 @@
       },
       {
         "path": "presentation/enemy/enemy_animation_presenter.gd",
-        "sha256": "4e9226f6aaba537e678f2ad4430f388ab13dbbbb68e6a7476e23a2f477cf872c"
+        "sha256": "9653103b374f5bf26d26371c153a47a2f739da32714115ae9c15dd2b7713c5a3"
       },
       {
         "path": "presentation/enemy/profiles/frog_animation_profile.tres",
@@ -972,7 +976,7 @@
     "unsupported": [
       {
         "path": "attack_patterns[leap_bite].events[EnableHitbox]",
-        "reason": "FrogAttackState tests the target's origin against |dx| <= 44 and |dy| <= 40 on every tick of the leap. The 88x80 hitbox tests the target's hurtbox instead, which reaches further."
+        "reason": "FrogAttackState checks the target origin each tick using XZ distance, height and melee depth. The XY rectangle approximates contact and cannot express these checks."
       },
       {
         "path": "behavior.states[return].params",

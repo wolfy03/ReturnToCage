@@ -321,7 +321,7 @@ def inspect_monsters(godot, project, cancel=None, timeout=DEFAULT_TIMEOUT):
                                              for row in rows):
         raise BridgeError(INVALID_RESPONSE, "monster list is malformed", response.log)
     for row in rows:
-        row["import_support"] = import_support(row.get("agent_script", ""))
+        row["import_support"] = import_support(row.get("agent_script", ""), row.get("attack_script", ""))
     return response
 
 

@@ -24,6 +24,7 @@ from pathlib import Path, PurePosixPath
 import re
 
 from rtcmonster import DocumentError, MonsterDocument, new_document
+from rtcmonster.ground import MELEE_DEPTH, RAT_ATTACKS
 from rtcmonster.project import SOURCE_SUFFIXES, file_sha256, inspect_image, resolve_project_file
 from rtcmonster.schema import MAX_IMAGE_BYTES, ROLES
 from rtcmonster.spec import ID_PATTERN
@@ -37,6 +38,7 @@ LEGACY_EDITABILITY = {"metadata": "editable", "stats": "editable", "loot": "edit
                       "behavior": "read_only"}
 # Scripts every legacy enemy runs through, whatever its actor is.
 BASE_SOURCES = ("gameplay/actors/enemies/enemy_agent.gd", "gameplay/actors/enemies/enemy_state.gd",
+                "gameplay/components/ground_space.gd",
                 "presentation/definitions/enemy_animation_profile.gd",
                 "presentation/enemy/enemy_animation_presenter.gd", "data/definitions/enemy_definition.gd",
                 "gameplay/components/network_enemy_component.gd", "core/models/network/enemy_runtime_snapshot.gd")
@@ -112,7 +114,8 @@ def _ground_melee(monster):
              "transitions": [_go("chase", detect)]},
             {"id": "chase", "module": "ChaseTarget", "transitions": [
                 _go("patrol", _compare("TargetDistance", ">", _stat("chase_range", 1.35)), 20),
-                _go("attack", _compare("TargetDistance", "<=", _stat("attack_range")), 10)]},
+                _go("attack", {"all": [_compare("TargetDistance", "<=", _stat("attack_range")),
+                                       _compare("TargetDepthDistance", "<=", MELEE_DEPTH)]}, 10)]},
             {"id": "attack", "module": "ExecuteAttackPattern", "params": {"pattern": "bite"},
              "animation": {"mode": "pattern"}, "transitions": [_go("chase", {"type": "AttackPatternCompleted"})]},
             {"id": "hurt", "module": "HurtReaction", "params": {"seconds": 0.25}, "transitions": [_go("chase", DONE)]},
@@ -212,8 +215,8 @@ IMPORT_PROFILES = {
         _hopper, folded_states=("prepare", "hop"),
         unsupported=(
             {"path": "attack_patterns[leap_bite].events[EnableHitbox]",
-             "reason": "FrogAttackState tests the target's origin against |dx| <= 44 and |dy| <= 40 on every tick of "
-                       "the leap. The 88x80 hitbox tests the target's hurtbox instead, which reaches further."},
+             "reason": "FrogAttackState checks the target origin each tick using XZ distance, height and melee depth. "
+                       "The XY rectangle approximates contact and cannot express these checks."},
             {"path": "behavior.states[return].params",
              "reason": "FrogReturnState switches to the short patrol hop (0.6 x speed, lift 230) once the origin is "
                        "closer than one chase hop. The Hop module has one speed and lift per state."})),
@@ -227,8 +230,10 @@ def register_import_profile(agent_script, profile):
     IMPORT_PROFILES[agent_script] = profile
 
 
-def import_support(agent_script):
+def import_support(agent_script, attack_script=""):
     """``complete`` / ``partial`` (a profile exists but lists unsupported parts) / ``unsupported``."""
+    if isinstance(attack_script, str) and attack_script in RAT_ATTACKS:
+        return PARTIAL
     profile = IMPORT_PROFILES.get(agent_script)
     if profile is None:
         return UNSUPPORTED
@@ -361,9 +366,15 @@ def build_document(monster_id, monster, environment, project):
         sources += list(BASE_SOURCES)
     else:
         # No behaviour was converted. The placeholder states only keep the document well-formed.
+        attack = next((s["script"] for s in monster.get("states", []) if s["id"] == "attack"), "")
+        if attack in RAT_ATTACKS:
+            used = "rat_distance"
+            binding["passthrough"]["attack_script"] = attack
+            sources.extend(res(_ENEMIES + path) for path in ("rat/rat_attack_state.gd", "attack_state.gd"))
         notes.append({"path": "behavior", "reason": "the behaviour of actor script " + monster["agent_script"]
                       + " was not imported; the states in this document are a placeholder, not the monster's AI"})
-        notes.append({"path": "attack_patterns", "reason": "attacks were not imported"})
+        notes.append({"path": "attack_patterns", "reason": "Only distance gates are available in the 2.5D preview."
+                      if used else "attacks were not imported"})
         binding["editability"].update(behavior="unsupported", attack_patterns="unsupported")
         sources += list(BASE_SOURCES)
     binding["unsupported"] = notes

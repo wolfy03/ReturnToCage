@@ -7,7 +7,7 @@ import zlib
 
 import pytest
 
-from conftest import PROJECT, edit, load
+from conftest import GAME_IDS, PROJECT, edit, load
 from rtcmonster import FAIL, WARNING, DocumentError, new_document, validate
 from rtcmonster.project import (bind_sources, content_ids, inspect_image, png_size, published_monsters,
                                 resolve_project_file, source_states)
@@ -53,7 +53,9 @@ def test_unsafe_relative_paths_are_rejected(value):
 
 
 def test_published_monsters_are_the_enemy_definitions_the_map_editor_lists():
-    assert published_monsters(PROJECT) == {
+    catalog = published_monsters(PROJECT)
+    assert set(catalog) == GAME_IDS
+    assert {key: catalog[key] for key in ("frog", "sewer_beetle")} == {
         "frog": {"display_name": "Trail Frog", "path": "data/content/enemies/frog.tres"},
         "sewer_beetle": {"display_name": "Sewer Beetle", "path": "data/content/enemies/sewer_beetle.tres"}}
     assert "moss_fiber" in content_ids(PROJECT, "items") and "frog_loot" in content_ids(PROJECT, "loot")

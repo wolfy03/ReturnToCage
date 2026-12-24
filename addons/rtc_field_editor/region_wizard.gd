@@ -194,25 +194,29 @@ static func create_region(values: Dictionary, catalog: RefCounted) -> String:
 	return _publish_pair(scene, region, values.scene, values.resource, _publish_file, catalog)
 
 static func _populate(root: Node2D, values: Dictionary, catalog: RefCounted) -> void:
+	# Keep the 34 px player capsule one pixel above the walking surface.
+	var surface_y := 535.0
+	var anchor_y := surface_y - 18.0
 	var points := root.get_node("RegionPoints")
 	for kind in [RegionPoint.Kind.ENTRY, RegionPoint.Kind.ESCAPE]:
 		var point := RegionPoint.new()
 		point.name = "Entry" if kind == RegionPoint.Kind.ENTRY else "Escape"
 		point.kind = kind
 		point.point_id = StringName(values.entry if kind == RegionPoint.Kind.ENTRY else values.escape)
-		point.position = Vector2(150 if kind == RegionPoint.Kind.ENTRY else 1050, 520)
+		point.position = Vector2(150 if kind == RegionPoint.Kind.ENTRY else 1050, anchor_y)
 		points.add_child(point)
 		point.owner = root
 	for index in values.slots:
 		var slot := PlayerSpawnPoint.new()
 		slot.name = "PlayerSpawnPoint%d" % index
 		slot.spawn_index = index
-		slot.position = Vector2(150 + index * 48, 520)
+		slot.position = Vector2(150 + index * 48, anchor_y)
 		root.add_child(slot)
 		slot.owner = root
 	if values.template == 0:
 		return
-	_platform(root, Vector2(600, 565), Vector2(1200, 60), false)
+	var thickness := GroundSpace.MIN_GROUND_HEIGHT
+	_platform(root, Vector2(600, surface_y + thickness / 2), Vector2(1200, thickness), false)
 	if values.template == 2:
 		_platform(root, Vector2(490, 444), Vector2(200, 20), true)
 		_platform(root, Vector2(800, 365), Vector2(220, 20), true)

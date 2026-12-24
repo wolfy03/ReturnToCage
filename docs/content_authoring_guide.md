@@ -1,5 +1,11 @@
 # 콘텐츠 제작 가이드
 
+## 2.5D 지역과 몬스터
+
+지역은 X·Y 좌표로 편집하고 플레이어와 적은 Z=0에서 생성된다. 수평 바닥은 두께 64px 이상, 너비는 두께 이상으로 만든다.
+얇은 발판은 Z −46~6을 벗어나면 밟을 수 없다. [맵 편집기](python_map_editor.md)와 [Godot 플러그인](field_editor.md)의
+깊이 표시로 범위를 확인한다. 몬스터의 추격과 공격 거리는 높이와 앞뒤 간격을 포함한다. [공격 거리 확인법](monster_editor_runtime_contract.md)을 참고한다.
+
 ## 공통 규칙
 
 정적 데이터는 data/content 아래 `.tres`로 추가하고 안정적인 snake_case id를 부여한다. 현재 수량·내구도·효과 시간·회수 여부는 런타임 모델에만 기록한다. 새 콘텐츠를 추가한 뒤 `godot --headless --path . res://core/validation/validate_content.tscn`을 실행한다.

@@ -8,6 +8,7 @@ const TRIAL_LIMIT := 768
 # disappear while its remaining geometry receives a verified result.
 const PROFILE_SCRIPTS := [
 	"res://world/adventure/adventure_region.gd", "res://world/adventure/field_platform.gd",
+	"res://world/adventure/gather/gather_visuals.gd",
 	"res://world/adventure/field_decoration.gd", "res://world/adventure/field_enemy_spawn_point.gd",
 	"res://world/adventure/field_gather_point.gd", "res://world/region_point.gd",
 	"res://world/multiplayer/player_spawn_point.gd", "res://world/multiplayer/player_spawn_manager.gd",
@@ -121,6 +122,7 @@ func verify_snapshot(request_path: String) -> void:
 	actor.survival.set_process(false)
 	actor.effects.set_process(false)
 	report.model.speed = actor.movement.speed
+	report.model.profile += " Fixed Z=0; depth detours are not evaluated."
 	report.limits.wall_ms = WALL_BUDGET_MS
 	report.limits.trials = TRIAL_LIMIT
 	if not root_scene.transform.x.is_equal_approx(Vector2.RIGHT) or not root_scene.transform.y.is_equal_approx(Vector2.DOWN):
@@ -328,6 +330,8 @@ func _reset(position: Vector2, surface := -1) -> bool:
 	actor.movement.exit_climb()
 	actor.movement._needs_release = false
 	actor.movement._interaction_granted = false
+	actor.movement.depth = 0.0
+	actor.movement.depth_speed = 0.0
 	actor.global_position = position
 	actor.velocity = Vector2.ZERO
 	var trace: Array = []
@@ -389,7 +393,9 @@ func _execute(edge: Dictionary) -> Dictionary:
 		var vertical := 0.0
 		if climb != null and not (was_climb and actor.movement.mode != MovementComponent.Mode.CLIMB):
 			goal = climb.global_position.x
-			vertical = -1.0 if edge.kind == "CLIMB_UP" else 1.0
+			# W/S outside a climb now walks in depth, including during the approach.
+			if actor.movement.mode == MovementComponent.Mode.CLIMB or actor.movement.climb_candidate() != null:
+				vertical = -1.0 if edge.kind == "CLIMB_UP" else 1.0
 			if climb.definition.requires_interaction and not interacted and actor.movement.mode != MovementComponent.Mode.CLIMB and actor.movement.climb_candidate() == climb:
 				if interactions.any(func(target_area: InteractionTarget) -> bool: return target_area.can_interact(actor) and target_area.is_in_range(actor)) or actor.interaction.current_target != null and actor.interaction.current_target.can_interact(actor):
 					return {"success": false, "trace": trace, "inputs": inputs, "jump_tick": -1, "interaction_requested": false, "interaction_tick": -1, "contacts": contacts, "evaluated": false, "reason": "Another authored interaction takes E; consuming/removing that target is not simulated"}

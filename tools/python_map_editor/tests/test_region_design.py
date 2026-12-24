@@ -48,7 +48,7 @@ def test_environment_is_a_project_resource(path):
 def test_wizard_tracks_native_template_geometry(template, object_count):
     draft = create_region("sewer_draft", "하수구", 1200, 600, template, 4, RegionEnvironment())
     assert len(draft.objects) == object_count
-    assert [point.position for point in draft.design.region_points] == [(150, 520), (1050, 520)]
+    assert [point.position for point in draft.design.region_points] == [(150, 517), (1050, 517)]
     assert [spawn.spawn_index for spawn in draft.design.spawn_points] == [0, 1, 2, 3]
     if template == "platform":
         assert draft.design.template_ladder == (490, 454)
@@ -56,6 +56,9 @@ def test_wizard_tracks_native_template_geometry(template, object_count):
     assert decode(encode(draft)) == draft
     for dimensions in ((1200, 600), (64, 64), (32768, 32768)):
         resized = create_region("sewer_draft", "하수구", *dimensions, template, 4, RegionEnvironment())
+        if resized.objects:
+            floor = resized.objects[0]
+            assert floor.position[1] - floor.size[1] / 2 - resized.design.spawn_points[0].position[1] == pytest.approx(18)
         assert summarize(item.status for item in validate_region(resized) if item.domain == STATIC) == PASS
 
 
@@ -69,7 +72,7 @@ def test_preset_preserves_relative_placement():
     name, rows = load_preset(capture_preset("platforms", draft.objects))
     assert name == "platforms"
     assert rows[0].position == (0, 0)
-    assert rows[1].position == (-110, -121)
+    assert rows[1].position == (-110, -123)
     assert rows[1].size == draft.objects[1].size and rows[1].properties.one_way
 
 

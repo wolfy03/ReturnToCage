@@ -26,7 +26,9 @@ from rtcmonster.project import UNCHANGED, source_states
 from rtcmonster.timing import DEFAULT_TICK_RATE
 from rtcmonster.validation import STATIC_DOMAINS
 
-EXPECTED_NETWORK_PROTOCOL = 22
+from rtcmonster.ground import MELEE_DEPTH
+
+EXPECTED_NETWORK_PROTOCOL = 33
 ENVIRONMENT, REGISTRY, LEGACY, DATA_DRIVEN, BEHAVIOR = "environment", "registry", "legacy", "data_driven", "behavior"
 SECTIONS = (ENVIRONMENT, REGISTRY, LEGACY, DATA_DRIVEN, BEHAVIOR)
 PASS, FAILED, NOT_EVALUATED = "PASS", "FAIL", "NOT_EVALUATED"
@@ -134,6 +136,7 @@ def check_environment(report, probe, pinned_version, engine_log_clean, static_id
     checks.same("EnemyRuntimeSnapshot.State names", list(SNAPSHOT_STATES), probe["snapshot_states"])
     checks.same("network protocol version is unchanged", EXPECTED_NETWORK_PROTOCOL,
                 probe["network_protocol_version"])
+    checks.same("2.5D melee depth", MELEE_DEPTH, probe.get("melee_depth"))
     checks.check("ContentRegistry validates", probe["content_errors"] == [], probe["content_errors"])
     checks.same("static catalog scan agrees with ContentRegistry", sorted(static_ids), sorted(probe["enemies"]))
 

@@ -41,10 +41,10 @@ def test_a_good_response_is_accepted_and_checked(fake):
                                                  {"monster_id": "wasp", "agent_script": "res://x/wasp_agent.gd"}]}))
     response = client.inspect_monsters(godot, project)
     assert response.operation == "inspect_monsters" and len(response.request_id) == 32
-    assert response.environment["godot_version"].startswith("4.7.2") and response.seconds > 0
+    assert response.environment["godot_version"].startswith("4.8") and response.seconds > 0
     assert [(row["monster_id"], row["import_support"]) for row in response.data["monsters"]] == [
         ("ant", "complete"), ("wasp", "unsupported")]
-    assert client.check_version(godot, project).startswith("4.7.2.")
+    assert client.check_version(godot, project).startswith("4.8.")
 
 
 @pytest.mark.parametrize("mode, code", [
@@ -81,10 +81,10 @@ def test_a_missing_executable_and_a_wrong_project_are_reported(fake, tmp_path):
 
 def test_a_godot_of_another_version_is_refused_before_anything_runs(fake):
     godot, project, set_mode = fake
-    set_mode("ok", version="4.8.0.stable.official.abcdef")
+    set_mode("ok", version="4.9.0.stable.official.abcdef")
     with pytest.raises(BridgeError) as caught:
         client.check_version(godot, project)
-    assert caught.value.code == client.GODOT_VERSION_MISMATCH and "4.7.2" in caught.value.detail
+    assert caught.value.code == client.GODOT_VERSION_MISMATCH and "4.8" in caught.value.detail
     (project / ".godot-version").unlink()
     with pytest.raises(BridgeError) as caught:
         client.check_version(godot, project)
@@ -144,6 +144,22 @@ def clips_by_path(document):
                          [(images[frame["image"]]["path"], tuple(frame["rect"]), frame["duration"],
                            images[frame["image"]]["sha256"]) for frame in clip["frames"]])
             for clip in document.data["animations"]["clips"]}
+
+
+@pytest.mark.parametrize("monster_id", ["sewer_rat", "sewer_rat_shield", "sewer_rat_bow", "sewer_rat_spear"])
+def test_weapon_distance_without_replacing_the_rat_ai(probe, monster_id):
+    from rtcmonster.ground import sections
+    actor = probe["enemies"][monster_id]
+    result = importer.build_document(monster_id, actor, environment(probe), PROJECT)
+    assert result.status == importer.PARTIAL
+    data = result.document.data
+    assert data["source_binding"]["editability"]["behavior"] == "unsupported"
+    script = data["source_binding"]["passthrough"]["attack_script"]
+    assert importer.import_support(actor["agent_script"], script) == result.status
+    _, start, hit = sections(data, None, 0)
+    assert start.contains(0, 35) == (monster_id == "sewer_rat_bow")
+    assert (hit is None) == (monster_id == "sewer_rat_bow")
+    assert sections(data, None, 29)[1].contains(0, 0) == (monster_id != "sewer_rat_spear")
 
 
 @pytest.mark.parametrize("monster_id, status, profile, unsupported", [

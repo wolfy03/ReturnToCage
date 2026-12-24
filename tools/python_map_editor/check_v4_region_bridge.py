@@ -79,6 +79,9 @@ def new_regions(settings, templates=("empty", "flat", "platform"), check_unsafe=
             linked, receipt = session.stage_design(draft)
             assert linked.source.scene_uid and linked.source.region_uid and linked.source.scene_uid != linked.source.region_uid
             assert receipt["runtime"]["overall"] in ("PASS", "PASS_WITH_WARNINGS")
+            body_checks = [row["status"] for row in receipt["runtime"]["results"]
+                           if row["stage"].startswith("Player Body Clearance / slot ")]
+            assert body_checks == ["PASS"] * 4, receipt["runtime"]
             assert receipt["region_path"].endswith(f"/{draft.region_id}.tres")
             assert receipt["scene_path"].endswith(f"/{draft.region_id}.tscn")
             assert all(node in receipt["scene_state"]["nodes"] for node in (

@@ -6,7 +6,7 @@ import zlib
 
 import pytest
 
-from conftest import PROJECT
+from conftest import GAME_IDS, PROJECT
 from rtcmonster import FAIL, MonsterDocument, monster_catalog, new_document, scan_content, validate, write_document
 from rtcmonster import catalog, png
 from rtcmonster.project import content_ids, inspect_image, png_size, published_monsters
@@ -64,7 +64,7 @@ def test_a_clean_folder_scans_into_entries_with_hash_uid_and_name(project):
 
 def test_the_real_project_catalog_is_clean_and_matches_the_map_editor_view():
     scan = scan_content(PROJECT, "enemies")
-    assert scan.available and scan.problems == () and set(scan.entries) == {"frog", "sewer_beetle"}
+    assert scan.available and scan.problems == () and set(scan.entries) == GAME_IDS
     assert all(entry.uid == "" or entry.uid.startswith("uid://") for entry in scan.entries.values())
     catalog_ = monster_catalog(PROJECT)
     assert not catalog_.registry_checked
@@ -285,7 +285,8 @@ def test_fixing_the_file_invalidates_the_old_result(project):
 
 def test_every_shipped_enemy_strip_passes_the_integrity_level():
     strips = sorted((PROJECT / "assets/characters/enemies").glob("*/*.png"))
-    assert len(strips) == 13
+    assert {path.parent.name for path in strips} == GAME_IDS
+    assert len(strips) == 21
     for path in strips:
         payload = path.read_bytes()
         png.verify(payload, png.read_header(payload, MAX_IMAGE_EXTENT))

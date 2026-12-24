@@ -1,5 +1,9 @@
 # ReturnToCage Monster Editor (MONSTER-STEP 3)
 
+**2.5D 전투 거리** 탭에서 대상을 끌어 X·Z 간격을 바꾸고 ΔY로 높이 차를 입력하세요.
+추격, 공격 시작과 타격 범위를 비교할 수 있습니다. [거리 판정 안내](../../docs/monster_editor_runtime_contract.md)
+에서 지원하는 패턴을 확인하세요.
+
 `.rtcmonster` 문서의 Python core와 그 위의 편집기다. 편집기는 초안을 만들고 게임 몬스터의 값을 읽어 올 뿐,
 게임을 바꾸지 않는다(게시는 이후 단계).
 

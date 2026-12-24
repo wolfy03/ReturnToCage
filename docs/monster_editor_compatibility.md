@@ -1,8 +1,8 @@
 # Monster Editor 호환성: 기존 몬스터와 Map Editor
 
-기존 두 몬스터를 `.rtcmonster`로 어디까지 표현할 수 있는지, 기존 런타임을 어떻게 보존하는지, Map Editor와 어떻게
-이어지는지를 정리한다. 수치는 master `57ac9b0`의 코드와 `tools/monster_bridge/contract_probe.tscn`이 Godot 4.7.2에서
-실측한 값이다.
+딱정벌레와 개구리의 `.rtcmonster` 예제를 Godot 4.8에서 `tools/monster_bridge/contract_probe.tscn`으로 대조한다.
+하수도 쥐 4종은 부분 가져오기를 지원한다. [무기별 거리 조건](monster_editor_runtime_contract.md)은
+확인할 수 있지만 전용 AI와 공격 패턴은 변환하지 않는다.
 
 ## 1. Sewer Beetle (일반 지상 근접)
 
@@ -17,12 +17,12 @@ idle ──1.0초──▶ patrol ──탐지──▶ chase ──사거리─
 | 항목 | 기존 동작 | 출처 | 문서 표현 |
 |---|---|---|---|
 | Idle | 정지 1.0초. 대상이 `chase_range`(240) 안이면 즉시 chase | `idle_state.gd` (literal) | `Wait {seconds: 1}` + 전환 2개 |
-| Patrol | 스폰 지점 ±90 px 왕복, `move_speed × 0.55` | `patrol_state.gd` (literal) | `GroundPatrol {radius: 90, speed_scale: 0.55}` |
+| Patrol | 스폰 기준 XZ (−90, 0)과 (90, −36)을 왕복, `move_speed × 0.55` | `patrol_state.gd` | `GroundPatrol {radius: 90, speed_scale: 0.55}` |
 | 감지 | 원점 간 직선 거리 ≤ 240. 시야·높이 제한 없음 | `distance_to_player()` | `TargetDistance <= {stat: chase_range}` |
-| Chase | 대상 쪽으로 `move_speed`(58). 거리 > 324면 patrol, ≤ 46이면 attack | `chase_state.gd` | `ChaseTarget` + 전환(우선순위 20, 10) |
-| 공격 시작 | 거리 ≤ `attack_range`(46). 쿨다운 없음 | `chase_state.gd` | `TargetDistance <= {stat: attack_range}` |
+| Chase | 대상 쪽으로 `move_speed`(58). 거리 > 324면 patrol | `chase_state.gd` | `ChaseTarget` + 전환(우선순위 20, 10) |
+| 공격 시작 | XYZ 거리 ≤ `attack_range`(46), 앞뒤 차이 ≤ 34. 쿨다운 없음 | `chase_state.gd` | `all[TargetDistance <= {stat: attack_range}, TargetDepthDistance <= 34]` |
 | 공격 | 전체 0.7초. 0.2초 준비 → **한 순간** 판정 → 0.5초 후딜 | `attack_state.gd` (export) | 패턴 `bite`: windup 0~0.2, recovery 0.2~0.7 |
-| 피해 시점·범위 | 0.2초에 대상과의 거리 ≤ 46 + 12면 명중. hitbox 없음 | `perform_attack()` | `RangeStrike {time: 0.2, reach: {stat: attack_range}, slack: 12}` |
+| 피해 시점·범위 | 0.2초에 XYZ 거리 ≤ 46 + 12, 앞뒤 차이 ≤ 34면 명중 | `perform_attack()` | `RangeStrike {time: 0.2, reach: {stat: attack_range}, slack: 12}` |
 | 피해 | `attack_damage`(7) × 난이도 배율, physical, 넉백 (±100, −30) | `perform_attack()` | `damage {multiplier: 1, knockback: [100, -30]}` |
 | Body | 사각형 34×22, 원점 중심, layer/mask 1/1 | `sewer_beetle.tscn` | `collision.body` |
 | Hurtbox | 사각형 40×28, 원점 중심, layer 2 / mask 4, 고정 | `sewer_beetle.tscn` | `collision.hurtboxes[body]` |
@@ -80,12 +80,12 @@ legacy의 `prepare`와 `hop` 상태는 `Hop` 모듈 안으로 접었다(`source_
 
 | # | 기존 동작 | V1 표현 | 차이 |
 |---|---|---|---|
-| 1 | `FrogAttackState`는 도약 중 매 tick **대상의 원점**이 `|dx| ≤ 44, |dy| ≤ 40` 안인지 본다 | 88×80 hitbox `leap_contact` | hitbox는 대상의 **hurtbox**와 겹침을 본다. 대상 hurtbox 크기만큼 더 멀리서 맞는다 |
+| 1 | 도약 중 매 tick 원점 간 XZ 거리 ≤ 44, 높이 차 ≤ 40, 앞뒤 차 ≤ 34를 검사한다 | 88×80 hitbox `leap_contact` | XY 직사각형으로는 지면의 원형 범위와 Z 제한을 표현할 수 없다 |
 | 2 | `FrogReturnState`는 origin이 chase hop 한 번 거리보다 가까우면 짧은 순찰 hop(0.6배, lift 230)으로 바꾼다 | `Hop`은 상태당 속도·lift가 하나 | 마지막 hop이 origin을 지나칠 수 있다 |
 
 **확정된 방향** (안정화에서 결정, 근거와 대안 비교는 [stabilization §6](monster_editor_step1_stabilization.md)):
 (1) hitbox마다 판정 방식을 고르는 `hitboxes[].target_test`(`hurtbox_overlap` 기본 / `origin_inside`)를 V2에 추가한다
-— 88×80 상자가 대상 원점을 포함하는지가 기존 식과 정확히 같다. (2) `Hop`에 `near_goal_speed_scale`·
+— 2.5D에서는 원점 검사와 함께 XZ 거리와 Z 한계를 적용해야 한다. (2) `Hop`에 `near_goal_speed_scale`·
 `near_goal_lift`를 V2에 추가한다. 둘 다 Frog 전용이 아니라 모든 도약·돌진형이 쓸 수 있는 형태다. Schema V1에는
 넣지 않았고, 실행할 런타임이 생기는 STEP 5에서 V1→V2 migration과 함께 넣는다.
 
