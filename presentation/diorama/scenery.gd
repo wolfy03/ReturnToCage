@@ -21,11 +21,11 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 		_verge(left, right, true)
 		for x in [-25, 401, 706, 939, 1250, 1400]:
 			_tree(parent, unit, x, -211, _rng.randf_range(1.05, 1.55))
-		_origin.x = 184
-		_origin.z = -142
+		_origin.x = GroundSpace.HOUSE_X
+		_origin.z = GroundSpace.HOUSE_Z
 		_cottage()
 		_origin.x = world.get_node("save_post").global_position.x
-		_origin.z = -19
+		_origin.z = GroundSpace.ARCHIVE_Z
 		_archive()
 		for polygon in world.get_node("save_post").find_children("*", "Polygon2D", false, false):
 			polygon.visibility_layer = 0

@@ -45,7 +45,8 @@ extends RefCounted
 # v27 adds Heal to every owner skill snapshot and a full-health refusal.
 # v28 adds compact owner-only mana regeneration updates on the item channel.
 # v29 adds two mana perk IDs. Older peers reject their owner rank snapshots.
-const VERSION := 29
+# v30 carries authoritative ground depth and its speed in player transforms.
+const VERSION := 30
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

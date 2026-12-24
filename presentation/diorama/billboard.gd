@@ -6,6 +6,8 @@ var source: Node2D
 var _unit: float
 var _rise: float
 var _depth := -8.0
+var _player: PlayerAnimationPresenter
+var _silhouette: ShaderMaterial
 
 func bind(item: Node2D, unit: float, rise: float) -> void:
 	source = item
@@ -20,18 +22,22 @@ func bind(item: Node2D, unit: float, rise: float) -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var owner_node := item.get_parent()
 	if owner_node is PlayerAnimationPresenter:
-		_depth = 2.0
+		_player = owner_node
+		if _player.actor != null and _player.actor.is_local_player():
+			_silhouette = ShaderMaterial.new()
+			_silhouette.shader = preload("res://presentation/diorama/player_occlusion.gdshader")
+			material_overlay = _silhouette
 	elif owner_node is EnemyAnimationPresenter:
 		_depth = -1.0
 	elif owner_node is ResidentAgent:
 		_depth = -15.0
 	elif item.name == &"MiloVisual" or item.name == &"WorkbenchVisual":
-		_depth = -25.0
+		_depth = GroundSpace.FACILITY_Z
 	elif item.name == &"Oak":
-		_depth = -95.0
+		_depth = GroundSpace.OAK_Z
 		material_override = oak_material(item.texture)
 	elif String(item.name).ends_with("_gate"):
-		_depth = -42.0
+		_depth = GroundSpace.GATE_Z
 	elif owner_node is FieldDecoration:
 		_depth = -36.0
 	if item.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR:
@@ -68,13 +74,19 @@ func _sync() -> void:
 		if frames == null or not frames.has_animation(animated.animation) or frames.get_frame_count(animated.animation) == 0:
 			hide()
 			return
-		texture = frames.get_frame_texture(animated.animation, animated.frame)
+		var next := frames.get_frame_texture(animated.animation, animated.frame)
+		if next != texture:
+			texture = next
+			if _silhouette != null:
+				_silhouette.set_shader_parameter("sheet", next.atlas if next is AtlasTexture else next)
 	elif source is Sprite2D:
 		var sprite := source as Sprite2D
 		texture = sprite.texture
 		hframes = sprite.hframes
 		vframes = sprite.vframes
 		frame = sprite.frame
+	if _player != null and is_instance_valid(_player.actor):
+		_depth = _player.actor.movement.depth + 2.0
 	var pose := source.global_transform
 	position = Vector3(pose.origin.x * _unit, -pose.origin.y * _rise, _depth * _unit)
 	scale = Vector3(pose.x.length(), pose.y.length() * _rise / _unit, 1.0)

@@ -133,7 +133,7 @@ func _select_target() -> void:
 		var candidate := node as PlayerActor
 		if not _valid_target(candidate):
 			continue
-		var distance := global_position.distance_squared_to(candidate.global_position)
+		var distance := _distance_squared(candidate)
 		if distance < nearest_distance:
 			nearest_distance = distance
 			player = candidate
@@ -162,11 +162,16 @@ func change_state(id: StringName) -> void:
 	current_state.enter()
 	state_changed.emit(id)
 
+func _distance_squared(candidate: PlayerActor) -> float:
+	var z := candidate.movement.depth
+	return global_position.distance_squared_to(candidate.global_position) + z * z
+
 func distance_to_player() -> float:
-	return INF if player == null else global_position.distance_to(player.global_position)
+	return INF if player == null else sqrt(_distance_squared(player))
 
 func perform_attack() -> void:
-	if not is_simulation_authority() or not _valid_target(player) or distance_to_player() > definition.attack_range + 12.0:
+	if not is_simulation_authority() or not _valid_target(player) or distance_to_player() > definition.attack_range + 12.0 \
+			or absf(player.movement.depth) > GroundSpace.MELEE_REACH:
 		return
 	var target_health := player.get_node_or_null("Health") as HealthComponent
 	if target_health != null:

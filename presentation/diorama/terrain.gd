@@ -23,13 +23,13 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		if body is FieldPlatform:
 			theme = body.terrain_theme
 		var wall := size.y > size.x
-		var floor_tile := size.y >= 64.0 and not wall
+		var floor_tile := GroundSpace.is_ground(size)
 		var sewer := theme == "sewer_concrete"
 		underground = underground or sewer
 		if not wall:
 			bounds = rect if not bounds.has_area() else bounds.merge(rect)
-		var front := 0.0
-		var back := -46.0
+		var front := GroundSpace.LEDGE_FRONT
+		var back := GroundSpace.LEDGE_BACK
 		if floor_tile:
 			front = 218.0
 			back = -215.0

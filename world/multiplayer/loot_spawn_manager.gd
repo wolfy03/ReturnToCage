@@ -119,7 +119,7 @@ func server_try_pickup(peer_id: int, entity_id: int) -> CommandResult:
 		return CommandResult.make(false, "Player cannot pick up loot while hurt")
 	if player.dodge.is_active():
 		return CommandResult.make(false, "Player cannot pick up loot while dodging")
-	if player.global_position.distance_to(loot.global_position) > PICKUP_RANGE:
+	if not loot.within_depth(player) or player.global_position.distance_to(loot.global_position) > PICKUP_RANGE:
 		return CommandResult.make(false, "Loot is out of range")
 	if loot.claim_state != LootActor.ClaimState.AVAILABLE:
 		return CommandResult.make(false, "Loot is already claimed")

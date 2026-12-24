@@ -76,11 +76,11 @@ func target_offset() -> Vector2:
 
 func target_in_attack_reach() -> bool:
 	var offset := target_offset()
-	return offset.is_finite() and offset.length() <= definition.attack_range and absf(offset.y) <= attack_vertical_reach
+	return offset.is_finite() and distance_to_player() <= definition.attack_range and absf(player.movement.depth) <= GroundSpace.MELEE_REACH and absf(offset.y) <= attack_vertical_reach
 
 func target_in_contact() -> bool:
 	var offset := target_offset()
-	return offset.is_finite() and absf(offset.x) <= attack_contact_distance and absf(offset.y) <= attack_vertical_reach
+	return offset.is_finite() and absf(player.movement.depth) <= GroundSpace.MELEE_REACH and absf(offset.x) <= attack_contact_distance and absf(offset.y) <= attack_vertical_reach
 
 func distance_from_origin() -> float:
 	return absf(global_position.x - patrol_origin.x)

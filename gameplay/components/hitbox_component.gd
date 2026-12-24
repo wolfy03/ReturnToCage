@@ -13,6 +13,7 @@ const IMMEDIATE_SWEEP_MAX_RESULTS := 256
 
 var context: DamageContext
 var active: bool = false
+var _attack_depth := 0.0
 var _hit_targets: Array[int] = []
 
 func _ready() -> void:
@@ -38,6 +39,7 @@ func configure_geometry(size: Vector2, offset: Vector2, facing: float) -> bool:
 ## long frame would never get a chance to hit.
 func activate(p_context: DamageContext) -> void:
 	context = p_context
+	_attack_depth = context.source.movement.depth if context != null and context.source is PlayerActor else 0.0
 	active = true
 	_hit_targets.clear()
 	set_deferred("monitoring", true)
@@ -71,5 +73,10 @@ func _sweep_overlaps_now() -> void:
 
 func _on_area_entered(area: Area2D) -> void:
 	if active and area is HurtboxComponent and not _hit_targets.has(area.get_instance_id()):
+		var depth := _attack_depth
+		if get_parent() is PlayerActor:
+			depth = get_parent().movement.depth
+		if area.get_parent() is EnemyAgent and absf(depth) > GroundSpace.MELEE_REACH:
+			return
 		if area.receive_hit(context):
 			_hit_targets.append(area.get_instance_id())

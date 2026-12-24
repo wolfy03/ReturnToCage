@@ -4,7 +4,7 @@ extends Sprite2D
 const Scenery := preload("res://presentation/diorama/scenery.gd")
 const Terrain := preload("res://presentation/diorama/terrain.gd")
 const Billboard := preload("res://presentation/diorama/billboard.gd")
-const PITCH := deg_to_rad(27.0)
+const PITCH := GroundSpace.PITCH
 const UNIT := 0.01
 const RISE := UNIT / cos(PITCH)
 const ZOOM := 1.55

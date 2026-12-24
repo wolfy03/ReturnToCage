@@ -47,6 +47,7 @@ var snapshots_moving_produced: int = 0
 var move_commands_received: int = 0
 var jump_flags_received: int = 0
 var _target_position: Vector2
+var _target_depth_motion := Vector2.ZERO
 var _target_velocity: Vector2
 var _target_facing: float = 1.0
 var _target_movement_mode: int = MovementComponent.Mode.AIR
@@ -142,18 +143,19 @@ func server_snapshot_tick(delta: float) -> void:
 		return
 	_snapshot_accumulator = fmod(_snapshot_accumulator, SNAPSHOT_INTERVAL)
 	var world_id := GameSession.get_peer_world_id(actor.peer_id)
-	var state := [StationarySnapshotGate.quantize(actor.global_position), StationarySnapshotGate.quantize(actor.velocity),
+	var depth_motion := Vector2(movement.depth, movement.depth_speed)
+	var state := [StationarySnapshotGate.quantize(depth_motion), StationarySnapshotGate.quantize(actor.global_position), StationarySnapshotGate.quantize(actor.velocity),
 		actor.facing, int(movement.mode), world_id]
 	if not _transform_gate.due(state, NetworkManager.snapshot_audience.bind(world_id), SNAPSHOT_INTERVAL):
 		return
 	_snapshot_sequence += 1
-	if absf(actor.velocity.x) > 5.0:
+	if absf(actor.velocity.x) > 5.0 or absf(movement.depth_speed) > 5.0:
 		snapshots_moving_produced += 1
 	var runtime := GameSession.get_player_runtime(actor.peer_id)
 	if runtime != null:
 		runtime.transform_sequence = _snapshot_sequence
 	NetworkManager.broadcast_player_transform(
-		actor.peer_id, actor.global_position, actor.velocity, actor.facing, int(movement.mode), _snapshot_sequence
+		actor.peer_id, actor.global_position, actor.velocity, actor.facing, int(movement.mode), _snapshot_sequence, depth_motion
 	)
 
 ## Throttled combat mirror, driven from the same authoritative tick as the
@@ -204,9 +206,12 @@ func presentation_tick(delta: float) -> void:
 		return
 	if actor.global_position.distance_to(_target_position) > TELEPORT_DISTANCE:
 		actor.global_position = _target_position
+		movement.depth = _target_depth_motion.x
 	else:
 		var weight := 1.0 - exp(-INTERPOLATION_SPEED * delta)
 		actor.global_position = actor.global_position.lerp(_target_position, weight)
+		movement.depth = lerpf(movement.depth, _target_depth_motion.x, weight)
+	movement.depth_speed = _target_depth_motion.y
 	actor.velocity = _target_velocity
 	actor.facing = _target_facing
 	movement.mode = _target_movement_mode as MovementComponent.Mode
@@ -287,28 +292,32 @@ func _on_transform_snapshot_received(
 	replicated_velocity: Vector2,
 	replicated_facing: float,
 	movement_mode: int,
-	sequence: int
+	sequence: int,
+	depth_motion: Vector2
 ) -> void:
 	if actor == null or actor.is_simulation_authority() or actor.peer_id != peer_id:
 		return
 	if sequence <= _snapshot_sequence:
 		snapshots_stale += 1
 		return
-	if not NetworkProtocol.valid_snapshot(position, replicated_velocity, replicated_facing, movement_mode):
+	if not NetworkProtocol.valid_snapshot(position, replicated_velocity, replicated_facing, movement_mode) \
+			or not depth_motion.is_finite() or depth_motion.x < GroundSpace.BACK or depth_motion.x > GroundSpace.FRONT:
 		return
 	_snapshot_sequence = sequence
 	snapshots_applied += 1
-	if absf(replicated_velocity.x) > 5.0:
+	if absf(replicated_velocity.x) > 5.0 or absf(depth_motion.y) > 5.0:
 		snapshots_moving += 1
 	var runtime := GameSession.get_player_runtime(actor.peer_id)
 	if runtime != null:
 		runtime.transform_sequence = sequence
 	_target_position = position
+	_target_depth_motion = depth_motion
 	_target_velocity = replicated_velocity
 	_target_facing = replicated_facing
 	_target_movement_mode = movement_mode
 	if not _has_snapshot:
 		actor.global_position = position
+		movement.depth = depth_motion.x
 		_has_snapshot = true
 
 func _on_runtime_snapshot_received(payload: Dictionary) -> void:

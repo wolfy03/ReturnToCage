@@ -116,8 +116,8 @@ static func _texture_for(definition: ItemDefinition) -> Texture2D:
 			push_error("Cannot load loot fallback texture: %s" % path)
 	return _display_textures[category]
 
-func can_interact(_actor: Node) -> bool:
-	return enabled and claim_state == ClaimState.AVAILABLE and stack != null
+func can_interact(actor: Node) -> bool:
+	return super.can_interact(actor) and claim_state == ClaimState.AVAILABLE and stack != null
 
 func request_local_pickup() -> void:
 	if spawn_manager != null:

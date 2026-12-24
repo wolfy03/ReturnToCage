@@ -201,7 +201,7 @@ func _try_gather(peer_id: int, interaction_id: StringName) -> bool:
 			or actor.player_state() != GameSession.get_player(peer_id) \
 			or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE \
 			or actor.hurt.is_active() or actor.dodge.is_active() \
-			or actor.global_position.distance_to(target.global_position) > FieldGatherPoint.SERVER_DISTANCE:
+			or not target.within_depth(actor) or actor.global_position.distance_to(target.global_position) > FieldGatherPoint.SERVER_DISTANCE:
 		return false
 	_gather_session = GameSession.adventure_session_for_peer(peer_id)
 	if _gather_session == null:

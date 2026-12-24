@@ -18,7 +18,7 @@ func _process(_delta: float) -> void:
 			var runtime := GameSession.get_player_runtime(player.peer_id) if player != null else null
 			if player != null and runtime != null and runtime.life_phase == PlayerRuntimeState.LifePhase.ALIVE \
 					and player.is_simulation_authority() and player.get_parent() == get_parent() \
-					and player.global_position.distance_to(global_position) < 65.0:
+					and within_depth(player) and player.global_position.distance_to(global_position) < 65.0:
 				if NetworkManager.is_multiplayer_active():
 					GameSession.discover_escape_for_peer(player.peer_id, interaction_id)
 				else:

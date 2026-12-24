@@ -29,6 +29,7 @@ func _ready() -> void:
 	if card == null:
 		get_tree().quit(1)
 		return
+	await _check_free_walk(player, card)
 	var start := player.global_position
 	Input.action_press(&"move_right")
 	await frames(95)
@@ -72,6 +73,7 @@ func _ready() -> void:
 			enemy_count += 1
 	check(enemy_count == 4, "all forest enemies projected")
 	await capture("forest_hud")
+	await _check_ledge(get_tree().get_first_node_in_group(&"player"))
 	SceneRouter.clear_presented_world()
 	await frames(12)
 	print("DIORAMA SMOKE %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
@@ -84,3 +86,86 @@ func _check_alignment(stage: SubViewport, card: Sprite3D, sprite: AnimatedSprite
 	var expected := sprite.get_global_transform_with_canvas().origin
 	check(actual.distance_to(expected) < 2.0, "camera alignment %s vs %s" % [actual, expected])
 	check(card.texture == sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame), "live animation frame")
+
+func _key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+func _check_free_walk(player: PlayerActor, card: Sprite3D) -> void:
+	var origin := player.global_position
+	var motion := player.movement
+	var start_z := card.position.z
+	_key(KEY_W, true)
+	await frames(25)
+	check(motion.depth < -40 and card.position.z < start_z - 0.4, "W moves away from camera")
+	check(player.is_on_floor() and player.global_position.distance_to(origin) < 1, "walking is independent of elevation")
+	var presenter := (player.player_visual() as PlayerVisual).presenter
+	check(presenter.sprite.animation == presenter.profile.run_animation, "depth-only running animation")
+	await frames(32)
+	_key(KEY_W, false)
+	await frames(12)
+	check(motion.depth > GroundSpace.HOUSE_Z and motion.depth < -90, "cottage stops movement")
+	await capture("walk_back")
+	_key(KEY_S, true)
+	await frames(110)
+	_key(KEY_S, false)
+	await frames(12)
+	check(is_equal_approx(motion.depth, GroundSpace.FRONT), "S stops inside the foreground fence")
+	await capture("walk_front")
+	_key(KEY_W, true)
+	_key(KEY_D, true)
+	await frames(24)
+	var speed := Vector2(player.velocity.x, motion.depth_speed).length()
+	check(absf(speed - motion.speed) < 0.1 and absf(player.velocity.x + motion.depth_speed) < 0.1, "normalized diagonal")
+	_key(KEY_W, false)
+	_key(KEY_D, false)
+	await frames(12)
+	var previous_x := player.global_position.x
+	_key(KEY_A, true)
+	await frames(14)
+	_key(KEY_A, false)
+	await frames(12)
+	check(player.global_position.x < previous_x and is_zero_approx(motion.depth_speed), "A and key release")
+	var milo := player.get_parent().get_node("milo") as InteractionTarget
+	player.global_position.x = milo.global_position.x
+	await frames(3)
+	check(not milo.can_interact(player) and not milo.is_in_range(player), "cannot talk across the yard")
+	motion.depth = 0.0
+	await frames(3)
+	check(milo.can_interact(player) and milo.is_in_range(player), "approaching restores interaction")
+	player.global_position = origin
+	await frames(4)
+
+func _check_ledge(player: PlayerActor) -> void:
+	player.health.god_mode = true
+	player.global_position.x = 466
+	_key(KEY_D, true)
+	await frames(24)
+	_key(KEY_D, false)
+	await frames(12)
+	check(player.global_position.x < 520, "the WestLedge blocks the central route")
+	_key(KEY_S, true)
+	await frames(26)
+	_key(KEY_S, false)
+	_key(KEY_D, true)
+	await frames(41)
+	_key(KEY_D, false)
+	await frames(12)
+	check(player.global_position.x > 580 and player.is_on_floor(), "walk around the ledge")
+	_key(KEY_W, true)
+	await frames(50)
+	_key(KEY_W, false)
+	await frames(10)
+	check(player.movement.depth > GroundSpace.LEDGE_FRONT and player.global_position.y > 510, "no entry through the side")
+	player.global_position.x = 480
+	_key(KEY_W, true)
+	await frames(44)
+	_key(KEY_W, false)
+	_key(KEY_D, true)
+	await frames(48)
+	_key(KEY_D, false)
+	await frames(12)
+	check(player.movement.depth < GroundSpace.LEDGE_BACK and player.global_position.x > 560, "walk behind the ledge")
+	await capture("behind_ledge")
