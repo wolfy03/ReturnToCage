@@ -12,6 +12,7 @@ var _accumulator: float = 0.0
 var _has_snapshot: bool = false
 var _target_position: Vector2
 var _target_velocity: Vector2
+var _target_depth_motion: Vector2
 ## Skips repeated stationary snapshots between heartbeats (host only).
 var _snapshot_gate := StationarySnapshotGate.new()
 
@@ -40,7 +41,7 @@ func _process(delta: float) -> void:
 				return
 			# Everything the snapshot carries except its sequence.
 			var state := [StationarySnapshotGate.quantize(snapshot.position), StationarySnapshotGate.quantize(snapshot.velocity),
-				snapshot.facing, snapshot.health, snapshot.max_health, int(snapshot.state), actor.world_id]
+				StationarySnapshotGate.quantize(snapshot.depth_motion), snapshot.facing, snapshot.health, snapshot.max_health, int(snapshot.state), actor.world_id]
 			if _snapshot_gate.due(state, NetworkManager.snapshot_audience.bind(actor.world_id), SNAPSHOT_INTERVAL):
 				_broadcast_snapshot(false)
 	else:
@@ -49,10 +50,10 @@ func _process(delta: float) -> void:
 func presentation_tick(delta: float) -> void:
 	if not _has_snapshot:
 		return
-	if actor.global_position.distance_to(_target_position) > TELEPORT_DISTANCE:
-		actor.global_position = _target_position
-	else:
-		actor.global_position = actor.global_position.lerp(_target_position, 1.0 - exp(-INTERPOLATION_SPEED * delta))
+	var weight := 1.0 if actor.global_position.distance_to(_target_position) > TELEPORT_DISTANCE else 1.0 - exp(-INTERPOLATION_SPEED * delta)
+	actor.global_position = actor.global_position.lerp(_target_position, weight)
+	actor.depth = lerpf(actor.depth, _target_depth_motion.x, weight)
+	actor.depth_speed = _target_depth_motion.y
 	actor.velocity = _target_velocity
 
 func make_snapshot() -> EnemyRuntimeSnapshot:
@@ -63,6 +64,7 @@ func make_snapshot() -> EnemyRuntimeSnapshot:
 	snapshot.enemy_id = actor.definition.id
 	snapshot.position = actor.global_position
 	snapshot.velocity = actor.velocity
+	snapshot.depth_motion = Vector2(actor.depth, actor.depth_speed)
 	snapshot.facing = actor.facing
 	snapshot.health = clampf(actor.health.current_health, 0.0, actor.health.max_health)
 	snapshot.max_health = actor.health.max_health
@@ -79,10 +81,13 @@ func apply_snapshot(snapshot: EnemyRuntimeSnapshot) -> bool:
 	_last_received_sequence = snapshot.snapshot_sequence
 	_target_position = snapshot.position
 	_target_velocity = snapshot.velocity
+	_target_depth_motion = snapshot.depth_motion
 	actor.facing = snapshot.facing
 	actor.apply_runtime_presentation(snapshot)
 	if not _has_snapshot:
 		actor.global_position = snapshot.position
+		actor.depth = snapshot.depth_motion.x
+		actor.depth_speed = snapshot.depth_motion.y
 		_has_snapshot = true
 	return true
 

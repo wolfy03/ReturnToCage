@@ -28,13 +28,19 @@ func display_prompt() -> String:
 			values[key] = value
 	return LocalizationManager.text(prompt, values)
 
-func can_interact(_actor: Node) -> bool:
-	return enabled
+func can_interact(actor: Node) -> bool:
+	return enabled and (not actor is PlayerActor or within_depth(actor))
+
+func interaction_depth() -> float:
+	return GroundSpace.target_z(interaction_id)
+
+func within_depth(actor: PlayerActor) -> bool:
+	return absf(actor.movement.depth - interaction_depth()) <= 58.0
 
 ## Reuse the authored interaction shapes, independent of broadphase timing.
 ## Both transforms come from the server world, never from an intent payload.
 func is_in_range(actor: PlayerActor) -> bool:
-	if actor == null or not actor.global_position.is_finite() or not global_position.is_finite():
+	if actor == null or not within_depth(actor) or not actor.global_position.is_finite() or not global_position.is_finite():
 		return false
 	for source in actor.interaction.get_children():
 		if not source is CollisionShape2D or source.disabled or source.shape == null:

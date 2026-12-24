@@ -63,10 +63,14 @@ func run(t: Node) -> void:
 
 	var valid_enemy := {
 		"entity_id": 9, "enemy_id": "sewer_beetle", "position": Vector2.ONE,
-		"velocity": Vector2.ZERO, "facing": 1.0, "health": 12.0,
+		"velocity": Vector2.ZERO, "depth_motion": Vector2(-82, 35), "facing": 1.0, "health": 12.0,
 		"max_health": 24.0, "state": EnemyRuntimeSnapshot.State.MOVING, "sequence": 2,
 	}
 	t.assert_true(EnemyRuntimeSnapshot.from_payload(valid_enemy).error_message.is_empty(), "validated enemy snapshot is accepted")
+	t.assert_equal(EnemyRuntimeSnapshot.from_payload(valid_enemy).to_payload(), valid_enemy, "enemy depth round trip")
+	valid_enemy["depth_motion"] = Vector2(INF, 0)
+	t.assert_true(not EnemyRuntimeSnapshot.from_payload(valid_enemy).error_message.is_empty(), "invalid enemy depth rejected")
+	valid_enemy["depth_motion"] = Vector2.ZERO
 	valid_enemy["health"] = NAN
 	t.assert_true(not EnemyRuntimeSnapshot.from_payload(valid_enemy).error_message.is_empty(), "NaN enemy health is rejected")
 	valid_enemy["health"] = 12.0
@@ -75,7 +79,7 @@ func run(t: Node) -> void:
 
 	var loot_payload := {
 		"entity_id": 5, "position": Vector2.ZERO, "stack": ItemStack.new(&"rusty_scrap", 2).to_dict(),
-		"throw_origin": null,
+		"throw_origin": null, "depth": -82.0,
 	}
 	var roster := LootEntitySnapshot.from_payload(loot_payload)
 	t.assert_true(roster.error_message.is_empty() and not roster.throw_origin.is_finite(), "loot roster has no throw")

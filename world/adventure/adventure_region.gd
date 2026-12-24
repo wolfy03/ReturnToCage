@@ -77,6 +77,8 @@ func _ready() -> void:
 		push_error("Missing region entry marker: %s" % context.entry_point_id)
 		return
 	(get_node("PlayerSpawnManager") as PlayerSpawnManager).initialize_spawns()
+	if not server_runtime_mode:
+		add_child((load("res://presentation/diorama/diorama.tscn") as PackedScene).instantiate())
 
 func _exit_tree() -> void:
 	if NetworkManager.gather_consumed_received.is_connected(_on_gather_consumed_received):
@@ -199,7 +201,7 @@ func _try_gather(peer_id: int, interaction_id: StringName) -> bool:
 			or actor.player_state() != GameSession.get_player(peer_id) \
 			or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE \
 			or actor.hurt.is_active() or actor.dodge.is_active() \
-			or actor.global_position.distance_to(target.global_position) > FieldGatherPoint.SERVER_DISTANCE:
+			or not target.within_depth(actor) or actor.global_position.distance_to(target.global_position) > FieldGatherPoint.SERVER_DISTANCE:
 		return false
 	_gather_session = GameSession.adventure_session_for_peer(peer_id)
 	if _gather_session == null:

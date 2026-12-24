@@ -22,6 +22,7 @@ static var _display_textures: Dictionary[ItemDisplayCategory.Kind, Texture2D] = 
 
 var network_entity_id: int
 var stack: ItemStack
+var depth := 0.0
 var claim_state: ClaimState = ClaimState.AVAILABLE
 var spawn_manager: LootSpawnManager
 var dropped_from_inventory: bool = false
@@ -30,9 +31,10 @@ var _throw_tween: Tween
 
 func configure(
 	entity_id: int, p_stack: ItemStack, manager: LootSpawnManager,
-	throw_origin: Vector2 = Vector2.INF
+	throw_origin: Vector2 = Vector2.INF, p_depth: float = 0.0
 ) -> void:
 	network_entity_id = entity_id
+	depth = p_depth
 	stack = p_stack.duplicate_stack()
 	spawn_manager = manager
 	_throw_origin = throw_origin
@@ -65,6 +67,7 @@ func _ready() -> void:
 		return
 	var definition := ContentRegistry.get_item(stack.item_id) if stack != null else null
 	visual.texture = _texture_for(definition)
+	visual.position.y += depth * sin(GroundSpace.PITCH)
 	add_child(visual)
 	if visual.texture != null:
 		var size := visual.texture.get_size()
@@ -116,8 +119,11 @@ static func _texture_for(definition: ItemDefinition) -> Texture2D:
 			push_error("Cannot load loot fallback texture: %s" % path)
 	return _display_textures[category]
 
-func can_interact(_actor: Node) -> bool:
-	return enabled and claim_state == ClaimState.AVAILABLE and stack != null
+func interaction_depth() -> float:
+	return depth
+
+func can_interact(actor: Node) -> bool:
+	return super.can_interact(actor) and claim_state == ClaimState.AVAILABLE and stack != null
 
 func request_local_pickup() -> void:
 	if spawn_manager != null:

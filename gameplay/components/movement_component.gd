@@ -18,6 +18,9 @@ var body: CharacterBody2D
 var input: PlayerInputComponent
 var stats: StatBlock
 var speed: float = 190.0
+var depth := 0.0
+var depth_speed := 0.0
+var _ground := GroundSpace.new()
 var enabled: bool = true
 var _control_locks: Dictionary[StringName, bool] = {}
 ## True while any combat action holds an input gate. Independent from the
@@ -36,6 +39,8 @@ func configure(p_body: CharacterBody2D, p_input: PlayerInputComponent, p_stats: 
 	if stats != null and stats.stat_changed.is_connected(_on_stat_changed):
 		stats.stat_changed.disconnect(_on_stat_changed)
 	body = p_body
+	if body.get_parent() != null:
+		_ground.configure(body.get_parent())
 	input = p_input
 	stats = p_stats
 	speed = stats.value(&"move_speed")
@@ -59,6 +64,8 @@ func remove_climb_area(area: ClimbableArea2D) -> void:
 	climb_hint_changed.emit()
 
 func climb_candidate() -> ClimbableArea2D:
+	if absf(depth) > GroundSpace.CLIMB_REACH:
+		return null
 	for area in climb_areas:
 		if is_instance_valid(area) and area.definition != null and area.contains(body):
 			return area
@@ -82,8 +89,12 @@ func physics_tick(delta: float) -> void:
 			return
 	if enabled and not controls_locked and not _needs_release and absf(input.vertical_axis) >= 0.1:
 		var candidate: ClimbableArea2D = climb_candidate()
-		if candidate != null and (not candidate.definition.requires_interaction or _interaction_granted):
+		if candidate != null and (not candidate.definition.requires_interaction or _interaction_granted) \
+				and (input.vertical_axis < 0.0 or body.global_position.y < candidate.bottom().y - 2.0):
 			climb_area = candidate
+			depth = 0.0
+			depth_speed = 0.0
+			_ground.sync_collisions(body, depth)
 			mode = Mode.CLIMB
 			body.velocity = Vector2.ZERO
 			_interaction_granted = false
@@ -93,10 +104,27 @@ func physics_tick(delta: float) -> void:
 	mode = Mode.GROUND if body.is_on_floor() else Mode.AIR
 	if mode == Mode.AIR:
 		body.velocity.y += gravity * delta
-	if not controls_locked:
-		var target: float = input.move_axis * speed if enabled else 0.0
-		body.velocity.x = move_toward(body.velocity.x, target, (acceleration if absf(target) > 0.01 else deceleration) * delta)
-	body.move_and_slide()
+	_walk(delta)
+
+func _walk(delta: float) -> void:
+	var intent := input.move_vector if enabled else Vector2.ZERO
+	# Holding climb through the top exit must not walk off the landing.
+	if _needs_release:
+		intent.y = 0.0
+	if controls_locked:
+		depth_speed = 0.0
+	else:
+		var target := intent.limit_length() * speed
+		var rate := deceleration if target.is_zero_approx() else acceleration
+		var planar := Vector2(body.velocity.x, depth_speed).move_toward(target, rate * delta)
+		body.velocity.x = planar.x
+		depth_speed = planar.y
+	var old_depth := depth
+	depth = _ground.move_body(body, depth, depth_speed, delta)
+	if is_equal_approx(depth, old_depth):
+		depth_speed = 0.0
+	if (absf(old_depth) <= GroundSpace.CLIMB_REACH) != (absf(depth) <= GroundSpace.CLIMB_REACH):
+		climb_hint_changed.emit()
 
 func _climb_tick(delta: float) -> void:
 	var definition: ClimbableDefinition = climb_area.definition

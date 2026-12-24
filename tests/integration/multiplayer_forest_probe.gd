@@ -18,6 +18,7 @@ var _remote_peers: Array[int] = []
 var _finished := false
 var _deadline_msec := 0
 ## entity id -> animations its replica has shown on this process.
+var _furthest_depth: Dictionary[int, float] = {}
 var _seen_animations: Dictionary[int, Dictionary] = {}
 
 func _ready() -> void:
@@ -54,6 +55,7 @@ func _process(_delta: float) -> void:
 	for entity_id in manager._enemies:
 		var enemy := manager.get_enemy(entity_id)
 		if enemy != null and enemy.animation_presenter != null:
+			_furthest_depth[entity_id] = maxf(_furthest_depth.get(entity_id, 0.0), enemy.depth)
 			if not _seen_animations.has(entity_id):
 				_seen_animations[entity_id] = {}
 			_seen_animations[entity_id][String(enemy.animation_presenter.current_animation)] = true
@@ -126,6 +128,7 @@ func _run_host_scenario() -> void:
 	)
 	# Open ground with nothing reachable overhead.
 	b_actor.global_position = Vector2(1960.0, 518.0)
+	b_actor.movement.depth = 108.0
 	b_actor.velocity = Vector2.ZERO
 	frog.global_position = Vector2(2140.0, 524.0)
 	frog.patrol_origin = frog.global_position
@@ -146,6 +149,9 @@ func _run_host_scenario() -> void:
 		_fail("B did not report the frog replica")
 		return
 	var frog_report := _confirmation("REPORT_ENEMY", b_peer)
+	if float(frog_report.get("furthest_depth", 0.0)) < 60.0:
+		_fail("B did not see the frog approach in depth: %s" % frog_report)
+		return
 	var frog_seen := frog_report.get("seen", []) as Array
 	for animation in ["jump_start", "attack"]:
 		if not frog_seen.has(animation):
@@ -164,10 +170,11 @@ func _run_host_scenario() -> void:
 	# Leash: the target walks away, the frog goes home instead of chasing forever.
 	b_actor.health.god_mode = true
 	b_actor.global_position = Vector2(300.0, 518.0)
+	b_actor.movement.depth = 0.0
 	b_actor.velocity = Vector2.ZERO
 	if not await _wait_until(func() -> bool:
 		return (frog.current_state_id == &"idle" or frog.current_state_id == &"patrol") \
-			and absf(frog.global_position.x - frog.patrol_origin.x) <= frog.patrol_radius + 12.0
+			and frog.distance_from_origin() <= frog.patrol_radius + 12.0
 	, 12.0):
 		_fail("frog did not return home after losing B: state=%s x=%.0f origin=%.0f" % [frog.current_state_id, frog.global_position.x, frog.patrol_origin.x])
 		return
@@ -385,6 +392,7 @@ func _command(command: String, data: Dictionary) -> void:
 				return
 			var actor := _local_actor()
 			_confirm.rpc_id(1, command, {
+				"furthest_depth": _furthest_depth.get(enemy.network_entity_id, 0.0),
 				"seen": (_seen_animations.get(enemy.network_entity_id, {}) as Dictionary).keys(),
 				"simulating": enemy.is_physics_processing(),
 				"hurtbox": enemy.hurtbox.monitoring or enemy.hurtbox.monitorable,
@@ -481,6 +489,8 @@ func _finish_remote() -> void:
 		return
 	_finished = true
 	print("FOREST PROBE PASS client=%d" % index)
+	# Release the active forest ambience while the audio mixer is still running.
+	SceneRouter.clear_presented_world()
 	await get_tree().create_timer(0.35).timeout
 	get_tree().quit(0)
 

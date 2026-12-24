@@ -15,7 +15,7 @@ signal local_world_roster_complete(world_id: StringName, revision: int)
 signal world_transition_failed(message: String)
 signal multiplayer_session_ended(reason: String)
 signal player_move_command_received(peer_id: int, sequence: int, move_axis: float, vertical_axis: float, jump_pressed: bool)
-signal player_transform_snapshot_received(peer_id: int, position: Vector2, velocity: Vector2, facing: float, movement_mode: int, sequence: int)
+signal player_transform_snapshot_received(peer_id: int, position: Vector2, velocity: Vector2, facing: float, movement_mode: int, sequence: int, depth_motion: Vector2)
 signal player_runtime_snapshot_received(payload: Dictionary)
 signal player_combat_runtime_snapshot_received(payload: Dictionary)
 signal player_attack_command_received(peer_id: int, sequence: int)
@@ -515,7 +515,8 @@ func broadcast_player_transform(
 	velocity: Vector2,
 	facing: float,
 	movement_mode: int,
-	sequence: int
+	sequence: int,
+	depth_motion: Vector2
 ) -> void:
 	if not is_host_session_ready():
 		return
@@ -526,10 +527,10 @@ func broadcast_player_transform(
 		var ready: PeerWorldReadyState = world_ready_peers.get(peer_id)
 		_receive_player_transform.rpc_id(
 			peer_id, world_id, ready.revision, source_peer_id,
-			position, velocity, facing, movement_mode, sequence
+			position, velocity, facing, movement_mode, sequence, depth_motion
 		)
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
-		player_transform_snapshot_received.emit(source_peer_id, position, velocity, facing, movement_mode, sequence)
+		player_transform_snapshot_received.emit(source_peer_id, position, velocity, facing, movement_mode, sequence, depth_motion)
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func _receive_player_transform(
@@ -540,10 +541,11 @@ func _receive_player_transform(
 	velocity: Vector2,
 	facing: float,
 	movement_mode: int,
-	sequence: int
+	sequence: int,
+	depth_motion: Vector2
 ) -> void:
 	if _accept_current_world_packet(world_id, world_revision):
-		player_transform_snapshot_received.emit(peer_id, position, velocity, facing, movement_mode, sequence)
+		player_transform_snapshot_received.emit(peer_id, position, velocity, facing, movement_mode, sequence, depth_motion)
 
 func broadcast_player_runtime(source_peer_id: int, payload: Dictionary) -> void:
 	if not is_host_session_ready():

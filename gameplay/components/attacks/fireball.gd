@@ -8,6 +8,7 @@ const BURST_SECONDS := 0.19
 var _caster: PlayerActor
 var _skill: SkillDefinition
 var _direction: float
+var _depth: float
 var _remaining: float
 var _authoritative: bool
 var _query := PhysicsShapeQueryParameters2D.new()
@@ -17,6 +18,7 @@ var _burst := -1.0
 static func launch(actor: PlayerActor, skill: SkillDefinition, origin: Vector2, facing: float, authoritative: bool) -> Fireball:
 	var shot := Fireball.new()
 	shot._caster = actor
+	shot._depth = actor.movement.depth
 	shot._skill = skill
 	shot._direction = -1.0 if facing < 0.0 else 1.0
 	shot._remaining = skill.projectile_range
@@ -65,9 +67,15 @@ func _impact() -> bool:
 	var target: HurtboxComponent
 	for hit in get_world_2d().direct_space_state.intersect_shape(_query):
 		var body: Object = hit.collider
+		if body is FieldPlatform and body.size.x >= body.size.y and not GroundSpace.is_ground(body.size) \
+				and not GroundSpace.on_ledge(_depth):
+			continue
 		if body is StaticBody2D or body is TileMapLayer:
 			return true
 		if body is HurtboxComponent and body.faction == &"hostile" and body.health != null and body.health.current_health > 0.0:
+			var enemy := body.get_parent() as EnemyAgent
+			if absf(_depth - (enemy.depth if enemy != null else 0.0)) > GroundSpace.MELEE_REACH:
+				continue
 			if target == null or (body.global_position.x - target.global_position.x) * _direction < 0.0:
 				target = body
 	if target == null:
@@ -80,7 +88,7 @@ func _impact() -> bool:
 
 func _draw() -> void:
 	var fade := 1.0 - maxf(0.0, _burst) / BURST_SECONDS
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(_direction, 1))
+	draw_set_transform(Vector2.DOWN * _depth * sin(GroundSpace.PITCH), 0.0, Vector2(_direction, 1))
 	if _burst >= 0.0:
 		var radius := 12.0 + 32.0 * (1.0 - fade)
 		draw_circle(Vector2.ZERO, radius, Color(1, 0.36, 0.04, 0.35 * fade))

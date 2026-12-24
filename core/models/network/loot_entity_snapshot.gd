@@ -3,24 +3,29 @@ extends RefCounted
 
 var entity_id: int
 var position: Vector2
+var depth := 0.0
 var throw_origin := Vector2.INF
 var stack: ItemStack
 var error_message: String = ""
 
 func to_payload() -> Dictionary:
 	return {
-		"entity_id": entity_id, "position": position, "stack": stack.to_dict(),
+		"entity_id": entity_id, "position": position, "depth": depth, "stack": stack.to_dict(),
 		"throw_origin": throw_origin if throw_origin.is_finite() else null,
 	}
 
 static func from_payload(payload: Dictionary, resolver: Callable = Callable(ContentRegistry, "get_item")) -> LootEntitySnapshot:
 	var result := LootEntitySnapshot.new()
-	if payload.size() != 4 or not payload.has("throw_origin") or not payload.get("entity_id") is int \
+	if payload.size() != 5 or not payload.get("depth") is float or not payload.has("throw_origin") or not payload.get("entity_id") is int \
 			or not payload.get("position") is Vector2 or not payload.get("stack") is Dictionary:
 		result.error_message = "Malformed loot snapshot"
 		return result
 	result.entity_id = payload["entity_id"]
 	result.position = payload["position"]
+	result.depth = payload["depth"]
+	if not is_finite(result.depth) or result.depth < GroundSpace.BACK or result.depth > GroundSpace.FRONT:
+		result.error_message = "Invalid loot depth"
+		return result
 	var origin: Variant = payload["throw_origin"]
 	if origin != null:
 		if not origin is Vector2 or not origin.is_finite():

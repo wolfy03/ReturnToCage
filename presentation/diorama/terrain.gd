@@ -1,0 +1,58 @@
+extends RefCounted
+## Extrude authored rectangles around the gameplay plane. Thin ledges
+## project backwards to keep their front lip clear of actors below.
+const Surface := preload("res://presentation/diorama/ground.gdshader")
+var underground := false
+
+func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
+	var bounds := Rect2()
+	var park := region.get_node_or_null("ParkVisuals")
+	var bodies := region.find_children("*", "StaticBody2D", true, false)
+	for body: StaticBody2D in bodies:
+		if not body is FieldPlatform and (park == null or body.get_parent() != region):
+			continue
+		var shapes := body.find_children("*", "CollisionShape2D", false, false)
+		if shapes.is_empty():
+			continue
+		var shape := shapes[0] as CollisionShape2D
+		if not shape.shape is RectangleShape2D:
+			continue
+		var size: Vector2 = shape.shape.size
+		var rect := Rect2(shape.global_position - size * 0.5, size)
+		var theme := "park"
+		if body is FieldPlatform:
+			theme = body.terrain_theme
+		var wall := size.y > size.x
+		var floor_tile := GroundSpace.is_ground(size)
+		var sewer := theme == "sewer_concrete"
+		underground = underground or sewer
+		if not wall:
+			bounds = rect if not bounds.has_area() else bounds.merge(rect)
+		var front := GroundSpace.LEDGE_FRONT
+		var back := GroundSpace.LEDGE_BACK
+		if floor_tile:
+			front = 218.0
+			back = -215.0
+		elif wall:
+			back = -216.0
+		var box := BoxMesh.new()
+		box.size = Vector3(size.x * unit, size.y * rise, (front - back) * unit)
+		var block := MeshInstance3D.new()
+		block.name = body.name
+		block.mesh = box
+		block.position = Vector3(rect.get_center().x * unit, -rect.get_center().y * rise, (front + back) * 0.5 * unit)
+		var material := ShaderMaterial.new()
+		material.shader = Surface
+		material.set_shader_parameter("path", floor_tile)
+		material.set_shader_parameter("stone", sewer)
+		material.set_shader_parameter("bark", theme in ["forest_tree_root", "forest_fallen_log"])
+		material.set_shader_parameter("forest", theme.begins_with("forest"))
+		material.set_shader_parameter("edge", front)
+		material.set_shader_parameter("height", -rect.position.y * rise)
+		block.material_override = material
+		stage.add_child(block)
+		body.visibility_layer = 0
+	if park != null:
+		park.get_node("Ground").visibility_layer = 0
+		park.get_node("Ledge").visibility_layer = 0
+	return bounds

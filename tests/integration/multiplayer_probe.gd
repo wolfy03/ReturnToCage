@@ -1,6 +1,6 @@
 extends Node
 
-enum ProbeState { WAITING, SETTLEMENT_UPGRADE, SETTLEMENT_CRAFT, ITEM_EQUIP, ITEM_USE, ITEM_DEPOSIT, ITEM_WITHDRAW, ITEM_RACE, PENDING_OVERFLOW, PENDING_CLAIM, HORIZONTAL, JUMPING, PREPARE_CLIMB, CLIMBING, COMBAT, ENEMY_DEATH, PICKUP, PICKUP_REPLAY, HEALTH, RESPAWN, CLEANUP, RECONNECT, FINISHED }
+enum ProbeState { WAITING, SETTLEMENT_UPGRADE, SETTLEMENT_CRAFT, ITEM_EQUIP, ITEM_USE, ITEM_DEPOSIT, ITEM_WITHDRAW, ITEM_RACE, PENDING_OVERFLOW, PENDING_CLAIM, HORIZONTAL, DEPTH, JUMPING, PREPARE_CLIMB, CLIMBING, COMBAT, ENEMY_DEATH, PICKUP, PICKUP_REPLAY, HEALTH, RESPAWN, CLEANUP, RECONNECT, FINISHED }
 
 var role: String = ""
 var port: int = NetworkManager.DEFAULT_PORT
@@ -17,6 +17,7 @@ var deadline_msec: int
 var phase_started_msec: int
 var diagnostic_printed: bool = false
 var client_start_position: Vector2
+var checking_depth := false
 var client_saw_authoritative_snapshot: bool = false
 var health_test_peer: int = 0
 var health_confirmation_sent: bool = false
@@ -293,6 +294,11 @@ func _process(_delta: float) -> void:
 					_confirm_enemy_roster.rpc_id(1, candidate.network_entity_id)
 					break
 		var local_actor := _actor(NetworkManager.local_peer_id())
+		if checking_depth and local_actor != null and local_actor.movement.depth > 35.0:
+			checking_depth = false
+			Input.action_release(&"move_down")
+			print("PROBE CLIENT DEPTH OK")
+			_confirm_depth.rpc_id(1)
 		if local_actor != null and local_actor.global_position.distance_to(client_start_position) > 15.0:
 			client_saw_authoritative_snapshot = true
 		if health_test_peer > 0 and not health_confirmation_sent:
@@ -421,9 +427,8 @@ func _process(_delta: float) -> void:
 			var actor := _actor(selected_peer)
 			if actor != null and actor.global_position.x > start_position.x + 20.0:
 				print("PROBE HOST HORIZONTAL OK")
-				start_position = actor.global_position
-				_begin_jump_test.rpc_id(selected_peer)
-				state = ProbeState.JUMPING
+				state = ProbeState.DEPTH
+				_begin_depth_test.rpc_id(selected_peer)
 		ProbeState.JUMPING:
 			var actor := _actor(selected_peer)
 			if actor != null and actor.global_position.y < start_position.y - 10.0:
@@ -434,6 +439,8 @@ func _process(_delta: float) -> void:
 			if Time.get_ticks_msec() - phase_started_msec > 250:
 				var actor := _actor(selected_peer)
 				actor.global_position = ladder.bottom() + Vector2(15, 0)
+				actor.movement.depth = 0.0
+				actor.movement.depth_speed = 0.0
 				actor.velocity = Vector2.ZERO
 				actor.movement.add_climb_area(ladder)
 				start_position = actor.global_position
@@ -1350,6 +1357,25 @@ func _confirm_pickup() -> void:
 		pickup_confirmations[sender] = true
 
 @rpc("authority", "call_remote", "reliable")
+func _begin_depth_test() -> void:
+	Input.action_release(&"move_right")
+	Input.action_press(&"move_down")
+	checking_depth = true
+
+@rpc("any_peer", "call_remote", "reliable")
+func _confirm_depth() -> void:
+	if not NetworkManager.is_server() or state != ProbeState.DEPTH or multiplayer.get_remote_sender_id() != selected_peer:
+		return
+	var actor := _actor(selected_peer)
+	if actor.movement.depth < 35.0:
+		_fail("depth was not simulated by the host")
+		return
+	print("PROBE HOST DEPTH OK")
+	start_position = actor.global_position
+	_begin_jump_test.rpc_id(selected_peer)
+	state = ProbeState.JUMPING
+
+@rpc("authority", "call_remote", "reliable")
 func _begin_jump_test() -> void:
 	Input.action_release(&"move_right")
 	var event := InputEventAction.new()
@@ -1511,6 +1537,7 @@ func _quit_success() -> void:
 	if _quitting:
 		return
 	_quitting = true
+	Input.action_release(&"move_down")
 	Input.action_release(&"move_right")
 	Input.action_release(&"move_up")
 	var retired := world
@@ -1524,6 +1551,8 @@ func _quit_success() -> void:
 	# transport while the autoload domain still exists, before engine teardown.
 	if not (role == "host" and disconnect_host):
 		NetworkManager.leave_game()
+		# The mixer releases playing ambience after the retired world's last frame.
+		await get_tree().create_timer(0.2).timeout
 	var coordinator := get_tree().root.get_node_or_null(NodePath(String(EnvironmentLoadCoordinator.NODE_NAME))) as EnvironmentLoadCoordinator
 	var deadline := Time.get_ticks_msec() + 5000
 	while coordinator != null and coordinator.pending_path_count() > 0:

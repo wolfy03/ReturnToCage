@@ -19,7 +19,7 @@ func enter() -> void:
 		frog.patrol_direction = -frog.patrol_direction
 	frog.hop_resume_state = &"idle"
 	wait = frog.patrol_hop_interval
-	frog.velocity.x = 0.0
+	frog.set_ground_velocity(Vector2.ZERO)
 
 func physics_tick(delta: float) -> StringName:
 	var frog := agent as FrogAgent
@@ -34,14 +34,12 @@ func physics_tick(delta: float) -> StringName:
 		return &"idle"
 	var speed := frog.effect_stats.value(&"move_speed") * frog.patrol_speed_scale
 	# Turn around before the hop that would leave the patrol area, not after it.
-	var landing := frog.global_position.x + frog.patrol_direction * frog.hop_reach(speed, frog.patrol_hop_lift) - frog.patrol_origin.x
-	if landing > frog.patrol_radius:
-		frog.patrol_direction = -1.0
-	elif landing < -frog.patrol_radius:
-		frog.patrol_direction = 1.0
-	if not frog.can_hop_toward(frog.patrol_direction, speed, frog.patrol_hop_lift):
-		frog.patrol_direction = -frog.patrol_direction
-		if not frog.can_hop_toward(frog.patrol_direction, speed, frog.patrol_hop_lift):
-			return &"idle"
-	hops_left -= 1
-	return frog.request_hop(frog.patrol_direction, speed, frog.patrol_hop_lift, &"patrol")
+	for attempt in 2:
+		var goal := frog.home_position() + Vector2(1.0, 0.4).normalized() * frog.patrol_direction * frog.patrol_radius
+		var direction := frog.approach_offset(goal).normalized()
+		var landing := frog.ground_position() + direction * frog.hop_reach(speed, frog.patrol_hop_lift)
+		if landing.distance_to(frog.home_position()) <= frog.patrol_radius and frog.can_hop_toward(direction, speed, frog.patrol_hop_lift):
+			hops_left -= 1
+			return frog.request_hop(direction, speed, frog.patrol_hop_lift, &"patrol")
+		frog.patrol_direction *= -1.0
+	return &"idle"

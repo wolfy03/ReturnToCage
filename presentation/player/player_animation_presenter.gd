@@ -204,7 +204,7 @@ func _apply_locomotion() -> void:
 		MovementComponent.Mode.GROUND:
 			if _land_remaining > 0.0:
 				animation = profile.land_animation
-			elif absf(actor.velocity.x) > RUN_VELOCITY_THRESHOLD:
+			elif Vector2(actor.velocity.x, actor.movement.depth_speed).length() > RUN_VELOCITY_THRESHOLD:
 				animation = profile.run_animation
 			elif _save_sleep_requested and (_current_animation != profile.save_sleep_animation \
 					or _restart_requested or sprite.is_playing()):

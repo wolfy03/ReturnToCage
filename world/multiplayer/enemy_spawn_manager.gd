@@ -96,7 +96,7 @@ func _on_enemy_finished(actor: EnemyAgent, generation: int) -> void:
 	GameSession.record_enemy_kill_for_world(world_id, actor.definition.id, killer)
 	var table := ContentRegistry.get_definition(actor.definition.loot_table_id) as LootTableDefinition
 	for stack in LootRollService.roll(table, Callable(ContentRegistry, "get_item"), GameSession.current_difficulty_for_world(world_id).loot_multiplier):
-		_loot_manager.spawn_loot(stack, actor.global_position)
+		_loot_manager.spawn_loot(stack, actor.global_position, Callable(), Vector2.INF, actor.depth)
 	print("[ENEMY] Death %d" % actor.network_entity_id)
 	var entity_id := actor.network_entity_id
 	_registry.unregister_entity(entity_id)

@@ -8,7 +8,7 @@ func snapshot_state() -> int:
 
 func enter() -> void:
 	remaining = wait_seconds
-	agent.velocity.x = 0.0
+	agent.set_ground_velocity(Vector2.ZERO)
 
 func physics_tick(delta: float) -> StringName:
 	var frog := agent as FrogAgent

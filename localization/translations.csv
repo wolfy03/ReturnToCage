@@ -35,7 +35,7 @@ MENU_NEW_GAME,,New Game,새 게임
 MENU_LOAD_GAME,,Load Game,불러오기
 MENU_RECOVER_IDENTITY,,Recover Identity,신원 복구
 MENU_SETTINGS,,Settings,설정
-MENU_CONTROLS_HINT,,{move_left}/{move_right} move | {move_up}/{move_down} climb | {jump} jump | {interact} interact | {primary_attack} attack | {use_quick_item} quick item | Tab status | {open_inventory} inventory | F10 debug,{move_left}/{move_right} 이동 | {move_up}/{move_down} 오르내리기 | {jump} 점프 | {interact} 상호작용 | {primary_attack} 공격 | {use_quick_item} 퀵 아이템 | Tab 상태창 | {open_inventory} 인벤토리 | F10 디버그
+MENU_CONTROLS_HINT,,{move_up}{move_left}{move_down}{move_right} move | {move_up}/{move_down} climb | {jump} jump | {interact} interact | {primary_attack} attack | {use_quick_item} quick item | Tab status | {open_inventory} inventory | F10 debug,{move_up}{move_left}{move_down}{move_right} 이동 | {move_up}/{move_down} 등반 | {jump} 점프 | {interact} 상호작용 | {primary_attack} 공격 | {use_quick_item} 퀵 아이템 | Tab 상태창 | {open_inventory} 인벤토리 | F10 디버그
 MENU_ERROR_CONTENT_VALIDATION,,Content validation failed:\n{errors},콘텐츠 검증에 실패했습니다:\n{errors}
 MENU_ERROR_PROFILE_INACTIVE,,Local profile is valid but its GameSession identity is not active,로컬 프로필은 정상이지만 게임 세션 신원이 활성화되지 않았습니다
 MENU_ERROR_PROFILE_PERSISTENCE,,Local profile persistence failed: {detail},로컬 프로필을 저장하지 못했습니다: {detail}
@@ -81,8 +81,8 @@ SETTINGS_LIMIT,,Frame rate limit (FPS),최대 프레임 수 (FPS)
 SETTINGS_UNLIMITED,,Unlimited,제한 없음
 SETTINGS_LEFT,,Move left,왼쪽 이동
 SETTINGS_RIGHT,,Move right,오른쪽 이동
-SETTINGS_UP,,Climb up,올라가기
-SETTINGS_DOWN,,Climb down,내려가기
+SETTINGS_UP,,Forward / climb,앞으로 / 올라가기
+SETTINGS_DOWN,,Back / descend,뒤로 / 내려가기
 SETTINGS_JUMP,,Jump,점프
 SETTINGS_ATTACK,,Attack,공격
 SETTINGS_DODGE,,Dodge,회피
