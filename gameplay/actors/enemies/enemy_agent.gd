@@ -200,14 +200,14 @@ func _distance_squared(candidate: PlayerActor) -> float:
 func distance_to_player() -> float:
 	return INF if player == null else sqrt(_distance_squared(player))
 
-func perform_attack() -> void:
+func perform_attack(knockback := Vector2(100, -30)) -> void:
 	if not is_simulation_authority() or not _valid_target(player) or distance_to_player() > definition.attack_range + 12.0 \
 			or absf(player.movement.depth - depth) > GroundSpace.MELEE_REACH:
 		return
 	var target_health := player.get_node_or_null("Health") as HealthComponent
 	if target_health != null:
 		var damage: float = effect_stats.value(&"attack_power")
-		target_health.receive_damage(DamageContext.new(damage, &"physical", self, definition.faction, Vector2(signf(player.global_position.x - global_position.x) * 100.0, -30.0)))
+		target_health.receive_damage(DamageContext.new(damage, &"physical", self, definition.faction, Vector2(signf(player.global_position.x - global_position.x) * knockback.x, knockback.y)))
 
 func _on_damaged(context: DamageContext) -> void:
 	if not is_simulation_authority() or _death_resolved:

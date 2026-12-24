@@ -48,6 +48,7 @@ signal player_respawn_received(world_id: StringName, peer_id: int, position: Vec
 signal enemy_spawn_received(world_id: StringName, payload: Dictionary)
 signal enemy_despawn_received(world_id: StringName, entity_id: int)
 signal enemy_snapshot_received(world_id: StringName, payload: Dictionary, reliable: bool)
+signal enemy_arrow_received(world_id: StringName, entity_id: int, origin: Vector3, direction: Vector3)
 signal loot_spawn_received(world_id: StringName, payload: Dictionary)
 signal loot_despawn_received(world_id: StringName, entity_id: int, collector_peer_id: int, collector_position: Vector2)
 signal loot_pickup_requested(peer_id: int, world_id: StringName, entity_id: int)
@@ -932,6 +933,15 @@ func broadcast_enemy_snapshot(world_id: StringName, payload: Dictionary, reliabl
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
 		enemy_snapshot_received.emit(world_id, payload, reliable)
 
+func broadcast_enemy_arrow(world_id: StringName, entity_id: int, origin: Vector3, direction: Vector3) -> void:
+	_broadcast_world_payload(world_id, &"enemy_arrow", {"entity_id": entity_id, "origin": origin, "direction": direction})
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_enemy_arrow(world_id: StringName, revision: int, entity_id: int, origin: Vector3, direction: Vector3) -> void:
+	if _accept_current_world_packet(world_id, revision) and entity_id > 0 and origin.is_finite() \
+			and direction.is_finite() and direction.is_normalized():
+		enemy_arrow_received.emit(world_id, entity_id, origin, direction)
+
 func broadcast_enemy_despawn(world_id: StringName, entity_id: int) -> void:
 	_broadcast_world_payload(world_id, &"enemy_despawn", {"entity_id": entity_id})
 
@@ -1104,6 +1114,7 @@ func _broadcast_world_payload(world_id: StringName, kind: StringName, payload: D
 	for peer_id in ready_remote_peer_ids(world_id):
 		var ready: PeerWorldReadyState = world_ready_peers.get(peer_id)
 		match kind:
+			&"enemy_arrow": _receive_enemy_arrow.rpc_id(peer_id, world_id, ready.revision, payload.entity_id, payload.origin, payload.direction)
 			&"enemy_spawn": _receive_enemy_spawn.rpc_id(peer_id, world_id, ready.revision, payload)
 			&"enemy_despawn": _receive_enemy_despawn.rpc_id(peer_id, world_id, ready.revision, int(payload.get("entity_id", 0)))
 			&"loot_spawn": _receive_loot_spawn.rpc_id(peer_id, world_id, ready.revision, payload)
@@ -1112,6 +1123,7 @@ func _broadcast_world_payload(world_id: StringName, kind: StringName, payload: D
 					payload.collector_peer_id, payload.collector_position)
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
 		match kind:
+			&"enemy_arrow": enemy_arrow_received.emit(world_id, payload.entity_id, payload.origin, payload.direction)
 			&"enemy_spawn": enemy_spawn_received.emit(world_id, payload)
 			&"enemy_despawn": enemy_despawn_received.emit(world_id, int(payload.get("entity_id", 0)))
 			&"loot_spawn": loot_spawn_received.emit(world_id, payload)

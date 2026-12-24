@@ -32,6 +32,8 @@ EnemyAgent.animation_profile_path (문자열 경로)
 | Enemy | clip | 상태 |
 |---|---|---|
 | `sewer_rat` | idle 4f / move 4f / attack 4f / hurt 2f / death 4f, 384×256 | 햄스터 원화를 참고해 이미지 생성으로 제작한 손그림풍 시트 |
+| `sewer_rat_shield`, `sewer_rat_bow` | idle 4f / move 4f / attack 4f / hurt 2f / death 4f, 384×256 | 기존 시궁쥐 원화를 참고해 이미지 생성으로 제작 |
+| `sewer_rat_spear` | 같은 순서, 512×256 | 찌르는 창끝까지 포함한 넓은 시트 |
 | `sewer_beetle` | idle 4f / move 6f / attack 7f / hurt 3f / death 5f, 64×48 | **임시 프로그래머 아트** |
 | `frog` | idle 4f / jump_start 2f / jump 2f / fall 2f / land 2f / attack 6f / hurt 3f / death 5f, 64×64 | **임시 프로그래머 아트** |
 
@@ -46,18 +48,28 @@ EnemyAgent.animation_profile_path (문자열 경로)
 기본 `EnemyAgent`의 표적 선택·순찰·피격·사망 처리를 쓰고, `rat/` 아래 세 상태를 공유한다.
 
 - `Chase`는 장애물이 없는 곳에서 비스듬히 접근하고, 공격할 때마다 다음 접근 방향을 바꾼다.
-- `Attack`은 시작할 때 표적과 방향을 기억한다. 0.32초 후 세 번째 프레임에서 한 번 판정한다.
+- `Attack`은 시작할 때 표적과 방향을 기억한다. 기본형은 0.32초 후 세 번째 프레임에서 한 번 판정한다.
   표적이 바뀌거나 뒤로 돌아가거나 깊이 범위를 벗어나면 빗나간다.
-- `Retreat`는 공격 시작 후 0.72초에 시작해 0.27초간 물러난다. 네트워크에는 이동 상태로 전송한다.
+- 기본형의 `Retreat`는 공격 시작 후 0.72초에 시작해 0.27초간 물러난다. 네트워크에는 이동 상태로 전송한다.
 
 방패·창·활 변형은 이 씬을 상속하고 별도의 `EnemyDefinition`과 `animation_profile_path`를 지정한다.
 사거리와 공격력은 정의에서, 접근 각도와 후퇴 시간은 상태 노드에서 조정한다.
-무기 판정이 달라지면 `States/Attack`에 `RatAttackState`를 상속한 스크립트를 붙이고
-`can_start()`와 `strike()`를 재정의한다. 예를 들어 활은 발사 가능 거리와 시야를 확인한 후
-저장한 `aim` 방향으로 투사체를 발사할 수 있다. 공격 시점은 `duration_seconds - recovery_seconds`다.
+세 변형은 `States/Attack`에 `RatAttackState`를 상속한 스크립트를 붙이고 무기별로 필요한 메서드만 재정의한다.
+타격 또는 발사 시점은 `duration_seconds - recovery_seconds`이며 공격 세 번째 프레임과 맞춘다.
+
+| 변형 | 준비 / 전체 / 후퇴 (초) | 전투 동작 |
+|---|---|---|
+| 방패 | 0.56 / 1.16 / 0.20 | 준비 중 정면 120° 안의 플레이어 공격을 막고 방패로 밀어낸다. 뒤에서 맞으면 공격이 끊긴다. |
+| 창 | 0.46 / 1.02 / 0.34 | 사거리 86에서 준비하고 마지막 0.12초 동안 전진한다. 조준선을 중심으로 좌우 13 이내만 적중한다. |
+| 활 | 0.70 / 1.46 / 0.55 | 거리 228 이내에서 높이와 깊이를 포함한 방향을 고정한다. 화살은 초당 285의 속도로 최대 268까지 날아간다. |
+
+각 `poses.png`는 4열 4행으로 대기, 보행, 공격, 사망 순서다. 피격은 마지막 행의 첫 두 컷을 공유한다.
+`RatArrow`는 지형이나 첫 플레이어와 충돌하면 사라진다. 멀티플레이에서는 서버가 피해를 처리하고
+같은 월드의 참가자에게만 발사 위치와 방향을 전송한다. 네트워크 프로토콜은 v33이다.
 
 `godot --fixed-fps 60 res://tests/sewer_rat_smoke.tscn`으로 순찰부터 전리품 드롭까지 검증한다.
-렌더링 모드에서는 `user://validation/`에 보행과 공격 화면도 저장한다.
+무기별 방어·회피·명중·중단은 `godot --fixed-fps 60 res://tests/armed_rat_smoke.tscn`으로 확인한다.
+렌더링 모드에서는 `user://validation/`에 전투 화면도 저장한다.
 
 ## 개구리 (`frog`) AI
 

@@ -20,10 +20,12 @@ func enter() -> void:
 		if not is_zero_approx(aim.x):
 			agent.facing = signf(aim.x)
 
+func target_in_front() -> bool:
+	return is_instance_valid(victim) and victim == agent.player \
+			and aim.dot(agent.target_position() - agent.ground_position()) >= 0.0
+
 func strike() -> void:
-	# Commit to the telegraphed swing even if targeting changes during wind-up.
-	if is_instance_valid(victim) and victim == agent.player \
-			and aim.dot(agent.target_position() - agent.ground_position()) >= 0.0:
+	if target_in_front():
 		agent.perform_attack()
 
 func physics_tick(delta: float) -> StringName:

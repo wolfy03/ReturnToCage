@@ -492,6 +492,9 @@ SKILL_SKILL_SPRINT_NAME,,Sprint,질주
 ENEMY_FROG_NAME,,Trail Frog,숲길 개구리
 ENEMY_SEWER_BEETLE_NAME,,Sewer Beetle,하수도 딱정벌레
 ENEMY_SEWER_RAT_NAME,,Sewer Rat,시궁쥐
+ENEMY_SEWER_RAT_SHIELD_NAME,,Shield Sewer Rat,방패 시궁쥐
+ENEMY_SEWER_RAT_SPEAR_NAME,,Spear Sewer Rat,창 시궁쥐
+ENEMY_SEWER_RAT_BOW_NAME,,Bow Sewer Rat,활 시궁쥐
 EXIT_FIELD_GATE_NAME,,Field Gate,들판 관문
 EXIT_FIELD_GATE_PROMPT,,Locked route,잠긴 길
 EXIT_FOREST_GATE_NAME,,Forest Gate,숲 관문

@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://gameplay/actors/enemies/sewer_rat.tscn" id="1"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/rat/shield_attack.gd" id="2"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/rat/shield_health.gd" id="3"]
+
+[node name="SewerRatShield" instance=ExtResource("1")]
+animation_profile_path = "res://presentation/enemy/profiles/sewer_rat_shield_animation_profile.tres"
+
+[node name="Health" parent="." index="2"]
+script = ExtResource("3")
+max_health = 42.0
+
+[node name="Attack" parent="States" index="3"]
+script = ExtResource("2")
+duration_seconds = 1.16
+recovery_seconds = 0.60
+
+[node name="Retreat" parent="States" index="4"]
+retreat_seconds = 0.2

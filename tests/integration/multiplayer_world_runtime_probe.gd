@@ -131,6 +131,24 @@ func _run_host_scenario() -> void:
 	if session == null or session.elapsed_seconds <= elapsed_before:
 		_fail("background Sewer clock did not advance")
 		return
+	# Launch from the far end of the sewer, out of range of the test party.
+	var archer: EnemyAgent
+	for id in runtime.enemy_manager()._enemies:
+		var candidate := runtime.enemy_manager().get_enemy(id)
+		if candidate.definition.id == &"sewer_rat_bow":
+			archer = candidate
+	if archer == null:
+		_fail("missing sewer archer")
+		return
+	_send_command(b_peer, "WATCH_ARROW", 0)
+	archer.change_state(&"attack")
+	if not await _wait_until(func() -> bool: return _confirmed("WATCH_ARROW", b_peer)):
+		_fail("same-world client did not see the archer's shot")
+		return
+	if not world_layer.get_tree().get_nodes_in_group(&"rat_arrows").all(func(shot: RatArrow) -> bool: return not shot.visible):
+		_fail("the remote sewer shot leaked into the host settlement")
+		return
+	print("SEWER ARROW REPLICATION PASS")
 	var enemy := _first_enemy(runtime)
 	if enemy == null:
 		_fail("Sewer enemy runtime is empty")
@@ -850,6 +868,16 @@ func _command(command: String, value: int) -> void:
 				_fail("client Settlement presentation contains another-world state")
 				return
 			_confirm.rpc_id(1, command, {"roster": _presentation_roster()})
+		"WATCH_ARROW":
+			if not await _wait_until(func() -> bool:
+				for shot: RatArrow in get_tree().get_nodes_in_group(&"rat_arrows"):
+					if shot.visible and shot.get_parent() == _current_world_root():
+						return true
+				return false
+			):
+				_fail("missing visible sewer arrow")
+				return
+			_confirm.rpc_id(1, command, {"visible": true})
 		"SETTLEMENT_REJECT":
 			var service := get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
 			if service == null:
@@ -1006,10 +1034,16 @@ func _command(command: String, value: int) -> void:
 				return
 			if command == "REPORT_LATE_GATHER_ABSENT":
 				if not await _wait_until(func() -> bool:
-					var survivor := _first_presentation_enemy()
-					return survivor != null and survivor.definition.id == &"sewer_rat" and _enemy_manager()._enemies.size() == 1
+					var manager := _enemy_manager()
+					if manager == null:
+						return false
+					var survivors: Array[String] = []
+					for id in manager._enemies:
+						survivors.append(manager.get_enemy(id).definition.id)
+					survivors.sort()
+					return survivors == ["sewer_rat", "sewer_rat_bow", "sewer_rat_shield", "sewer_rat_spear"]
 				):
-					_fail("late entrant should see only the surviving sewer rat")
+					_fail("late entrant should see all four surviving sewer rats")
 					return
 			_confirm.rpc_id(1, command, {"absent": true})
 

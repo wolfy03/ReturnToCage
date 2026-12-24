@@ -48,7 +48,8 @@ extends RefCounted
 # v30 carries authoritative ground depth and its speed in player transforms.
 # v31 adds enemy depth motion and the depth of loot drops.
 # v32 adds the authoritative launch depth to Fireball presentation events.
-const VERSION := 32
+# v33 sends same-world enemy arrow launch poses. Damage stays on the host.
+const VERSION := 33
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

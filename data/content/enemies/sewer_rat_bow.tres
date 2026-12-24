@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemyDefinition" format=3]
+
+[ext_resource path="res://data/definitions/enemy_definition.gd" type="Script" id="1"]
+[ext_resource path="res://gameplay/actors/enemies/sewer_rat_bow.tscn" type="PackedScene" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"sewer_rat_bow"
+display_name = "Bow Sewer Rat"
+actor_scene = ExtResource("2")
+max_health = 24.0
+attack_damage = 7.0
+move_speed = 84.0
+chase_range = 270.0
+attack_range = 228.0
+faction = &"hostile"
+loot_table_id = &"sewer_rat_loot"
