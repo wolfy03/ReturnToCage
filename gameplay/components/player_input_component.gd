@@ -28,7 +28,6 @@ var move_vector: Vector2:
 	get:
 		return Vector2(move_axis, vertical_axis)
 
-var _last_aim := Vector2.ZERO
 var move_axis: float = 0.0
 var local_input_enabled: bool = true
 var gameplay_actions_enabled: bool = true
@@ -76,21 +75,8 @@ func _process(_delta: float) -> void:
 	if LocalInputContext.is_gameplay_blocked():
 		_neutralize()
 		return
-	_sample_movement()
-
-func _sample_movement() -> void:
 	move_axis = _sample_axis(&"move_left", &"move_right")
 	vertical_axis = _sample_axis(&"move_up", &"move_down")
-	_remember_aim()
-
-func _remember_aim() -> void:
-	var aim := GroundSpace.aim_direction(move_vector)
-	if not aim.is_zero_approx():
-		_last_aim = aim
-
-func attack_direction(facing: float) -> Vector2:
-	_remember_aim()
-	return Vector2(facing, 0.0) if _last_aim.is_zero_approx() else _last_aim
 
 func _sample_axis(negative: StringName, positive: StringName) -> float:
 	var negative_allowed := LocalInputContext.is_action_rearmed(negative)
@@ -121,7 +107,6 @@ func _handle_gameplay_input(event: InputEvent) -> void:
 			jump_requested.emit()
 	elif gameplay_actions_enabled or network_intents_enabled:
 		if _is_fresh_press(event, &"primary_attack"):
-			_sample_movement()
 			attack_requested.emit()
 		elif _is_fresh_press(event, &"dodge"):
 			dodge_requested.emit(_current_horizontal_intent())
@@ -132,7 +117,6 @@ func _handle_gameplay_input(event: InputEvent) -> void:
 		else:
 			for key in SkillHotbar.KEYS:
 				if _is_fresh_press(event, LocalInputContext.SKILL_ACTIONS[key - 1]):
-					_sample_movement()
 					skill_requested.emit(key)
 					break
 
@@ -162,6 +146,5 @@ func apply_move_command(command: PlayerMoveCommand) -> void:
 		return
 	move_axis = command.move_axis
 	vertical_axis = command.vertical_axis
-	_remember_aim()
 	if command.jump_pressed:
 		jump_requested.emit()

@@ -22,7 +22,6 @@ signal hurt_presented(peer_id: int, sequence: int, duration_seconds: float)
 
 var actor: PlayerActor
 var input: PlayerInputComponent
-var presented_aim := Vector2.RIGHT
 var _local_sequence: int = -1
 var _last_server_sequence: int = -1
 var _last_attack_presentation_sequence: int = -1
@@ -55,17 +54,16 @@ func _on_attack_requested() -> void:
 	if actor == null or not actor.is_local_player():
 		return
 	_local_sequence += 1
-	var aim := input.attack_direction(actor.facing)
 	if actor.is_simulation_authority() and not NetworkManager.is_multiplayer_active():
-		_server_execute_attack(actor.peer_id, _local_sequence, aim)
+		_server_execute_attack(actor.peer_id, _local_sequence)
 	elif NetworkManager.is_session_connected() and NetworkManager.is_local_world_ready():
-		NetworkManager.submit_player_attack(actor.peer_id, _local_sequence, aim)
+		NetworkManager.submit_player_attack(actor.peer_id, _local_sequence)
 
-func _on_attack_command_received(peer_id: int, sequence: int, aim: Vector2) -> void:
+func _on_attack_command_received(peer_id: int, sequence: int) -> void:
 	if actor != null and actor.is_simulation_authority() and actor.peer_id == peer_id:
-		_server_execute_attack(peer_id, sequence, aim)
+		_server_execute_attack(peer_id, sequence)
 
-func _server_execute_attack(peer_id: int, sequence: int, aim := Vector2.ZERO) -> CombatResult:
+func _server_execute_attack(peer_id: int, sequence: int) -> CombatResult:
 	if actor == null or not actor.is_simulation_authority() or actor.peer_id != peer_id:
 		return CombatResult.make(false, peer_id, "Invalid attack authority")
 	var command := PlayerAttackCommand.new(sequence)
@@ -79,7 +77,7 @@ func _server_execute_attack(peer_id: int, sequence: int, aim := Vector2.ZERO) ->
 		or actor.is_death_handled() or GameSession.phase not in [GameSession.Phase.SETTLEMENT, GameSession.Phase.ADVENTURE]:
 		print("[NET-COMBAT] Attack rejected peer %d: invalid life or session state" % peer_id)
 		return CombatResult.make(false, peer_id, "Player cannot attack in the current state")
-	var result := ServerCombatService.submit_player_attack(actor, sequence, aim)
+	var result := ServerCombatService.submit_player_attack(actor, sequence)
 	match result:
 		CombatInputBufferComponent.SubmitResult.EXECUTED:
 			print("[NET-COMBAT] Attack executed peer %d sequence %d" % [peer_id, sequence])
@@ -100,7 +98,6 @@ func _on_attack_started(sequence: int, facing: float) -> void:
 	if definition == null:
 		return
 	actor.cancel_return_channel_for_combat()
-	presented_aim = actor.combat.current_attack_direction()
 	attack_presented.emit(
 		actor.peer_id,
 		sequence,
@@ -120,8 +117,7 @@ func _on_attack_started(sequence: int, facing: float) -> void:
 			definition.presentation_key,
 			definition.startup_seconds,
 			definition.active_seconds,
-			definition.recovery_seconds,
-			presented_aim
+			definition.recovery_seconds
 		)
 
 func _on_attack_presented_received(
@@ -132,11 +128,8 @@ func _on_attack_presented_received(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float,
-	aim := Vector2.ZERO
+	recovery_seconds: float
 ) -> void:
-	if aim.is_zero_approx():
-		aim = Vector2(replicated_facing, 0.0)
 	if actor == null or actor.is_simulation_authority() or peer_id != actor.peer_id \
 			or sequence <= _last_attack_presentation_sequence \
 			or not NetworkManager.valid_attack_presentation(
@@ -146,12 +139,10 @@ func _on_attack_presented_received(
 				presentation_key,
 				startup_seconds,
 				active_seconds,
-				recovery_seconds,
-				aim
+				recovery_seconds
 			):
 		return
 	_last_attack_presentation_sequence = sequence
-	presented_aim = aim
 	actor.facing = replicated_facing
 	attack_presented.emit(
 		peer_id,

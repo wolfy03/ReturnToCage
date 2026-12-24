@@ -24,15 +24,6 @@ var _props: Array[Rect2] = []
 var _ledges: Array[CollisionShape2D] = []
 var _ignored: Dictionary[int, bool] = {}
 
-## Snap analogue input to the nearest of the eight WASD directions on X/Z.
-static func aim_direction(axis: Vector2) -> Vector2:
-	if not axis.is_finite() or axis.length_squared() < 0.01:
-		return Vector2.ZERO
-	return Vector2.from_angle(snappedf(axis.angle(), PI / 4.0)).round().normalized()
-
-static func valid_aim(aim: Vector2) -> bool:
-	return aim.is_finite() and not aim.is_zero_approx() and aim.is_equal_approx(aim_direction(aim))
-
 static func is_ground(size: Vector2) -> bool:
 	return size.y >= 64.0 and size.y <= size.x
 

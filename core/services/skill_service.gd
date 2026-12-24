@@ -47,7 +47,7 @@ func resolve_access(player_id: StringName, skill_id: StringName) -> SkillAccess:
 		_access_override.call(access)
 	return access
 
-func try_use(actor: PlayerActor, slot: int, aim := Vector2.ZERO) -> SkillUseResult:
+func try_use(actor: PlayerActor, slot: int) -> SkillUseResult:
 	var skill := _registry.get_skill_by_slot(slot) as SkillDefinition if _registry != null else null
 	if skill == null:
 		return SkillUseResult.make(SkillUseResult.Code.INVALID_SLOT, slot)
@@ -89,7 +89,7 @@ func try_use(actor: PlayerActor, slot: int, aim := Vector2.ZERO) -> SkillUseResu
 	if state.skills.is_cooling_down(skill.id):
 		return SkillUseResult.make(SkillUseResult.Code.COOLDOWN, slot, skill.id, cost)
 	if skill.is_spell():
-		return _cast_spell(actor, state, skill, aim)
+		return _cast_spell(actor, state, skill)
 	var effect := _registry.get_definition(skill.effect_id) as EffectDefinition
 	if effect == null or not is_finite(cost) or cost < 0.0 \
 			or not is_finite(skill.cooldown_seconds) or skill.cooldown_seconds <= 0.0:
@@ -114,7 +114,7 @@ func try_use(actor: PlayerActor, slot: int, aim := Vector2.ZERO) -> SkillUseResu
 		return SkillUseResult.make(SkillUseResult.Code.INVALID_CONTENT, slot, skill.id, cost)
 	return SkillUseResult.make(SkillUseResult.Code.OK, slot, skill.id, cost)
 
-func _cast_spell(actor: PlayerActor, state: PlayerState, skill: SkillDefinition, aim: Vector2) -> SkillUseResult:
+func _cast_spell(actor: PlayerActor, state: PlayerState, skill: SkillDefinition) -> SkillUseResult:
 	if not skill.validate_definition(_registry).is_empty():
 		return SkillUseResult.make(SkillUseResult.Code.INVALID_CONTENT, skill.slot, skill.id)
 	if skill.slot == SkillDefinition.HEAL_SLOT:
@@ -135,9 +135,7 @@ func _cast_spell(actor: PlayerActor, state: PlayerState, skill: SkillDefinition,
 			if actor.presentation_enabled:
 				HealBurst.play(actor)
 		else:
-			if aim.is_zero_approx():
-				aim = actor.input.attack_direction(actor.facing)
-			Fireball.launch(actor, skill, actor.global_position, actor.movement.depth, aim, true)
+			Fireball.launch(actor, skill, actor.global_position, actor.facing, true)
 	else:
 		state.stats.set_base(&"mana", previous)
 	state.stats.end_update()

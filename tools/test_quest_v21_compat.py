@@ -3,10 +3,10 @@
 The older generations are checked out from this repository's history into temporary worktrees, so a pair
 runs the real old source in the pinned editor binary. Released EXE pairs are a separate release check.
 
-The current code speaks protocol v32 (v22's one quest/achievement baseline per connection, the v23 skill
-channel, the v24 perk channel, v25 potions, v26 Fireball, v27 Heal, v28 mana regeneration, v29 mana perks, v30 ground movement, v31 enemy movement and v32 directional attacks). The current pair runs
+The current code speaks protocol v31 (v22's one quest/achievement baseline per connection, the v23 skill
+channel, the v24 perk channel, v25 potions, v26 Fireball, v27 Heal, v28 mana regeneration, v29 mana perks, v30 ground movement and v31 enemy movement). The current pair runs
 the whole quest journey; every pair of an older generation with the current one must be refused at the
-handshake in both roles (v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31).
+handshake in both roles (v21, v22, v23, v24, v25, v26, v27, v28, v29, v30).
 """
 import argparse
 import json
@@ -42,19 +42,17 @@ REVISIONS = {
     "v28base": "7f161efdc094694b61b4f1a04c389ebe1366fcec",  # Before mana perks.
     "v29base": "ab5667e5e0a73610a949af37e79a70775936d559",  # Before ground movement.
     "v30base": "d75f61718dd875ab02d427a8c0ec7d9d7ff63cc1",  # Before enemy ground movement.
-    "v31base": "62b6245edd9297c9aa63d5f99895dfe5982f9ed9",  # Before directional attacks.
 }
 # Same protocol, different content. Protocol v23 has no build without the STEP 6.2 content, so only the
 # current pair remains; v22base is now a mixed-protocol partner in PAIRS.
 CONTENT_PAIRS = [("gui", "gui")]
-# gui = the current checkout (v32); a mixed-protocol pair is expected to be refused.
+# gui = the current checkout (v31); a mixed-protocol pair is expected to be refused.
 PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain"),
          ("gui", "v22base"), ("v22base", "gui"), ("gui", "v23base"), ("v23base", "gui"),
          ("gui", "v24base"), ("v24base", "gui"), ("gui", "v25base"), ("v25base", "gui"),
          ("gui", "v26base"), ("v26base", "gui"), ("gui", "v27base"), ("v27base", "gui"),
          ("gui", "v28base"), ("v28base", "gui"), ("gui", "v29base"), ("v29base", "gui"),
-         ("gui", "v30base"), ("v30base", "gui"),
-         ("gui", "v31base"), ("v31base", "gui")]
+         ("gui", "v30base"), ("v30base", "gui")]
 
 
 def import_project(godot, root, kind, revision, directory, timeout=400):

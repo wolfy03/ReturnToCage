@@ -18,7 +18,7 @@ signal player_move_command_received(peer_id: int, sequence: int, move_axis: floa
 signal player_transform_snapshot_received(peer_id: int, position: Vector2, velocity: Vector2, facing: float, movement_mode: int, sequence: int, depth_motion: Vector2)
 signal player_runtime_snapshot_received(payload: Dictionary)
 signal player_combat_runtime_snapshot_received(payload: Dictionary)
-signal player_attack_command_received(peer_id: int, sequence: int, aim: Vector2)
+signal player_attack_command_received(peer_id: int, sequence: int)
 signal player_attack_presented_received(
 	peer_id: int,
 	sequence: int,
@@ -27,8 +27,7 @@ signal player_attack_presented_received(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float,
-	aim: Vector2
+	recovery_seconds: float
 )
 signal player_dodge_command_received(peer_id: int, sequence: int, direction: float)
 signal player_dodge_presented_received(peer_id: int, sequence: int, direction: float, duration_seconds: float)
@@ -591,20 +590,20 @@ func _receive_player_combat_runtime(world_id: StringName, world_revision: int, p
 	if _accept_current_world_packet(world_id, world_revision):
 		player_combat_runtime_snapshot_received.emit(payload)
 
-func submit_player_attack(peer_id: int, sequence: int, aim := Vector2.ZERO) -> void:
+func submit_player_attack(peer_id: int, sequence: int) -> void:
 	if is_server():
 		if peer_id == local_peer_id() and is_peer_world_ready(peer_id):
-			player_attack_command_received.emit(peer_id, sequence, aim)
+			player_attack_command_received.emit(peer_id, sequence)
 	elif is_session_connected() and peer_id == local_peer_id() and is_local_world_ready():
-		_request_player_attack.rpc_id(1, sequence, aim)
+		_request_player_attack.rpc_id(1, sequence)
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_player_attack(sequence: int, aim: Vector2) -> void:
+func _request_player_attack(sequence: int) -> void:
 	if not is_host_session_ready():
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if sender > 1 and has_peer(sender) and GameSession.has_player(sender) and is_peer_world_ready(sender):
-		player_attack_command_received.emit(sender, sequence, aim)
+		player_attack_command_received.emit(sender, sequence)
 
 ## Dodge is an edge-triggered intent, so it travels as its own reliable command
 ## instead of riding the unreliable movement packet where a dropped frame would
@@ -717,7 +716,7 @@ func _receive_perk_state(payload: Variant) -> void:
 	if snapshot.error_message.is_empty():
 		perk_state_received.emit(snapshot)
 
-func broadcast_player_skill_presentation(source_peer_id: int, skill_id: StringName, sequence: int, aim: Vector2) -> void:
+func broadcast_player_skill_presentation(source_peer_id: int, skill_id: StringName, sequence: int) -> void:
 	if not is_host_session_ready() or not ContentRegistry.get_definition(skill_id) is SkillDefinition or sequence <= 0:
 		return
 	var world_id := GameSession.get_peer_world_id(source_peer_id)
@@ -728,8 +727,7 @@ func broadcast_player_skill_presentation(source_peer_id: int, skill_id: StringNa
 		if actor == null:
 			return
 		event.origin = actor.global_position
-		event.aim = aim
-		event.depth = actor.movement.depth
+		event.facing = -1.0 if actor.facing < 0.0 else 1.0
 	for peer_id in ready_remote_peer_ids(world_id):
 		var ready: PeerWorldReadyState = world_ready_peers.get(peer_id)
 		event.world_revision = ready.revision
@@ -780,8 +778,7 @@ func broadcast_player_attack(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float,
-	aim: Vector2
+	recovery_seconds: float
 ) -> void:
 	if not is_host_session_ready() or not valid_attack_presentation(
 		sequence,
@@ -790,8 +787,7 @@ func broadcast_player_attack(
 		presentation_key,
 		startup_seconds,
 		active_seconds,
-		recovery_seconds,
-		aim
+		recovery_seconds
 	):
 		return
 	var world_id := GameSession.get_peer_world_id(source_peer_id)
@@ -808,8 +804,7 @@ func broadcast_player_attack(
 			presentation_key,
 			startup_seconds,
 			active_seconds,
-			recovery_seconds,
-			aim
+			recovery_seconds
 		)
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
 		player_attack_presented_received.emit(
@@ -820,8 +815,7 @@ func broadcast_player_attack(
 			presentation_key,
 			startup_seconds,
 			active_seconds,
-			recovery_seconds,
-			aim
+			recovery_seconds
 		)
 
 func broadcast_player_hurt(source_peer_id: int, sequence: int, duration_seconds: float) -> void:
@@ -863,8 +857,7 @@ func _receive_player_attack(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float,
-	aim: Vector2
+	recovery_seconds: float
 ) -> void:
 	if _accept_current_world_packet(world_id, world_revision) and valid_attack_presentation(
 		sequence,
@@ -873,8 +866,7 @@ func _receive_player_attack(
 		presentation_key,
 		startup_seconds,
 		active_seconds,
-		recovery_seconds,
-		aim
+		recovery_seconds
 	):
 		player_attack_presented_received.emit(
 			peer_id,
@@ -884,8 +876,7 @@ func _receive_player_attack(
 			presentation_key,
 			startup_seconds,
 			active_seconds,
-			recovery_seconds,
-			aim
+			recovery_seconds
 		)
 
 @rpc("authority", "call_remote", "reliable")
@@ -907,10 +898,9 @@ func valid_attack_presentation(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float,
-	aim := Vector2.RIGHT
+	recovery_seconds: float
 ) -> bool:
-	return GroundSpace.valid_aim(aim) and sequence >= 0 and (facing == -1.0 or facing == 1.0) and combo_step >= 0 \
+	return sequence >= 0 and (facing == -1.0 or facing == 1.0) and combo_step >= 0 \
 		and not presentation_key.is_empty() \
 		and _valid_presentation_duration(startup_seconds) \
 		and _valid_presentation_duration(active_seconds) \

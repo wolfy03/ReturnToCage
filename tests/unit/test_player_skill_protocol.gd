@@ -41,13 +41,6 @@ func _test_command(t: Node) -> void:
 			payload.merge(raw, true)
 		var parsed := PlayerSkillCommand.from_payload(payload)
 		t.assert_true(not parsed.error_message.is_empty(), "a command is refused: %s" % name)
-	var fire := good.to_payload()
-	fire.slot = SkillDefinition.FIREBALL_SLOT
-	fire.aim = Vector2.UP
-	t.assert_equal(PlayerSkillCommand.from_payload(fire).aim, Vector2.UP, "a fireball carries its own input direction")
-	for invalid in [Vector2.ZERO, Vector2.INF, Vector2(1, 1), Vector2(0.6, 0.8), "down"]:
-		fire.aim = invalid
-		t.assert_true(not PlayerSkillCommand.from_payload(fire).error_message.is_empty(), "invalid fireball aim rejected")
 	var missing := good.to_payload()
 	missing.erase("life_id")
 	t.assert_true(not PlayerSkillCommand.from_payload(missing).error_message.is_empty(), "a command without its life is refused")
@@ -143,11 +136,10 @@ func _test_state(t: Node) -> void:
 func _test_presentation(t: Node) -> void:
 	var shot := PlayerSkillPresentation.make(&"settlement", 2, 42, &"skill_fireball", 7)
 	shot.origin = Vector2(145, 515)
-	shot.aim = Vector2(-1, 1).normalized()
-	shot.depth = -70.0
+	shot.facing = -1.0
 	var mapped := PlayerSkillPresentation.from_payload(shot.to_payload(), ContentRegistry)
-	t.assert_true(mapped.error_message.is_empty() and mapped.origin == shot.origin and mapped.aim == shot.aim and mapped.depth == shot.depth, "the host supplies the launch pose")
-	shot.aim = Vector2.ZERO
+	t.assert_true(mapped.error_message.is_empty() and mapped.origin == shot.origin and mapped.facing == -1.0, "the host supplies the launch pose")
+	shot.facing = 0.0
 	t.assert_true(not PlayerSkillPresentation.from_payload(shot.to_payload(), ContentRegistry).error_message.is_empty(), "a projectile requires a launch pose")
 	var good := PlayerSkillPresentation.make(&"adventure:sewer_region", 3, 42, &"skill_sprint", 9)
 	var parsed := PlayerSkillPresentation.from_payload(good.to_payload(), ContentRegistry)

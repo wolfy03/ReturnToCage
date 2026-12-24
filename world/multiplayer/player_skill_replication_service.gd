@@ -137,7 +137,7 @@ func _on_command(sender: int, command: PlayerSkillCommand) -> void:
 	var result := _validate_and_use(sender, command)
 	_reply(sender, PlayerSkillResult.from_use(command.sequence, result))
 	if result.success:
-		broadcast_presentation.call(sender, result.skill_id, command.sequence, command.aim)
+		broadcast_presentation.call(sender, result.skill_id, command.sequence)
 		send_owner_state(sender)
 
 func _validate_and_use(sender: int, command: PlayerSkillCommand) -> SkillUseResult:
@@ -155,7 +155,7 @@ func _validate_and_use(sender: int, command: PlayerSkillCommand) -> SkillUseResu
 		return SkillUseResult.make(SkillUseResult.Code.INVALID_ACTOR, command.slot, skill_id)
 	if command.life_id != GameSession.get_player_life_id(sender):
 		return SkillUseResult.make(SkillUseResult.Code.NOT_ALIVE, command.slot, skill_id)
-	return GameSession.try_use_skill(actor, command.slot, command.aim)
+	return GameSession.try_use_skill(actor, command.slot)
 
 func _reply(peer_id: int, result: PlayerSkillResult) -> void:
 	if peer_id == NetworkManager.local_peer_id():
@@ -269,7 +269,7 @@ func can_request() -> bool:
 		and not GameSession.session_id.is_empty() and NetworkManager.is_local_world_ready()
 
 ## The local player's key press in multiplayer. Returns the sequence sent, or 0.
-func request_use(slot: int, aim := Vector2.ZERO) -> int:
+func request_use(slot: int) -> int:
 	if not can_request():
 		return 0
 	var peer_id := NetworkManager.local_peer_id()
@@ -279,7 +279,6 @@ func request_use(slot: int, aim := Vector2.ZERO) -> int:
 	_client_sequence += 1
 	var command := PlayerSkillCommand.make(slot, _client_sequence, GameSession.session_id, client_connection,
 		world.world_id, world.revision, maxi(0, GameSession.get_player_life_id(peer_id)))
-	command.aim = aim
 	_pending[_client_sequence] = slot
 	last_command = command
 	if NetworkManager.is_server():
@@ -410,7 +409,7 @@ func _on_presented_received(event: PlayerSkillPresentation) -> void:
 				if skill.slot == SkillDefinition.HEAL_SLOT:
 					HealBurst.play(actor)
 				else:
-					Fireball.launch(actor, skill, event.origin, event.depth, event.aim, false)
+					Fireball.launch(actor, skill, event.origin, event.facing, false)
 				break
 	if event.peer_id != NetworkManager.local_peer_id():
 		skill_presented.emit(event.peer_id, event.skill_id, event.sequence)

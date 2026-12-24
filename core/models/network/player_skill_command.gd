@@ -19,7 +19,6 @@ const MAX_SESSION_LENGTH := 64
 const MAX_WORLD_LENGTH := 64
 
 var slot: int = 0
-var aim := Vector2.ZERO
 var sequence: int = -1
 var session_id: String = ""
 var connection: int = 0
@@ -44,13 +43,10 @@ func is_valid_after(previous_sequence: int) -> bool:
 	return sequence > 0 and sequence > previous_sequence
 
 func to_payload() -> Dictionary:
-	var data := {
+	return {
 		"slot": slot, "sequence": sequence, "session_id": session_id, "connection": connection,
 		"world_id": String(world_id), "world_revision": world_revision, "life_id": life_id,
 	}
-	if slot == SkillDefinition.FIREBALL_SLOT:
-		data.aim = aim
-	return data
 
 ## Always returns a command. sequence is filled whenever the payload carries a
 ## usable one, even if another field is wrong; error_message names the first
@@ -68,8 +64,6 @@ static func from_payload(payload: Variant) -> PlayerSkillCommand:
 	if not command.error_message.is_empty():
 		return command
 	command.slot = data.slot
-	if command.slot == SkillDefinition.FIREBALL_SLOT:
-		command.aim = data.aim
 	command.session_id = data.session_id
 	command.connection = data.connection
 	command.world_id = StringName(data.world_id)
@@ -78,10 +72,7 @@ static func from_payload(payload: Variant) -> PlayerSkillCommand:
 	return command
 
 static func _payload_error(data: Dictionary) -> String:
-	var projectile: bool = data.get("slot") is int and data.slot == SkillDefinition.FIREBALL_SLOT
-	if projectile and (not data.get("aim") is Vector2 or not GroundSpace.valid_aim(data.aim)):
-		return "Invalid projectile direction"
-	if data.size() != KEYS.size() + (1 if projectile else 0):
+	if data.size() != KEYS.size():
 		return "Skill command has unexpected fields"
 	for key in KEYS:
 		if not data.has(key):

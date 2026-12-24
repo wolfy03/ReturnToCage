@@ -335,18 +335,9 @@ func _command(command: String) -> void:
 				_confirm.rpc_id(1, command, {})
 		"FIREBALL":
 			GameSession.player.hotbar.assign(4, &"skill_fireball")
-			var caster := _local_actor()
-			caster.input.move_axis = -1.0
-			caster.input.vertical_axis = 1.0
-			caster.input.skill_requested.emit(4)
-			caster.input.move_axis = 0.0
-			caster.input.vertical_axis = 0.0
+			_local_actor().input.skill_requested.emit(4)
 			if await _wait_until(func() -> bool: return GameSession.player.mana == 45 and GameSession.player.skills.is_cooling_down(&"skill_fireball") \
 					and get_tree().get_nodes_in_group(&"fireballs").size() == 1, 3.0):
-				var shot := get_tree().get_first_node_in_group(&"fireballs") as Fireball
-				if not shot._direction.is_equal_approx(Vector2(-1, 1).normalized()):
-					_fail("fireball lost its diagonal aim in transit")
-					return
 				_confirm.rpc_id(1, command, {})
 		"USE":
 			var actor := _local_actor()
@@ -517,7 +508,6 @@ func _finish_success() -> void:
 	for peer_id in NetworkManager.players:
 		if peer_id != 1 and NetworkManager.can_send_to_peer(peer_id):
 			_finish_remote.rpc_id(peer_id)
-	SceneRouter.clear_presented_world()
 	print("SKILL PROBE PASS players=%d" % expected_players)
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(0)
