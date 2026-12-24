@@ -238,19 +238,19 @@ spawn_id = &"sewer_rat_rope"
 enemy_id = &"sewer_rat"
 
 [node name="SewerRatShield" type="Marker2D" parent="SpawnPoints"]
-position = Vector2(845, 517)
+position = Vector2(1120, 517)
 script = ExtResource("11")
 spawn_id = &"sewer_rat_shield_a"
 enemy_id = &"sewer_rat_shield"
 
 [node name="SewerRatSpear" type="Marker2D" parent="SpawnPoints"]
-position = Vector2(1160, 517)
+position = Vector2(1190, 517)
 script = ExtResource("11")
 spawn_id = &"sewer_rat_spear_a"
 enemy_id = &"sewer_rat_spear"
 
 [node name="SewerRatBow" type="Marker2D" parent="SpawnPoints"]
-position = Vector2(1430, 517)
+position = Vector2(1310, 517)
 script = ExtResource("11")
 spawn_id = &"sewer_rat_bow_a"
 enemy_id = &"sewer_rat_bow"

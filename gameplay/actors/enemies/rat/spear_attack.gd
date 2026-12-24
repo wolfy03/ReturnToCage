@@ -8,7 +8,8 @@ func can_start() -> bool:
 
 func physics_tick(delta: float) -> StringName:
 	# Step into the thrust without steering after the wind-up.
-	if not attacked and remaining - recovery_seconds <= STEP_SECONDS:
+	var rat := agent as ArmedRat
+	if not rat.behind_shield() and not attacked and remaining - recovery_seconds <= STEP_SECONDS:
 		agent.set_ground_velocity(aim * agent.effect_stats.value(&"move_speed") * 1.6)
 	return super.physics_tick(delta)
 

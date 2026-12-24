@@ -3,11 +3,14 @@ extends EnemyState
 @export_range(0.0, 1.0) var flank_bias := 0.32
 var flank := 1.0
 
-func physics_tick(_delta: float) -> StringName:
+func physics_tick(delta: float) -> StringName:
+	var attack := agent.states[&"attack"] as RatAttackState
+	var armed := agent as ArmedRat
+	if armed != null and armed.in_formation():
+		return armed.formation_chase(delta, attack)
 	var distance := agent.distance_to_player()
 	if distance > agent.definition.chase_range * EnemyAgent.TARGET_KEEP_RANGE_SCALE:
 		return &"patrol"
-	var attack := agent.states[&"attack"] as RatAttackState
 	if attack.can_start():
 		flank *= -1.0
 		return &"attack"
