@@ -124,8 +124,8 @@ class GroundView(QWidget):
         if self.data:
             weapon = rat_weapon(self.data)
             if weapon:
-                self.patterns.setPlaceholderText({"bow": "활 · 발사 거리만 표시", "shield": "방패 · 정면 기준",
-                                                 "melee": "근접 · 정면 기준", "spear": "창 · 조준선 위 기준"}[weapon])
+                self.patterns.setPlaceholderText({"bow": "활 · 단독 발사 거리만 표시", "shield": "방패 · 단독 정면 기준",
+                                                 "melee": "근접 · 정면 기준", "spear": "창 · 단독 조준선 위 기준"}[weapon])
             for pattern in self.data["attack_patterns"]:
                 self.patterns.addItem(pattern["display_name"] or pattern["id"], pattern["id"])
             self.patterns.setCurrentIndex(max(0, self.patterns.findData(previous)))
@@ -155,4 +155,7 @@ class GroundView(QWidget):
         for name, area, color in zip(("추격", "공격 시작", "타격"), areas, self.plot.colors):
             result = "미지원" if area is None else "안" if area.contains(x, z) else "밖"
             labels.append(f'<span style="color:{color}">{name} 범위 {result}</span>')
-        self.status.setText(" &nbsp; ".join(labels) + f"<br>지면 {hypot(x, z):.1f} px · 공간 {hypot(x, z, y):.1f} px")
+        status = " &nbsp; ".join(labels) + f"<br>지면 {hypot(x, z):.1f} px · 공간 {hypot(x, z, y):.1f} px"
+        if rat_weapon(self.data) in ("shield", "spear", "bow"):
+            status += "<br>단독 행동 기준입니다. 대형을 이룰 때의 위치와 연계 공격 조건은 제외합니다."
+        self.status.setText(status)

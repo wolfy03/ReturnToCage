@@ -1405,13 +1405,20 @@
     "sewer_rat_bow": {
       "actor_scene_path": "res://gameplay/actors/enemies/sewer_rat_bow.tscn",
       "agent_constants": {
+        "BOW_DISTANCE": 185.0,
+        "FRONT_DISTANCE": 38.0,
         "GRAVITY": 1100.0,
+        "MAX_BOW_DISTANCE": 205.0,
+        "MIN_BOW_DISTANCE": 155.0,
+        "SPEAR_DISTANCE": 80.0,
+        "SUPPORT_RADIUS": 310.0,
         "TARGET_KEEP_RANGE_SCALE": 1.35
       },
       "agent_properties": {
-        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_bow_animation_profile.tres"
+        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_bow_animation_profile.tres",
+        "role": 2
       },
-      "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd",
+      "agent_script": "res://gameplay/actors/enemies/rat/armed_rat.gd",
       "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_bow_animation_profile.tres",
       "attack_damage": 7.0,
       "attack_range": 228.0,
@@ -1804,13 +1811,20 @@
     "sewer_rat_shield": {
       "actor_scene_path": "res://gameplay/actors/enemies/sewer_rat_shield.tscn",
       "agent_constants": {
+        "BOW_DISTANCE": 185.0,
+        "FRONT_DISTANCE": 38.0,
         "GRAVITY": 1100.0,
+        "MAX_BOW_DISTANCE": 205.0,
+        "MIN_BOW_DISTANCE": 155.0,
+        "SPEAR_DISTANCE": 80.0,
+        "SUPPORT_RADIUS": 310.0,
         "TARGET_KEEP_RANGE_SCALE": 1.35
       },
       "agent_properties": {
-        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_shield_animation_profile.tres"
+        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_shield_animation_profile.tres",
+        "role": 0
       },
-      "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd",
+      "agent_script": "res://gameplay/actors/enemies/rat/armed_rat.gd",
       "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_shield_animation_profile.tres",
       "attack_damage": 9.0,
       "attack_range": 46.0,
@@ -2203,13 +2217,20 @@
     "sewer_rat_spear": {
       "actor_scene_path": "res://gameplay/actors/enemies/sewer_rat_spear.tscn",
       "agent_constants": {
+        "BOW_DISTANCE": 185.0,
+        "FRONT_DISTANCE": 38.0,
         "GRAVITY": 1100.0,
+        "MAX_BOW_DISTANCE": 205.0,
+        "MIN_BOW_DISTANCE": 155.0,
+        "SPEAR_DISTANCE": 80.0,
+        "SUPPORT_RADIUS": 310.0,
         "TARGET_KEEP_RANGE_SCALE": 1.35
       },
       "agent_properties": {
-        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_spear_animation_profile.tres"
+        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_spear_animation_profile.tres",
+        "role": 1
       },
-      "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd",
+      "agent_script": "res://gameplay/actors/enemies/rat/armed_rat.gd",
       "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_spear_animation_profile.tres",
       "attack_damage": 12.0,
       "attack_range": 86.0,

@@ -22,11 +22,10 @@ import math
 
 from rtcmonster import FAIL, validate
 from rtcmonster.modules import GAMEPLAY, SNAPSHOT_STATES
+from rtcmonster.ground import MELEE_DEPTH
 from rtcmonster.project import UNCHANGED, source_states
 from rtcmonster.timing import DEFAULT_TICK_RATE
 from rtcmonster.validation import STATIC_DOMAINS
-
-from rtcmonster.ground import MELEE_DEPTH
 
 EXPECTED_NETWORK_PROTOCOL = 33
 ENVIRONMENT, REGISTRY, LEGACY, DATA_DRIVEN, BEHAVIOR = "environment", "registry", "legacy", "data_driven", "behavior"

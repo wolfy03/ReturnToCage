@@ -115,6 +115,19 @@ def test_ground_view_tracks_edits_and_keeps_target_out_of_document(window, app):
     assert not view.plot.areas
 
 
+def test_armed_rat_view_explains_individual_range_and_keeps_the_weapon(window):
+    from application.session import DocumentSession
+    from bridge import importer
+    probe = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    actor = probe["enemies"]["sewer_rat_bow"]
+    result = importer.build_document("sewer_rat_bow", actor, probe, PROJECT)
+    window.set_session(DocumentSession(result.document))
+    view = window.ground
+    assert "활" in view.patterns.placeholderText() and "단독" in view.status.text()
+    assert view.plot.areas[1].contains(0, 35) and view.plot.areas[2] is None
+    assert any(row["path"].endswith("/armed_rat.tscn") for row in window.session.binding["files"])
+
+
 def test_a_workspace_can_be_added_next_to_the_overview(window):
     from PySide6.QtWidgets import QLabel
     index = window.add_workspace(QLabel("future editor"), "Animation Editor")
