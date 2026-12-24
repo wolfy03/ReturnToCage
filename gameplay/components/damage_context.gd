@@ -9,6 +9,9 @@ var damage_type: StringName
 var source: Node
 var source_faction: StringName
 var knockback: Vector2
+## Direction in the ground plane. knockback.y remains vertical lift.
+var aim := Vector2.ZERO
+var depth_knockback := 0.0
 ## Semantic hit-reaction policy, independent from physical knockback. Direct
 ## attacks default to hit-stun; periodic/environment ticks opt out explicitly.
 var causes_hurt: bool = true

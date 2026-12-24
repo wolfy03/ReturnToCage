@@ -26,6 +26,10 @@ var _pre_hit_modulate := Color.WHITE
 var _attack_key: StringName
 var _attack_combo_step: int = 0
 var _attack_facing: float = 1.0
+## The world-space slash uses the same timeline as the sprite, including late frames.
+var swing_direction := Vector2.ZERO
+var swing_phase := 0.0
+var swing_radius := 0.0
 var _attack_startup: float = 0.0
 var _attack_active: float = 0.0
 var _attack_recovery: float = 0.0
@@ -141,6 +145,7 @@ func _resolved_base_scale() -> Vector2:
 	)
 
 func _resolve_presentation() -> void:
+	swing_direction = Vector2.ZERO
 	if _is_dead():
 		_apply_animation(profile.death_animation, false, 0)
 		_apply_facing(actor.facing)
@@ -227,6 +232,11 @@ func _apply_attack(elapsed: float) -> void:
 			startup = definition.startup_seconds
 			active = definition.active_seconds
 			recovery = definition.recovery_seconds
+	if active > 0.0 and elapsed < startup + active + 0.08:
+		swing_direction = actor.combat.current_attack_direction() if actor.is_simulation_authority() else actor.network_combat.presented_aim
+		swing_phase = (elapsed - startup) / active
+		var step := actor.combat.current_attack_definition()
+		swing_radius = step.range if step != null else 52.0 + _attack_combo_step * 4.0
 	var binding := profile.attack_binding(key)
 	if binding == null:
 		_warn_missing(key)

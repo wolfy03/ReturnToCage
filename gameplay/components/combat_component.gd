@@ -92,7 +92,7 @@ func phase_remaining() -> float:
 ## Starts an attack wind-up. Returning true means the request was valid and
 ## ATTACK_STARTUP began — the hitbox is NOT armed and no stamina is spent yet.
 ## Both happen when the timeline reaches ATTACK_ACTIVE.
-func attack(facing: float) -> bool:
+func attack(facing: float, aim := Vector2.ZERO) -> bool:
 	# A new combo may only start from an idle combat action. The action state is
 	# the single lock-out; there is no separate weapon cooldown any more, and
 	# continuing an existing combo goes through chain_attack() instead.
@@ -103,12 +103,12 @@ func attack(facing: float) -> bool:
 	var weapon := equipped_weapon()
 	if weapon == null:
 		return false
-	return _begin_step(weapon, 0, facing, false)
+	return _begin_step(weapon, 0, facing, false, aim)
 
 ## Continues the combo into its next step, directly from ATTACK_RECOVERY. The
 ## authored chain window is the only thing that permits this, so a caller must
 ## have asked [method can_chain_attack_now] first — this re-checks it anyway.
-func chain_attack(facing: float) -> bool:
+func chain_attack(facing: float, aim := Vector2.ZERO) -> bool:
 	if not can_chain_attack_now():
 		return false
 	# Re-resolve rather than trusting the snapshot: a weapon swapped or broken
@@ -116,7 +116,7 @@ func chain_attack(facing: float) -> bool:
 	var weapon := equipped_weapon()
 	if weapon == null or weapon != _pending_weapon:
 		return false
-	return _begin_step(weapon, _combo_index + 1, facing, true)
+	return _begin_step(weapon, _combo_index + 1, facing, true, aim)
 
 ## The weapon currently in the main hand, or null when there is nothing usable
 ## there. Broken equipment (zero durability) counts as nothing.
@@ -148,6 +148,9 @@ func current_attack_definition() -> AttackDefinition:
 func current_attack_facing() -> float:
 	return _pending_facing
 
+func current_attack_direction() -> Vector2:
+	return _pending_context.aim if _pending_context != null else Vector2.ZERO
+
 ## True only while the current step's authored chain window is open and there is
 ## another step to chain into.
 func can_chain_attack_now() -> bool:
@@ -170,7 +173,7 @@ func can_dodge_cancel_now() -> bool:
 ## Starts one combo step. [param chained] selects the direct
 ## ATTACK_RECOVERY -> ATTACK_STARTUP transition, which never passes through IDLE
 ## so no observer can see a combo momentarily end.
-func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: bool) -> bool:
+func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: bool, aim: Vector2) -> bool:
 	var combo := weapon.attack_combo
 	if combo == null or not combo.validation_errors().is_empty():
 		return false
@@ -188,9 +191,12 @@ func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: b
 	# to the one before it.
 	var damage := weapon.base_damage + stats.value(&"attack_power")
 	var direction := -1.0 if facing < 0.0 else 1.0
+	aim = Vector2(direction, 0.0) if aim.is_zero_approx() else GroundSpace.aim_direction(aim)
 	var authored_knockback := attack_definition.knockback
-	var resolved_knockback := Vector2(authored_knockback.x * direction, authored_knockback.y)
+	var resolved_knockback := Vector2(authored_knockback.x * aim.x, authored_knockback.y)
 	var context := DamageContext.new(damage, &"physical", owner_actor, &"player", resolved_knockback)
+	context.aim = aim
+	context.depth_knockback = authored_knockback.x * aim.y
 	context.target_factions = weapon.target_factions.duplicate()
 	context.hit_effects = weapon.hit_effects.duplicate()
 	var entered := action.chain_attack() if chained else action.begin_attack()

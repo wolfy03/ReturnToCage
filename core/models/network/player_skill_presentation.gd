@@ -16,7 +16,8 @@ var sequence: int = -1
 ## Only a projectile carries the host's launch pose. Movement updates can
 ## arrive on a different channel, after the caster has already turned.
 var origin := Vector2.ZERO
-var facing := 0.0
+var aim := Vector2.ZERO
+var depth := 0.0
 var error_message: String = ""
 
 static func make(p_world_id: StringName, p_world_revision: int, p_peer_id: int, p_skill_id: StringName,
@@ -32,9 +33,10 @@ static func make(p_world_id: StringName, p_world_revision: int, p_peer_id: int, 
 func to_payload() -> Dictionary:
 	var data := {"world_id": String(world_id), "world_revision": world_revision, "peer_id": peer_id,
 		"skill_id": String(skill_id), "sequence": sequence}
-	if facing != 0.0:
+	if not aim.is_zero_approx():
 		data.origin = origin
-		data.facing = facing
+		data.aim = aim
+		data.depth = depth
 	return data
 
 static func from_payload(payload: Variant, registry: Node) -> PlayerSkillPresentation:
@@ -60,16 +62,19 @@ static func from_payload(payload: Variant, registry: Node) -> PlayerSkillPresent
 		event.error_message = "Skill presentation names no skill"
 		return event
 	var projectile := skill.slot == SkillDefinition.FIREBALL_SLOT
-	if data.size() != KEYS.size() + (2 if projectile else 0):
+	if data.size() != KEYS.size() + (3 if projectile else 0):
 		event.error_message = "Skill presentation has unexpected fields"
 		return event
 	if projectile:
 		if not data.get("origin") is Vector2 or not data.origin.is_finite() \
-				or not data.get("facing") is float or absf(data.facing) != 1.0:
+				or not data.get("aim") is Vector2 or not GroundSpace.valid_aim(data.aim) \
+				or not data.get("depth") is float or not is_finite(data.depth) \
+				or data.depth < GroundSpace.BACK or data.depth > GroundSpace.FRONT:
 			event.error_message = "Invalid skill projectile pose"
 			return event
 		event.origin = data.origin
-		event.facing = data.facing
+		event.aim = data.aim
+		event.depth = data.depth
 	event.world_id = StringName(data.world_id)
 	event.world_revision = data.world_revision
 	event.peer_id = data.peer_id

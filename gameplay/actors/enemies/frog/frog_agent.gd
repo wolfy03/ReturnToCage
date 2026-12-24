@@ -53,7 +53,7 @@ func _physics_process(delta: float) -> void:
 		# Hops and leaps own their horizontal speed; anything else on the ground
 		# (a knockback, an interrupted hop) is braked so the frog never slides.
 		if is_grounded() and current_state_id != &"hop" and current_state_id != &"attack":
-			velocity.x = move_toward(velocity.x, 0.0, GROUND_BRAKE * delta)
+			set_ground_velocity(ground_velocity().move_toward(Vector2.ZERO, GROUND_BRAKE * delta))
 	super._physics_process(delta)
 	_since_floor = 0.0 if is_on_floor() else _since_floor + delta
 

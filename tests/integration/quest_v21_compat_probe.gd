@@ -4,7 +4,7 @@ extends Node
 ## quest screen and the structured-result API are looked up at run time.
 ## Arguments: directory, role (host/client), port, host and client generation
 ## (plain: v21 before structured results, structured: v21 STEP 5.2, v22base:
-## protocol v22 with the STEP 6.1 screen, v23base to v28base, gui: current v29). A pair
+## protocol v22 with the STEP 6.1 screen, v23base to v31base, gui: current v32). A pair
 ## of the same protocol runs the quest journey; any older peer and the current
 ## one must be refused at the handshake, in either role.
 
@@ -43,7 +43,9 @@ func _run() -> void:
 	_service = get_tree().get_first_node_in_group(&"quest_replication_service")
 	_screen = _boot.get_node_or_null("UILayer/QuestInterface")
 	# All builds from v22 onward have the quest screen.
-	if not _check((_screen != null) == (_kind() in ["gui", "v22base", "v23base", "v24base", "v25base", "v26base", "v27base", "v28base"]) and _service.has_method("supports_intent_results") == (_kind() != "plain"),
+	var has_screen := _kind() in ["gui", "v22base", "v23base", "v24base", "v25base", "v26base",
+		"v27base", "v28base", "v29base", "v30base", "v31base"]
+	if not _check((_screen != null) == has_screen and _service.has_method("supports_intent_results") == (_kind() != "plain"),
 			"this checkout is the generation it claims: " + _kind()):
 		return
 	var passed := false
@@ -58,7 +60,8 @@ func _run() -> void:
 		passed = await _client(int(args[2]))
 	if passed:
 		_boot.queue_free()
-		await get_tree().process_frame
+		# Let the mixer release the world ambience after the boot scene exits.
+		await get_tree().create_timer(0.35).timeout
 		print("QUEST V21 COMPAT PASS role=", _role)
 		get_tree().quit()
 

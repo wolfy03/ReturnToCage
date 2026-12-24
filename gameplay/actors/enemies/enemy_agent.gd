@@ -167,7 +167,7 @@ func change_state(id: StringName) -> void:
 	if not states.has(id):
 		push_error("Missing enemy state: %s" % id)
 		return
-	if id == &"hurt" or id == &"dead":
+	if id == &"dead" or (current_state_id == &"hurt" and id != &"hurt"):
 		depth_speed = 0.0
 	current_state_id = id
 	current_state = states[id]
@@ -213,6 +213,7 @@ func _on_damaged(context: DamageContext) -> void:
 	if not is_simulation_authority() or _death_resolved:
 		return
 	apply_external_impulse(context.knockback)
+	depth_speed = context.depth_knockback if is_finite(context.depth_knockback) else 0.0
 	var attacking_player := context.source as PlayerActor
 	if attacking_player != null:
 		var resolved_player_id := GameSession.get_player_id(attacking_player.peer_id)

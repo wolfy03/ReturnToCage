@@ -892,8 +892,8 @@ func resolve_skill_access(player_id: StringName, skill_id: StringName) -> SkillA
 ## Host-side activation of the skill in `slot` for `actor` (S4). While the
 ## commit runs, save, load and a second activation are refused; the
 ## player_skill_used event follows only a success.
-func try_use_skill(actor: PlayerActor, slot: int) -> SkillUseResult:
-	var result := _skills().try_use(actor, slot)
+func try_use_skill(actor: PlayerActor, slot: int, aim := Vector2.ZERO) -> SkillUseResult:
+	var result := _skills().try_use(actor, slot, aim)
 	if result.success:
 		player_skill_used.emit(actor.peer_id, result)
 	return result

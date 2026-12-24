@@ -47,7 +47,7 @@ func run(t: Node) -> void:
 	service.send_state_to = func(snapshot: PlayerSkillStateSnapshot) -> bool:
 		_states.append([NetworkManager.peer_id_for_player(snapshot.player_id), snapshot.to_payload()])
 		return true
-	service.broadcast_presentation = func(peer_id: int, skill_id: StringName, sequence: int) -> void:
+	service.broadcast_presentation = func(peer_id: int, skill_id: StringName, sequence: int, _aim: Vector2) -> void:
 		_presented.append([peer_id, skill_id, sequence])
 
 	_test_connection(t, service)

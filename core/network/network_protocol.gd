@@ -47,7 +47,8 @@ extends RefCounted
 # v29 adds two mana perk IDs. Older peers reject their owner rank snapshots.
 # v30 carries authoritative ground depth and its speed in player transforms.
 # v31 adds enemy depth motion and the depth of loot drops.
-const VERSION := 31
+# v32 carries 8-way attack intent and authoritative strike and fireball directions.
+const VERSION := 32
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

@@ -7,20 +7,22 @@ const RADIUS := 10.0
 const BURST_SECONDS := 0.19
 var _caster: PlayerActor
 var _skill: SkillDefinition
-var _direction: float
+var _direction: Vector2
 var _depth: float
+var _launch_projection: float
 var _remaining: float
 var _authoritative: bool
 var _query := PhysicsShapeQueryParameters2D.new()
 var _age := 0.0
 var _burst := -1.0
 
-static func launch(actor: PlayerActor, skill: SkillDefinition, origin: Vector2, facing: float, authoritative: bool) -> Fireball:
+static func launch(actor: PlayerActor, skill: SkillDefinition, origin: Vector2, depth: float, aim: Vector2, authoritative: bool) -> Fireball:
 	var shot := Fireball.new()
 	shot._caster = actor
-	shot._depth = actor.movement.depth
+	shot._depth = depth
 	shot._skill = skill
-	shot._direction = -1.0 if facing < 0.0 else 1.0
+	shot._direction = aim
+	shot._launch_projection = Vector2(origin.x, depth).dot(aim)
 	shot._remaining = skill.projectile_range
 	shot._authoritative = authoritative and actor.is_simulation_authority()
 	shot.visible = actor.presentation_enabled
@@ -52,7 +54,8 @@ func _physics_process(delta: float) -> void:
 	var travel := minf(_remaining, _skill.projectile_speed * delta)
 	while travel > 0.0:
 		var step := minf(travel, RADIUS * 0.5)
-		global_position.x += _direction * step
+		global_position.x += _direction.x * step
+		_depth += _direction.y * step
 		travel -= step
 		_remaining -= step
 		if _impact():
@@ -74,9 +77,9 @@ func _impact() -> bool:
 			return true
 		if body is HurtboxComponent and body.faction == &"hostile" and body.health != null and body.health.current_health > 0.0:
 			var enemy := body.get_parent() as EnemyAgent
-			if absf(_depth - (enemy.depth if enemy != null else 0.0)) > GroundSpace.MELEE_REACH:
+			if _along_path(body) < _launch_projection or absf(_depth - (enemy.depth if enemy != null else 0.0)) > GroundSpace.MELEE_REACH:
 				continue
-			if target == null or (body.global_position.x - target.global_position.x) * _direction < 0.0:
+			if target == null or _along_path(body) < _along_path(target):
 				target = body
 	if target == null:
 		return false
@@ -86,9 +89,14 @@ func _impact() -> bool:
 		target.receive_hit(damage)
 	return true
 
+func _along_path(hurtbox: HurtboxComponent) -> float:
+	var enemy := hurtbox.get_parent() as EnemyAgent
+	return Vector2(hurtbox.global_position.x, enemy.depth if enemy != null else 0.0).dot(_direction)
+
 func _draw() -> void:
 	var fade := 1.0 - maxf(0.0, _burst) / BURST_SECONDS
-	draw_set_transform(Vector2.DOWN * _depth * sin(GroundSpace.PITCH), 0.0, Vector2(_direction, 1))
+	var projected := Vector2(_direction.x, _direction.y * sin(GroundSpace.PITCH))
+	draw_set_transform(Vector2.DOWN * _depth * sin(GroundSpace.PITCH), projected.angle(), Vector2.ONE)
 	if _burst >= 0.0:
 		var radius := 12.0 + 32.0 * (1.0 - fade)
 		draw_circle(Vector2.ZERO, radius, Color(1, 0.36, 0.04, 0.35 * fade))

@@ -69,7 +69,7 @@ func _on_skill_requested(key: int) -> void:
 	if not NetworkManager.is_multiplayer_active():
 		skill_request_resolved.emit(GameSession.try_use_skill(actor, slot))
 	else:
-		_service().request_use(slot)
+		_service().request_use(slot, input.attack_direction(actor.facing))
 
 func _on_service_resolved(result: SkillUseResult) -> void:
 	if actor != null and is_instance_valid(actor) and actor.is_local_player():

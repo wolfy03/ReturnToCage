@@ -14,22 +14,32 @@ const IMMEDIATE_SWEEP_MAX_RESULTS := 256
 var context: DamageContext
 var active: bool = false
 var _attack_depth := 0.0
+var _aim := Vector2.RIGHT
+var _reach := Vector2.ZERO
 var _hit_targets: Array[int] = []
 
 func _ready() -> void:
 	area_entered.connect(_on_area_entered)
 
-func configure_geometry(size: Vector2, offset: Vector2, facing: float) -> bool:
+func _physics_process(_delta: float) -> void:
+	# A target can enter the swing along Z without entering the XY area again.
+	if active:
+		_sweep_overlaps_now()
+
+func configure_geometry(size: Vector2, offset: Vector2, facing: float, aim := Vector2.ZERO) -> bool:
 	var collision := get_node_or_null("CollisionShape2D") as CollisionShape2D
 	if collision == null or not is_finite(size.x) or not is_finite(size.y) \
 			or size.x <= 0.0 or size.y <= 0.0 \
 			or not is_finite(offset.x) or not is_finite(offset.y):
 		return false
+	_aim = Vector2(-1.0 if facing < 0.0 else 1.0, 0.0) if aim.is_zero_approx() else aim
+	_reach = Vector2(offset.x - size.x * 0.5, offset.x + size.x * 0.5)
+	# Project the swept X/Z footprint onto the physics plane. Preserve the
+	# authored vertical span so attacking toward the back never aims upward.
 	var shape := RectangleShape2D.new()
-	shape.size = size
+	shape.size = Vector2(size.x * absf(_aim.x) + 2.0 * GroundSpace.MELEE_REACH * absf(_aim.y), size.y)
 	collision.shape = shape
-	var direction := -1.0 if facing < 0.0 else 1.0
-	position = Vector2(offset.x * direction, offset.y)
+	position = Vector2(offset.x * _aim.x, offset.y)
 	return true
 
 ## Makes the hitbox live for whatever targets it overlaps, until [method
@@ -73,10 +83,19 @@ func _sweep_overlaps_now() -> void:
 
 func _on_area_entered(area: Area2D) -> void:
 	if active and area is HurtboxComponent and not _hit_targets.has(area.get_instance_id()):
-		var depth := _attack_depth
-		if get_parent() is PlayerActor:
-			depth = get_parent().movement.depth
-		if area.get_parent() is EnemyAgent and absf(depth - area.get_parent().depth) > GroundSpace.MELEE_REACH:
+		var enemy := area.get_parent() as EnemyAgent
+		if enemy != null and not _in_ground_range(enemy):
 			return
 		if area.receive_hit(context):
 			_hit_targets.append(area.get_instance_id())
+
+func _in_ground_range(enemy: EnemyAgent) -> bool:
+	var actor := get_parent() as PlayerActor
+	if actor == null:
+		return absf(_attack_depth - enemy.depth) <= GroundSpace.MELEE_REACH
+	var offset := enemy.ground_position() - Vector2(actor.global_position.x, actor.movement.depth)
+	var forward := offset.dot(_aim)
+	# Allow contact with the edge of the hurtbox, never a target behind us.
+	const TARGET_RADIUS := 18.0
+	return forward >= maxf(0.0, _reach.x - TARGET_RADIUS) and forward <= _reach.y + TARGET_RADIUS \
+		and absf(offset.cross(_aim)) <= GroundSpace.MELEE_REACH

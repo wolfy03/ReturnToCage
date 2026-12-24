@@ -455,7 +455,7 @@ func _run_host_scenario() -> void:
 	if int(presentation_report.get("count", 0)) != 1:
 		_fail("buffered attack was presented %s times instead of once" % presentation_report.get("count", 0))
 		return
-	if int(presentation_report.get("combo_step", -1)) != 0 \
+	if presentation_report.get("aim") != Vector2.UP or int(presentation_report.get("combo_step", -1)) != 0 \
 			or StringName(presentation_report.get("presentation_key", &"")) != &"attack_1":
 		_fail("remote step 0 presentation metadata was incorrect")
 		return
@@ -464,7 +464,7 @@ func _run_host_scenario() -> void:
 		_fail("chained attack presentation never reached the client")
 		return
 	var chained_report := _confirmation("REPORT_ATTACK_PRESENTED_%d" % chained_sequence, b_peer)
-	if int(chained_report.get("count", 0)) != 1 \
+	if chained_report.get("aim") != Vector2(-1, 1).normalized() or int(chained_report.get("count", 0)) != 1 \
 			or int(chained_report.get("combo_step", -1)) != 1 \
 			or StringName(chained_report.get("presentation_key", &"")) != &"attack_2":
 		_fail("remote combo presentation did not advance attack_1 -> attack_2 exactly once")
@@ -768,6 +768,7 @@ func _command(command: String, value: int) -> void:
 				_presented_attack_events.append({
 					"sequence": sequence,
 					"facing": facing,
+					"aim": watch_actor.network_combat.presented_aim,
 					"combo_step": combo_step,
 					"presentation_key": presentation_key,
 					"startup": startup,
@@ -936,7 +937,12 @@ func _command(command: String, value: int) -> void:
 				"gameplay_dodge": _local_actor().combat_action.is_dodging(),
 			})
 		"ATTACK":
-			NetworkManager.submit_player_attack(NetworkManager.local_peer_id(), value)
+			var aim := Vector2.ZERO
+			if value == 700:
+				aim = Vector2.UP
+			elif value == 701:
+				aim = Vector2(-1, 1).normalized()
+			NetworkManager.submit_player_attack(NetworkManager.local_peer_id(), value, aim)
 			_confirm.rpc_id(1, command, {"sequence": value})
 		"PICKUP":
 			NetworkManager.request_loot_pickup(value)
@@ -1240,6 +1246,7 @@ func _finish_success() -> void:
 		if peer_id != 1 and NetworkManager.can_send_to_peer(peer_id):
 			_finish_remote.rpc_id(peer_id)
 	print("WORLD RUNTIME PROBE PASS players=%d" % expected_players)
+	SceneRouter.clear_presented_world()
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(0)
 
@@ -1249,6 +1256,7 @@ func _finish_remote() -> void:
 		return
 	_finished = true
 	print("WORLD RUNTIME PROBE PASS client=%d" % index)
+	SceneRouter.clear_presented_world()
 	await get_tree().create_timer(0.35).timeout
 	get_tree().quit(0)
 
