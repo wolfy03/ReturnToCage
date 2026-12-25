@@ -151,7 +151,7 @@ KNOWN_ENGINE_CRASH. 이 job은 여러 프로세스를 띄우는 단계를 연속
 | `check_project.py` (7,020 assertions), release-boundary unittest | PASS |
 | ENet E2E 20종 (local 2·3·host-disconnect, restart 3, worlds 2, world_runtime 2, forest 2, authority 2, protocol, disconnect, roster 2) | PASS |
 | `test_session_recovery.py` (headless lifecycle) | 전 역할 `PROBE PASS` 뒤 A가 `0xC0000005`로 종료 — Known engine crash. 같은 검사의 10회 반복은 10/10 |
-| Forest playtest | PASS_WITH_WARNINGS (스폰 캡슐 겹침, [known_issues.md](known_issues.md)) |
+| Forest playtest | 당시 PASS_WITH_WARNINGS. 이후 입구와 시작 지점 4곳을 3 px 올려 바닥 겹침을 해소했다. |
 | Forest rendered probe | PASS |
 | Map Editor pytest (184 passed, 3 skipped), V6 집중 테스트, Qt smoke | PASS |
 | Scene / V4 / Forest V6 / Terrain 브리지, V6 Enemy 스폰 데이터 안전 + 10회 왕복 | PASS |

@@ -135,22 +135,29 @@ func _test_safe_position_authority(t: Node) -> void:
 	t.assert_equal(state.last_safe_position, Vector2(222, 500), "client-side direct safe-position mutation is blocked")
 	NetworkManager.state = NetworkManager.ConnectionState.OFFLINE
 
-func _test_authored_diagnostics(t: Node) -> void:
-	var scene := load("res://world/adventure/sewer_region.tscn") as PackedScene
-	var root := scene.instantiate() as Node2D
-	var at := (root.get_node("Entry") as RegionPoint).position
+func _check_spawn_clearance(t: Node, root: Node2D, entry: RegionPoint) -> void:
 	var manager := root.get_node("PlayerSpawnManager") as PlayerSpawnManager
 	var template := PlayerSpawnManager.PLAYER_SCENE.instantiate()
 	var body := template.get_node("CollisionShape2D") as CollisionShape2D
 	for index in NetworkManager.MAX_PLAYERS:
 		var slot := root.get_node("PlayerSpawnPoint%d" % index) as PlayerSpawnPoint
 		if index == 0:
-			t.assert_equal(slot.position, at, "sewer entry aligns with the first spawn")
+			t.assert_equal(slot.global_position, entry.global_position, "%s entry aligns with the first spawn" % root.name)
 		var result := PlayerSpawnManager.analyze_authored_spawn(root, slot.position, manager.clearance_radius,
 			manager.support_distance, manager.spawn_validation_collision_mask, [], body.shape, body.transform)
 		t.assert_true(result.clearance == "PASS" and result.support == "PASS",
-			"sewer slot %d fits the player above walkable ground" % index)
+			"%s slot %d fits the player above walkable ground" % [root.name, index])
 	template.free()
+
+func _test_authored_diagnostics(t: Node) -> void:
+	var forest := preload("res://world/adventure/forest_region.tscn").instantiate() as Node2D
+	_check_spawn_clearance(t, forest, forest.get_node("RegionPoints/Entry") as RegionPoint)
+	forest.free()
+	var scene := load("res://world/adventure/sewer_region.tscn") as PackedScene
+	var root := scene.instantiate() as Node2D
+	var entry := root.get_node("Entry") as RegionPoint
+	_check_spawn_clearance(t, root, entry)
+	var at := entry.position
 	var clean := PlayerSpawnManager.analyze_authored_spawn(root, at, 8, 100, 1)
 	t.assert_true(clean.issue.is_empty() and clean.clearance == "PASS" and clean.support == "PASS",
 		"sewer entry clearance passes before actors are attached; floor starts at 535")

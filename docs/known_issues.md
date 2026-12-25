@@ -16,7 +16,7 @@
 
 - 실행 하나가 **PASS**인 것은 두 답이 모두 `PASS`일 때뿐이다. 성공 marker를 출력한 뒤 비정상 종료한 실행은
   `Functional PASS / Process KNOWN_ENGINE_CRASH`이지 PASS가 아니다.
-- `PASS_WITH_WARNINGS`는 검사는 통과했지만 별도 경고가 있는 판정이다(아래 "Spawn 캡슐 겹침").
+- `PASS_WITH_WARNINGS`는 검사는 통과했지만 별도 경고가 있는 판정이다.
 - `NOT_EVALUATED`는 실제로 실행하지 않은 검사다. 통과로 세지 않는다.
 - `tools/repeat_stability.py`가 이 분류를 실행마다 `results.json`에 기록한다(`functional_result`,
   `process_result`, `exit_code`, `commit`). 종료 코드 판정(`pass`)은 그대로이며 crash를 통과로 바꾸지 않는다.
@@ -128,22 +128,6 @@ Native crash는 아니지만 같은 성격(엔진 내부, 원인 미확인)의 �
 보고했다. 1회 관찰, 미해결.
 
 새로 관찰하면 여기에 단계·빈도·commit·로그 위치를 적는다. 근거가 생기기 전에는 known으로 옮기지 않는다.
-
-## Spawn 캡슐 겹침 경고 (`Player Body Clearance`)
-
-`tools/playtest_region.py`와 bridge의 런타임 검사가 Forest의 플레이어 스폰 4곳에서 내는 `WARN`이다.
-이 경고 때문에 해당 판정이 `PASS_WITH_WARNINGS`가 된다.
-
-| 항목 | 내용 |
-|---|---|
-| 검사 | 스폰 marker 위치에 플레이어 캡슐(반지름 14, 높이 34)을 **그대로** 놓고 지형과 겹치는지 본다 |
-| 값 | 스폰 y = 520, 바닥 윗면 y = 535, 캡슐 아랫면 y = 537 → 바닥과 **2 px** 겹친다 |
-| 실제 동작 | 스폰 직후 물리가 2 px 밀어 올려 y ≈ 517.96에 선다. 갇힘·낙하·반복 충돌·즉시 피해 없음 |
-| 근거 | 같은 검사의 `ENTRY Physical Anchor`, `Player Spawn Slot n`, 실제 스폰 배정 항목은 PASS. Forest·Sewer ENet E2E에서 스폰 직후 이동·점프가 통과한다 |
-
-Sewer는 입구와 플레이어 스폰 4곳을 y = 517로 올렸다. 캡슐 아랫면이 y = 534라서 바닥까지
-1 px의 여유가 있다. `test_player_spawn_policy.gd`에서 실제 플레이어 충돌체로 네 위치를 검사하고
-기존 y = 520에서 바닥 겹침이 계속 감지되는지도 확인한다.
 
 ## 3인 probe의 간헐 실패 중 남은 것
 
