@@ -155,9 +155,13 @@ func _check_spawn_clearance(t: Node, root: Node2D, entry: RegionPoint, excluded:
 	template.free()
 
 func _test_authored_diagnostics(t: Node) -> void:
-	var forest := preload("res://world/adventure/forest_region.tscn").instantiate() as Node2D
-	_check_spawn_clearance(t, forest, forest.get_node("RegionPoints/Entry") as RegionPoint)
-	forest.free()
+	for packed: PackedScene in [
+		preload("res://world/adventure/forest_region.tscn"),
+		preload("res://world/adventure/test_region.tscn"),
+	]:
+		var region := packed.instantiate() as Node2D
+		_check_spawn_clearance(t, region, region.get_node("RegionPoints/Entry") as RegionPoint)
+		region.free()
 	var scene := load("res://world/adventure/sewer_region.tscn") as PackedScene
 	var root := scene.instantiate() as Node2D
 	var entry := root.get_node("Entry") as RegionPoint
