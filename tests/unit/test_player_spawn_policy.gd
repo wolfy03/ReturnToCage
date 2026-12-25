@@ -138,7 +138,19 @@ func _test_safe_position_authority(t: Node) -> void:
 func _test_authored_diagnostics(t: Node) -> void:
 	var scene := load("res://world/adventure/sewer_region.tscn") as PackedScene
 	var root := scene.instantiate() as Node2D
-	var at := Vector2(150, 520)
+	var at := (root.get_node("Entry") as RegionPoint).position
+	var manager := root.get_node("PlayerSpawnManager") as PlayerSpawnManager
+	var template := PlayerSpawnManager.PLAYER_SCENE.instantiate()
+	var body := template.get_node("CollisionShape2D") as CollisionShape2D
+	for index in NetworkManager.MAX_PLAYERS:
+		var slot := root.get_node("PlayerSpawnPoint%d" % index) as PlayerSpawnPoint
+		if index == 0:
+			t.assert_equal(slot.position, at, "sewer entry aligns with the first spawn")
+		var result := PlayerSpawnManager.analyze_authored_spawn(root, slot.position, manager.clearance_radius,
+			manager.support_distance, manager.spawn_validation_collision_mask, [], body.shape, body.transform)
+		t.assert_true(result.clearance == "PASS" and result.support == "PASS",
+			"sewer slot %d fits the player above walkable ground" % index)
+	template.free()
 	var clean := PlayerSpawnManager.analyze_authored_spawn(root, at, 8, 100, 1)
 	t.assert_true(clean.issue.is_empty() and clean.clearance == "PASS" and clean.support == "PASS",
 		"sewer entry clearance passes before actors are attached; floor starts at 535")
@@ -149,7 +161,8 @@ func _test_authored_diagnostics(t: Node) -> void:
 	var nominal_body := CapsuleShape2D.new()
 	nominal_body.radius = 14
 	nominal_body.height = 34
-	var nominal := PlayerSpawnManager.analyze_authored_spawn(root, at, 8, 100, 1, [], nominal_body)
+	# The former spawn height still needs to trigger the full-body diagnostic.
+	var nominal := PlayerSpawnManager.analyze_authored_spawn(root, Vector2(150, 520), 8, 100, 1, [], nominal_body)
 	t.assert_true(nominal.clearance == "FAIL" and nominal.candidates.any(func(item: Dictionary) -> bool:
 		return item.shape_path == "Terrain/Floor/CollisionShape2D" and item.overlap),
 		"nominal full capsule warning identifies floor separately from the passing preflight circle")

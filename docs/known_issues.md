@@ -131,7 +131,7 @@ Native crash는 아니지만 같은 성격(엔진 내부, 원인 미확인)의 �
 
 ## Spawn 캡슐 겹침 경고 (`Player Body Clearance`)
 
-`tools/playtest_region.py`와 bridge의 런타임 검사가 Forest·Sewer의 플레이어 스폰 4곳에서 내는 `WARN`이다.
+`tools/playtest_region.py`와 bridge의 런타임 검사가 Forest의 플레이어 스폰 4곳에서 내는 `WARN`이다.
 이 경고 때문에 해당 판정이 `PASS_WITH_WARNINGS`가 된다.
 
 | 항목 | 내용 |
@@ -141,9 +141,9 @@ Native crash는 아니지만 같은 성격(엔진 내부, 원인 미확인)의 �
 | 실제 동작 | 스폰 직후 물리가 2 px 밀어 올려 y ≈ 517.96에 선다. 갇힘·낙하·반복 충돌·즉시 피해 없음 |
 | 근거 | 같은 검사의 `ENTRY Physical Anchor`, `Player Spawn Slot n`, 실제 스폰 배정 항목은 PASS. Forest·Sewer ENet E2E에서 스폰 직후 이동·점프가 통과한다 |
 
-이 겹침은 Sewer부터 써 온 "marker를 발 근처에 둔다"는 배치 관례이며 의도된 값이다. 경고를 없애려고
-사용자가 만든 지형이나 스폰 위치를 옮기지 않는다. 검사는 그대로 두어, 2 px보다 큰 겹침이나 다른 지형과의
-겹침이 생기면 같은 항목에서 드러나게 한다.
+Sewer는 입구와 플레이어 스폰 4곳을 y = 517로 올렸다. 캡슐 아랫면이 y = 534라서 바닥까지
+1 px의 여유가 있다. `test_player_spawn_policy.gd`에서 실제 플레이어 충돌체로 네 위치를 검사하고
+기존 y = 520에서 바닥 겹침이 계속 감지되는지도 확인한다.
 
 ## 3인 probe의 간헐 실패 중 남은 것
 
