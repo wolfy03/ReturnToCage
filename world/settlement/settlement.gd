@@ -39,11 +39,24 @@ func _ready() -> void:
 	_create_exits()
 	_create_save_post()
 	if not server_runtime_mode:
+		_create_cage_door()
 		_center_label(WorldHelpers.add_label($save_post, "SIGN_ARCHIVE_POST", Vector2(0, -65)))
 		_create_park_visuals(floor_body, ledge_body)
 	(get_node("PlayerSpawnManager") as PlayerSpawnManager).initialize_spawns()
 	if not server_runtime_mode:
 		add_child((load("res://presentation/diorama/diorama.tscn") as PackedScene).instantiate())
+
+func _create_cage_door() -> void:
+	var door := WorldHelpers.add_interaction(self, &"cage_door", "PROMPT_CAGE_ENTER",
+		Vector2(GroundSpace.HOUSE_X, 514), Vector2(54, 58), Color.TRANSPARENT, 4)
+	door.gather_depth = GroundSpace.HOUSE_Z + 8.0
+	door.activated.connect(func(actor: Node) -> void:
+		if actor is PlayerActor and actor.is_local_player() and door.is_in_range(actor) \
+				and not LocalInputContext.is_gameplay_blocked() and not has_node("CageRoom"):
+			var room := (load("res://world/cage/cage_room.tscn") as PackedScene).instantiate()
+			add_child(room)
+			actor.tree_exiting.connect(room.queue_free, CONNECT_ONE_SHOT)
+	)
 
 func _create_environment() -> void:
 	environment_presenter = EnvironmentPresenter.new()

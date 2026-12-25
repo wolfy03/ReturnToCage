@@ -348,6 +348,7 @@ func run_all() -> void:
 	await preload("res://tests/unit/test_frog_enemy.gd").new().run(self)
 	await preload("res://tests/unit/test_environment_presentation.gd").new().run(self)
 	await preload("res://tests/unit/test_player_spawn_policy.gd").new().run(self)
+	preload("res://tests/unit/test_cage_layout.gd").new().run(self)
 	preload("res://tests/unit/test_local_player_profile.gd").new().run(self)
 	preload("res://tests/unit/test_multiplayer_combat_foundation.gd").new().run(self)
 	preload("res://tests/unit/test_stationary_snapshot_gate.gd").new().run(self)

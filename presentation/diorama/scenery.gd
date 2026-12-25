@@ -23,7 +23,10 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 			_tree(parent, unit, x, -211, _rng.randf_range(1.05, 1.55))
 		_origin.x = GroundSpace.HOUSE_X
 		_origin.z = GroundSpace.HOUSE_Z
-		_cottage()
+		var cage := CageModels.new().exterior()
+		cage.scale = Vector3.ONE * 30.0 * unit
+		cage.position = _origin * unit
+		parent.add_child(cage)
 		_origin.x = world.get_node("save_post").global_position.x
 		_origin.z = GroundSpace.ARCHIVE_Z
 		_archive()
@@ -126,39 +129,3 @@ func _climb(area: ClimbableArea2D, length: float) -> void:
 			_box(Vector3(x, -length / 2, 0), Vector3(5, length, 5), Color("c98d49"))
 		for y in range(0, int(length), 24):
 			_box(Vector3(0, -y, 0), Vector3(33, 4, 4), Color("edc175"))
-
-func _cottage() -> void:
-	var timber := Color("62351f")
-	_box(Vector3(0, 6, -28), Vector3(217, 12, 83), Color("75624c"))
-	_box(Vector3(0, 47, -32), Vector3(208, 78, 64), Color("d8a15c"))
-	for x in [-102, -29, 29, 102]:
-		_box(Vector3(x, 46, 4), Vector3(9, 80, 10), timber)
-	for y in [14, 74, 83]:
-		_box(Vector3(0, y, 5), Vector3(216, 6, 12), timber)
-	for side in [-1, 1]:
-		var x: int = side * 65
-		_box(Vector3(x, 45, 4), Vector3(46, 43, 5), timber)
-		_box(Vector3(x, 45, 7), Vector3(38, 35, 3), Color("ffc956"))
-		for dx in [-12, 0, 12]:
-			_box(Vector3(x + dx, 45, 10), Vector3(3, 38, 3), timber)
-		for y in [38, 52]:
-			_box(Vector3(x, y, 11), Vector3(43, 3, 2), timber)
-		_box(Vector3(x, 23, 9), Vector3(54, 5, 13), Color("79401e"))
-	for x in range(-20, 21, 8):
-		_box(Vector3(x, 41, 6), Vector3(7.5, 59, 6), Color("955027").darkened(_rng.randf() * 0.22))
-	for y in [21, 60]:
-		_box(Vector3(0, y, 10), Vector3(48, 5, 3), timber)
-	_box(Vector3(14, 36, 14), Vector3(5, 5, 5), Color("ffbc4d"))
-	for i in 3:
-		_box(Vector3(0, 10 - i * 4, 16 + i * 8), Vector3(60 + i * 6, 5, 10), Color("996037"))
-	# Staggered cedar shakes, overlapping towards the eaves.
-	_box(Vector3(0, 104, -25), Vector3(246, 8, 103), timber, 0.54)
-	for row in 7:
-		for col in 20:
-			var color := Color("d2893f").darkened(_rng.randf_range(0.02, 0.31))
-			var p := Vector3((col - 9.5) * 12 + (row % 2) * 4, 86 + row * 7.2, 17 - row * 12)
-			_box(p, Vector3(11.8, 5, 18 + _rng.randf_range(-1, 2)), color, 0.44)
-			_box(p + Vector3(-4, 2.25, 1.4), Vector3(1.4, 1, 15), color.lightened(0.12), 0.44)
-	_box(Vector3(0, 134, -59), Vector3(252, 9, 10), timber)
-	_box(Vector3(73, 132, -45), Vector3(23, 44, 21), Color("874332"))
-	_box(Vector3(73, 154, -45), Vector3(29, 7, 27), Color("5a392e"))

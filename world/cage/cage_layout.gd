@@ -1,0 +1,184 @@
+class_name CageLayout
+extends RefCounted
+## Personal furniture blueprint. X/Z and the model origin use grid units.
+const SIZE := Vector2i(16, 10)
+const DOOR := Rect2i(7, 0, 2, 2)
+const RADIUS := 0.31
+const COLORS := 5
+const ITEMS := {
+	"bed": [3, 2, 1.3, "UI_CAGE_BED"],
+	"wheel": [2, 1, 2.1, "UI_CAGE_WHEEL"],
+	"house": [2, 2, 1.85, "UI_CAGE_HIDE"],
+	"sofa": [3, 1, 1.1, "UI_CAGE_SOFA"],
+	"table": [2, 1, 0.8, "UI_CAGE_TABLE"],
+	"stool": [1, 1, 0.7, "UI_CAGE_STOOL"],
+	"shelf": [2, 1, 1.9, "UI_CAGE_SHELF"],
+	"lamp": [1, 1, 1.6, "UI_CAGE_LAMP"],
+	"plant": [1, 1, 1.3, "UI_CAGE_PLANT"],
+	"dish": [1, 1, 0.4, "UI_CAGE_DISH"],
+	"rug": [3, 2, 0.05, "UI_CAGE_RUG"],
+	"fence": [2, 1, 1.0, "UI_CAGE_FENCE"],
+}
+var items: Array[Dictionary] = []
+var _history: Array = []
+var _path := ""
+var writable := false
+
+static func piece(kind: String, x: int, z: int, turn := 0, color := 0) -> Dictionary:
+	return {"kind": kind, "x": x, "z": z, "turn": turn, "color": color}
+
+static func bounds(item: Dictionary) -> Rect2i:
+	var spec: Array = ITEMS[item.kind]
+	var size := Vector2i(spec[0], spec[1])
+	if item.turn % 2:
+		size = Vector2i(size.y, size.x)
+	return Rect2i(Vector2i(item.x, item.z), size)
+
+static func starter() -> Array[Dictionary]:
+	return [
+		piece("bed", 1, 1, 0, 1), piece("lamp", 4, 1, 0, 2), piece("shelf", 5, 0),
+		piece("wheel", 12, 1, 0, 1), piece("plant", 14, 1), piece("dish", 11, 2, 0, 2),
+		piece("rug", 4, 5, 0, 0), piece("sofa", 4, 4, 0, 0), piece("table", 4, 6, 0, 2),
+		piece("stool", 7, 6, 0, 2), piece("house", 12, 6, 0, 3), piece("plant", 1, 7, 0, 1)
+	]
+
+func can_walk(point: Vector2) -> bool:
+	if not Rect2(Vector2.ZERO, SIZE).grow(-RADIUS).has_point(point):
+		return false
+	for item in items:
+		if item.kind != "rug" and Rect2(bounds(item)).grow(RADIUS).has_point(point):
+			return false
+	return true
+
+## A one-cell path must remain from the door to every walkable tile, even
+## after a whole run of dividers has been built. Rugs occupy their own layer.
+func problem(candidate: Dictionary, replace: int, actor: Vector2) -> String:
+	return _check(candidate, replace, actor, true)
+
+func _check(candidate: Dictionary, replace: int, actor: Vector2, check_paths: bool) -> String:
+	var rect := bounds(candidate)
+	if not Rect2i(Vector2i.ZERO, SIZE).encloses(rect):
+		return "UI_CAGE_OUT"
+	if rect.intersects(DOOR):
+		return "UI_CAGE_DOOR_CLEAR"
+	var rug: bool = candidate.kind == "rug"
+	if not rug and Rect2(rect).grow(RADIUS).has_point(actor):
+		return "UI_CAGE_OCCUPIED"
+	var blocked := {}
+	for index in items.size():
+		if index == replace:
+			continue
+		var old := bounds(items[index])
+		if (items[index].kind == "rug") == rug and old.intersects(rect):
+			return "UI_CAGE_OCCUPIED"
+		if check_paths and not rug and items[index].kind != "rug":
+			_mark(old, blocked)
+	if check_paths and not rug:
+		_mark(rect, blocked)
+		if not _connected(blocked):
+			return "UI_CAGE_PATH"
+	return ""
+
+static func _mark(rect: Rect2i, blocked: Dictionary) -> void:
+	for x in range(rect.position.x, rect.end.x):
+		for z in range(rect.position.y, rect.end.y):
+			blocked[Vector2i(x, z)] = true
+
+static func _connected(visited: Dictionary) -> bool:
+	var open := [DOOR.position]
+	visited[DOOR.position] = true
+	var room := Rect2i(Vector2i.ZERO, SIZE)
+	while not open.is_empty():
+		var cell: Vector2i = open.pop_back()
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var neighbor := cell + step
+			if room.has_point(neighbor) and not visited.has(neighbor):
+				visited[neighbor] = true
+				open.append(neighbor)
+	return visited.size() == SIZE.x * SIZE.y
+
+func place(candidate: Dictionary, replace: int, actor: Vector2) -> bool:
+	if replace < -1 or replace >= items.size() or not problem(candidate, replace, actor).is_empty():
+		return false
+	_before_change()
+	if replace < 0:
+		items.append(candidate.duplicate())
+	else:
+		items[replace] = candidate.duplicate()
+	return true
+
+func remove(index: int) -> bool:
+	if index < 0 or index >= items.size():
+		return false
+	_before_change()
+	items.remove_at(index)
+	return true
+
+func _before_change() -> void:
+	_history.append(items.duplicate())
+	if _history.size() > 40:
+		_history.pop_front()
+
+func undo(actor: Vector2) -> bool:
+	if _history.is_empty():
+		return false
+	var current := items
+	items = _history.back()
+	if not can_walk(actor):
+		items = current
+		return false
+	_history.pop_back()
+	return true
+
+func open(path: String) -> void:
+	_path = path
+	_history.clear()
+	items = starter()
+	writable = not path.is_empty()
+	if not writable or not FileAccess.file_exists(path):
+		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() > 65536:
+		writable = false
+		return
+	var data: Variant = JSON.parse_string(file.get_as_text())
+	# Leave unreadable or future versions untouched.
+	writable = _restore(data)
+	if not writable:
+		items = starter()
+
+func _restore(data: Variant) -> bool:
+	if not data is Dictionary or data.get("version") != 1 or not data.get("items") is Array:
+		return false
+	if data.items.size() > SIZE.x * SIZE.y * 2:
+		return false
+	items = []
+	for raw: Variant in data.items:
+		if not raw is Dictionary or not raw.get("kind") is String or not ITEMS.has(raw.kind):
+			return false
+		for key in ["x", "z", "color", "turn"]:
+			var v: Variant = raw.get(key)
+			if not (v is int or v is float) or not is_finite(v) or v != floor(v) or v < 0 or v > SIZE.x:
+				return false
+		if raw.turn >= 4 or raw.color >= COLORS:
+			return false
+		var item := piece(raw.kind, raw.x, raw.z, raw.turn, raw.color)
+		# The list is in creation order. After moves, a prefix may have a sealed
+		# tile filled by a later piece. Only fresh edits need a connectivity test.
+		if not _check(item, -1, Vector2(8, 1), false).is_empty():
+			return false
+		items.append(item)
+	return true
+
+func save() -> bool:
+	if not writable:
+		return false
+	var temp := _path + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify({"version": 1, "items": items}))
+	file.flush()
+	var ok := file.get_error() == OK
+	file.close()
+	return ok and DirAccess.rename_absolute(temp, _path) == OK

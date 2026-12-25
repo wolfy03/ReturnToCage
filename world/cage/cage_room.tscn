@@ -1,0 +1,74 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/cage/cage_room.gd" id="1_room"]
+[ext_resource type="Script" path="res://world/cage/cage_toolbar.gd" id="2_ui"]
+[ext_resource type="SpriteFrames" path="res://assets/characters/player_hamster/player_hamster_sprite_frames.tres" id="3_player"]
+
+[sub_resource type="Environment" id="Indoor"]
+background_mode = 1
+background_color = Color(0.075, 0.14, 0.16, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 0.94, 0.89, 1)
+ambient_light_energy = 0.55
+
+[node name="CageRoom" type="CanvasLayer"]
+process_mode = 3
+layer = 52
+script = ExtResource("1_room")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.075, 0.14, 0.16, 1)
+
+[node name="Screen" type="Control" parent="."]
+offset_right = 1280.0
+offset_bottom = 720.0
+
+[node name="View" type="TextureRect" parent="Screen"]
+offset_right = 1280.0
+offset_bottom = 720.0
+expand_mode = 1
+
+[node name="Stage" type="SubViewport" parent="."]
+size = Vector2i(1280, 720)
+own_world_3d = true
+gui_disable_input = true
+msaa_3d = 2
+render_target_update_mode = 4
+
+[node name="Camera" type="Camera3D" parent="Stage"]
+environment = SubResource("Indoor")
+projection = 1
+keep_aspect = 0
+current = true
+near = 0.1
+far = 60.0
+
+[node name="Sun" type="DirectionalLight3D" parent="Stage"]
+rotation_degrees = Vector3(-52, -38, 0)
+light_color = Color(1, 0.90, 0.76, 1)
+light_energy = 0.96
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 0.75
+directional_shadow_max_distance = 44.0
+
+[node name="Furniture" type="Node3D" parent="Stage"]
+
+[node name="Hamster" type="AnimatedSprite3D" parent="Stage"]
+sprite_frames = ExtResource("3_player")
+animation = &"idle"
+billboard = 1
+pixel_size = 0.0082
+texture_filter = 0
+alpha_cut = 1
+alpha_scissor_threshold = 0.34
+offset = Vector2(0, 109)
+
+[node name="Toolbar" type="Control" parent="Screen"]
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2
+script = ExtResource("2_ui")

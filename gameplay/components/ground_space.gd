@@ -49,7 +49,7 @@ func configure(world: Node) -> void:
 	var settlement := world.has_node("PlacementMarkers/Workbench")
 	if settlement:
 		# Solid footprints include clearance for the actor’s feet.
-		_props.append(Rect2(HOUSE_X - 122, HOUSE_Z - 82, 244, 110))
+		_props.append(Rect2(HOUSE_X - 164, HOUSE_Z - 108, 328, 136))
 		var bench := world.get_node("workbench") as Node2D
 		_props.append(Rect2(bench.global_position.x - 51, FACILITY_Z - 21, 102, 42))
 		var post := world.get_node("save_post") as Node2D

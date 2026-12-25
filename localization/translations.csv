@@ -565,3 +565,34 @@ REGION_SEWER_REGION_DESC,,"A damp first expedition with scrap, beetles, rats, an
 REGION_SEWER_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_SEWER_REGION_NAME,,Old Drainage Route,오래된 배수로
 REGION_TEST_REGION_NAME,,test!,테스트!
+PROMPT_CAGE_ENTER,,Enter hamster cage,햄스터 케이지 들어가기
+UI_CAGE_TITLE,,My hamster cage,나의 햄스터 케이지
+UI_CAGE_EDIT,,Decorate,꾸미기
+UI_CAGE_DONE,,Done,완료
+UI_CAGE_RETURN,,Back to settlement,정착지로 나가기
+UI_CAGE_GUIDE,,Walk to the back door to leave,나가려면 안쪽 문으로 이동하세요
+UI_CAGE_PICK,,Move,옮기기
+UI_CAGE_CHOOSE,,Select furniture below or click a placed item,아래에서 가구를 고르거나 놓인 물건을 클릭하세요
+UI_CAGE_PLACE,,Click to place   ·   Right-click to cancel,클릭으로 배치   ·   우클릭으로 취소
+UI_CAGE_ROTATE,,Rotate,회전
+UI_CAGE_COLOR,,Color,색상
+UI_CAGE_REMOVE,,Remove,회수
+UI_CAGE_UNDO,,Undo,되돌리기
+UI_CAGE_SAVE,,Saved,저장 완료
+UI_CAGE_ERROR,,Could not save this layout,배치를 저장할 수 없습니다
+UI_CAGE_OUT,,Keep the item on the floor,바닥 안에 놓아 주세요
+UI_CAGE_DOOR_CLEAR,,Keep the doorway clear,출입구를 비워 주세요
+UI_CAGE_OCCUPIED,,Space occupied,다른 물건이나 햄스터와 겹칩니다
+UI_CAGE_PATH,,Leave a path to the door,문으로 가는 길을 남겨 주세요
+UI_CAGE_BED,,Bed,침대
+UI_CAGE_WHEEL,,Wheel,쳇바퀴
+UI_CAGE_HIDE,,Hideout,은신처
+UI_CAGE_SOFA,,Sofa,소파
+UI_CAGE_TABLE,,Table,탁자
+UI_CAGE_STOOL,,Stool,의자
+UI_CAGE_SHELF,,Bookshelf,책장
+UI_CAGE_LAMP,,Lamp,조명
+UI_CAGE_PLANT,,Plant,화분
+UI_CAGE_DISH,,Food bowl,먹이 그릇
+UI_CAGE_RUG,,Rug,러그
+UI_CAGE_FENCE,,Fence,울타리
