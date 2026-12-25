@@ -145,8 +145,8 @@ func _interact() -> void:
 		if not layout.save():
 			toolbar.notice("UI_CAGE_ERROR")
 	_activity = CageActivity.new(layout.items[index],_models[index],avatar,layout)
-	if _activity.kind == "dish" and is_instance_valid(_service):
-		_service.request_cage_hunger()
+	if _activity.kind in ["dish","waterer"] and is_instance_valid(_service):
+		_service.request_cage_status(_activity.kind)
 	_release_move = not Input.get_vector(&"move_left",&"move_right",&"move_up",&"move_down").is_zero_approx()
 	_cutaway()
 	_marker.hide()

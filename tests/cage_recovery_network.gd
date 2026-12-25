@@ -29,18 +29,18 @@ func _check_host() -> void:
 	check(actor!=null,"guest connected")
 	if actor==null: return
 	actor.survival.drain_paused = true
-	actor.survival.set_values(35,70)
+	actor.survival.set_values(35,45)
 	actor.player_state().set_health(55)
 	actor.global_position = Vector2(GroundSpace.HOUSE_X,517)
 	actor.movement.depth = -96
-	for i in 720:
+	for i in 960:
 		if not is_instance_valid(actor):
-			check(false,"guest disconnected before meal completed")
+			check(false,"guest disconnected before recovery completed")
 			return
-		if actor.survival.hunger==65: break
+		if actor.survival.thirst==75: break
 		await frames(1)
 	check(actor.health.current_health==65 and actor.survival.hunger==65,"server verified guest sleep and bites")
-	check(actor.survival.thirst==70 and GameSession.player.health==100 and GameSession.player.survival.hunger>90,"other vitals and host unaffected")
+	check(actor.survival.thirst==75 and GameSession.player.health==100 and GameSession.player.survival.hunger>90 and GameSession.player.survival.thirst>90,"guest drank and host unaffected")
 	await frames(90)
 
 func _check_guest() -> void:
@@ -60,8 +60,10 @@ func _check_guest() -> void:
 	room.layout = CageLayout.new()
 	room.layout.grant("bed")
 	room.layout.grant("dish")
+	room.layout.grant("waterer")
 	room.layout.place(CageLayout.piece("bed",3,4),-1,room.feet)
 	room.layout.place(CageLayout.piece("dish",10,4),-1,room.feet)
+	room.layout.place(CageLayout.piece("waterer",12,4),-1,room.feet)
 	room._refresh_models()
 	room.feet = Vector2(4,6.5)
 	room._find_targets()
@@ -76,4 +78,11 @@ func _check_guest() -> void:
 	check(GameSession.player.survival.hunger==35,"owner hunger synchronized before eating")
 	await frames(195)
 	check(GameSession.player.survival.hunger==65 and actor.survival.hunger==65,"all bites mirrored to owner")
+	room.feet = Vector2(13,5.5)
+	room._find_targets()
+	await _key(KEY_E)
+	await frames(22)
+	check(GameSession.player.survival.thirst==45,"owner thirst synchronized before drinking")
+	await frames(195)
+	check(GameSession.player.survival.thirst==75 and actor.survival.thirst==75 and actor.survival.hunger==65,"three sips mirrored independently of hunger")
 	await _key(KEY_ESCAPE)

@@ -15,6 +15,7 @@ const FURNITURE := {
 	"dish": {&"clean_pebble": 2},
 	"rug": {&"moss_fiber": 3},
 	"fence": {&"tree_bark": 2, &"moss_fiber": 1},
+	"waterer": {&"rusty_scrap": 2, &"water_drop": 1},
 }
 
 static func craft_furniture(kind: String, settlement: SettlementState, ignore_materials := false) -> CommandResult:

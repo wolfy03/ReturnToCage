@@ -109,7 +109,9 @@ func _make_icons(tray: Panel) -> void:
 	sun.rotation_degrees = Vector3(-38,-30,0)
 	sun.light_energy = 1.85
 	atlas.add_child(sun)
-	var pick := _button(tray,"pick",tr("UI_CAGE_PICK"),Rect2(13,13,86,106))
+	var step := (tray.size.x-26+7)/(CageLayout.ITEMS.size()+1)
+	var width := step-7
+	var pick := _button(tray,"pick",tr("UI_CAGE_PICK"),Rect2(13,13,width,106))
 	pick.add_theme_font_size_override("font_size",16)
 	var index := 0
 	for kind: String in CageLayout.ITEMS:
@@ -117,21 +119,21 @@ func _make_icons(tray: Panel) -> void:
 		model.position.x = index*cam.size
 		model.rotation.y = -0.36
 		atlas.add_child(model)
-		var btn := _button(tray,kind,"",Rect2(106+index*93,13,86,106))
+		var btn := _button(tray,kind,"",Rect2(roundf(13+(index+1)*step),13,width,106))
 		var texture := AtlasTexture.new()
 		texture.atlas = atlas.get_texture()
 		texture.region = Rect2(index*96,0,96,96)
 		var icon := TextureRect.new()
 		icon.texture = texture
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.position = Vector2(4,1)
+		icon.position = Vector2((width-78)*0.5,1)
 		icon.size = Vector2(78,78)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(icon)
-		_label(btn,Label.new(),Rect2(0,72,86,26),tr(CageLayout.ITEMS[kind][3]),PAPER,15)
+		_label(btn,Label.new(),Rect2(0,72,width,26),tr(CageLayout.ITEMS[kind][3]),PAPER,15)
 		var badge := Label.new()
 		badge.add_theme_stylebox_override("normal",_style(INK,MINT,7))
-		_label(btn,badge,Rect2(51,4,31,23),"",MINT,14)
+		_label(btn,badge,Rect2(width-35,4,31,23),"",MINT,14)
 		_badges[kind] = badge
 		index += 1
 
@@ -216,6 +218,8 @@ func activity(use: CageActivity) -> void:
 			text += "     %s  %.0f / %.0f" % [tr("HUD_HEALTH"), GameSession.player.health, GameSession.player.stats.value(&"max_health")]
 		"dish":
 			text += "     %s  %.0f / %.0f" % [tr("HUD_HUNGER"), GameSession.player.survival.hunger, GameSession.get_start_definition().survival_config.max_hunger]
+		"waterer":
+			text += "     %s  %.0f / %.0f" % [tr("HUD_THIRST"), GameSession.player.survival.thirst, GameSession.get_start_definition().survival_config.max_thirst]
 		"wheel": text = tr("UI_CAGE_LAPS").format({"count":int(use.turns)})
 		"rug": text = tr("UI_CAGE_JUMPS").format({"count":int(use.elapsed*1.28)})
 		"shelf": text = tr(CageActivity.TIPS[int(use.elapsed/3.0)%CageActivity.TIPS.size()])

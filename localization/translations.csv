@@ -602,6 +602,7 @@ UI_CAGE_LIGHT,,Turn light on,불 켜기
 UI_CAGE_UNLIGHT,,Turn light off,불 끄기
 UI_CAGE_WATER,,Water plant,물 주기
 UI_CAGE_EAT,,Nibble seeds,씨앗 먹기
+UI_CAGE_DRINK,,Drink water,물 마시기
 UI_CAGE_HOP,,Bounce on rug,러그에서 뛰기
 UI_CAGE_LOWER,,Lower fence,울타리 내리기
 UI_CAGE_RAISE,,Raise fence,울타리 올리기
@@ -648,3 +649,4 @@ UI_CAGE_PLANT,,Plant,화분
 UI_CAGE_DISH,,Food bowl,먹이 그릇
 UI_CAGE_RUG,,Rug,러그
 UI_CAGE_FENCE,,Fence,울타리
+UI_CAGE_WATERER,,Bottle,급수기

@@ -7,11 +7,13 @@ const ACTION := {
 	"sofa": "UI_CAGE_REST", "table": "UI_CAGE_TEA", "stool": "UI_CAGE_SPIN",
 	"shelf": "UI_CAGE_READ", "lamp": "UI_CAGE_LIGHT", "plant": "UI_CAGE_WATER",
 	"dish": "UI_CAGE_EAT", "rug": "UI_CAGE_HOP", "fence": "UI_CAGE_LOWER",
+	"waterer": "UI_CAGE_DRINK",
 }
 const TIPS := ["UI_CAGE_TIP_RUG", "UI_CAGE_TIP_WOOD", "UI_CAGE_TIP_METAL", "UI_CAGE_TIP_MOVE"]
-const DURATIONS := {"lamp": 0.55, "fence": 0.65, "plant": 2.3, "dish": 3.5, "table": 3.7}
+const DURATIONS := {"lamp": 0.55, "fence": 0.65, "plant": 2.3, "dish": 3.5, "table": 3.7, "waterer": 3.5}
 const BITE_TIME := 0.96
-const FRONT_VIEW := ["wheel", "bed", "sofa", "house", "stool", "table"]
+const SIP_TIME := 0.9
+const FRONT_VIEW := ["wheel", "bed", "sofa", "house", "stool", "table", "waterer"]
 var kind: String
 var model: Node3D
 var avatar: AnimatedSprite3D
@@ -105,6 +107,15 @@ func _init(item: Dictionary, target: Node3D, hamster: AnimatedSprite3D, layout: 
 		"dish":
 			_crouch()
 			_dots(3,"ffda82",0.15)
+		"waterer":
+			avatar.flip_h = false
+			avatar.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			avatar.pause()
+			var drop := CageModels.new()
+			drop.ball(0,0,0,0.095,0.145,0.095,"34cfff")
+			drop.ball(-0.019,0.013,0.035,0.035,0.052,0.024,"f2ffff")
+			_add(drop.finish())
+			_dots(3,"d8fffe",0.068)
 		"rug":
 			var spot := layout.rug_spot(item,Vector2(origin.x,origin.z))
 			_jump_spot = Vector3(spot.x,0.15,spot.y)
@@ -135,11 +146,12 @@ func _hop_to(local: Vector3, progress: float) -> void:
 	avatar.position = origin.lerp(model.to_global(local),progress)
 	avatar.position.y += sin(PI*progress)*0.49
 
-## Count completed seconds of rest or seeds that have reached the mouth.
+## Only completed seconds of rest, bites and sips grant recovery.
 func recovery_ticks() -> int:
 	match kind:
 		"bed": return floori(elapsed + 0.00001)
 		"dish": return clampi(floori(elapsed + 1.0 - BITE_TIME),0,3)
+		"waterer": return clampi(floori(elapsed + 1.0 - SIP_TIME),0,3)
 	return 0
 
 func tick(delta: float) -> bool:
@@ -214,6 +226,8 @@ func tick(delta: float) -> bool:
 				var p := clampf(t-i,0,1)
 				_effects[i].visible = p>0 and p<BITE_TIME
 				_effects[i].position = (model.position+Vector3.UP*0.39).lerp(mouth,p)+Vector3.UP*sin(p*PI)*0.53
+		"waterer":
+			_drink(t,landing)
 		"rug":
 			var p := fposmod(t*1.28,1.0)
 			avatar.position = origin.lerp(_jump_spot,landing) + Vector3.UP*(4*p*(1-p)*0.85)
@@ -224,6 +238,27 @@ func tick(delta: float) -> bool:
 				_effects[i].position = _jump_spot+Vector3(cos(a)*p,sin(p*PI)*0.32,sin(a)*p)
 				_effects[i].scale = Vector3.ONE*maxf(0.01,1-p)
 	return t >= DURATIONS.get(kind,INF)
+
+func _drink(t: float, landing: float) -> void:
+	# Lean in, blink on the swallow, then settle back onto the step.
+	var phase := fposmod(t,1.0)
+	var reach := smoothstep(0.37,0.72,phase) * (1.0-smoothstep(SIP_TIME,1.0,phase)) if t<3.0 else 0.0
+	var swallow := sin(PI*smoothstep(0.74,1.0,phase)) if t<3.0 else 0.0
+	avatar.frame = 4 if swallow>0.55 else (2 if reach>0.5 else 0)
+	_hop_to(Vector3(-0.535+0.21*reach,0.338+0.025*swallow,0.16),landing)
+	var drop := _effects[0]
+	drop.visible = t<3.0 and phase>0.32 and phase<SIP_TIME
+	var size := smoothstep(0.32,0.65,phase)*(1.0-smoothstep(0.76,SIP_TIME,phase))
+	drop.scale = Vector3.ONE*maxf(0.01,size)
+	drop.position = model.to_global(CageModels.SPOUT + Vector3(-0.065*reach,-0.09+0.07*reach,0.06))
+	# Air bubbles climb the front of the bottle after each sip.
+	for i in 3:
+		var p := (t-SIP_TIME-i*0.095)
+		var bubble := _effects[i+1]
+		bubble.visible = p>=0 and p<2.55
+		p = clampf(fposmod(p,1.0)/0.55,0,1)
+		bubble.position = model.to_global(Vector3(0.48+0.036*sin(7*p+i),1.29+0.55*p,0.36))
+		bubble.scale = Vector3.ONE*maxf(0.01,sin(PI*p))
 
 func finish() -> void:
 	_props.free()

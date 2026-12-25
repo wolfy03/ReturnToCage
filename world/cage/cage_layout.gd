@@ -19,6 +19,7 @@ const ITEMS := {
 	"dish": [1, 1, 0.4, "UI_CAGE_DISH"],
 	"rug": [3, 2, 0.05, "UI_CAGE_RUG"],
 	"fence": [2, 1, 1.0, "UI_CAGE_FENCE"],
+	"waterer": [2, 1, 2.12, "UI_CAGE_WATERER"],
 }
 var items: Array[Dictionary] = []
 # Ownership includes placed furniture. Only positions participate in undo.

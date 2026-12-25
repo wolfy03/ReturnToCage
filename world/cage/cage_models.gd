@@ -9,6 +9,7 @@ const EDGE := "e49b54"
 const CREAM := "ffebbc"
 const METAL := "3b5359"
 const GOLD := "ffbd46"
+const SPOUT := Vector3(-0.055,0.98,0.14)
 var _parts := {}
 
 func _part(kind: String, p: Vector3, size: Vector3, color: String, angle := Vector3.ZERO) -> void:
@@ -260,6 +261,29 @@ func furniture(kind: String, paint := 0) -> Node3D:
 			for i in 8:
 				var a := TAU*i/8
 				moving.ball(0.22*sin(a),0.16*cos(a),-0.15*cos(a),0.18,0.29,0.24,"ff8069" if i%2 else "ffd4b0",-a)
+		"waterer":
+			# The left half of the base is the hamster's drinking step.
+			box(0,0.08,0,1.88,0.16,0.89,WOOD)
+			box(0,0.17,0,1.93,0.08,0.94,EDGE)
+			box(-0.45,0.225,0,0.91,0.04,0.78,c)
+			box(0.51,1.02,-0.33,0.25,1.66,0.18,WOOD)
+			box(0.51,1.48,-0.23,0.78,0.18,0.15,light)
+			# Inverted glass reservoir, fill line and graduated markings.
+			drum(0.51,1.53,0.04,0.62,0.38,"56cce5")
+			drum(0.51,1.88,0.04,0.625,0.028,"bdf7fa")
+			ball(0.51,1.89,0.04,0.62,0.31,0.62,"ace7ee")
+			drum(0.51,2.02,0.04,0.48,0.054,c)
+			drum(0.51,2.08,0.04,0.39,0.018,light)
+			box(0.35,1.60,0.315,0.043,0.41,0.025,"edffff")
+			for i in 4:
+				box(0.63,1.35+0.135*i,0.337,0.14 if i%2==0 else 0.09,0.025,0.02,"206982")
+			drum(0.51,1.16,0.04,0.69,0.079,c)
+			drum(0.51,1.245,0.04,0.69,0.025,light)
+			drum(0.51,1.03,0.04,0.38,0.06,METAL)
+			box(0.25,1.06,0.14,0.62,0.098,0.1,"adc3c8",0.26)
+			box(0.25,1.09,0.195,0.57,0.022,0.016,"eafcff",0.26)
+			ball(SPOUT.x,SPOUT.y,SPOUT.z,0.13,0.13,0.13,METAL)
+			ball(SPOUT.x-0.024,SPOUT.y+0.016,SPOUT.z+0.049,0.047,0.045,0.04,"eafcff")
 		"dish":
 			drum(0,0.13,0,0.83,0.26,c)
 			drum(0,0.25,0,0.94,0.12,light)

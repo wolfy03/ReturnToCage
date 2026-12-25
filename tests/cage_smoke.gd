@@ -155,6 +155,19 @@ func _exercise() -> void:
 			check(room.candidate.get("kind")=="dish","debug item can be placed after returning to normal costs")
 			await _key(KEY_ESCAPE)
 			check(room.layout.available("dish")==1,"cancel retains crafted furniture")
+	await _click(buttons.waterer.get_global_rect().get_center())
+	check(buttons.craft.disabled and buttons.deploy.disabled,"waterer requires materials")
+	check(GameSession.settlement.secure_loot([ItemStack.new(&"rusty_scrap",2),ItemStack.new(&"water_drop",1)]).success,"secure waterer ingredients")
+	await frames(3)
+	await _shot("waterer_recipe")
+	await _click(buttons.craft.get_global_rect().get_center())
+	check(room.layout.available("waterer")==1 and storage.count(&"rusty_scrap")==0 and storage.count(&"water_drop")==0,"waterer recipe charges once")
+	await _click(buttons.deploy.get_global_rect().get_center())
+	await _key(KEY_R)
+	await _key(KEY_C)
+	await _click(screen * room.camera.unproject_position(Vector3(12.5,0,4.5)))
+	var waterer := CageLayout.piece("waterer",12,4,1,1)
+	check(room.layout.items==[expected,waterer] and room.layout.available("waterer")==0,"place rotated bottle")
 	await _key(KEY_B)
 	Input.action_press(&"move_up")
 	await frames(24)
@@ -164,13 +177,24 @@ func _exercise() -> void:
 	check(not world.has_node("CageRoom") and not LocalInputContext.is_gameplay_blocked(),"E returns to doorway")
 	await _key(KEY_E)
 	room = world.get_node_or_null("CageRoom")
-	check(room!=null and room.layout.items==[expected],"layout survives re-entry")
+	check(room!=null and room.layout.items==[expected,waterer],"layout survives re-entry")
+	if room==null or room.layout.items.size()!=2: return
+	room.feet = Vector2(12.5,6.45)
+	room._find_targets()
+	await frames(3)
+	await _key(KEY_E)
+	await frames(41)
+	check(room._activity!=null and room._activity.kind=="waterer" and room.camera.basis.z.dot(room._models[1].basis.z)>0.8,"drink at rotated bottle")
+	await _shot("waterer_rotated")
+	await _key(KEY_E)
+	room.feet = Vector2(8,1.5)
+	room.layout.remove(1)
 	if OS.is_debug_build():
 		check(room.layout.available("dish")==1,"unplaced furniture survives re-entry")
 	await _activities(room)
 	await _key(KEY_ESCAPE)
 	check(not get_tree().paused,"resume settlement")
-	check(GameSession.player.health==authority.health.max_health and GameSession.player.survival.hunger>99,"vitals retained on return")
+	check(GameSession.player.health==authority.health.max_health and GameSession.player.survival.hunger>99 and GameSession.player.survival.thirst>99,"vitals retained on return")
 
 func _activities(room: Node) -> void:
 	var layout: CageLayout = room.layout
@@ -182,7 +206,7 @@ func _activities(room: Node) -> void:
 	layout.remove(0)
 	var positions := [Vector2i(1,1), Vector2i(5,1), Vector2i(10,1), Vector2i(13,1),
 		Vector2i(4,5), Vector2i(1,5), Vector2i(9,5), Vector2i(13,5),
-		Vector2i(1,8), Vector2i(4,8), Vector2i(7,8), Vector2i(12,8)]
+		Vector2i(1,8), Vector2i(4,8), Vector2i(7,8), Vector2i(12,8), Vector2i(7,5)]
 	for kind: String in CageLayout.ITEMS:
 		var pos: Vector2i = positions[layout.items.size()]
 		layout.grant(kind)
@@ -197,6 +221,11 @@ func _activities(room: Node) -> void:
 		await frames(3)
 		check(room._nearby.front()==i and room._marker.visible,"prompt "+item.kind)
 		if item.kind=="bed": await _shot("use")
+		if item.kind=="waterer":
+			await _key(KEY_E)
+			await frames(30)
+			await _key(KEY_ESCAPE)
+			check(survival.thirst==65,"no water before the first swallow")
 		if item.kind in ["bed","dish"]:
 			await _key(KEY_E)
 			await frames(20)
@@ -210,6 +239,23 @@ func _activities(room: Node) -> void:
 		await frames(145 if item.kind=="wheel" else (97 if item.kind=="bed" else 79))
 		await _shot("use_"+item.kind)
 		match item.kind:
+			"waterer":
+				check(survival.thirst==75 and survival.hunger==100,"one sip restores only thirst")
+				await _key(KEY_E)
+				await frames(62)
+				check(survival.thirst==75,"interrupted drinking stops recovery")
+				survival.set_values(100,40)
+				await _key(KEY_E)
+				await frames(43)
+				await _shot("waterer_sip")
+				await frames(6)
+				await _shot("waterer_swallow")
+				await frames(167)
+				check(room._activity==null and survival.thirst==70,"three sips then stop")
+				survival.set_values(100,98)
+				await _key(KEY_E)
+				await frames(60)
+				check(survival.thirst==survival.config.max_thirst,"drinking caps at maximum")
 			"bed":
 				check(room.avatar.animation==&"save_sleep" and room.avatar.frame>=4,"sleep pose")
 				check(GameSession.player.health==55 and survival.hunger==40,"sleep restores only health once per second")
