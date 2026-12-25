@@ -10,6 +10,7 @@ var _enemy: EnemyAnimationPresenter
 var _player: PlayerAnimationPresenter
 var _silhouette: ShaderMaterial
 var _archery: ShaderMaterial
+var _targeted := false
 
 func bind(item: Node2D, unit: float, rise: float) -> void:
 	source = item
@@ -103,10 +104,22 @@ func _sync() -> void:
 			hide()
 			return
 		var next := frames.get_frame_texture(animated.animation, animated.frame)
-		if next != texture:
+		var needs_frame_update := next != texture
+		if _enemy != null and _targeted != _enemy.bow_targeted:
+			_targeted = _enemy.bow_targeted
+			_silhouette.render_priority = 100 if _targeted else 0
+			_silhouette.set_shader_parameter("targeted", _targeted)
+			needs_frame_update = true
+		if needs_frame_update:
 			texture = next
 			if _silhouette != null:
-				_silhouette.set_shader_parameter("sheet", next.atlas if next is AtlasTexture else next)
+				var sheet: Texture2D = next.atlas if next is AtlasTexture else next
+				_silhouette.set_shader_parameter("sheet", sheet)
+				if _targeted:
+					var rect: Rect2 = next.region if next is AtlasTexture else Rect2(Vector2.ZERO, sheet.get_size())
+					var lo := rect.position / sheet.get_size()
+					var hi := rect.end / sheet.get_size()
+					_silhouette.set_shader_parameter("frame_uv", Vector4(lo.x, lo.y, hi.x, hi.y))
 		if _player != null:
 			_sync_arms(animated, next)
 	elif source is Sprite2D:

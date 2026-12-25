@@ -42,6 +42,7 @@ func _ready() -> void:
 			actor.movement.depth = 40.0 * direction
 			await frames(3)
 			check(presenter.sprite.animation == &"idle", "ready pose")
+			check(not (actor.player_visual() as PlayerVisual).reticle.visible, "no reticle before Precision Aim")
 			await _sample(stage, presenter, body, bow, contact, row, 0)
 			check(actor.combat.attack(direction), "begin shot")
 			var step := actor.combat.current_attack_definition()
@@ -265,3 +266,45 @@ func _test_depth(actor: PlayerActor, stage: SubViewport, body: Sprite3D) -> void
 		print("DEPTH %s z=%d HP %d -> %d other %d -> %d" % [stack.item_id, victim.depth, hp, victim.health.current_health, other_hp, other.health.current_health])
 		actor.combat.physics_tick(step.total_seconds())
 	check(sheet.save_png("user://bow_depth.png") == OK, "save depth capture")
+	overlay.hide()
+	await _test_reticle(actor, enemies, center)
+
+func _test_reticle(actor: PlayerActor, enemies: Array[EnemyAgent], center: Vector2) -> void:
+	var visual := actor.player_visual() as PlayerVisual
+	var cursor := visual.reticle
+	cursor.set_process(false)
+	cursor.clear()
+	visual.presenter.set_process(false)
+	var canvas := get_viewport().canvas_transform
+	var sheet := Image.create_empty(402 * 3, 302, false, Image.FORMAT_RGBA8)
+	for i in 2:
+		var enemy := enemies[i]
+		enemy.depth = -20.0 if i == 0 else 20.0
+		enemy.change_state(&"idle")
+		enemy.health.heal(enemy.health.max_health)
+	for col in 3:
+		var screen := center - Vector2(135, 45)
+		if col > 0:
+			var victim := enemies[col - 1]
+			screen = canvas * (victim.global_position + Vector2.DOWN * victim.depth * sin(GroundSpace.PITCH))
+		cursor.refresh(screen)
+		check(cursor.visible and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN, "precision reticle replaces pointer")
+		check(cursor.get_global_transform_with_canvas().origin.distance_to(screen) < 0.01, "crosshair center tracks pointer")
+		for i in 2:
+			check(enemies[i].animation_presenter.bow_targeted == (i == col - 1), "only hovered enemy highlighted")
+		visual.presenter._update_aim_preview(0.5, actor.bow_cursor_target(canvas.affine_inverse() * screen))
+		visual.presenter._refresh_weapon()
+		await frames(3)
+		await RenderingServer.frame_post_draw
+		var image := get_viewport().get_texture().get_image()
+		image.convert(sheet.get_format())
+		sheet.blit_rect(image, Rect2i(Vector2i(center) - Vector2i(316, 94), Vector2i(402, 302)), Vector2i(402 * col, 0))
+	check(sheet.save_png("user://bow_reticle.png") == OK, "save reticle and overlap capture")
+	LocalInputContext.acquire(self)
+	cursor.refresh(center)
+	check(not cursor.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and not enemies[1].animation_presenter.bow_targeted, "opening UI restores pointer and removes outline")
+	LocalInputContext.release(self)
+	cursor.refresh(center)
+	actor.player_state().equipment.unequip(EquipmentDefinition.EquipmentSlot.MAIN_HAND)
+	cursor.refresh(center)
+	check(not cursor.visible and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "unequipping restores pointer")

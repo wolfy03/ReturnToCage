@@ -11,6 +11,7 @@ const LAND_SECONDS := 0.16
 ## Vertical speed must stay low this long before an airborne actor is drawn grounded.
 const GROUNDED_CONFIRM_SECONDS := 0.07
 
+var bow_targeted := false
 var agent: EnemyAgent
 var profile: EnemyAnimationProfile
 var sprite: AnimatedSprite2D

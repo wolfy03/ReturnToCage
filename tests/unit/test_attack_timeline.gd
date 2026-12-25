@@ -429,6 +429,41 @@ func _test_depth_shots(t: Node, actor: PlayerActor, back: EnemyAgent, pin_id: St
 				actor.combat.physics_tick(draw.total_seconds())
 				await t.get_tree().process_frame
 	t.assert_equal(player.inventory.count(&"arrow"), 0, "one arrow per depth shot")
+	await _test_overlapping_targets(t, actor, back, front)
+
+func _test_overlapping_targets(t: Node, actor: PlayerActor, back: EnemyAgent, front: EnemyAgent) -> void:
+	# Both hurtboxes intersect the arrow tip in the same sweep step.
+	actor.movement.depth = 0
+	actor.player_state().inventory.add_item(&"arrow", 2)
+	actor.combat.combat_runtime.reset(100.0)
+	var center := Vector2(148, 0)
+	back.global_position = actor.global_position + center
+	front.global_position = back.global_position
+	back.depth = -10
+	front.depth = 10
+	await t.get_tree().physics_frame
+	t.assert_equal(PlayerArrow.target_under_cursor(actor, center), front, "exact overlap favors the front monster")
+	t.assert_true(PlayerArrow.target_under_cursor(actor, center + Vector2.UP * 80) == null, "empty space clears selection")
+	for victim: EnemyAgent in [back, front]:
+		var other := front if victim == back else back
+		var before := victim.health.current_health
+		var other_hp := other.health.current_health
+		var cursor := center + Vector2.DOWN * victim.depth * sin(GroundSpace.PITCH)
+		t.assert_equal(PlayerArrow.target_under_cursor(actor, cursor), victim, "closest projected monster selected")
+		t.assert_true(actor.combat.attack(1, cursor), "draw on overlapped monster")
+		var draw := actor.combat.current_attack_definition()
+		actor.combat.physics_tick(draw.startup_seconds)
+		var arrow := _first_projectile(actor.get_parent()) as PlayerArrow
+		if arrow != null:
+			arrow._physics_process(0.5)
+		t.assert_true(victim.health.current_health < before, "shot hits highlighted monster")
+		t.assert_equal(other.health.current_health, other_hp, "other simultaneous collision not damaged")
+		actor.combat.physics_tick(draw.total_seconds())
+		await t.get_tree().process_frame
+	front.health.current_health = 0
+	t.assert_equal(PlayerArrow.target_under_cursor(actor, center), back, "dead target excluded")
+	back.queue_free()
+	t.assert_true(PlayerArrow.target_under_cursor(actor, center) == null, "departing monster excluded")
 
 ## Registers a throwaway weapon so the real attack path can resolve it, exactly
 ## like any other equipped item. Removed again by [method _restore_equipment].
