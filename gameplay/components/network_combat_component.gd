@@ -51,9 +51,9 @@ func _on_commit() -> void:
 	var weapon := actor.combat.equipped_weapon()
 	if weapon != null and weapon.ammo_item_id == &"arrow":
 		var origin := Vector3(actor.global_position.x, actor.global_position.y, actor.movement.depth)
-		NetworkManager.broadcast_player_arrow(actor.peer_id, weapon.id, origin, actor.combat.current_attack_facing(), actor.combat.current_bow_angle())
+		NetworkManager.broadcast_player_arrow(actor.peer_id, weapon.id, origin, actor.combat.current_attack_facing(), actor.combat.current_bow_direction())
 
-func _on_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, angle: float) -> void:
+func _on_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, heading: Vector3) -> void:
 	if peer_id != actor.peer_id or actor.is_simulation_authority():
 		return
 	var weapon := ContentRegistry.get_definition(weapon_id) as WeaponDefinition
@@ -61,7 +61,7 @@ func _on_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, faci
 		return
 	var arrow := weapon.attack_scene.instantiate() as PlayerArrow
 	actor.get_parent().add_child(arrow)
-	arrow.present(actor, weapon.attack_combo.step(0), origin, facing, angle)
+	arrow.present(actor, weapon.attack_combo.step(0), origin, facing, heading)
 
 func _exit_tree() -> void:
 	if NetworkManager.player_arrow_received.is_connected(_on_player_arrow):

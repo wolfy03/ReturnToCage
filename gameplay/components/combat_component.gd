@@ -33,6 +33,7 @@ var _pending_attack: AttackDefinition
 var _pending_context: DamageContext
 var _pending_stamina_cost := 0.0
 var _pending_bow_angle := 0.0
+var _pending_bow_direction := Vector3.RIGHT
 var _pending_facing: float = 1.0
 var _phase_remaining: float = 0.0
 ## Which step of the current combo is running. Reset to zero whenever the combo
@@ -172,6 +173,9 @@ func can_dodge_cancel_now() -> bool:
 func current_bow_angle() -> float:
 	return _pending_bow_angle
 
+func current_bow_direction() -> Vector3:
+	return _pending_bow_direction
+
 func _has_ammo(weapon: WeaponDefinition) -> bool:
 	if weapon.ammo_item_id.is_empty():
 		return true
@@ -192,6 +196,7 @@ func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: b
 	var damage := weapon.base_damage + stats.value(&"attack_power")
 	var authored_knockback := attack_definition.knockback
 	var angle := 0.0
+	var bow_direction := Vector3.LEFT if facing < 0 else Vector3.RIGHT
 	if weapon.ammo_item_id == &"arrow" and owner_actor is PlayerActor:
 		var perks: PerkEffectResolver.Effects = owner_actor.player_state().perk_effects
 		cost = maxf(0.0, cost - perks.bow_cost_reduction)
@@ -200,6 +205,7 @@ func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: b
 		if perks.bow_aim and target.is_finite() and target != Vector2.ZERO:
 			facing = signf(target.x) if target.x != 0.0 else facing
 			angle = attack_definition.aim_angle(target)
+			bow_direction = PlayerArrow.aim_direction(owner_actor, attack_definition, target, facing, angle)
 	if not can_spend_stamina(cost) or not _has_ammo(weapon):
 		return false
 	var strategy: AttackStrategy = strategies.get(weapon.attack_mode)
@@ -227,6 +233,7 @@ func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: b
 	_pending_context = context
 	_pending_stamina_cost = cost
 	_pending_bow_angle = angle
+	_pending_bow_direction = bow_direction
 	_pending_facing = direction
 	_combo_index = index
 	_attack_elapsed = 0.0
@@ -268,6 +275,7 @@ func _clear_pending() -> void:
 	_pending_context = null
 	_pending_stamina_cost = 0.0
 	_pending_bow_angle = 0.0
+	_pending_bow_direction = Vector3.RIGHT
 	_pending_facing = 1.0
 	_phase_remaining = 0.0
 	_combo_index = 0

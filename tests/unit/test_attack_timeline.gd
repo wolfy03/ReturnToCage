@@ -319,7 +319,7 @@ func _test_bows(t: Node) -> void:
 		var aimed := _first_projectile(actor.get_parent()) as PlayerArrow
 		t.assert_true(aimed != null, "aimed shot released")
 		if aimed != null:
-			var to_cursor := actor.global_position + target - aimed.global_position
+			var to_cursor := actor.global_position + target - (aimed.projected_position() - Vector2.DOWN * actor.movement.depth * sin(GroundSpace.PITCH))
 			t.assert_true(absf(to_cursor.cross(aimed.flight)) < 0.001 and to_cursor.dot(aimed.flight) > 0, "shaft travels through cursor")
 			t.assert_equal(aimed.context.amount, bow.base_damage + player.stats.value(&"attack_power") + 3, "bow power")
 			t.assert_true(is_equal_approx(aimed.context.knockback.dot(aimed.flight), draw.knockback.x + 60), "impact along shot")
@@ -328,9 +328,50 @@ func _test_bows(t: Node) -> void:
 		actor.combat.physics_tick(draw.total_seconds())
 		await t.get_tree().process_frame
 	t.assert_equal(bag.count(&"arrow"), 0, "one arrow spent per aimed shot")
+	await _test_depth_shots(t, actor, enemy, ids[&"safety_pin_bow"])
 	layer.queue_free()
 	await t.get_tree().process_frame
 	GameSession.start_new_game()
+
+## Two overlapping physics bodies at opposite depths must be distinguishable
+## from the projected cursor, including vertical shots and elevated enemies.
+func _test_depth_shots(t: Node, actor: PlayerActor, back: EnemyAgent, pin_id: String) -> void:
+	var front := await _spawn_enemy_in_range(t, actor)
+	var player := actor.player_state()
+	player.inventory.add_item(&"arrow", 8)
+	front.depth = 110
+	back.depth = -130
+	actor.movement.depth = 22
+	for side in [1.0, -1.0]:
+		if side < 0:
+			t.assert_true(PlayerItemCommandService.new(ContentRegistry).try_equip(player, pin_id).success, "pin bow for left shots")
+		var bow := actor.combat.equipped_weapon()
+		var draw := bow.attack_combo.step(0)
+		actor.combat.combat_runtime.reset(100.0)
+		for offset: Vector2 in [Vector2(side * 160, -32), Vector2.ZERO]:
+			front.global_position = actor.global_position + offset
+			back.global_position = front.global_position
+			await t.get_tree().physics_frame
+			for victim: EnemyAgent in [front, back]:
+				var other := back if victim == front else front
+				var old_health := victim.health.current_health
+				var other_health := other.health.current_health
+				var target := offset + Vector2.DOWN * (victim.depth - actor.movement.depth) * sin(GroundSpace.PITCH)
+				t.assert_true(actor.combat.attack(-side, target), "start XYZ shot")
+				actor.combat.physics_tick(draw.startup_seconds)
+				var shot := _first_projectile(actor.get_parent()) as PlayerArrow
+				t.assert_true(shot != null, "XYZ arrow was fired")
+				if shot != null:
+					var remaining := victim.global_position - shot.global_position
+					var xyz := Vector3(remaining.x, remaining.y, victim.depth - shot._attack_depth)
+					t.assert_true(xyz.cross(shot.trajectory).length() < 0.01, "true flight line crosses monster center")
+					shot._physics_process(1.0)
+					t.assert_true(shot.is_queued_for_deletion(), "shot stops on target")
+				t.assert_true(victim.health.current_health < old_health, "damaged intended enemy at Z=%s, XY=%s" % [victim.depth, offset])
+				t.assert_equal(other.health.current_health, other_health, "overlapping enemy on the wrong lane is unharmed")
+				actor.combat.physics_tick(draw.total_seconds())
+				await t.get_tree().process_frame
+	t.assert_equal(player.inventory.count(&"arrow"), 0, "one arrow per depth shot")
 
 ## Registers a throwaway weapon so the real attack path can resolve it, exactly
 ## like any other equipped item. Removed again by [method _restore_equipment].

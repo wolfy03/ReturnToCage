@@ -373,7 +373,7 @@ func _command(command: String) -> void:
 			NetworkManager.submit_player_attack(archer.peer_id, 1, archer.bow_cursor_target(cursor))
 			if await _wait_until(func() -> bool:
 				for child in archer.get_parent().get_children():
-					if child is PlayerArrow and child.context == null and child.flight.x < 0 and child.flight.y < 0 \
+					if child is PlayerArrow and child.context == null and child.flight.x < 0 and child.flight.y < 0 and child.trajectory.z < 0 \
 							and GameSession.player.inventory.count(&"arrow") == 1:
 						return true
 				return false, 3.0):

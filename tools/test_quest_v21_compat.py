@@ -3,10 +3,10 @@
 The older generations are checked out from this repository's history into temporary worktrees, so a pair
 runs the real old source in the pinned editor binary. Released EXE pairs are a separate release check.
 
-The current code speaks protocol v35 (v22's one quest/achievement baseline per connection, the v23 skill
-channel, the v24 perk channel, v25 potions, v26 Fireball, v27 Heal, v28 mana regeneration, v29 mana perks, v30 ground movement, v31 enemy movement, v32 Fireball depth, v33 enemy arrows, v34 player bows and v35 cursor aiming). The current pair runs
+The current code speaks protocol v36 (v22's one quest/achievement baseline per connection, the v23 skill
+channel, the v24 perk channel, v25 potions, v26 Fireball, v27 Heal, v28 mana regeneration, v29 mana perks, v30 ground movement, v31 enemy movement, v32 Fireball depth, v33 enemy arrows, v34 player bows, v35 cursor aiming and v36 arrow depth). The current pair runs
 the whole quest journey; every pair of an older generation with the current one must be refused at the
-handshake in both roles (v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34).
+handshake in both roles (v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35).
 """
 import argparse
 import json
@@ -46,11 +46,12 @@ REVISIONS = {
     "v32base": "1f5577d6543d1144439afd4240779dc6f453e6d5",  # Before enemy arrow launches.
     "v33base": "be474c366e74643ce4e79b5480a7a0a426f8f51e",  # Before player bows.
     "v34base": "8bbeb4c1bd960ac28869116b612b3c2466780a66",  # Before aimed shots.
+    "v35base": "b134b656a74bc8e0d9b5cacd008856a436707209",  # Before XYZ player arrows.
 }
 # Same protocol, different content. Protocol v23 has no build without the STEP 6.2 content, so only the
 # current pair remains; v22base is now a mixed-protocol partner in PAIRS.
 CONTENT_PAIRS = [("gui", "gui")]
-# gui = the current checkout (v35); a mixed-protocol pair is expected to be refused.
+# gui = the current checkout (v36); a mixed-protocol pair is expected to be refused.
 PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain"),
          ("gui", "v22base"), ("v22base", "gui"), ("gui", "v23base"), ("v23base", "gui"),
          ("gui", "v24base"), ("v24base", "gui"), ("gui", "v25base"), ("v25base", "gui"),
@@ -59,7 +60,8 @@ PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain",
          ("gui", "v30base"), ("v30base", "gui"), ("gui", "v31base"), ("v31base", "gui"),
          ("gui", "v32base"), ("v32base", "gui"),
          ("gui", "v33base"), ("v33base", "gui"),
-         ("gui", "v34base"), ("v34base", "gui")]
+         ("gui", "v34base"), ("v34base", "gui"),
+         ("gui", "v35base"), ("v35base", "gui")]
 
 
 def import_project(godot, root, kind, revision, directory, timeout=400):

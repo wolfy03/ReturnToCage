@@ -2659,7 +2659,7 @@
     "water_drop"
   ],
   "melee_depth": 34.0,
-  "network_protocol_version": 35,
+  "network_protocol_version": 36,
   "physics_ticks_per_second": 60,
   "protocol": 1,
   "snapshot_states": [

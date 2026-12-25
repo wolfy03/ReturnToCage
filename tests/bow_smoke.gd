@@ -77,6 +77,7 @@ func _ready() -> void:
 	check(contact.save_png("user://bow.png") == OK, "save capture")
 	presenter.set_process(true)
 	await _test_aim(actor, presenter, stage, body, bow)
+	await _test_depth(actor, stage, body)
 	print("BOW SMOKE failures=%d max_error=%.4fpx max_string_error=%.4fpx %s" % [failures, max_error, max_string_error, ProjectSettings.globalize_path("user://bow.png")])
 	if failures > 0:
 		get_tree().quit(1)
@@ -178,3 +179,89 @@ func _sample(stage: SubViewport, presenter: PlayerAnimationPresenter, body: Spri
 	image.convert(contact.get_format())
 	var screen: Vector2 = (stage.get_parent() as Sprite2D).get_global_transform_with_canvas() * center
 	contact.blit_rect(image, Rect2i(Vector2i(screen) + Vector2i(-72, -30), CELL), Vector2i(col, row) * CELL)
+
+## Aim from the rendered viewport at two monsters sharing one physics XY.
+## Only the marked target should lose health. Labels belong to this test.
+func _test_depth(actor: PlayerActor, stage: SubViewport, body: Sprite3D) -> void:
+	actor.movement.depth = 0.0
+	actor.combat.combat_runtime.reset(100.0)
+	actor.player_state().inventory.add_item(&"arrow", 4)
+	var enemies: Array[EnemyAgent] = []
+	var labels: Array[Label] = []
+	var overlay := CanvasLayer.new()
+	add_child(overlay)
+	var definition := ContentRegistry.get_definition(&"sewer_rat") as EnemyDefinition
+	for depth: float in [-115.0, 105.0]:
+		var enemy := definition.actor_scene.instantiate() as EnemyAgent
+		enemy.setup_enemy(definition, 100 + enemies.size(), true, actor.world_id)
+		enemy.depth = depth
+		actor.get_parent().add_child(enemy)
+		enemy.set_physics_process(false)
+		enemy.global_position = actor.global_position + Vector2(-137, 0)
+		enemy.health.invulnerability_seconds = 0
+		enemies.append(enemy)
+		var label := Label.new()
+		label.add_theme_font_size_override("font_size", 15)
+		label.add_theme_constant_override("outline_size", 5)
+		overlay.add_child(label)
+		labels.append(label)
+	await frames(5)
+	var canvas := (stage.get_parent() as Sprite2D).get_global_transform_with_canvas()
+	var center := canvas * stage.get_camera_3d().unproject_position(body.position)
+	var cell := Vector2i(402, 302)
+	var sheet := Image.create_empty(3 * cell.x, 4 * cell.y, false, Image.FORMAT_RGBA8)
+	for row in 4:
+		var stack := ItemStack.new(&"wooden_bow" if row < 2 else &"safety_pin_bow", 1)
+		stack.durability = 80
+		actor.player_state().equipment.equip(stack)
+		var victim := enemies[row % 2]
+		var other := enemies[1 - row % 2]
+		for i in 2:
+			var enemy := enemies[i]
+			enemy.change_state(&"idle")
+			enemy.health.heal(enemy.health.max_health)
+			labels[i].modulate = Color("ffe272") if enemy == victim else Color.WHITE
+		var hp := victim.health.current_health
+		var other_hp := other.health.current_health
+		var target := Vector2.ZERO
+		for i in 2:
+			var enemy := enemies[i]
+			var point := Vector3(enemy.global_position.x, -enemy.global_position.y / cos(GroundSpace.PITCH), enemy.depth - 1) * body.pixel_size
+			var screen := canvas * stage.get_camera_3d().unproject_position(point)
+			labels[i].position = screen + Vector2(-91, -32)
+			if enemy == victim:
+				target = actor.bow_cursor_target(get_viewport().canvas_transform.affine_inverse() * screen)
+		actor.network_combat._server_execute_attack(actor.peer_id, 20 + row, target)
+		var step := actor.combat.current_attack_definition()
+		if step == null:
+			check(false, "begin depth shot")
+			return
+		actor.combat.physics_tick(step.startup_seconds * 0.9)
+		var arrow: PlayerArrow
+		for col in 3:
+			if col == 1:
+				actor.combat.physics_tick(step.startup_seconds * 0.1)
+				for child in actor.get_parent().get_children():
+					if child is PlayerArrow and not child.is_queued_for_deletion():
+						arrow = child
+				if arrow == null:
+					check(false, "depth arrow missing")
+					return
+				arrow.set_physics_process(false)
+				arrow._physics_process(0.15)
+				var to_cursor := actor.global_position + target - arrow.projected_position()
+				check(absf(to_cursor.cross(arrow.flight)) < 0.01, "projected flight toward the marked rat")
+			if col == 2:
+				arrow._physics_process(0.4)
+				actor.combat.physics_tick(step.active_seconds)
+			for i in 2:
+				labels[i].text = "Z %+d\nHP %d" % [enemies[i].depth, enemies[i].health.current_health]
+			await frames(2)
+			await RenderingServer.frame_post_draw
+			var image := get_viewport().get_texture().get_image()
+			image.convert(sheet.get_format())
+			sheet.blit_rect(image, Rect2i(Vector2i(center) - Vector2i(316, 94), cell), Vector2i(col, row) * cell)
+		check(victim.health.current_health < hp and other.health.current_health == other_hp, "only selected rat takes damage")
+		print("DEPTH %s z=%d HP %d -> %d other %d -> %d" % [stack.item_id, victim.depth, hp, victim.health.current_health, other_hp, other.health.current_health])
+		actor.combat.physics_tick(step.total_seconds())
+	check(sheet.save_png("user://bow_depth.png") == OK, "save depth capture")

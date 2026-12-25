@@ -49,7 +49,7 @@ signal player_respawn_received(world_id: StringName, peer_id: int, position: Vec
 signal enemy_spawn_received(world_id: StringName, payload: Dictionary)
 signal enemy_despawn_received(world_id: StringName, entity_id: int)
 signal enemy_snapshot_received(world_id: StringName, payload: Dictionary, reliable: bool)
-signal player_arrow_received(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, angle: float)
+signal player_arrow_received(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, heading: Vector3)
 signal enemy_arrow_received(world_id: StringName, entity_id: int, origin: Vector3, direction: Vector3)
 signal loot_spawn_received(world_id: StringName, payload: Dictionary)
 signal loot_despawn_received(world_id: StringName, entity_id: int, collector_peer_id: int, collector_position: Vector2)
@@ -950,14 +950,15 @@ func broadcast_enemy_snapshot(world_id: StringName, payload: Dictionary, reliabl
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
 		enemy_snapshot_received.emit(world_id, payload, reliable)
 
-func broadcast_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, angle: float) -> void:
+func broadcast_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, heading: Vector3) -> void:
 	_broadcast_world_payload(GameSession.get_peer_world_id(peer_id), &"player_arrow",
-		{"peer_id": peer_id, "weapon_id": weapon_id, "origin": origin, "facing": facing, "angle": angle})
+		{"peer_id": peer_id, "weapon_id": weapon_id, "origin": origin, "facing": facing, "heading": heading})
 
-func _receive_player_arrow(world_id: StringName, revision: int, peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, angle: float) -> void:
+func _receive_player_arrow(world_id: StringName, revision: int, peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, heading: Vector3) -> void:
 	if _accept_current_world_packet(world_id, revision) and peer_id > 0 and origin.is_finite() \
-			and GroundSpace.valid_depth(origin.z) and facing in [-1.0, 1.0] and is_finite(angle) and absf(angle) <= PI + 0.00001:
-		player_arrow_received.emit(peer_id, weapon_id, origin, facing, angle)
+			and GroundSpace.valid_depth(origin.z) and facing in [-1.0, 1.0] and heading.is_finite() and heading.is_normalized() \
+			and Vector2(heading.x, heading.y + heading.z * sin(GroundSpace.PITCH)).length_squared() > 0.000001:
+		player_arrow_received.emit(peer_id, weapon_id, origin, facing, heading)
 
 func broadcast_enemy_arrow(world_id: StringName, entity_id: int, origin: Vector3, direction: Vector3) -> void:
 	_broadcast_world_payload(world_id, &"enemy_arrow", {"entity_id": entity_id, "origin": origin, "direction": direction})
@@ -1140,7 +1141,7 @@ func _broadcast_world_payload(world_id: StringName, kind: StringName, payload: D
 	for peer_id in ready_remote_peer_ids(world_id):
 		var ready: PeerWorldReadyState = world_ready_peers.get(peer_id)
 		match kind:
-			&"player_arrow": _arrow_channel.receive.rpc_id(peer_id, world_id, ready.revision, payload.peer_id, payload.weapon_id, payload.origin, payload.facing, payload.angle)
+			&"player_arrow": _arrow_channel.receive.rpc_id(peer_id, world_id, ready.revision, payload.peer_id, payload.weapon_id, payload.origin, payload.facing, payload.heading)
 			&"enemy_arrow": _receive_enemy_arrow.rpc_id(peer_id, world_id, ready.revision, payload.entity_id, payload.origin, payload.direction)
 			&"enemy_spawn": _receive_enemy_spawn.rpc_id(peer_id, world_id, ready.revision, payload)
 			&"enemy_despawn": _receive_enemy_despawn.rpc_id(peer_id, world_id, ready.revision, int(payload.get("entity_id", 0)))
@@ -1150,7 +1151,7 @@ func _broadcast_world_payload(world_id: StringName, kind: StringName, payload: D
 					payload.collector_peer_id, payload.collector_position)
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
 		match kind:
-			&"player_arrow": player_arrow_received.emit(payload.peer_id, payload.weapon_id, payload.origin, payload.facing, payload.angle)
+			&"player_arrow": player_arrow_received.emit(payload.peer_id, payload.weapon_id, payload.origin, payload.facing, payload.heading)
 			&"enemy_arrow": enemy_arrow_received.emit(world_id, payload.entity_id, payload.origin, payload.direction)
 			&"enemy_spawn": enemy_spawn_received.emit(world_id, payload)
 			&"enemy_despawn": enemy_despawn_received.emit(world_id, int(payload.get("entity_id", 0)))

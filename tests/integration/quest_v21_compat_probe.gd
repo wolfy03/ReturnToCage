@@ -4,7 +4,7 @@ extends Node
 ## quest screen and the structured-result API are looked up at run time.
 ## Arguments: directory, role (host/client), port, host and client generation
 ## (plain: v21 before structured results, structured: v21 STEP 5.2, v22base:
-## protocol v22 with the STEP 6.1 screen, v23base to v34base, gui: current v35). A pair
+## protocol v22 with the STEP 6.1 screen, v23base to v35base, gui: current v36). A pair
 ## of the same protocol runs the quest journey; any older peer and the current
 ## one must be refused at the handshake, in either role.
 
