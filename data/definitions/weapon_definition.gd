@@ -11,11 +11,15 @@ enum AttackMode { MELEE, PROJECTILE }
 @export var attack_combo: AttackComboDefinition
 @export_range(0.0, 100.0, 0.1) var stamina_cost: float = 8.0
 @export var attack_scene: PackedScene
+@export var ammo_item_id: StringName
 @export var hit_effects: Array[EffectDefinition] = []
 @export var target_factions: Array[StringName] = [&"hostile"]
 
 func validate_definition(registry: Node) -> PackedStringArray:
 	var errors: PackedStringArray = super.validate_definition(registry)
+	if not ammo_item_id.is_empty() and (attack_mode != AttackMode.PROJECTILE \
+			or not registry.get_definition(ammo_item_id) is ItemDefinition):
+		errors.append("%s: ammunition requires a projectile and a registered item" % id)
 	if target_factions.is_empty():
 		errors.append("%s: weapon target factions cannot be empty" % id)
 	if attack_combo == null:

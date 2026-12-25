@@ -39,7 +39,15 @@ when a frame canvas is not 256x256.
 | `attack_1` | `hamster_attack_one_handed.png` | 4x2 / 8 | 12 | no |
 | `attack_2` | `hamster_attack_2.png` | 4x2 / 8 | 12 | no |
 | `attack_3` | `hamster_attack_3.png` | 4x2 / 8 | 12 | no |
+| `shoot` | `hamster_shoot.png` | 4x2 / 8 | 12 | no |
 | `save_sleep` | `hamster_save_sleep.png` | 4x2 / 8 | 10 | no |
+
+The bare-paw `shoot` clip draws on frames 0–3, releases on 4–5 and recovers on 6–7.
+`BowSprite.HAND` stores the front paw in 256px frame coordinates. The two equipment
+sheets in `assets/weapons` have six 184×144 cells with a centered grip. They show the
+rest pose, three draw stages, release and a horizontal carry for lowered paws.
+Climbing, dodging, hurt, death and sleep hide the bow. Check the rendered result
+with `tests/bow_smoke.tscn` after changing the body or equipment artwork.
 
 The hand-aligned walk sheet drives the existing moving-ground clip. The optional
 `land` clip plays after an air-to-ground transition and yields to combat and death

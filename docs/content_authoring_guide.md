@@ -1,5 +1,15 @@
 # 콘텐츠 제작 가이드
 
+## 활과 화살
+
+`wooden_bow`와 `safety_pin_bow`는 주 장비 슬롯의 1단계 PROJECTILE 무기다.
+`ammo_item_id`는 일반 가방에서 발사 시 1개씩 차감할 아이템을 가리킨다.
+빈 값은 탄약이 필요 없는 무기에 사용한다. 화살은 `player_arrow.tscn`을 사용한다.
+공격 단계의 `range`는 캐릭터부터 잰 최대 거리, `hitbox_offset`은 화살촉이 처음 나갈 위치,
+`hitbox_size`는 화살촉 판정 크기다. 발사 위치까지의 짧은 구간도 검사한다.
+각 활의 `presentation_key`는 장비 ID와 같으며 두 키 모두 `shoot`에 연결한다.
+활 시트와 손 위치는 [햄스터 스프라이트 규격](../assets/characters/player_hamster/README.md)을 따른다.
+
 ## 2.5D 지역과 몬스터
 
 플레이어는 Z=0에서 시작한다. 몬스터와 채집물, 장식, 얇은 발판은 각각 깊이를 지정할 수 있다.

@@ -2,6 +2,15 @@
 
 게임의 공식 검증 대상은 Windows x86-64의 공식 Godot Windows 엔진, Compatibility와 Forward+, 오프라인 및 호스트 포함 2~4인 ENet, Windows 배포 EXE다. Linux와 WSL 게임 실행은 지원 범위 밖이다. 과거 Linux 검증 실패의 기록과 독립 Python 편집 도구 테스트는 유지한다. Godot CI는 Windows 소스 검증을 출시 체인의 선행 조건으로 사용한다.
 
+## 활과 화살
+
+- `test_attack_timeline.gd`에서 제작, 장착, 탄약 부족과 선딜 취소, 좌우 발사, 소모 및 명중을 검사한다.
+- `tools/test_multiplayer_skills.py`의 2인·4인 검사에서 원격 플레이어의 활 장착과 발사,
+  소유자 수량 갱신 및 표현용 화살의 피해 정보 부재를 확인한다.
+- 별도 사용자 경로에서 렌더링을 켜고 `res://tests/bow_smoke.tscn`을 실행한다.
+  좌우 두 활의 대기와 사격, 이동 동작의 손 픽셀과 3D 투영 오차(0.5px 미만)를 확인한다.
+  `user://bow.png`와 `user://bow_motion.png`에서 프레임별로 손과 활을 검토한다.
+
 ## 2.5D 회귀 검사
 
 - `tools/python_map_editor/check_v4_region_bridge.py --only publish`에 `--godot`과 `--artifacts`를 지정한다.

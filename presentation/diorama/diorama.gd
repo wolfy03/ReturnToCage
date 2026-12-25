@@ -52,7 +52,7 @@ func _scan(node: Node) -> void:
 		_scan(child)
 
 func _on_added(node: Node) -> void:
-	if node is AnimatedSprite2D and region.is_ancestor_of(node):
+	if (node is AnimatedSprite2D or node is BowSprite) and region.is_ancestor_of(node):
 		_project(node)
 
 func _project(source: Node2D) -> void:

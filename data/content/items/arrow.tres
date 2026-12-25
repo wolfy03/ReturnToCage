@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/item_definition.gd" type="Script" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"arrow"
+display_name = "Arrow"
+description = "Keep in your bag. Each bow shot uses one arrow."
+max_stack = 99
+weight = 0.02
+base_value = 1

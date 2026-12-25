@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1104" height="144">
+  <defs>
+    <g id="limbs">
+      <g fill="none" stroke-linecap="round">
+        <path d="M-29 -54 Q-8 -59 0 -9 V9 Q0 32 -17 47 C-39 67 -43 33 -23 42 C-9 49 -29 58 -30 49" stroke="#211c34" stroke-width="9"/>
+        <path d="M-29 -54 Q-8 -59 0 -9 V9 Q0 32 -17 47 C-39 67 -43 33 -23 42 C-9 49 -29 58 -30 49" stroke="#89abc9" stroke-width="4.8"/>
+        <path d="M-21 -54Q-5 -49 1 -14M1 15Q-1 34 -20 48M-34 50Q-34 39 -23 44" stroke="#f6ffff" stroke-width="2"/>
+      </g>
+      <path fill="#62809e" stroke="#211c34" stroke-width="2.5" d="M-34 -44Q-45 -60 -30 -62L-14 -59L-14 -51L-29 -52L-26 -45Z"/>
+      <path stroke="#e8fbff" stroke-width="3" fill="none" d="M-35 -52Q-38 -62 -18 -56"/>
+      <circle cx="-28" cy="-54" r="3.5" fill="#ffc658"/>
+      <path fill="#712f24" stroke="#311c21" stroke-width="2" d="M-6 -14H5V-5H-6ZM-6 5H5V14H-6Z"/>
+      <path stroke="#ffcf68" stroke-width="3.5" d="M-6 -12H5M-6 12H5"/>
+    </g>
+    <g id="arrow"><g stroke="#382127" stroke-width="2" stroke-linejoin="round">
+  <path fill="#f8be63" d="M1 6H80V10H1Z"/>
+  <path fill="#ec6442" d="M4 1L17 2L24 8L17 14L4 15L9 8Z"/>
+  <path fill="#d8e6e3" d="M73 1L91 8L73 15L76 8Z"/>
+  <path stroke="#fff4c2" d="M9 8H22M78 5L84 8"/>
+  <path d="M67 5V11M71 5V11"/>
+</g></g>
+  </defs>
+  <g transform="translate(92 72) rotate(52)">
+    <path d="M-29 -50 L-29 0 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
+    <path d="M-29 -50 L-29 0 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
+    <use xlink:href="#limbs"/>
+  </g>
+  <g transform="translate(276 72) rotate(0)">
+    <path d="M-29 -50 L-27 -4 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
+    <path d="M-29 -50 L-27 -4 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
+    <use xlink:href="#limbs"/>
+    <use xlink:href="#arrow" transform="translate(-27 -12) rotate(-8 0 8)"/>
+  </g>
+  <g transform="translate(460 72) rotate(0)">
+    <path d="M-29 -50 L-58 3 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
+    <path d="M-29 -50 L-58 3 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
+    <use xlink:href="#limbs"/>
+    <use xlink:href="#arrow" transform="translate(-58 -5) rotate(-10 0 8)"/>
+  </g>
+  <g transform="translate(644 72) rotate(0)">
+    <path d="M-29 -50 L-71 -6 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
+    <path d="M-29 -50 L-71 -6 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
+    <use xlink:href="#limbs"/>
+    <use xlink:href="#arrow" transform="translate(-71 -14) rotate(0 0 8)"/>
+  </g>
+  <g transform="translate(828 72) rotate(0)">
+    <path d="M-29 -50 L-29 0 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
+    <path d="M-29 -50 L-29 0 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
+    <use xlink:href="#limbs"/>
+  </g>
+  <g transform="translate(1012 72) rotate(88)">
+    <path d="M-29 -50 L-29 0 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
+    <path d="M-29 -50 L-29 0 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
+    <use xlink:href="#limbs"/>
+  </g>
+</svg>

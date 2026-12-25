@@ -31,6 +31,7 @@ var _combat_since_send: float = 0.0
 var _has_sent_combat: bool = false
 var _last_sent_stamina: float = 0.0
 var _last_sent_max_stamina: float = 0.0
+var displayed_weapon_id: StringName
 var _has_snapshot: bool = false
 ## Skips repeated stationary transforms between heartbeats (host only).
 var _transform_gate := StationarySnapshotGate.new()
@@ -144,8 +145,10 @@ func server_snapshot_tick(delta: float) -> void:
 	_snapshot_accumulator = fmod(_snapshot_accumulator, SNAPSHOT_INTERVAL)
 	var world_id := GameSession.get_peer_world_id(actor.peer_id)
 	var depth_motion := Vector2(movement.depth, movement.depth_speed)
+	var weapon := actor.combat.equipped_weapon()
+	var weapon_id := weapon.id if weapon != null else &""
 	var state := [StationarySnapshotGate.quantize(depth_motion), StationarySnapshotGate.quantize(actor.global_position), StationarySnapshotGate.quantize(actor.velocity),
-		actor.facing, int(movement.mode), world_id]
+		actor.facing, int(movement.mode), world_id, weapon_id]
 	if not _transform_gate.due(state, NetworkManager.snapshot_audience.bind(world_id), SNAPSHOT_INTERVAL):
 		return
 	_snapshot_sequence += 1
@@ -155,7 +158,7 @@ func server_snapshot_tick(delta: float) -> void:
 	if runtime != null:
 		runtime.transform_sequence = _snapshot_sequence
 	NetworkManager.broadcast_player_transform(
-		actor.peer_id, actor.global_position, actor.velocity, actor.facing, int(movement.mode), _snapshot_sequence, depth_motion
+		actor.peer_id, actor.global_position, actor.velocity, actor.facing, int(movement.mode), _snapshot_sequence, depth_motion, weapon_id
 	)
 
 ## Throttled combat mirror, driven from the same authoritative tick as the
@@ -293,7 +296,8 @@ func _on_transform_snapshot_received(
 	replicated_facing: float,
 	movement_mode: int,
 	sequence: int,
-	depth_motion: Vector2
+	depth_motion: Vector2,
+	weapon_id: StringName
 ) -> void:
 	if actor == null or actor.is_simulation_authority() or actor.peer_id != peer_id:
 		return
@@ -303,6 +307,9 @@ func _on_transform_snapshot_received(
 	if not NetworkProtocol.valid_snapshot(position, replicated_velocity, replicated_facing, movement_mode) \
 			or not depth_motion.is_finite() or depth_motion.x < GroundSpace.BACK or depth_motion.x > GroundSpace.FRONT:
 		return
+	if not weapon_id.is_empty() and not ContentRegistry.get_definition(weapon_id) is WeaponDefinition:
+		return
+	displayed_weapon_id = weapon_id
 	_snapshot_sequence = sequence
 	snapshots_applied += 1
 	if absf(replicated_velocity.x) > 5.0 or absf(depth_motion.y) > 5.0:

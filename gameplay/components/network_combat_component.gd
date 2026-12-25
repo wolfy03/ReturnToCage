@@ -37,12 +37,34 @@ func configure(p_actor: PlayerActor, p_input: PlayerInputComponent) -> void:
 		actor.input_buffer.attack_executed.connect(_on_attack_started)
 	if actor.hurt != null:
 		actor.hurt.hurt_triggered.connect(_on_hurt_triggered)
+	if actor.is_simulation_authority() and NetworkManager.is_server():
+		actor.combat.attacked.connect(_on_commit)
+	elif actor.presentation_enabled and not actor.is_simulation_authority():
+		NetworkManager.player_arrow_received.connect(_on_player_arrow)
 	NetworkManager.player_attack_presented_received.connect(_on_attack_presented_received)
 	NetworkManager.player_hurt_presented_received.connect(_on_hurt_presented_received)
 	if actor.is_simulation_authority() and NetworkManager.is_server():
 		NetworkManager.player_attack_command_received.connect(_on_attack_command_received)
 
+func _on_commit() -> void:
+	var weapon := actor.combat.equipped_weapon()
+	if weapon != null and weapon.ammo_item_id == &"arrow":
+		var origin := Vector3(actor.global_position.x, actor.global_position.y, actor.movement.depth)
+		NetworkManager.broadcast_player_arrow(actor.peer_id, weapon.id, origin, actor.combat.current_attack_facing())
+
+func _on_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float) -> void:
+	if peer_id != actor.peer_id or actor.is_simulation_authority():
+		return
+	var weapon := ContentRegistry.get_definition(weapon_id) as WeaponDefinition
+	if weapon == null or weapon.ammo_item_id != &"arrow":
+		return
+	var arrow := weapon.attack_scene.instantiate() as PlayerArrow
+	actor.get_parent().add_child(arrow)
+	arrow.present(actor, weapon.attack_combo.step(0), origin, facing)
+
 func _exit_tree() -> void:
+	if NetworkManager.player_arrow_received.is_connected(_on_player_arrow):
+		NetworkManager.player_arrow_received.disconnect(_on_player_arrow)
 	if NetworkManager.player_attack_presented_received.is_connected(_on_attack_presented_received):
 		NetworkManager.player_attack_presented_received.disconnect(_on_attack_presented_received)
 	if NetworkManager.player_hurt_presented_received.is_connected(_on_hurt_presented_received):

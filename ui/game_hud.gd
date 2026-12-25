@@ -392,8 +392,9 @@ func _refresh_captions() -> void:
 		if recipe == null:
 			continue
 		var outputs := PackedStringArray()
-		for item_id in recipe.output_item_ids:
-			outputs.append(QuestDisplay.name_for(item_id))
+		for i in recipe.output_item_ids.size():
+			var amount := recipe.output_amounts[i]
+			outputs.append(QuestDisplay.name_for(recipe.output_item_ids[i]) + (" ×%d" % amount if amount > 1 else ""))
 		var materials := PackedStringArray()
 		for i in recipe.input_item_ids.size():
 			materials.append("%s ×%d" % [QuestDisplay.name_for(recipe.input_item_ids[i]), recipe.input_amounts[i]])

@@ -216,6 +216,7 @@ func _test_builder_slicing(t: Node) -> void:
 
 func _test_builder_metadata(t: Node) -> void:
 	var manifest := _complete_manifest()
+	manifest.animations.append(_entry(&"shoot"))
 	manifest.entry(&"run").fps = 14.0
 	manifest.entry(&"idle").fps = 9.0
 	manifest.entry(&"death").loop = false
@@ -223,7 +224,7 @@ func _test_builder_metadata(t: Node) -> void:
 	t.assert_true(frames != null, "the complete manifest builds")
 
 	var names := frames.get_animation_names()
-	t.assert_equal(names.size(), PlayerSpriteManifest.REQUIRED_SEMANTICS.size(), "every authored clip reaches the SpriteFrames")
+	t.assert_equal(names.size(), manifest.animations.size(), "every authored clip reaches the SpriteFrames")
 	for semantic in PlayerSpriteManifest.REQUIRED_SEMANTICS:
 		t.assert_true(frames.has_animation(semantic), "clip '%s' exists" % semantic)
 		t.assert_true(frames.get_frame_count(semantic) > 0, "clip '%s' has frames" % semantic)
@@ -759,6 +760,7 @@ func _test_shipped_profile_state(t: Node) -> void:
 		&"attack_1": [4, 2, 8, 12.0, false, "hamster_attack_one_handed.png"],
 		&"attack_2": [4, 2, 8, 12.0, false, "hamster_attack_2.png"],
 		&"attack_3": [4, 2, 8, 12.0, false, "hamster_attack_3.png"],
+		&"shoot": [4, 2, 8, 12.0, false, "hamster_shoot.png"],
 		&"save_sleep": [4, 2, 8, 10.0, false, "hamster_save_sleep.png"],
 	}
 	t.assert_equal(manifest.animations.size(), expected.size(), "the production manifest contains every expected clip")

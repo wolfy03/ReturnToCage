@@ -1,8 +1,10 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://presentation/player/player_visual.gd" id="1_visual"]
 [ext_resource type="Script" path="res://presentation/player/player_animation_presenter.gd" id="2_presenter"]
 [ext_resource type="Resource" path="res://presentation/player/player_animation_profile.tres" id="3_profile"]
+
+[ext_resource type="Script" path="res://presentation/player/bow_sprite.gd" id="4_bow"]
 
 [node name="PlayerVisual" type="Node2D"]
 script = ExtResource("1_visual")
@@ -15,6 +17,12 @@ profile = ExtResource("3_profile")
 [node name="Sprite" type="AnimatedSprite2D" parent="PlayerAnimationPresenter"]
 unique_name_in_owner = true
 visible = false
+
+[node name="Bow" type="Sprite2D" parent="PlayerAnimationPresenter"]
+unique_name_in_owner = true
+visible = false
+hframes = 6
+script = ExtResource("4_bow")
 
 [node name="PlaceholderVisual" type="Node2D" parent="PlayerAnimationPresenter"]
 unique_name_in_owner = true

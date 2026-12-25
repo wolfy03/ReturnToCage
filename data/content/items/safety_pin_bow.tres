@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=9 format=3]
+[ext_resource path="res://data/definitions/weapon_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/attack_definition.gd" type="Script" id="2"]
+[ext_resource path="res://data/definitions/attack_combo_definition.gd" type="Script" id="3"]
+[ext_resource path="res://gameplay/components/attacks/player_arrow.tscn" type="PackedScene" id="4"]
+[ext_resource path="res://data/definitions/combat_action_window_definition.gd" type="Script" id="5"]
+
+[sub_resource type="Resource" id="Dodge"]
+script = ExtResource("5")
+enabled = true
+start_seconds = 0.50
+end_seconds = 0.72
+
+[sub_resource type="Resource" id="Shot"]
+script = ExtResource("2")
+presentation_key = &"safety_pin_bow"
+startup_seconds = 0.36
+active_seconds = 0.12
+recovery_seconds = 0.26
+range = 600.0
+hitbox_size = Vector2(10, 7)
+hitbox_offset = Vector2(23, -10)
+knockback = Vector2(104, -20)
+dodge_cancel_window = SubResource("Dodge")
+
+[sub_resource type="Resource" id="Combo"]
+script = ExtResource("3")
+steps = Array[AttackDefinition]([SubResource("Shot")])
+
+[resource]
+script = ExtResource("1")
+id = &"safety_pin_bow"
+display_name = "Safety Pin Bow"
+description = "A springy steel safety pin bent into a long-range bow. Uses arrows."
+category = 4
+max_stack = 1
+weight = 0.6
+base_value = 26
+equipment_slot = 0
+max_durability = 80
+attack_mode = 1
+ammo_item_id = &"arrow"
+attack_scene = ExtResource("4")
+base_damage = 13.0
+attack_combo = SubResource("Combo")
+stamina_cost = 11.0

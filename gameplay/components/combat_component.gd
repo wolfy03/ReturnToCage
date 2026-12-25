@@ -167,6 +167,12 @@ func can_dodge_cancel_now() -> bool:
 		return false
 	return _pending_attack.can_dodge_cancel_at(_attack_elapsed)
 
+func _has_ammo(weapon: WeaponDefinition) -> bool:
+	if weapon.ammo_item_id.is_empty():
+		return true
+	return owner_actor is PlayerActor and owner_actor.is_simulation_authority() \
+			and equipped_weapon() == weapon and owner_actor.player_state().inventory.count(weapon.ammo_item_id) > 0
+
 ## Starts one combo step. [param chained] selects the direct
 ## ATTACK_RECOVERY -> ATTACK_STARTUP transition, which never passes through IDLE
 ## so no observer can see a combo momentarily end.
@@ -177,7 +183,7 @@ func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: b
 	var attack_definition := combo.step(index)
 	if attack_definition == null:
 		return false
-	if not can_spend_stamina(weapon.stamina_cost):
+	if not can_spend_stamina(weapon.stamina_cost) or not _has_ammo(weapon):
 		return false
 	var strategy: AttackStrategy = strategies.get(weapon.attack_mode)
 	if strategy == null:
@@ -306,7 +312,7 @@ func _commit_attack() -> bool:
 		abort_attack()
 		return false
 	# Re-check affordability: the wind-up only reserved intent, not stamina.
-	if not can_spend_stamina(weapon.stamina_cost):
+	if not can_spend_stamina(weapon.stamina_cost) or not _has_ammo(weapon):
 		abort_attack()
 		return false
 	var strategy: AttackStrategy = strategies.get(weapon.attack_mode)

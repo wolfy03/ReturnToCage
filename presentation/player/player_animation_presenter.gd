@@ -13,6 +13,7 @@ const HURT_DIM := Color(1.0, 1.0, 1.0, 0.28)
 
 @export var profile: CharacterAnimationProfile
 @onready var sprite: AnimatedSprite2D = %Sprite
+@onready var bow: BowSprite = %Bow
 @onready var placeholder: Node2D = %PlaceholderVisual
 
 var actor: PlayerActor
@@ -38,6 +39,20 @@ var _save_sleep_requested := false
 ## scale and a left-facing actor compose instead of overwriting each other.
 var _base_scale: Vector2 = Vector2.ONE
 var _warned_missing: Dictionary[StringName, bool] = {}
+
+func _ready() -> void:
+	sprite.frame_changed.connect(_refresh_bow)
+
+func _refresh_bow() -> void:
+	if actor == null or bow == null:
+		return
+	var weapon_id := actor.network.displayed_weapon_id
+	if sprite.animation == &"shoot":
+		weapon_id = _attack_key
+	elif actor.is_simulation_authority():
+		var weapon := actor.combat.equipped_weapon()
+		weapon_id = weapon.id if weapon != null else &""
+	bow.follow(sprite, weapon_id)
 
 func configure(p_actor: PlayerActor) -> void:
 	_disconnect_actor()
@@ -85,6 +100,7 @@ func refresh(delta: float = 0.0) -> void:
 	_update_hurt_blink(delta)
 	_update_landing(delta)
 	_resolve_presentation()
+	_refresh_bow()
 	if _current_animation != profile.land_animation:
 		_land_remaining = 0.0
 	if _current_animation != profile.save_sleep_animation:
@@ -224,6 +240,7 @@ func _apply_attack(elapsed: float) -> void:
 		var definition := actor.combat.current_attack_definition()
 		if definition != null:
 			key = definition.presentation_key
+			_attack_key = key
 			startup = definition.startup_seconds
 			active = definition.active_seconds
 			recovery = definition.recovery_seconds

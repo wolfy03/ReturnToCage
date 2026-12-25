@@ -2,6 +2,14 @@
 
 `core/boot.tscn`은 유지되는 UI와 교체되는 WorldLayer를 소유한다. SceneRouter는 검증된 AdventureContext를 지역에 전달하고 이전 월드를 즉시 트리에서 분리한다. 새 autoload는 추가하지 않았다.
 
+## 플레이어 활
+
+`CombatComponent`가 선딜 시작과 발사 직전에 무기와 탄약을 확인한다.
+`ProjectileAttackStrategy`는 투사체 인스턴스를 검증한 뒤 발사 시점에만 탄약을 차감한다.
+`PlayerArrow`는 발사 당시의 깊이와 방향을 유지하고 지형이나 첫 적에게 닿으면 사라진다.
+`BowSprite`는 몸과 같은 presenter 아래에서 현재 프레임의 앞발을 따라간다.
+3D 무대는 카메라 축을 따라 활을 몸보다 조금 앞에 배치해 투영 위치를 유지한다.
+
 ## 상태와 명령
 
 GameSession은 다섯 State의 facade다. [소유권 표](session_architecture.md)를 따른다. Resource는 정적 콘텐츠이며 현재 수량, 효과 시간, 손실, 위치는 RefCounted 모델에만 기록한다. UI는 명령 결과와 시그널을 사용하며 저장 Dictionary를 수정하지 않는다.

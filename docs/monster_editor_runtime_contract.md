@@ -256,7 +256,7 @@ HURT·DEAD), `sequence`. 20 Hz 비신뢰 + 체력·상태 변경 시 신뢰. 스
   `attack_elapsed` 위치에서 시작한다.
 - 지연·역전: `sequence`가 낮은 snapshot은 버린다 **[기존]**. 공격 중 hurt/dead 전환은 신뢰 snapshot으로 가므로
   유실되지 않고, presenter 우선순위(death > hurt > attack)가 늦게 온 공격 표현을 덮는다 **[기존]**.
-- 2.5D 전환 및 적 화살 복제 이후 contract probe는 프로토콜 33 및 `GroundSpace.MELEE_REACH` 34px을 확인한다.
+- 2.5D 전환 및 플레이어 활 복제 이후 contract probe는 프로토콜 34 및 `GroundSpace.MELEE_REACH` 34px을 확인한다.
 
 ## 8. Headless 분리
 

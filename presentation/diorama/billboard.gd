@@ -107,6 +107,8 @@ func _sync() -> void:
 	elif source is Sprite2D:
 		var sprite := source as Sprite2D
 		texture = sprite.texture
+		if _silhouette != null:
+			_silhouette.set_shader_parameter("sheet", texture)
 		hframes = sprite.hframes
 		vframes = sprite.vframes
 		frame = sprite.frame
@@ -116,6 +118,10 @@ func _sync() -> void:
 		_depth = _enemy.agent.depth - 1.0
 	var pose := source.global_transform
 	position = Vector3(pose.origin.x * _unit, -pose.origin.y * _rise, _depth * _unit)
+	# Put the bow just in front of the player card along the camera axis.
+	# Compensating for pitch keeps the grip on the same screen pixel.
+	if source is BowSprite:
+		position += Vector3(0, tan(GroundSpace.PITCH), 1) * _unit
 	scale = Vector3(pose.x.length(), pose.y.length() * _rise / _unit, 1.0)
 	flip_h = source.flip_h != (pose.x.x < 0.0)
 	flip_v = source.flip_v != (pose.y.y < 0.0)

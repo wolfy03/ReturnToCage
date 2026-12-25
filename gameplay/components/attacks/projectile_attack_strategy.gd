@@ -15,6 +15,12 @@ func execute(
 	if not instance is ProjectileAttack:
 		instance.free()
 		return false
+	# Commit only after the scene passed validation, before any hit can resolve.
+	if not weapon.ammo_item_id.is_empty():
+		if not actor is PlayerActor or not actor.is_simulation_authority() \
+				or actor.player_state().inventory.remove_item(weapon.ammo_item_id, 1).changed != 1:
+			instance.free()
+			return false
 	actor.get_parent().add_child(instance)
 	instance.global_position = actor.global_position
 	instance.launch(attack, context, facing)

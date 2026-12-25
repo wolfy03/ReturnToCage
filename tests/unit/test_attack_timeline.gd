@@ -15,6 +15,7 @@ func run(t: Node) -> void:
 	await _test_large_delta_still_hits(t)
 	await _test_death_during_active(t)
 	await _test_projectile_commits_once(t)
+	await _test_bows(t)
 
 func _valid_definition() -> AttackDefinition:
 	var definition := AttackDefinition.new()
@@ -236,6 +237,71 @@ func _test_projectile_commits_once(t: Node) -> void:
 	_restore_equipment(replaced, weapon.id)
 	layer.queue_free()
 	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+	GameSession.start_new_game()
+
+func _test_bows(t: Node) -> void:
+	GameSession.start_new_game()
+	var layer := Node.new()
+	t.add_child(layer)
+	var actor: PlayerActor = await _spawn_settlement_player(t, layer)
+	actor.set_physics_process(false)
+	actor.combat.stamina_regen_multiplier = 0.0
+	var player := actor.player_state()
+	var bag := player.inventory
+	var storage := GameSession.settlement.storage
+	storage.add_item(&"tree_bark", 4)
+	storage.add_item(&"moss_fiber", 5)
+	storage.add_item(&"rusty_scrap", 7)
+	t.assert_true(GameSession.craft(&"wooden_bow_recipe").success, "base workbench crafts wooden bow")
+	t.assert_true(not GameSession.craft(&"safety_pin_bow_recipe").success, "pin bow requires an upgrade")
+	t.assert_true(GameSession.upgrade_facility(&"workbench") and GameSession.craft(&"safety_pin_bow_recipe").success, "upgraded bench crafts pin bow")
+	var items := PlayerItemCommandService.new(ContentRegistry)
+	var ids := {}
+	for stack in bag.stacks():
+		ids[stack.item_id] = stack.instance_id
+	t.assert_true(items.try_equip(player, ids.get(&"wooden_bow", "")).success, "equip crafted wooden bow")
+	t.assert_true(not actor.combat.attack(1.0), "no arrows means no wind-up")
+	t.assert_true(GameSession.craft(&"arrow_recipe").success and bag.count(&"arrow") == 12, "craft one bundle into the main bag")
+	var before := actor.combat.current_stamina()
+	actor.combat.attack(1.0)
+	actor.combat.abort_attack()
+	t.assert_equal(bag.count(&"arrow"), 12, "interruption keeps the arrow")
+	actor.combat.attack(1.0)
+	bag.remove_item(&"arrow", 12)
+	actor.combat.physics_tick(1.0)
+	t.assert_true(actor.combat_action.is_idle() and actor.combat.current_stamina() == before, "losing ammo cancels without cost")
+	bag.add_item(&"arrow", 2)
+	actor.combat.attack(1.0)
+	t.assert_true(items.try_equip(player, ids.get(&"safety_pin_bow", "")).success, "equip crafted pin bow")
+	actor.combat.physics_tick(1.0)
+	t.assert_true(bag.count(&"arrow") == 2 and _projectile_count(actor.get_parent()) == 0, "changing bows cancels the pending shot")
+	var enemy: EnemyAgent = await _spawn_enemy_in_range(t, actor)
+	for facing: float in [-1.0, 1.0]:
+		if facing > 0.0:
+			items.try_equip(player, ids[&"wooden_bow"])
+		var weapon := actor.combat.equipped_weapon()
+		var step := weapon.attack_combo.step(0)
+		var arrows := bag.count(&"arrow")
+		enemy.global_position = actor.global_position + Vector2(110 * facing, 6)
+		enemy.depth = actor.movement.depth
+		await t.get_tree().physics_frame
+		var health := enemy.health.current_health
+		t.assert_true(actor.combat.attack(facing), "draw equipped bow")
+		actor.facing = -facing
+		t.assert_equal(bag.count(&"arrow"), arrows, "draw costs nothing")
+		actor.combat.physics_tick(step.startup_seconds)
+		var shot := _first_projectile(actor.get_parent()) as PlayerArrow
+		t.assert_true(shot != null and shot.direction == facing, "shot uses committed facing")
+		t.assert_equal(bag.count(&"arrow"), arrows - 1, "release consumes one arrow")
+		actor.combat.physics_tick(step.total_seconds())
+		t.assert_equal(_projectile_count(actor.get_parent()), 1, "one projectile per shot")
+		if shot != null:
+			shot._physics_process(0.5)
+			t.assert_true(shot.is_queued_for_deletion() and enemy.health.current_health < health, "sweep hits once even across a long tick")
+		await t.get_tree().process_frame
+	t.assert_true(not actor.combat.attack(1.0), "last arrow spent")
+	layer.queue_free()
 	await t.get_tree().process_frame
 	GameSession.start_new_game()
 

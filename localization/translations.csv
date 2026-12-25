@@ -531,6 +531,12 @@ ITEM_SEED_RING_DESC,,A seed band that helps you catch your breath.,숨을 고르
 ITEM_SEED_RING_NAME,,Seed Ring,씨앗 반지
 ITEM_TREE_BARK_DESC,,A light strip of bark peeled from the foot of a forest oak.,숲속 참나무 밑동에서 벗겨 낸 가벼운 껍질.
 ITEM_TREE_BARK_NAME,,Tree Bark,나무껍질
+ITEM_ARROW_DESC,,Keep in your bag. Each bow shot uses one arrow.,일반 가방에 넣어 두면 활을 쏠 때마다 한 발씩 소모합니다.
+ITEM_ARROW_NAME,,Arrow,화살
+ITEM_SAFETY_PIN_BOW_DESC,,A springy steel safety pin bent into a long-range bow. Uses arrows.,탄력 있는 옷핀을 휘어 만든 활. 화살을 더 멀리 강하게 날립니다.
+ITEM_SAFETY_PIN_BOW_NAME,,Safety Pin Bow,옷핀 활
+ITEM_WOODEN_BOW_DESC,,A light bow bent from layers of bark. Uses arrows.,나무껍질을 여러 겹 휘어 만든 가벼운 활. 화살이 필요합니다.
+ITEM_WOODEN_BOW_NAME,,Wooden Bow,나무 활
 ITEM_TWIG_SWORD_DESC,,A balanced first melee weapon.,균형 잡힌 첫 근접 무기.
 ITEM_TWIG_SWORD_NAME,,Sharpened Twig,날카로운 나뭇가지
 ITEM_WATER_DROP_DESC,,Safe water carried in a curled leaf.,말린 잎에 담아 온 안전한 물.

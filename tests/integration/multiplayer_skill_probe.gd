@@ -297,6 +297,21 @@ func _run_host_scenario() -> void:
 		if int(_drops.get(peer_id, 0)) != used:
 			_fail("peer %d stamina dropped %d times for %d uses" % [peer_id, _drops.get(peer_id, 0), used])
 			return
+	# Check the separate weapon payment after counting skill-only stamina drops.
+	var archer := GameSession.get_player(b)
+	var bow := ItemStack.new(&"wooden_bow", 1)
+	bow.instance_id = ItemStack.new_instance_id(bow.item_id)
+	bow.durability = 80
+	archer.equipment.equip(bow)
+	archer.inventory.add_item(&"arrow", 2)
+	_send_command(b, "BOW")
+	if not await _wait_until(func() -> bool: return _confirmed("BOW", b), 7.0):
+		_fail("B did not see its equipped bow, confirmed arrow and remaining ammo")
+		return
+	if not _check(archer.inventory.count(&"arrow") == 1 and GameSession.player.inventory.count(&"arrow") == 0,
+			"only the archer pays for the shot"):
+		return
+	print("BOW REPLICATION PASS")
 	print("SKILL USES %s" % JSON.stringify(_uses))
 	_finish_success()
 
@@ -337,6 +352,19 @@ func _command(command: String) -> void:
 			_local_actor().input.skill_requested.emit(7)
 			if await _wait_until(func() -> bool: return GameSession.player.mana == 20 and GameSession.player.skills.is_cooling_down(&"skill_heal") \
 					and _local_actor().health.current_health == 75, 3.0):
+				_confirm.rpc_id(1, command, {})
+		"BOW":
+			var archer := _local_actor()
+			if not await _wait_until(func() -> bool: return archer.network.displayed_weapon_id == &"wooden_bow" \
+					and GameSession.player.inventory.count(&"arrow") == 2, 3.0):
+				_fail("B did not receive its bow and arrows")
+				return
+			archer.input.attack_requested.emit()
+			if await _wait_until(func() -> bool:
+				for child in archer.get_parent().get_children():
+					if child is PlayerArrow and child.context == null and GameSession.player.inventory.count(&"arrow") == 1:
+						return true
+				return false, 3.0):
 				_confirm.rpc_id(1, command, {})
 		"FIREBALL":
 			GameSession.player.hotbar.assign(4, &"skill_fireball")

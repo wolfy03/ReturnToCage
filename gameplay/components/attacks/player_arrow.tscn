@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://gameplay/components/attacks/player_arrow.gd" id="1"]
+
+[node name="PlayerArrow" type="Area2D"]
+collision_layer = 4
+collision_mask = 2
+monitoring = false
+monitorable = false
+script = ExtResource("1")
+speed = 540.0

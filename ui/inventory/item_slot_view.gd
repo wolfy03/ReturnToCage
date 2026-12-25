@@ -7,7 +7,8 @@ signal item_unhovered(view: ItemSlotView)
 signal item_activated(view: ItemSlotView)
 
 const PLACEHOLDER: Texture2D = preload("res://ui/inventory/item_placeholder.svg")
-const CONSUMABLE_ICONS := {
+const ITEM_ICONS := {
+	&"arrow": preload("res://assets/weapons/arrow.svg"),
 	&"berry": preload("res://ui/hud/berry.svg"),
 	&"water_drop": preload("res://ui/hud/water_drop.svg"),
 	&"mushroom_stew": preload("res://ui/hud/mushroom_stew.svg"),
@@ -26,7 +27,12 @@ var empty_icon: Texture2D
 static func icon_for(item: ItemDefinition) -> Texture2D:
 	if item == null:
 		return PLACEHOLDER
-	return item.icon if item.icon != null else CONSUMABLE_ICONS.get(item.id, PLACEHOLDER)
+	if BowSprite.SHEETS.has(item.id):
+		var icon := AtlasTexture.new()
+		icon.atlas = BowSprite.SHEETS[item.id]
+		icon.region = Rect2(32, 12, 120, 120)
+		return icon
+	return item.icon if item.icon != null else ITEM_ICONS.get(item.id, PLACEHOLDER)
 
 func _ready() -> void:
 	theme = ItemUIStyle.make_theme()
