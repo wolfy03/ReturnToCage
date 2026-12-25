@@ -1,6 +1,8 @@
 extends "res://tests/editor/field_runtime_probe.gd"
 ## Exercise the five connected fields with normal movement, or render selected views.
 
+const VillageLife := preload("res://presentation/diorama/village_life.gd")
+
 func _run() -> void:
 	LocalizationManager.set_language("ko", false)
 	var layer := Node2D.new()
@@ -16,7 +18,22 @@ func _run() -> void:
 	player.health.god_mode = true
 	var args := OS.get_cmdline_user_args()
 	var valid := world.has_node("Diorama/Stage/Set/Mill/Sails")
-	if args.size() == 2 and args[0] == "--screenshots":
+	var life := world.get_node("Diorama/Stage/Set/VillageLife") as VillageLife
+	valid = _check_residents(life) and valid
+	if args.size() == 2 and args[0] == "--residents":
+		DirAccess.make_dir_recursive_absolute(args[1])
+		life.set_process(false)
+		for shot in [[8500, 1.25], [8590, 4.7], [8690, 12.4], [9150, 11.0], [8460, 22.0], [9360, 25.0], [9300, 0.8]]:
+			player.global_position = Vector2(shot[0], 505)
+			player.velocity = Vector2.ZERO
+			await _settle(23)
+			get_viewport().get_camera_2d().reset_smoothing()
+			life.present(shot[1], 0)
+			await _settle(3)
+			await RenderingServer.frame_post_draw
+			var file := args[1].path_join("trail_%d.png" % shot[0])
+			valid = get_viewport().get_texture().get_image().save_png(file) == OK and valid
+	elif args.size() == 2 and args[0] == "--screenshots":
 		DirAccess.make_dir_recursive_absolute(args[1])
 		for x: int in [8370, 8730, 9360, 2530, 4450, 5900, 7060]:
 			player.global_position = Vector2(x, 470)
@@ -38,6 +55,38 @@ func _run() -> void:
 	while Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	_finish(valid)
+
+func _check_residents(life: VillageLife) -> bool:
+	if life == null or life.residents.size() != 5:
+		return false
+	var bubble := life.village.get_node("Chatter") as Label
+	var farmer := life.residents[&"Greeter"]
+	life.present(1.25, 0)
+	var valid := farmer.activity == &"water" and farmer.effort > 0.9
+	valid = valid and life.get_node("water").visible and life.get_node("sickle").visible
+	valid = valid and life.get_node("butterfly").visible
+	for start in [0, 10, 20]:
+		life.present(start + 1.0, 0)
+		var opening := bubble.text
+		var left := bubble.position.x + bubble.size.x / 2
+		valid = valid and bubble.visible
+		life.present(start + 4.5, 0)
+		valid = valid and bubble.visible and bubble.text != opening and bubble.position.x + bubble.size.x / 2 > left
+		life.present(start + 1.0, 1)
+		valid = valid and bubble.text != opening
+	life.present(5.5, 0)
+	var first := farmer.ground
+	life.present(6.0, 0)
+	valid = valid and farmer.ground.x > first.x and farmer.source.animation == &"walk"
+	life.present(12.0, 0)
+	valid = valid and life.get_node("sweep").visible and life.get_node("basket").visible
+	life.present(25.0, 0)
+	valid = valid and life.get_node("sack").visible and not life.get_node("water").visible
+	life.present(35.0, 0)
+	valid = valid and not bubble.visible
+	life.present(0.0, 0)
+	print("VILLAGE ACTIVITIES ", "PASS" if valid else "FAIL")
+	return valid
 
 func _walk(player: PlayerActor) -> bool:
 	Input.action_press(&"move_down")

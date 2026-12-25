@@ -371,8 +371,13 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
   지형은 맵 편집기에서 관리하도록 `forest_region.tscn`의 Terrain에 두고, 마을 배치는
   `world/adventure/mouse_village.tscn`에서 편집한다. `TrailLandmark`의 위치·깊이·바닥 면적은
   서버와 클라이언트가 공유한다. 건물 모델과 풍차 애니메이션은 로컬 디오라마에서만 생성한다.
-- `Residents/Merchant`와 `Residents/QuestGiver`는 가판대와 게시판 앞의 시골쥐 장식이다.
-  상점·의뢰 기능을 붙일 때 이 위치와 depth를 사용한다. 현재 거래나 의뢰 상호작용은 없다.
+- `MouseVillage/Residents` 아래 다섯 마커는 각 주민의 기본 위치다. `Merchant`와 `QuestGiver`는
+  가판대와 게시판으로 돌아온다. 현재 상점·의뢰 상호작용은 없고, 이동하는 모습은 로컬 연출이다.
+  향후 상호작용을 붙일 때는 표시 위치와 서버 판정 위치가 일치하도록 따로 설계해야 한다.
+- `presentation/diorama/village_life.gd`의 `_route`는 각 주민의 도착 시각(초), X·Z 위치, 머무는 시간,
+  할 일, 방향, 이동 중 들고 갈 물건을 정한다. 다음 지점까지 남은 시간이 이동 시간이다.
+  대화 상대끼리 같은 시각에 도착하도록 배치하고 7초 동안 서로 마주 보게 한다.
+  말풍선은 `localization/translations.csv`의 `DIALOGUE_MICE_*`에서 번역한다.
 - 통나무·뿌리는 사각형 `FieldPlatform` + nine-slice 테마다. 불규칙 충돌체는 쓰지 않는다.
 - 새 게임만 `forest_gate`/`forest_region`이 해금된다(`default_game_start.tres`). 기존 Save는
   저장된 해금 목록을 그대로 쓰므로 숲이 열리지 않는다.

@@ -415,6 +415,18 @@ SIGN_FOREST_3,,Forest 3 · Fallen Log Crossing,숲 3 · 통나무 여울
 SIGN_FOREST_4,,Forest 4 · Treetop Ridge,숲 4 · 나무꼭대기 고개
 SIGN_FOREST_5,,Forest 5 · Berry Grove,숲 5 · 산딸기 숲
 SIGN_MOUSE_VILLAGE,,Field Mouse Village,시골쥐 마을
+DIALOGUE_MICE_BERRIES,,The berries are ripe!,산딸기가 다 익었어!
+DIALOGUE_MICE_JAM,,Let's make jam tonight.,저녁에 잼 만들자.
+DIALOGUE_MICE_RAIN,,Smells like rain.,비 냄새 나지 않아?
+DIALOGUE_MICE_LAUNDRY,,Oh! My washing!,앗! 내 빨래!
+DIALOGUE_MICE_BREAD,,Is the bread ready?,빵 다 구웠어요?
+DIALOGUE_MICE_CRUST,,Saved you the heel!,꼬다리는 네 몫이야!
+DIALOGUE_MICE_WIND,,Can I turn the mill?,제가 풍차 돌려도 돼요?
+DIALOGUE_MICE_SAILS,,Give it a big puff!,입으로 후 불어 봐!
+DIALOGUE_MICE_CARROT,,Try a carrot!,당근 하나 먹어 봐!
+DIALOGUE_MICE_CRUNCH,,What a crunch!,와삭! 달다!
+DIALOGUE_MICE_LEAVES,,Keep the carrot tops?,당근 잎도 챙길까?
+DIALOGUE_MICE_SOUP,,Yes! For the soup.,응! 수프에 넣자.
 SIGN_VILLAGE_RETURN,,Return to settlement,정착지로 귀환
 SIGN_FOREST_OVERLOOK,,Overlook,전망대
 SIGN_SEWER_TITLE,,SEWER ROUTE / Danger 1,하수도 길 / 위험도 1

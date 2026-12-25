@@ -1,6 +1,7 @@
 extends Sprite2D
 ## The 2D simulation owns input, animation clocks and network state. This
 ## viewport composites a lit 3D stage between parallax and the existing UI.
+const VillageLife := preload("res://presentation/diorama/village_life.gd")
 const Scenery := preload("res://presentation/diorama/scenery.gd")
 const Terrain := preload("res://presentation/diorama/terrain.gd")
 const Billboard := preload("res://presentation/diorama/billboard.gd")
@@ -13,6 +14,7 @@ const ZOOM := 1.55
 @onready var camera: Camera3D = $Stage/Camera3D
 @onready var set_root: Node3D = $Stage/Set
 @onready var region: Node2D = get_parent()
+var _life: VillageLife
 var _view: Camera2D
 var _bounds := Rect2()
 
@@ -31,7 +33,14 @@ func _ready() -> void:
 	_sync_camera()
 
 func _start_tracking() -> void:
+	var village := region.get_node_or_null("MouseVillage") as Node2D
+	if village != null:
+		_life = VillageLife.new()
+		set_root.add_child(_life)
+		_life.setup(village, UNIT, RISE)
 	_scan(region)
+	if _life != null:
+		_life.begin()
 	get_tree().node_added.connect(_on_added)
 
 func _exit_tree() -> void:
@@ -57,6 +66,10 @@ func _on_added(node: Node) -> void:
 		_project(node)
 
 func _project(source: Node2D) -> void:
+	var marker := source.get_parent() as FieldDecoration
+	if _life != null and source is AnimatedSprite2D and marker != null and marker.get_parent() == _life.village.get_node("Residents"):
+		_life.bind_mouse(source, marker)
+		return
 	var card := Billboard.new()
 	set_root.add_child(card)
 	card.bind(source, UNIT, RISE)
