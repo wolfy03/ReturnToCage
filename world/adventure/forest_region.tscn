@@ -17,6 +17,9 @@
 [ext_resource type="Texture2D" path="res://assets/terrain/forest_tree_root.png" id="t_R"]
 [ext_resource type="Texture2D" path="res://assets/terrain/forest_fallen_log.png" id="t_L"]
 
+[ext_resource type="Script" path="res://world/adventure/trail_landmark.gd" id="landmark"]
+[ext_resource type="PackedScene" path="res://world/adventure/mouse_village.tscn" id="village"]
+
 [node name="ForestRegion" type="Node2D"]
 script = ExtResource("1")
 
@@ -139,6 +142,177 @@ terrain_theme = "forest_grass_dirt"
 terrain_texture = ExtResource("t_G")
 terrain_margins = Vector4i(16, 16, 16, 16)
 
+[node name="FernBank" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(3100, 685)
+size = Vector2(1400, 300)
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="BrookWest" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(4000, 685)
+size = Vector2(400, 300)
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="BrookBed" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(4470, 707)
+size = Vector2(540, 256)
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="BrookEast" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(4970, 685)
+size = Vector2(460, 300)
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="CanopyRise" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(5420, 685)
+size = Vector2(440, 300)
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="CanopyRidge" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(5920, 664)
+size = Vector2(560, 342)
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="CanopyDescent" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(6400, 685)
+size = Vector2(400, 300)
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="Orchard" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(7300, 685)
+size = Vector2(1400, 300)
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="VillageGreen" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(8900, 685)
+size = Vector2(1800, 300)
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="FernRoot" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(2770, 503)
+size = Vector2(190, 32)
+depth = -40.0
+one_way = true
+terrain_theme = "forest_tree_root"
+terrain_texture = ExtResource("t_R")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="FernLog" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(2970, 458)
+size = Vector2(150, 32)
+depth = -40.0
+one_way = true
+terrain_theme = "forest_fallen_log"
+terrain_texture = ExtResource("t_L")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="FernCrown" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(3170, 418)
+size = Vector2(192, 32)
+depth = -40.0
+one_way = true
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="BrookLogWest" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(4220, 520)
+size = Vector2(200, 32)
+depth = 20.0
+one_way = true
+terrain_theme = "forest_fallen_log"
+terrain_texture = ExtResource("t_L")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="BrookLogMid" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(4450, 501)
+size = Vector2(210, 32)
+depth = 20.0
+one_way = true
+terrain_theme = "forest_fallen_log"
+terrain_texture = ExtResource("t_L")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="BrookLogEast" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(4680, 520)
+size = Vector2(200, 32)
+depth = 20.0
+one_way = true
+terrain_theme = "forest_fallen_log"
+terrain_texture = ExtResource("t_L")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="CanopyRoot" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(5600, 460)
+size = Vector2(164, 32)
+depth = -10.0
+one_way = true
+terrain_theme = "forest_tree_root"
+terrain_texture = ExtResource("t_R")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="CanopyBough" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(5780, 412)
+size = Vector2(164, 32)
+depth = -10.0
+one_way = true
+terrain_theme = "forest_fallen_log"
+terrain_texture = ExtResource("t_L")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="CanopyNest" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(5980, 368)
+size = Vector2(206, 32)
+depth = -10.0
+one_way = true
+terrain_theme = "forest_grass_dirt"
+terrain_texture = ExtResource("t_G")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="CanopyEnd" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(6190, 416)
+size = Vector2(136, 32)
+depth = -10.0
+one_way = true
+terrain_theme = "forest_tree_root"
+terrain_texture = ExtResource("t_R")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="OrchardPerch" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(7070, 505)
+size = Vector2(196, 32)
+depth = 40.0
+one_way = true
+terrain_theme = "forest_tree_root"
+terrain_texture = ExtResource("t_R")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
+[node name="OrchardLog" parent="Terrain" instance=ExtResource("11")]
+position = Vector2(7290, 463)
+size = Vector2(200, 32)
+depth = 40.0
+one_way = true
+terrain_theme = "forest_fallen_log"
+terrain_texture = ExtResource("t_L")
+terrain_margins = Vector4i(16, 16, 16, 16)
+
 [node name="WestWall" parent="Terrain" instance=ExtResource("11")]
 position = Vector2(-360, 297.5)
 size = Vector2(720, 1075)
@@ -148,7 +322,7 @@ terrain_texture = ExtResource("t_S")
 terrain_margins = Vector4i(16, 16, 16, 16)
 
 [node name="EastWall" parent="Terrain" instance=ExtResource("11")]
-position = Vector2(2760, 297.5)
+position = Vector2(10160, 297.5)
 size = Vector2(720, 1075)
 tint = Color(0.43, 0.31, 0.19, 1)
 terrain_theme = "forest_soil"
@@ -205,6 +379,108 @@ script = ExtResource("10")
 depth = -34.0
 asset_path = "res://assets/decorations/forest/mushroom.png"
 
+[node name="Bush2650" type="Marker2D" parent="Decorations"]
+position = Vector2(2650, 513)
+script = ExtResource("10")
+depth = -110.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
+[node name="Bush2910" type="Marker2D" parent="Decorations"]
+position = Vector2(2910, 513)
+script = ExtResource("10")
+depth = 90.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
+[node name="Bush3270" type="Marker2D" parent="Decorations"]
+position = Vector2(3270, 513)
+script = ExtResource("10")
+depth = -132.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
+[node name="Bush3560" type="Marker2D" parent="Decorations"]
+position = Vector2(3560, 513)
+script = ExtResource("10")
+depth = 84.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
+[node name="Mushroom4080" type="Marker2D" parent="Decorations"]
+position = Vector2(4080, 523)
+script = ExtResource("10")
+depth = 96.0
+asset_path = "res://assets/decorations/forest/mushroom.png"
+
+[node name="Mushroom4280" type="Marker2D" parent="Decorations"]
+position = Vector2(4280, 567)
+script = ExtResource("10")
+depth = -101.0
+asset_path = "res://assets/decorations/forest/mushroom.png"
+
+[node name="Mushroom4500" type="Marker2D" parent="Decorations"]
+position = Vector2(4500, 567)
+script = ExtResource("10")
+depth = -128.0
+asset_path = "res://assets/decorations/forest/mushroom.png"
+
+[node name="Mushroom4650" type="Marker2D" parent="Decorations"]
+position = Vector2(4650, 567)
+script = ExtResource("10")
+depth = 104.0
+asset_path = "res://assets/decorations/forest/mushroom.png"
+
+[node name="Mushroom4880" type="Marker2D" parent="Decorations"]
+position = Vector2(4880, 523)
+script = ExtResource("10")
+depth = -90.0
+asset_path = "res://assets/decorations/forest/mushroom.png"
+
+[node name="Bush5480" type="Marker2D" parent="Decorations"]
+position = Vector2(5480, 513)
+script = ExtResource("10")
+depth = 72.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
+[node name="Bush5740" type="Marker2D" parent="Decorations"]
+position = Vector2(5740, 471)
+script = ExtResource("10")
+depth = -123.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
+[node name="Mushroom6050" type="Marker2D" parent="Decorations"]
+position = Vector2(6050, 481)
+script = ExtResource("10")
+depth = 104.0
+asset_path = "res://assets/decorations/forest/mushroom.png"
+
+[node name="Bush6350" type="Marker2D" parent="Decorations"]
+position = Vector2(6350, 513)
+script = ExtResource("10")
+depth = -125.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
+[node name="Bush6910" type="Marker2D" parent="Decorations"]
+position = Vector2(6910, 513)
+script = ExtResource("10")
+depth = -131.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
+[node name="Mushroom7140" type="Marker2D" parent="Decorations"]
+position = Vector2(7140, 523)
+script = ExtResource("10")
+depth = 88.0
+asset_path = "res://assets/decorations/forest/mushroom.png"
+
+[node name="Bush7470" type="Marker2D" parent="Decorations"]
+position = Vector2(7470, 513)
+script = ExtResource("10")
+depth = -128.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
+[node name="Bush7800" type="Marker2D" parent="Decorations"]
+position = Vector2(7800, 513)
+script = ExtResource("10")
+depth = 84.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
 [node name="SpawnPoints" type="Node2D" parent="."]
 
 [node name="LedgeBeetle" type="Marker2D" parent="SpawnPoints"]
@@ -233,6 +509,34 @@ position = Vector2(2200, 525)
 script = ExtResource("8")
 depth = 24.0
 spawn_id = &"forest_frog_east"
+enemy_id = &"frog"
+
+[node name="FernBeetle" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(3070, 525)
+script = ExtResource("8")
+depth = 32.0
+spawn_id = &"forest_fern"
+enemy_id = &"sewer_beetle"
+
+[node name="BrookFrog" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(4490, 569)
+script = ExtResource("8")
+depth = 72.0
+spawn_id = &"forest_brook"
+enemy_id = &"frog"
+
+[node name="RidgeBeetle" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(5870, 483)
+script = ExtResource("8")
+depth = -73.0
+spawn_id = &"forest_ridge"
+enemy_id = &"sewer_beetle"
+
+[node name="OrchardFrog" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(7000, 525)
+script = ExtResource("8")
+depth = -55.0
+spawn_id = &"forest_orchard"
 enemy_id = &"frog"
 
 [node name="GatherPoints" type="Node2D" parent="."]
@@ -347,6 +651,70 @@ interaction_id = &"forest_pebbles_east"
 item_id = &"clean_pebble"
 amount = 2
 
+[node name="FernMoss" type="Marker2D" parent="GatherPoints"]
+position = Vector2(3170, 372)
+script = ExtResource("9")
+custom_depth = true
+depth = -56.0
+interaction_id = &"forest_fern_moss"
+item_id = &"moss_fiber"
+
+[node name="FernOak" type="Marker2D" parent="GatherPoints"]
+position = Vector2(3460, 505)
+script = ExtResource("9")
+custom_depth = true
+depth = -100.0
+interaction_id = &"forest_fern_oak"
+item_id = &"tree_bark"
+
+[node name="BrookStones" type="Marker2D" parent="GatherPoints"]
+position = Vector2(4380, 559)
+script = ExtResource("9")
+custom_depth = true
+depth = 84.0
+interaction_id = &"forest_brook_stones"
+item_id = &"clean_pebble"
+
+[node name="BrookMoss" type="Marker2D" parent="GatherPoints"]
+position = Vector2(4450, 455)
+script = ExtResource("9")
+custom_depth = true
+depth = 4.0
+interaction_id = &"forest_brook_moss"
+item_id = &"moss_fiber"
+
+[node name="CanopyBerry" type="Marker2D" parent="GatherPoints"]
+position = Vector2(5980, 322)
+script = ExtResource("9")
+custom_depth = true
+depth = -26.0
+interaction_id = &"forest_canopy_berry"
+item_id = &"berry"
+
+[node name="CanopyOak" type="Marker2D" parent="GatherPoints"]
+position = Vector2(6440, 505)
+script = ExtResource("9")
+custom_depth = true
+depth = -104.0
+interaction_id = &"forest_canopy_oak"
+item_id = &"tree_bark"
+
+[node name="OrchardBerry" type="Marker2D" parent="GatherPoints"]
+position = Vector2(7290, 417)
+script = ExtResource("9")
+custom_depth = true
+depth = 24.0
+interaction_id = &"forest_orchard_berry"
+item_id = &"berry"
+
+[node name="HedgerowBerry" type="Marker2D" parent="GatherPoints"]
+position = Vector2(7720, 505)
+script = ExtResource("9")
+custom_depth = true
+depth = -64.0
+interaction_id = &"forest_hedgerow_berry"
+item_id = &"berry"
+
 [node name="RegionPoints" type="Node2D" parent="."]
 
 [node name="Entry" type="Marker2D" parent="RegionPoints"]
@@ -365,6 +733,37 @@ position = Vector2(2300, 322)
 script = ExtResource("7")
 point_id = &"forest_overlook"
 kind = 1
+
+[node name="VillageEscape" type="Marker2D" parent="RegionPoints"]
+position = Vector2(9630, 510)
+script = ExtResource("7")
+point_id = &"mouse_village"
+kind = 1
+
+[node name="TrailPosts" type="Node2D" parent="."]
+
+[node name="TrailPost" type="Marker2D" parent="TrailPosts"]
+position = Vector2(305, 535)
+script = ExtResource("landmark")
+
+[node name="FernPost" type="Marker2D" parent="TrailPosts"]
+position = Vector2(2510, 535)
+script = ExtResource("landmark")
+
+[node name="BrookPost" type="Marker2D" parent="TrailPosts"]
+position = Vector2(3910, 535)
+script = ExtResource("landmark")
+
+[node name="RidgePost" type="Marker2D" parent="TrailPosts"]
+position = Vector2(5310, 535)
+script = ExtResource("landmark")
+
+[node name="OrchardPost" type="Marker2D" parent="TrailPosts"]
+position = Vector2(6710, 535)
+script = ExtResource("landmark")
+
+[node name="MouseVillage" parent="." instance=ExtResource("village")]
+position = Vector2(8000, 535)
 
 [node name="Climbables" type="Node2D" parent="."]
 
@@ -387,3 +786,59 @@ offset_left = 2255.0
 offset_top = 268.0
 theme_override_font_sizes/font_size = 18
 text = "SIGN_FOREST_OVERLOOK"
+
+[node name="TrailSign" type="Label" parent="Signs"]
+offset_left = 185.0
+offset_top = 391.0
+offset_right = 425.0
+offset_bottom = 417.0
+horizontal_alignment = 1
+text = "SIGN_FOREST_1"
+
+[node name="FernSign" type="Label" parent="Signs"]
+offset_left = 2390.0
+offset_top = 391.0
+offset_right = 2630.0
+offset_bottom = 417.0
+horizontal_alignment = 1
+text = "SIGN_FOREST_2"
+
+[node name="BrookSign" type="Label" parent="Signs"]
+offset_left = 3790.0
+offset_top = 391.0
+offset_right = 4030.0
+offset_bottom = 417.0
+horizontal_alignment = 1
+text = "SIGN_FOREST_3"
+
+[node name="RidgeSign" type="Label" parent="Signs"]
+offset_left = 5190.0
+offset_top = 391.0
+offset_right = 5430.0
+offset_bottom = 417.0
+horizontal_alignment = 1
+text = "SIGN_FOREST_4"
+
+[node name="OrchardSign" type="Label" parent="Signs"]
+offset_left = 6590.0
+offset_top = 391.0
+offset_right = 6830.0
+offset_bottom = 417.0
+horizontal_alignment = 1
+text = "SIGN_FOREST_5"
+
+[node name="VillageSign" type="Label" parent="Signs"]
+offset_left = 8000.0
+offset_top = 343.0
+offset_right = 8240.0
+offset_bottom = 369.0
+horizontal_alignment = 1
+text = "SIGN_MOUSE_VILLAGE"
+
+[node name="ReturnSign" type="Label" parent="Signs"]
+offset_left = 9510.0
+offset_top = 391.0
+offset_right = 9750.0
+offset_bottom = 417.0
+horizontal_alignment = 1
+text = "SIGN_VILLAGE_RETURN"

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_disabled;
 
 uniform bool path;
+uniform vec2 brook_span;
 uniform bool stone;
 uniform bool bark;
 uniform bool forest;
@@ -68,6 +69,14 @@ void fragment() {
 			if (path) {
 				rgb *= 0.77 + 0.31 * smoothstep(0.32, 0.58, noise(p * 0.012 + 31.0));
 				rgb *= 1.0 - 0.37 * smoothstep(125.0, 215.0, abs(p.y));
+			}
+			if (brook_span.y > 0.0) {
+				// A shallow ford. Keep the dry banks and the gravel visible through the water.
+				float shore = abs((p.x - brook_span.x) / brook_span.y + 0.04 * sin(p.y * 0.035) + (broad - 0.5) * 0.13);
+				float wave = noise(vec2(p.x * 0.07, p.y * 0.18 - TIME * 1.7));
+				vec3 water = mix(vec3(0.08,0.37,0.39), vec3(0.37,0.75,0.71), n);
+				water += smoothstep(0.72,0.9,wave) * vec3(0.38,0.39,0.31);
+				rgb = mix(water, rgb, smoothstep(0.24,0.36,shore));
 			}
 			if (edge - uv.y < 2.0) rgb *= 1.25;
 		} else {

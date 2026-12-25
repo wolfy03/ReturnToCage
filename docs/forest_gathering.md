@@ -4,10 +4,10 @@
 
 | 아이템 ID | 수량 | 지점 이름 |
 | --- | --- | --- |
-| `berry` | 2개, 1개 | BerryBush, OverlookBerries |
-| `moss_fiber` | 1곳 × 2개 | MossPatch |
-| `tree_bark` | 4곳 × 2개 | TrailOak, HollowOak, RootOak, EastOak |
-| `clean_pebble` | 4곳 × 2개 | WestPebbles, BankPebbles, LogPebbles, EastPebbles |
+| `berry` | 2개, 4곳 × 1개 | BerryBush, OverlookBerries, CanopyBerry, OrchardBerry, HedgerowBerry |
+| `moss_fiber` | 2개, 2곳 × 1개 | MossPatch, FernMoss, BrookMoss |
+| `tree_bark` | 4곳 × 2개, 2곳 × 1개 | TrailOak, HollowOak, RootOak, EastOak, FernOak, CanopyOak |
+| `clean_pebble` | 4곳 × 2개, 1개 | WestPebbles, BankPebbles, LogPebbles, EastPebbles, BrookStones |
 
 ## 배치와 확장
 

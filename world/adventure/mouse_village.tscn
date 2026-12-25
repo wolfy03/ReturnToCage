@@ -1,0 +1,99 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/adventure/trail_landmark.gd" id="1"]
+[ext_resource type="Script" path="res://world/adventure/field_decoration.gd" id="2"]
+
+[node name="MouseVillage" type="Node2D"]
+
+[node name="Welcome" type="Marker2D" parent="."]
+position = Vector2(120, 0)
+script = ExtResource("1")
+depth = -100.0
+kind = 1
+footprint = Vector2(178, 50)
+
+[node name="Cottage" type="Marker2D" parent="."]
+position = Vector2(332, 0)
+script = ExtResource("1")
+depth = -144.0
+kind = 2
+footprint = Vector2(158, 118)
+
+[node name="Grocer" type="Marker2D" parent="."]
+position = Vector2(554, 0)
+script = ExtResource("1")
+depth = -125.0
+kind = 3
+footprint = Vector2(142, 86)
+
+[node name="Well" type="Marker2D" parent="."]
+position = Vector2(730, 0)
+script = ExtResource("1")
+depth = -92.0
+kind = 4
+footprint = Vector2(82, 70)
+
+[node name="Board" type="Marker2D" parent="."]
+position = Vector2(886, 0)
+script = ExtResource("1")
+depth = -114.0
+kind = 5
+footprint = Vector2(102, 42)
+
+[node name="Bakery" type="Marker2D" parent="."]
+position = Vector2(1080, 0)
+script = ExtResource("1")
+depth = -144.0
+kind = 6
+footprint = Vector2(158, 118)
+
+[node name="Mill" type="Marker2D" parent="."]
+position = Vector2(1405, 0)
+script = ExtResource("1")
+depth = -142.0
+kind = 7
+footprint = Vector2(144, 124)
+
+[node name="Caravan" type="Marker2D" parent="."]
+position = Vector2(1630, 0)
+script = ExtResource("1")
+depth = -106.0
+kind = 8
+footprint = Vector2(160, 74)
+
+[node name="Residents" type="Node2D" parent="."]
+
+[node name="Greeter" type="Marker2D" parent="Residents"]
+position = Vector2(214, -17)
+scale = Vector2(0.95, 0.95)
+script = ExtResource("2")
+depth = -36.0
+asset_path = "res://world/settlement/field_mouse.tscn"
+
+[node name="Merchant" type="Marker2D" parent="Residents"]
+position = Vector2(514, -20)
+scale = Vector2(-1.1, 1.1)
+script = ExtResource("2")
+depth = -47.0
+asset_path = "res://world/settlement/field_mouse.tscn"
+
+[node name="QuestGiver" type="Marker2D" parent="Residents"]
+position = Vector2(928, -19)
+scale = Vector2(1.05, 1.05)
+script = ExtResource("2")
+depth = -50.0
+asset_path = "res://world/settlement/field_mouse.tscn"
+
+[node name="Child" type="Marker2D" parent="Residents"]
+position = Vector2(1170, -14)
+scale = Vector2(-0.8, 0.8)
+script = ExtResource("2")
+depth = -27.0
+asset_path = "res://world/settlement/field_mouse.tscn"
+
+[node name="Miller" type="Marker2D" parent="Residents"]
+position = Vector2(1488, -18)
+scale = Vector2(1, 1)
+script = ExtResource("2")
+depth = -46.0
+asset_path = "res://world/settlement/field_mouse.tscn"

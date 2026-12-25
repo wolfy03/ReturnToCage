@@ -48,6 +48,8 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		material.shader = Surface
 		material.set_shader_parameter("path", floor_tile)
 		material.set_shader_parameter("stone", sewer)
+		if body.name == &"BrookBed":
+			material.set_shader_parameter("brook_span", Vector2(rect.get_center().x, size.x))
 		material.set_shader_parameter("bark", theme in ["forest_tree_root", "forest_fallen_log"])
 		material.set_shader_parameter("forest", theme.begins_with("forest"))
 		material.set_shader_parameter("edge", front)

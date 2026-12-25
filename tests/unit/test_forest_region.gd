@@ -45,11 +45,29 @@ func run(t: Node) -> void:
 	var beetle := scene.get_node("SpawnPoints/LedgeBeetle") as FieldEnemySpawnPoint
 	t.assert_true(ledge.supports_depth(beetle.depth) and ledge.supports_depth(beetle.depth - 36.0),
 		"both ends of the beetle patrol stay on the west ledge")
-	var supports := {"BerryBush": "WestLedge", "MossPatch": "RootStepHigh", "OverlookBerries": "Overlook"}
+	var supports := {"BerryBush": "WestLedge", "MossPatch": "RootStepHigh", "OverlookBerries": "Overlook",
+		"FernMoss": "FernCrown", "BrookMoss": "BrookLogMid", "CanopyBerry": "CanopyNest", "OrchardBerry": "OrchardLog"}
 	for marker_name in supports:
 		var gather := scene.get_node("GatherPoints/" + marker_name) as FieldGatherPoint
 		var support := scene.get_node("Terrain/" + supports[marker_name]) as FieldPlatform
 		t.assert_true(gather.custom_depth and support.supports_depth(gather.depth), "forest gather stands on " + support.name)
+	var village := scene.get_node("MouseVillage") as Node2D
+	var posts := scene.get_node("TrailPosts").get_children()
+	t.assert_equal(posts.size(), 5, "five trail signs lead east to the village")
+	var previous := 0.0
+	for post: TrailLandmark in posts:
+		t.assert_true(previous < post.global_position.x and post.global_position.x < village.position.x, "trail sign order")
+		previous = post.global_position.x
+	for spawn: FieldEnemySpawnPoint in scene.get_node("SpawnPoints").get_children():
+		t.assert_true(spawn.global_position.x < village.position.x, "enemies stay out of the village at spawn")
+	var cart := scene.get_node("RegionPoints/VillageEscape") as RegionPoint
+	t.assert_true(cart.kind == RegionPoint.Kind.ESCAPE and cart.global_position.x > village.position.x and
+		definition.escape_point_ids.has(cart.point_id), "the village has a return point beyond the five trails")
+	for child in village.get_children():
+		if child is TrailLandmark:
+			t.assert_true(child.obstacle().end.y < 0.0, "the road past %s remains open" % child.name)
+	for resident in ["Merchant", "QuestGiver"]:
+		t.assert_true(village.get_node("Residents/" + resident) is FieldDecoration, "reserved resident " + resident)
 	scene.free()
 	var gate := ContentRegistry.get_definition(&"forest_gate") as SettlementExitDefinition
 	t.assert_true(gate != null and not gate.development_locked and gate.connected_region_ids == [&"forest_region"] \

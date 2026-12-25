@@ -39,7 +39,7 @@ func _run() -> void:
 	var enemies: Array[EnemyAgent] = []
 	for node in get_tree().get_nodes_in_group(&"enemy"):
 		enemies.append(node as EnemyAgent)
-	var ok := player != null and enemies.size() == 4
+	var ok := player != null and enemies.size() == scene.get_node("SpawnPoints").get_child_count()
 	for enemy in enemies:
 		ok = ok and enemy.animation_presenter != null and enemy.animation_presenter.sprite.visible \
 			and not (enemy.get_node("Visual") as CanvasItem).visible

@@ -1,6 +1,7 @@
 extends RefCounted
 ## A single instanced mesh for the small scenic details. Author in pixels,
 ## Y up, with a private seed so scenery never advances the gameplay RNG.
+const TrailModels := preload("res://presentation/diorama/trail_models.gd")
 const Timber := preload("res://presentation/diorama/timber.gdshader")
 const Billboard := preload("res://presentation/diorama/billboard.gd")
 var _poses: Array[Transform3D] = []
@@ -37,9 +38,18 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 			if body is FieldPlatform and body.terrain_theme == "forest_grass_dirt" and body.size.y >= 64:
 				var start: Vector2 = body.global_position - body.size * 0.5
 				_origin.y = -start.y * rise / unit
-				_verge(start.x, start.x + body.size.x)
+				if body.name != &"BrookBed":
+					_verge(start.x, start.x + body.size.x)
+				_trail_verge(body)
 				for x in range(int(start.x) + 48, int(start.x + body.size.x), 137):
-					_tree(parent, unit, x, -211, _rng.randf_range(0.43, 1.17))
+					var factor := _rng.randf_range(0.43, 1.17)
+					if body.name == &"CanopyRidge":
+						factor += 0.68
+					if body.name != &"BrookBed":
+						_tree(parent, unit, x, -211, factor)
+		for marker in world.find_children("*", "Marker2D", true, false):
+			if marker is TrailLandmark:
+				_build_landmark(marker, parent, unit, rise)
 		for ladder: ClimbableArea2D in world.find_children("*", "ClimbableArea2D", true, false):
 			_origin = Vector3(ladder.top().x, -ladder.top().y * rise / unit, -6)
 			_climb(ladder, (ladder.bottom().y - ladder.top().y) * rise / unit + 18)
@@ -129,3 +139,58 @@ func _climb(area: ClimbableArea2D, length: float) -> void:
 			_box(Vector3(x, -length / 2, 0), Vector3(5, length, 5), Color("c98d49"))
 		for y in range(0, int(length), 24):
 			_box(Vector3(0, -y, 0), Vector3(33, 4, 4), Color("edc175"))
+
+func _build_landmark(marker: TrailLandmark, parent: Node3D, unit: float, rise: float) -> void:
+	var model := TrailModels.new().make(marker.kind)
+	model.name = marker.name
+	model.position = Vector3(marker.global_position.x * unit, -marker.global_position.y * rise, marker.depth * unit)
+	model.scale = Vector3.ONE * unit
+	parent.add_child(model)
+	if marker.kind == TrailLandmark.Kind.ARCH:
+		_origin = Vector3(0, model.position.y / unit, 0)
+		var beds := TrailModels.new().garden()
+		beds.position = Vector3(145, 0, 292)
+		model.add_child(beds)
+		var wheat := TrailModels.new().wheat()
+		wheat.position = Vector3(1040, 0, 289)
+		model.add_child(wheat)
+		var left := marker.global_position.x
+		for limits: Vector2 in [Vector2(44, 385), Vector2(555, 740), Vector2(1040, 1380), Vector2(1480, 1630)]:
+			_fence(left + limits.x, left + limits.y, 160, 23)
+		_fence(left - 120, left + 1680, -186, 38)
+
+func _trail_verge(body: FieldPlatform) -> void:
+	var left := body.global_position.x - body.size.x / 2
+	match body.name:
+		&"FernBank":
+			for i in 26:
+				var x := left + 30 + i * 52
+				var z := 154 if i % 3 == 0 else -159
+				for j in range(-2, 3):
+					var angle := j * 0.46
+					var h := 15 + 9 * sin(i * 1.3)
+					for n in range(1, 6):
+						var point := Vector2(0, n * h * 0.34).rotated(angle)
+						_box(Vector3(x + point.x, point.y, z + j), Vector3(14 - n * 2, 5, 4), Color("9db944") if n > 3 else Color("569137"), 0, angle)
+		&"BrookBed":
+			for log_name in ["BrookLogWest", "BrookLogMid", "BrookLogEast"]:
+				var bridge := body.get_parent().get_node_or_null(log_name) as FieldPlatform
+				if bridge == null:
+					continue
+				var height := (body.position.y - body.size.y / 2 - bridge.position.y) / cos(GroundSpace.PITCH)
+				for side in [-1, 1]:
+					var x: float = bridge.global_position.x + side * (bridge.size.x / 2 - 22)
+					_box(Vector3(x, height / 2, bridge.depth - 33), Vector3(15, height, 15), Color("6d422b"))
+					_box(Vector3(x, 6, bridge.depth - 33), Vector3(19, 7, 19), Color("a68f68"))
+			for i in 18:
+				var z := -188 + i * 22
+				for side in [-1, 1]:
+					var x: float = body.global_position.x + side * (158 + sin(i) * 25)
+					_box(Vector3(x, 1, z), Vector3(14, 5, 10), Color("8e8c72"), 0.3, 0.2)
+		&"Orchard":
+			_fence(left + 670, left + body.size.x, -173, 32)
+			for i in 9:
+				var x := left + 730 + i * 73
+				_box(Vector3(x, 28, -153), Vector3(62, 34, 27), Color("456d29"), 0.2, 0.1)
+				for j in 8:
+					_box(Vector3(x + j * 7 - 24, 31 + sin(i + j * 4) * 12, -137), Vector3(6, 7, 6), Color("de4153"), 0, 0.3)

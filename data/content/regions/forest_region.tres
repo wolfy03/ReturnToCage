@@ -4,11 +4,11 @@
 script = ExtResource("1")
 id = &"forest_region"
 display_name = "Forest Trail"
-description = "A sunlit trail of roots and fallen logs. Beetles patrol the flats and frogs hop through the hollow."
+description = "Follow five woodland trails east to the field mice's village. Return from the first overlook or the village cart."
 scene_path = "res://world/adventure/forest_region.tscn"
 danger_level = 1
 entry_point_ids = Array[StringName]([&"forest_trail"])
-escape_point_ids = Array[StringName]([&"forest_trail", &"forest_overlook"])
+escape_point_ids = Array[StringName]([&"forest_trail", &"forest_overlook", &"mouse_village"])
 major_resource_ids = Array[StringName]([&"berry", &"moss_fiber", &"tree_bark", &"clean_pebble"])
 enemy_ids = Array[StringName]([&"sewer_beetle", &"frog"])
 recommended_gear = "Sharpened Twig, berries, clean water"

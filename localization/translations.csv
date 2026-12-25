@@ -409,6 +409,13 @@ SIGN_FIELD_GATE,,Field gate (locked),들판 관문 (잠김)
 SIGN_ARCHIVE_POST,,Archive post,기록 기둥
 SIGN_FOREST_TITLE,,FOREST TRAIL / Danger 1,숲길 / 위험도 1
 SIGN_FOREST_TRAILHEAD,,Trailhead,숲길 입구
+SIGN_FOREST_1,,Forest 1 · Sunlit Trail,숲 1 · 햇살 오솔길
+SIGN_FOREST_2,,Forest 2 · Fern Bank,숲 2 · 고사리 둔덕
+SIGN_FOREST_3,,Forest 3 · Fallen Log Crossing,숲 3 · 통나무 여울
+SIGN_FOREST_4,,Forest 4 · Treetop Ridge,숲 4 · 나무꼭대기 고개
+SIGN_FOREST_5,,Forest 5 · Berry Grove,숲 5 · 산딸기 숲
+SIGN_MOUSE_VILLAGE,,Field Mouse Village,시골쥐 마을
+SIGN_VILLAGE_RETURN,,Return to settlement,정착지로 귀환
 SIGN_FOREST_OVERLOOK,,Overlook,전망대
 SIGN_SEWER_TITLE,,SEWER ROUTE / Danger 1,하수도 길 / 위험도 1
 SIGN_SEWER_ENTRANCE,,Entrance,입구
@@ -573,7 +580,7 @@ ITEM_WATER_DROP_NAME,,Clean Water Drop,깨끗한 물방울
 QUEST_BERRY_SUPPLIES_DESC,,"A long road needs a full pouch. Gather fresh berries on your expeditions, then let Milo know you are stocked.",먼 길에는 든든한 주머니가 필요합니다. 원정에서 신선한 베리를 모은 뒤 마일로에게 준비가 끝났다고 알려 주세요.
 QUEST_BERRY_SUPPLIES_OBJ_GATHER_BERRIES,,Gather new Wild Berries,야생 베리 새로 채집하기
 QUEST_BERRY_SUPPLIES_TITLE,,Food for the Road,길 위의 양식
-QUEST_FOREST_PATHFINDER_DESC,,"The drain is charted, so Milo's eyes turn to the trees. Lay in supplies, face a Trail Frog, and find the overlook at the far end of the Forest Trail.","배수로 지도가 완성되자 마일로의 눈길이 숲으로 향합니다. 보급품을 챙기고, 숲길 개구리와 맞서고, 숲길 끝의 전망대를 찾아내세요."
+QUEST_FOREST_PATHFINDER_DESC,,"The drain is charted, so Milo's eyes turn to the trees. Lay in supplies, face a Trail Frog, and find the overlook at the end of the first trail.","배수로 지도가 완성되자 마일로의 눈길이 숲으로 향합니다. 보급품을 챙기고, 숲길 개구리와 맞서고, 첫 번째 숲길 끝의 전망대를 찾아내세요."
 QUEST_FOREST_PATHFINDER_OBJ_DEFEAT_FROG,,Defeat a Trail Frog,숲길 개구리 처치하기
 QUEST_FOREST_PATHFINDER_OBJ_FOREST_BERRIES,,Gather Wild Berries,야생 베리 채집하기
 QUEST_FOREST_PATHFINDER_OBJ_FOREST_MOSS,,Gather Moss Fiber,이끼 섬유 채집하기
@@ -593,7 +600,7 @@ QUEST_SEWER_SUPPLIES_DESC,,Milo needs sewer scrap to rebuild the settlement work
 QUEST_SEWER_SUPPLIES_OBJ_COLLECT_RUSTY_SCRAP,,Secure rusty scrap from the sewer,하수도에서 녹슨 고철 확보하기
 QUEST_SEWER_SUPPLIES_OBJ_UPGRADE_WORKBENCH,,Upgrade the Tinker Bench,땜장이 작업대 강화하기
 QUEST_SEWER_SUPPLIES_TITLE,,A Bench Worth Using,쓸 만한 작업대
-REGION_FOREST_REGION_DESC,,A sunlit trail of roots and fallen logs. Beetles patrol the flats and frogs hop through the hollow.,뿌리와 쓰러진 통나무가 이어진 햇살 가득한 숲길. 평지에는 딱정벌레가 순찰하고 우묵한 땅에는 개구리가 뛰어다닙니다.
+REGION_FOREST_REGION_DESC,,Follow five woodland trails east to the field mice's village. Return from the first overlook or the village cart.,오른쪽으로 숲길 다섯 곳을 지나면 시골쥐 마을이 나옵니다. 첫 숲 전망대나 마을 수레에서 정착지로 돌아갈 수 있습니다.
 REGION_FOREST_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_FOREST_REGION_NAME,,Forest Trail,숲길
 REGION_SEWER_REGION_DESC,,"A damp first expedition with scrap, beetles, rats, and two escape routes.","고철과 딱정벌레, 시궁쥐, 두 갈래 탈출로가 있는 축축한 첫 원정지."

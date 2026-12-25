@@ -102,8 +102,8 @@ func _test_sources() -> void:
 				_t.assert_true(facility.max_level > start.facility_levels[objective[2]], "%s/%s can still be upgraded in a new game" % [id, objective[0]])
 	# What one visit holds; the balance section of the report reads these.
 	_t.assert_equal([found[T.COLLECT_ITEM], found[T.KILL_ENEMY]],
-		[{&"rusty_scrap": 4, &"berry": 4, &"moss_fiber": 2, &"tree_bark": 8, &"clean_pebble": 8},
-		{&"sewer_beetle": 3, &"sewer_rat": 2, &"sewer_rat_shield": 1, &"sewer_rat_spear": 1, &"sewer_rat_bow": 1, &"frog": 2}], "one visit to each region holds these")
+		[{&"rusty_scrap": 4, &"berry": 7, &"moss_fiber": 4, &"tree_bark": 10, &"clean_pebble": 9},
+		{&"sewer_beetle": 5, &"sewer_rat": 2, &"sewer_rat_shield": 1, &"sewer_rat_spear": 1, &"sewer_rat_bow": 1, &"frog": 4}], "one visit to each region holds these")
 
 func _add(counts: Dictionary, id: StringName, amount: int) -> void:
 	counts[id] = counts.get(id, 0) + amount

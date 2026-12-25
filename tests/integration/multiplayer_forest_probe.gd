@@ -5,6 +5,7 @@ extends Node
 
 const SETTLEMENT: StringName = &"settlement"
 const FOREST: StringName = &"adventure:forest_region"
+const FOREST_ENEMIES := 8
 const GATE := Vector2(1010, 510)
 
 var role := ""
@@ -93,8 +94,8 @@ func _run_host_scenario() -> void:
 			frog = enemy
 		elif not enemy is FrogAgent and beetle == null:
 			beetle = enemy
-	if enemies.size() != 4 or kinds.get(&"frog", 0) != 2 or kinds.get(&"sewer_beetle", 0) != 2:
-		_fail("Forest did not spawn two frogs and two beetles on the server: %s" % kinds)
+	if enemies.size() != FOREST_ENEMIES or kinds.get(&"frog", 0) != 4 or kinds.get(&"sewer_beetle", 0) != 4:
+		_fail("Forest did not spawn four frogs and four beetles on the server: %s" % kinds)
 		return
 	var b_roster := _confirmation("ENTER", b_peer).get("enemies", {}) as Dictionary
 	if not _roster_matches(b_roster, enemies):
@@ -193,7 +194,7 @@ func _run_host_scenario() -> void:
 	var host_enter := NetworkManager.request_enter_region(&"forest_gate", &"forest_region")
 	if not host_enter.success or not await _wait_until(func() -> bool:
 		return NetworkManager.is_local_world_ready() and SceneRouter.current_world_id() == FOREST \
-			and _enemy_manager() != null and _enemy_manager()._enemies.size() == 4
+			and _enemy_manager() != null and _enemy_manager()._enemies.size() == FOREST_ENEMIES
 	, 8.0):
 		_fail("late host entrant did not receive the Forest enemy roster")
 		return
@@ -205,7 +206,7 @@ func _run_host_scenario() -> void:
 	if c_peer != 0:
 		expected_participants.append(c_peer)
 	expected_participants.sort()
-	if runtime.participant_peer_ids() != expected_participants or _runtime_enemies(runtime).size() != 4:
+	if runtime.participant_peer_ids() != expected_participants or _runtime_enemies(runtime).size() != FOREST_ENEMIES:
 		_fail("late entrants changed the authoritative enemy set")
 		return
 	# With several players present the server still picks one valid target.
@@ -227,7 +228,7 @@ func _run_host_scenario() -> void:
 		if enemy.current_state_id != &"dead":
 			_fail("lethal damage did not kill enemy %d" % enemy.network_entity_id)
 			return
-	if not await _wait_until(func() -> bool: return _runtime_enemies(runtime).size() == 2, 4.0):
+	if not await _wait_until(func() -> bool: return _runtime_enemies(runtime).size() == FOREST_ENEMIES - doomed.size(), 4.0):
 		_fail("dead enemies were not removed from the server runtime")
 		return
 	if runtime.loot_manager().entity_ids().size() < loot_before:
@@ -245,7 +246,7 @@ func _run_host_scenario() -> void:
 	, 6.0):
 		_fail("clients did not confirm enemy death and removal")
 		return
-	if not await _wait_until(func() -> bool: return _enemy_manager() != null and _enemy_manager()._enemies.size() == 2, 4.0):
+	if not await _wait_until(func() -> bool: return _enemy_manager() != null and _enemy_manager()._enemies.size() == FOREST_ENEMIES - doomed.size(), 4.0):
 		_fail("host presentation kept a dead enemy")
 		return
 	for entity_id in doomed:
@@ -258,8 +259,13 @@ func _run_host_scenario() -> void:
 
 func _check_cross_world_kills(forest: ServerWorldRuntime, b_peer: int) -> bool:
 	var host := NetworkManager.authoritative_actor(1)
-	host.global_position = forest.interaction_target(&"forest_trail").global_position
-	if not NetworkManager.request_escape_at_point(&"forest_trail").success or not await _wait_until(func() -> bool:
+	var cart := forest.interaction_target(&"mouse_village")
+	if cart == null or NetworkManager.request_escape_at_point(&"mouse_village").success:
+		_fail("village escape missing or accessible from the trailhead")
+		return false
+	host.global_position = cart.global_position
+	host.movement.depth = 0.0
+	if not NetworkManager.request_escape_at_point(&"mouse_village").success or not await _wait_until(func() -> bool:
 		return NetworkManager.is_local_world_ready() and SceneRouter.current_world_id() == SETTLEMENT):
 		_fail("host could not return from Forest for cross-world quest check")
 		return false
@@ -392,7 +398,7 @@ func _command(command: String, data: Dictionary) -> void:
 				return
 			if not await _wait_until(func() -> bool:
 				return NetworkManager.is_local_world_ready() and SceneRouter.current_world_id() == FOREST \
-					and _enemy_manager() != null and _enemy_manager()._enemies.size() == 4
+					and _enemy_manager() != null and _enemy_manager()._enemies.size() == FOREST_ENEMIES
 			, 8.0):
 				_fail("Forest world or enemy roster was not replicated")
 				return

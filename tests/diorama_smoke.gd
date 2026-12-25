@@ -71,7 +71,7 @@ func _ready() -> void:
 	for item in stage.get_node("Set").find_children("*", "Sprite3D", false, false):
 		if item is Billboard and item.source.get_parent() is EnemyAnimationPresenter:
 			enemy_count += 1
-	check(enemy_count == 4, "all forest enemies projected")
+	check(enemy_count == region.get_node("SpawnPoints").get_child_count(), "all forest enemies projected")
 	await capture("forest_hud")
 	await _check_ledge(get_tree().get_first_node_in_group(&"player"))
 	SceneRouter.clear_presented_world()

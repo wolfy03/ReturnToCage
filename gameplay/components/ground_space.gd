@@ -55,7 +55,9 @@ func configure(world: Node) -> void:
 		var post := world.get_node("save_post") as Node2D
 		_props.append(Rect2(post.global_position.x - 27, ARCHIVE_Z - 18, 54, 36))
 	for point in world.find_children("*", "Marker2D", true, false):
-		if point is FieldGatherPoint and point.enabled and point.item_id == &"tree_bark":
+		if point is TrailLandmark:
+			_props.append(point.obstacle())
+		elif point is FieldGatherPoint and point.enabled and point.item_id == &"tree_bark":
 			_props.append(Rect2(point.global_position.x - 55, point.trunk_depth() - 43, 110, 86))
 	for terrain in world.find_children("*", "StaticBody2D", true, false):
 		if not terrain is FieldPlatform and not (settlement and terrain.get_parent() == world):
