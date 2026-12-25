@@ -103,7 +103,7 @@ func _test_sources() -> void:
 	# What one visit holds; the balance section of the report reads these.
 	_t.assert_equal([found[T.COLLECT_ITEM], found[T.KILL_ENEMY]],
 		[{&"rusty_scrap": 4, &"berry": 4, &"moss_fiber": 2, &"tree_bark": 8, &"clean_pebble": 8},
-		{&"sewer_beetle": 3, &"sewer_rat": 1, &"sewer_rat_shield": 1, &"sewer_rat_spear": 1, &"sewer_rat_bow": 1, &"frog": 2}], "one visit to each region holds these")
+		{&"sewer_beetle": 3, &"sewer_rat": 2, &"sewer_rat_shield": 1, &"sewer_rat_spear": 1, &"sewer_rat_bow": 1, &"frog": 2}], "one visit to each region holds these")
 
 func _add(counts: Dictionary, id: StringName, amount: int) -> void:
 	counts[id] = counts.get(id, 0) + amount

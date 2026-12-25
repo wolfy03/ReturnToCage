@@ -370,9 +370,9 @@ def build_document(monster_id, monster, environment, project):
         if attack in RAT_ATTACKS:
             used = "rat_distance"
             binding["passthrough"]["attack_script"] = attack
-            sources.extend(res(_ENEMIES + path) for path in ("rat/rat_attack_state.gd", "attack_state.gd"))
+            sources.extend(res(_ENEMIES + path) for path in ("rat/rat_attack_state.gd", "attack_state.gd", "enemy_agent.gd"))
             if monster["agent_script"] == _ENEMIES + "rat/armed_rat.gd":
-                sources.extend(res(_ENEMIES + path) for path in ("rat/armed_rat.tscn", "sewer_rat.tscn",
+                sources.extend(res(_ENEMIES + path) for path in ("rat/armed_rat.tscn", "sewer_rat.tscn", "rat/sewer_rat.gd",
                                                                   "rat/shield_health.gd"))
         notes.append({"path": "behavior", "reason": "the behaviour of actor script " + monster["agent_script"]
                       + " was not imported; the states in this document are a placeholder, not the monster's AI"})

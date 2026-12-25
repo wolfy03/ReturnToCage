@@ -13,8 +13,9 @@ func _ready() -> void:
 	SceneRouter.go_to_adventure(GameSession.request_adventure_from_exit(&"sewer_gate", &"sewer_region"))
 	await frames(10)
 	var player := get_tree().get_first_node_in_group(&"player") as PlayerActor
+	var spawn := player.get_parent().get_node("SpawnPoints/SewerRat") as Marker2D
 	for enemy: EnemyAgent in get_tree().get_nodes_in_group(&"enemy"):
-		if enemy.definition.id == &"sewer_rat":
+		if enemy.definition.id == &"sewer_rat" and enemy.patrol_origin == spawn.global_position:
 			rat = enemy
 	check(rat != null and player != null, "sewer spawns the rat and the player")
 	if rat != null and player != null:

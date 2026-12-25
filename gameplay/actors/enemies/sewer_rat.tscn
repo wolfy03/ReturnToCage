@@ -1,6 +1,6 @@
 [gd_scene load_steps=15 format=3]
 
-[ext_resource path="res://gameplay/actors/enemies/enemy_agent.gd" type="Script" id="1"]
+[ext_resource path="res://gameplay/actors/enemies/rat/sewer_rat.gd" type="Script" id="1"]
 [ext_resource path="res://gameplay/components/health_component.gd" type="Script" id="2"]
 [ext_resource path="res://gameplay/components/hurtbox_component.gd" type="Script" id="3"]
 [ext_resource path="res://gameplay/actors/enemies/idle_state.gd" type="Script" id="4"]

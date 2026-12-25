@@ -27,6 +27,8 @@ func run(t: Node) -> void:
 	t.assert_equal([enemy.enemy_id, enemy.position], [&"sewer_beetle", Vector2(970, 525)], "original enemy placement preserved")
 	var rat := scene.get_node("SpawnPoints/SewerRat") as FieldEnemySpawnPoint
 	t.assert_equal([rat.enemy_id, rat.position], [&"sewer_rat", Vector2(650, 517)], "sewer rat guards the rope")
+	var flanker := scene.get_node("SpawnPoints/SewerRatFlanker") as FieldEnemySpawnPoint
+	t.assert_equal([flanker.enemy_id, flanker.position], [&"sewer_rat", Vector2(1250, 517)], "second unarmed rat joins the shield")
 	var gathers := {
 		"ScrapCacheA": [&"scrap_cache_a", &"rusty_scrap", 2, Vector2(430, 395)],
 		"ScrapCacheB": [&"scrap_cache_b", &"rusty_scrap", 2, Vector2(760, 305)],

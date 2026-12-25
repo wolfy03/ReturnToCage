@@ -1007,12 +1007,17 @@
       "actor_scene_path": "res://gameplay/actors/enemies/sewer_rat.tscn",
       "agent_constants": {
         "GRAVITY": 1100.0,
+        "GUARD_WAIT": 1.7,
+        "PASS_DEPTH": 62.0,
+        "REAR_GAP": 36.0,
+        "SUPPORT_RADIUS": 310.0,
         "TARGET_KEEP_RANGE_SCALE": 1.35
       },
       "agent_properties": {
-        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_animation_profile.tres"
+        "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_animation_profile.tres",
+        "role": 3
       },
-      "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd",
+      "agent_script": "res://gameplay/actors/enemies/rat/sewer_rat.gd",
       "animation_profile_path": "res://presentation/enemy/profiles/sewer_rat_animation_profile.tres",
       "attack_damage": 8.0,
       "attack_range": 45.0,
@@ -1408,8 +1413,11 @@
         "BOW_DISTANCE": 185.0,
         "FRONT_DISTANCE": 38.0,
         "GRAVITY": 1100.0,
+        "GUARD_WAIT": 1.7,
         "MAX_BOW_DISTANCE": 205.0,
         "MIN_BOW_DISTANCE": 155.0,
+        "PASS_DEPTH": 62.0,
+        "REAR_GAP": 36.0,
         "SPEAR_DISTANCE": 80.0,
         "SUPPORT_RADIUS": 310.0,
         "TARGET_KEEP_RANGE_SCALE": 1.35
@@ -1814,8 +1822,11 @@
         "BOW_DISTANCE": 185.0,
         "FRONT_DISTANCE": 38.0,
         "GRAVITY": 1100.0,
+        "GUARD_WAIT": 1.7,
         "MAX_BOW_DISTANCE": 205.0,
         "MIN_BOW_DISTANCE": 155.0,
+        "PASS_DEPTH": 62.0,
+        "REAR_GAP": 36.0,
         "SPEAR_DISTANCE": 80.0,
         "SUPPORT_RADIUS": 310.0,
         "TARGET_KEEP_RANGE_SCALE": 1.35
@@ -2220,8 +2231,11 @@
         "BOW_DISTANCE": 185.0,
         "FRONT_DISTANCE": 38.0,
         "GRAVITY": 1100.0,
+        "GUARD_WAIT": 1.7,
         "MAX_BOW_DISTANCE": 205.0,
         "MIN_BOW_DISTANCE": 155.0,
+        "PASS_DEPTH": 62.0,
+        "REAR_GAP": 36.0,
         "SPEAR_DISTANCE": 80.0,
         "SUPPORT_RADIUS": 310.0,
         "TARGET_KEEP_RANGE_SCALE": 1.35

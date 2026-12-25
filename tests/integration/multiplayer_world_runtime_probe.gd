@@ -1041,9 +1041,9 @@ func _command(command: String, value: int) -> void:
 					for id in manager._enemies:
 						survivors.append(manager.get_enemy(id).definition.id)
 					survivors.sort()
-					return survivors == ["sewer_rat", "sewer_rat_bow", "sewer_rat_shield", "sewer_rat_spear"]
+					return survivors == ["sewer_rat", "sewer_rat", "sewer_rat_bow", "sewer_rat_shield", "sewer_rat_spear"]
 				):
-					_fail("late entrant should see all four surviving sewer rats")
+					_fail("late entrant should see all five surviving sewer rats")
 					return
 			_confirm.rpc_id(1, command, {"absent": true})
 

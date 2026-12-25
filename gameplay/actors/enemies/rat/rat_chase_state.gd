@@ -5,9 +5,9 @@ var flank := 1.0
 
 func physics_tick(delta: float) -> StringName:
 	var attack := agent.states[&"attack"] as RatAttackState
-	var armed := agent as ArmedRat
-	if armed != null and armed.in_formation():
-		return armed.formation_chase(delta, attack)
+	var rat := agent as SewerRat
+	if rat != null and rat.in_formation():
+		return rat.formation_chase(delta, attack)
 	var distance := agent.distance_to_player()
 	if distance > agent.definition.chase_range * EnemyAgent.TARGET_KEEP_RANGE_SCALE:
 		return &"patrol"

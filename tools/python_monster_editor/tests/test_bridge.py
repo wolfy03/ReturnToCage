@@ -154,6 +154,7 @@ def test_weapon_distance_without_replacing_the_rat_ai(probe, monster_id):
     assert result.status == importer.PARTIAL
     data = result.document.data
     assert data["source_binding"]["editability"]["behavior"] == "unsupported"
+    assert any(row["path"].endswith("/rat/sewer_rat.gd") for row in data["source_binding"]["files"])
     script = data["source_binding"]["passthrough"]["attack_script"]
     assert importer.import_support(actor["agent_script"], script) == result.status
     _, start, hit = sections(data, None, 0)
