@@ -6,6 +6,7 @@ signal session_reset
 signal inventory_changed
 # Shared, server-owned session model signals.
 signal storage_changed
+signal crafting_rules_changed
 signal facility_changed(facility_id: StringName, level: int)
 signal resident_changed(resident_id: StringName)
 signal settlement_state_changed(revision: int)
@@ -1575,6 +1576,14 @@ func claim_pending_loot() -> CommandResult:
 	last_message = "Pending loot claimed" if result.success else result.message
 	return result
 
+# Local debug preference. Never restored from a save or accepted over the wire.
+var debug_ignore_materials := false:
+	set(enabled):
+		debug_ignore_materials = enabled and OS.is_debug_build() and NetworkManager.is_authoritative_simulation()
+		crafting_rules_changed.emit()
+	get:
+		return debug_ignore_materials and OS.is_debug_build() and NetworkManager.is_authoritative_simulation()
+
 func craft(recipe_id: StringName) -> CommandResult:
 	return execute_craft_command(recipe_id, get_local_player_id())
 
@@ -1584,7 +1593,8 @@ func execute_craft_command(recipe_id: StringName, actor_player_id: StringName) -
 	if phase != Phase.SETTLEMENT:
 		return CommandResult.make(false, "Crafting requires settlement state")
 	var owner := get_player_state_by_player_id(actor_player_id)
-	var result := _settlement_command_service.try_craft(recipe_id, actor_player_id, owner.inventory if owner != null else null)
+	var ignore_cost := debug_ignore_materials and actor_player_id == get_local_player_id()
+	var result := _settlement_command_service.try_craft(recipe_id, actor_player_id, owner.inventory if owner != null else null, ignore_cost)
 	# Remote crafters receive this text through the settlement command-result RPC.
 	notifications.notify_player(actor_player_id, "Crafted %s" % recipe_id if result.success else result.message, false)
 	return result

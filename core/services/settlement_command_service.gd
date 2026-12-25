@@ -21,7 +21,7 @@ func _init(
 	quest_event_reporter = p_quest_event_reporter
 	publish_after_events = p_publish_after_events
 
-func try_craft(recipe_id: StringName, actor_player_id: StringName, owner_inventory: InventoryModel = null) -> CommandResult:
+func try_craft(recipe_id: StringName, actor_player_id: StringName, owner_inventory: InventoryModel = null, ignore_materials := false) -> CommandResult:
 	if actor_player_id.is_empty() or recipe_id.is_empty():
 		return CommandResult.make(false, "Craft command requires a known player and recipe")
 	var recipe := registry.get_definition(recipe_id) as RecipeDefinition
@@ -33,7 +33,7 @@ func try_craft(recipe_id: StringName, actor_player_id: StringName, owner_invento
 	settlement.begin_update()
 	if owner_inventory != null:
 		owner_inventory.begin_update()
-	var result := CraftingService.craft(recipe, settlement, progression, owner_inventory)
+	var result := CraftingService.craft(recipe, settlement, progression, owner_inventory, ignore_materials)
 	if result.success and quest_event_reporter.is_valid():
 		# One fact per output item ID with its committed quantity (a repeated ID
 		# is summed). All of them are reported as one transaction: a save asked

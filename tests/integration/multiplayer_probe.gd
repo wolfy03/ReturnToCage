@@ -93,6 +93,7 @@ var quest_progress_confirmations: Dictionary[int, bool] = {}
 var quest_result_requested: bool = false
 var settlement_upgrade_expected: bool = false
 var settlement_craft_expected: bool = false
+var furniture_received := false
 var settlement_upgrade_confirmation_sent: bool = false
 var settlement_craft_confirmation_sent: bool = false
 var settlement_upgrade_confirmations: Dictionary[int, bool] = {}
@@ -207,6 +208,8 @@ func _process(_delta: float) -> void:
 				settlement_upgrade_confirmation_sent = true
 				_confirm_settlement_upgrade.rpc_id(1)
 		if settlement_craft_expected and not settlement_craft_confirmation_sent \
+				and (NetworkManager.local_peer_id() != selected_peer or furniture_received) \
+				and GameSession.settlement.storage.count(&"tree_bark") == 0 \
 				and GameSession.settlement.storage.count(&"mushroom_stew") == 1 \
 				and GameSession.settlement.storage.count(&"berry") == 0 \
 				and GameSession.settlement.storage.count(&"moss_fiber") == 0:
@@ -347,12 +350,16 @@ func _process(_delta: float) -> void:
 					and GameSession.settlement.facility_levels.get(&"workbench", 0) == 1 \
 					and GameSession.progression.unlocked_flags.has(&"basic_crafting"):
 				print("PROBE SETTLEMENT UPGRADE AUTHORITY OK")
+				GameSession.settlement.storage.add_item(&"tree_bark", 2)
+				GameSession.debug_ignore_materials = true
 				_expect_settlement_craft.rpc(selected_peer)
 				state = ProbeState.SETTLEMENT_CRAFT
 		ProbeState.SETTLEMENT_CRAFT:
 			if settlement_craft_confirmations.size() == expected_players - 1 \
 					and GameSession.settlement.storage.count(&"mushroom_stew") == 1:
+				GameSession.debug_ignore_materials = false
 				print("PROBE SETTLEMENT CRAFT AUTHORITY OK")
+				print("PROBE REMOTE FURNITURE COST OK")
 				var vest := ItemStack.new(&"leaf_vest", 1)
 				vest.instance_id = PROBE_VEST_INSTANCE
 				vest.durability = 45
@@ -919,6 +926,10 @@ func _expect_settlement_craft(command_peer_id: int) -> void:
 	if NetworkManager.local_peer_id() == command_peer_id:
 		var service := get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
 		if service != null:
+			service.furniture_result.connect(func(success: bool, kind: String) -> void:
+				furniture_received = success and kind == "stool"
+			, CONNECT_ONE_SHOT)
+			service.request_furniture("stool")
 			service.request_craft(&"stew_recipe")
 
 @rpc("any_peer", "call_remote", "reliable")

@@ -20,6 +20,8 @@ const ITEMS := {
 	"fence": [2, 1, 1.0, "UI_CAGE_FENCE"],
 }
 var items: Array[Dictionary] = []
+# Ownership includes placed furniture. Only positions participate in undo.
+var _owned := {}
 var _history: Array = []
 var _path := ""
 var writable := false
@@ -34,13 +36,16 @@ static func bounds(item: Dictionary) -> Rect2i:
 		size = Vector2i(size.y, size.x)
 	return Rect2i(Vector2i(item.x, item.z), size)
 
-static func starter() -> Array[Dictionary]:
-	return [
-		piece("bed", 1, 1, 0, 1), piece("lamp", 4, 1, 0, 2), piece("shelf", 5, 0),
-		piece("wheel", 12, 1, 0, 1), piece("plant", 14, 1), piece("dish", 11, 2, 0, 2),
-		piece("rug", 4, 5, 0, 0), piece("sofa", 4, 4, 0, 0), piece("table", 4, 6, 0, 2),
-		piece("stool", 7, 6, 0, 2), piece("house", 12, 6, 0, 3), piece("plant", 1, 7, 0, 1)
-	]
+func grant(kind: String) -> void:
+	if ITEMS.has(kind):
+		_owned[kind] = _owned.get(kind, 0) + 1
+
+func available(kind: String) -> int:
+	var count: int = _owned.get(kind, 0)
+	for item in items:
+		if item.kind == kind:
+			count -= 1
+	return count
 
 func can_walk(point: Vector2) -> bool:
 	if not Rect2(Vector2.ZERO, SIZE).grow(-RADIUS).has_point(point):
@@ -98,7 +103,13 @@ static func _connected(visited: Dictionary) -> bool:
 	return visited.size() == SIZE.x * SIZE.y
 
 func place(candidate: Dictionary, replace: int, actor: Vector2) -> bool:
-	if replace < -1 or replace >= items.size() or not problem(candidate, replace, actor).is_empty():
+	if replace < -1 or replace >= items.size() or not ITEMS.has(candidate.get("kind")):
+		return false
+	if replace < 0 and available(candidate.kind) <= 0:
+		return false
+	if replace >= 0 and items[replace].kind != candidate.kind:
+		return false
+	if not problem(candidate, replace, actor).is_empty():
 		return false
 	_before_change()
 	if replace < 0:
@@ -133,7 +144,8 @@ func undo(actor: Vector2) -> bool:
 func open(path: String) -> void:
 	_path = path
 	_history.clear()
-	items = starter()
+	items = []
+	_owned.clear()
 	writable = not path.is_empty()
 	if not writable or not FileAccess.file_exists(path):
 		return
@@ -145,10 +157,11 @@ func open(path: String) -> void:
 	# Leave unreadable or future versions untouched.
 	writable = _restore(data)
 	if not writable:
-		items = starter()
+		items.clear()
+		_owned.clear()
 
 func _restore(data: Variant) -> bool:
-	if not data is Dictionary or data.get("version") != 1 or not data.get("items") is Array:
+	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != 2) or not data.get("items") is Array:
 		return false
 	if data.items.size() > SIZE.x * SIZE.y * 2:
 		return false
@@ -168,6 +181,19 @@ func _restore(data: Variant) -> bool:
 		if not _check(item, -1, Vector2(8, 1), false).is_empty():
 			return false
 		items.append(item)
+		if data.version == 1:
+			grant(item.kind)
+	if data.version == 2:
+		if not data.get("owned") is Dictionary:
+			return false
+		for kind in data.owned:
+			var count: Variant = data.owned[kind]
+			if not ITEMS.has(kind) or not (count is int or count is float) or not is_finite(count) or count != floor(count) or count < 0 or count > 2147483647:
+				return false
+			_owned[kind] = int(count)
+		for kind in ITEMS:
+			if available(kind) < 0:
+				return false
 	return true
 
 func save() -> bool:
@@ -177,7 +203,7 @@ func save() -> bool:
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify({"version": 1, "items": items}))
+	file.store_string(JSON.stringify({"version": 2, "items": items, "owned": _owned}))
 	file.flush()
 	var ok := file.get_error() == OK
 	file.close()

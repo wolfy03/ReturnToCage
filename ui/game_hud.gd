@@ -64,6 +64,7 @@ func _ready() -> void:
 	autoload_signals.add(GameSession.session_reset, _on_reset)
 	autoload_signals.add(NetworkManager.multiplayer_session_ended, _on_session_ended)
 	autoload_signals.add(GameSession.storage_changed, refresh_all)
+	autoload_signals.add(GameSession.crafting_rules_changed, _on_crafting_rules_changed)
 	autoload_signals.add(GameSession.settlement_state_changed, refresh_all.unbind(1))
 	autoload_signals.add(GameSession.facility_changed, refresh_all.unbind(2))
 	autoload_signals.add(GameSession.phase_changed, refresh_all)
@@ -356,6 +357,10 @@ func _load_game() -> void:
 		status_menu.close()
 		SceneRouter.go_to_settlement()
 
+func _on_crafting_rules_changed() -> void:
+	_refresh_captions()
+	refresh_all()
+
 func _craft(id: StringName) -> void:
 	var service := _settlement_replication_service()
 	if service != null:
@@ -392,8 +397,9 @@ func _refresh_captions() -> void:
 		var materials := PackedStringArray()
 		for i in recipe.input_item_ids.size():
 			materials.append("%s ×%d" % [QuestDisplay.name_for(recipe.input_item_ids[i]), recipe.input_amounts[i]])
+		var cost := tr("UI_DEBUG_IGNORE_MATERIALS") if GameSession.debug_ignore_materials else LocalizationManager.text("HUD_MATERIALS", {"items": ", ".join(materials)})
 		craft_buttons[recipe_id].text = LocalizationManager.text("HUD_CRAFT", {"item": ", ".join(outputs)}) \
-				+ "\n" + LocalizationManager.text("HUD_MATERIALS", {"items": ", ".join(materials)}) \
+				+ "\n" + cost \
 				+ "  ·  " + LocalizationManager.text("HUD_BENCH_LEVEL", {
 					"bench": QuestDisplay.name_for(recipe.required_facility_id), "level": recipe.required_facility_level})
 	for facility_id in upgrade_buttons:
@@ -608,9 +614,12 @@ func _refresh_potion_recipes() -> void:
 		var lines := PackedStringArray([LocalizationManager.text("HUD_POTION_RECIPE", {
 			"name": ContentText.display_name(potion), "amount": String.num(potion.recovery_amount, 0),
 		})])
-		for index in recipe.input_item_ids.size():
-			var material := recipe.input_item_ids[index]
-			lines.append("%s  %d/%d" % [ContentText.name_of(material), storage.count(material), recipe.input_amounts[index]])
+		if GameSession.debug_ignore_materials:
+			lines.append(tr("UI_DEBUG_IGNORE_MATERIALS"))
+		else:
+			for index in recipe.input_item_ids.size():
+				var material := recipe.input_item_ids[index]
+				lines.append("%s  %d/%d" % [ContentText.name_of(material), storage.count(material), recipe.input_amounts[index]])
 		if lines.size() == 2:
 			lines.append("")
 		button.text = "\n".join(lines)

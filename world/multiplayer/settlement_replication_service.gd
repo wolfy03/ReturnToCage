@@ -2,9 +2,11 @@ class_name SettlementReplicationService
 extends Node
 
 signal craft_result(success: bool, message: String)
+signal furniture_result(success: bool, kind_or_error: String)
 signal facility_upgrade_result(success: bool, message: String)
 
-enum CommandType { CRAFT, UPGRADE_FACILITY }
+enum CommandType { CRAFT, UPGRADE_FACILITY, FURNITURE = 4 }
+const FURNITURE_PREFIX := "cage/"
 # v21 receivers prior to STEP 5.2 discard types outside the settlement enum.
 # These owner-only extension messages use the existing reliable RPC signature.
 const QUEST_INTENT_RESULT := 2
@@ -49,6 +51,15 @@ func request_craft(recipe_id: StringName) -> void:
 	elif NetworkManager.is_session_connected():
 		_request_craft.rpc_id(1, recipe_id, sequence)
 
+func request_furniture(kind: String) -> void:
+	var sequence := _next_sequence()
+	if NetworkManager.is_authoritative_simulation():
+		_server_execute(CommandType.FURNITURE, NetworkManager.local_peer_id(), GameSession.get_local_player_id(), kind, sequence, true)
+	elif NetworkManager.is_session_connected():
+		_request_craft.rpc_id(1, StringName(FURNITURE_PREFIX + kind), sequence)
+	else:
+		furniture_result.emit(false, "Not connected")
+
 func request_upgrade_facility(facility_id: StringName) -> void:
 	var sequence := _next_sequence()
 	if NetworkManager.is_authoritative_simulation():
@@ -58,7 +69,10 @@ func request_upgrade_facility(facility_id: StringName) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_craft(recipe_id: StringName, sequence: int) -> void:
-	_server_receive(CommandType.CRAFT, recipe_id, sequence)
+	if String(recipe_id).begins_with(FURNITURE_PREFIX):
+		_server_receive(CommandType.FURNITURE, String(recipe_id).trim_prefix(FURNITURE_PREFIX), sequence)
+	else:
+		_server_receive(CommandType.CRAFT, recipe_id, sequence)
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_upgrade_facility(facility_id: StringName, sequence: int) -> void:
@@ -102,6 +116,10 @@ func _server_execute(
 		result = CommandResult.make(false, "Only a living player can use settlement commands")
 	elif GameSession.phase != GameSession.Phase.SETTLEMENT:
 		result = CommandResult.make(false, "Settlement commands require settlement state")
+	elif command_type == CommandType.FURNITURE:
+		result = CraftingService.craft_furniture(String(target_id), GameSession.settlement, local_result and GameSession.debug_ignore_materials)
+		if result.success:
+			result.message = String(target_id)
 	elif command_type == CommandType.CRAFT:
 		result = GameSession.execute_craft_command(target_id, player_id)
 		if result.success and result.message.is_empty():
@@ -195,6 +213,9 @@ func _send_result(peer_id: int, command_type: CommandType, success: bool, messag
 		_receive_command_result.rpc_id(peer_id, int(command_type), success, message)
 
 func _emit_result(command_type: CommandType, success: bool, message: String) -> void:
+	if command_type == CommandType.FURNITURE:
+		furniture_result.emit(success, message)
+		return
 	GameSession.last_message = message
 	if command_type == CommandType.CRAFT:
 		craft_result.emit(success, message)
@@ -229,6 +250,6 @@ func _receive_command_result(command_type: int, success: bool, message: String) 
 			elif command_type == QUEST_INTENT_RESULT:
 				quests.accept_intent_reply(success, message)
 		return
-	if command_type < CommandType.CRAFT or command_type > CommandType.UPGRADE_FACILITY:
+	if command_type not in CommandType.values():
 		return
 	_emit_result(command_type as CommandType, success, message)

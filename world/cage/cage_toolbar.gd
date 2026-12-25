@@ -14,6 +14,13 @@ var _buttons := {}
 var _mode: Button
 var _return: Button
 var _notice_time := 0.0
+var _recipe := Panel.new()
+var _name := Label.new()
+var _stock := Label.new()
+var _cost := Label.new()
+var _ingredients: Array[Label] = [Label.new(), Label.new()]
+var _badges := {}
+var _icon := TextureRect.new()
 
 func _style(bg: Color, line: Color, radius := 10) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -49,6 +56,8 @@ func _button(parent: Control, action: String, caption: String, rect: Rect2) -> B
 	button.add_theme_stylebox_override("normal",_style(TEAL,Color("487679")))
 	button.add_theme_stylebox_override("hover",_style(Color("356768"),GOLD))
 	button.add_theme_stylebox_override("pressed",_style(INK,MINT))
+	button.add_theme_stylebox_override("disabled",_style(Color("293b3c"),Color("354b4b")))
+	button.add_theme_color_override("font_disabled_color",Color("a0b2af"))
 	for tone in ["font_color","font_hover_color","font_pressed_color"]:
 		button.add_theme_color_override(tone,PAPER)
 	button.pressed.connect(command.emit.bind(action))
@@ -78,6 +87,7 @@ func _ready() -> void:
 	tray.add_theme_stylebox_override("panel",_style(INK,Color("b98047"),15))
 	_catalog.add_child(tray)
 	_make_icons(tray)
+	_build_recipe()
 	set_mode(false)
 
 func _make_icons(tray: Panel) -> void:
@@ -118,7 +128,65 @@ func _make_icons(tray: Panel) -> void:
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		btn.add_child(icon)
 		_label(btn,Label.new(),Rect2(0,72,86,26),tr(CageLayout.ITEMS[kind][3]),PAPER,15)
+		var badge := Label.new()
+		badge.add_theme_stylebox_override("normal",_style(INK,MINT,7))
+		_label(btn,badge,Rect2(51,4,31,23),"",MINT,14)
+		_badges[kind] = badge
 		index += 1
+
+func _build_recipe() -> void:
+	_recipe.position = Vector2(390,177)
+	_recipe.size = Vector2(500,262)
+	_recipe.add_theme_stylebox_override("panel",_style(INK,Color("c1844b"),16))
+	_catalog.add_child(_recipe)
+	_recipe.hide()
+	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_icon.position = Vector2(18,21)
+	_icon.size = Vector2(142,142)
+	_recipe.add_child(_icon)
+	_label(_recipe,_name,Rect2(12,150,154,38),"",GOLD,21)
+	_label(_recipe,_cost,Rect2(165,24,312,32),"",GOLD,17)
+	for i in _ingredients.size():
+		_label(_recipe,_ingredients[i],Rect2(165,62+i*35,312,32),"",PAPER,18)
+	_label(_recipe,_stock,Rect2(165,150,312,38),"",MINT,18)
+	_button(_recipe,"close",tr("UI_CLOSE"),Rect2(20,201,110,42))
+	_button(_recipe,"craft",tr("UI_CAGE_CRAFT"),Rect2(141,201,164,42))
+	_button(_recipe,"deploy",tr("UI_CAGE_DEPLOY"),Rect2(316,201,164,42))
+
+func refresh_stock(layout: CageLayout) -> void:
+	for kind: String in _badges:
+		var count := layout.available(kind)
+		var badge: Label = _badges[kind]
+		badge.visible = count > 0
+		badge.text = str(count) if count < 100 else "99+"
+
+func recipe(kind: String, layout: CageLayout, pending: bool) -> void:
+	_recipe.show()
+	_buttons.pick.add_theme_stylebox_override("normal",_style(TEAL,Color("487679")))
+	_buttons[kind].add_theme_stylebox_override("normal",_style(Color("915e33"),GOLD))
+	_icon.texture = _buttons[kind].get_child(0).texture
+	_name.text = tr(CageLayout.ITEMS[kind][3])
+	var available := layout.available(kind)
+	_stock.text = tr("UI_CAGE_AVAILABLE").format({"count": available})
+	var free := GameSession.debug_ignore_materials
+	_cost.text = tr("UI_DEBUG_IGNORE_MATERIALS" if free else "UI_CAGE_COST")
+	var costs: Dictionary = CraftingService.FURNITURE[kind]
+	var enough := true
+	for i in _ingredients.size():
+		var line := _ingredients[i]
+		line.visible = i < costs.size()
+		if not line.visible:
+			continue
+		var id: StringName = costs.keys()[i]
+		var count := GameSession.settlement.storage.count(id)
+		line.text = "%s    %d / %d" % [ContentText.name_of(id), count, costs[id]]
+		line.add_theme_color_override("font_color",PAPER if free or count >= costs[id] else Color("ffac8d"))
+		enough = enough and count >= costs[id]
+	_buttons.craft.disabled = pending or not layout.writable or not (free or enough)
+	_buttons.craft.text = tr("UI_CAGE_WAIT" if pending else "UI_CAGE_CRAFT")
+	_buttons.deploy.disabled = pending or available <= 0
+	_hint.text = tr("UI_CAGE_ERROR" if not layout.writable else "HUD_CRAFT_MISSING")
+	_hint.visible = not layout.writable or (not free and not enough and available == 0)
 
 func set_mode(editing: bool) -> void:
 	_catalog.visible = editing
@@ -136,6 +204,8 @@ func door(near: bool) -> void:
 	_hint.text = tr("UI_CAGE_GUIDE")
 
 func select(kind: String, moving: bool, issue: String) -> void:
+	_recipe.hide()
+	_hint.show()
 	for id: String in CageLayout.ITEMS.keys()+["pick"]:
 		var active: bool = id == ("pick" if kind.is_empty() or moving else kind)
 		_buttons[id].add_theme_stylebox_override("normal",_style(Color("915e33") if active else TEAL,GOLD if active else Color("487679")))
@@ -150,7 +220,7 @@ func hint(kind: String, issue: String) -> void:
 
 func notice(key: String) -> void:
 	_message.text = tr(key)
-	_message.add_theme_color_override("font_color", MINT if key=="UI_CAGE_SAVE" else Color("ffad8a"))
+	_message.add_theme_color_override("font_color", MINT if key in ["UI_CAGE_SAVE","UI_CAGE_CRAFTED"] else Color("ffad8a"))
 	_notice_time = 2.1
 	_message.show()
 

@@ -16,6 +16,9 @@ var _paused_here := false
 var _closing := false
 var _issue := ""
 var _last_near := false
+var _recipe_kind := ""
+var _pending := false
+var _service: SettlementReplicationService
 @onready var screen: Control = $Screen
 @onready var view: TextureRect = $Screen/View
 @onready var stage: SubViewport = $Stage
@@ -35,6 +38,12 @@ func _ready() -> void:
 	view.texture = stage.get_texture()
 	view.gui_input.connect(_on_pointer)
 	toolbar.command.connect(_command)
+	_service = get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
+	if _service != null:
+		_service.furniture_result.connect(_on_craft_result)
+	GameSession.storage_changed.connect(_refresh_recipe)
+	GameSession.crafting_rules_changed.connect(_refresh_recipe)
+	toolbar.refresh_stock(layout)
 	stage.add_child(CageModels.new().interior())
 	_build_grid()
 	_refresh_models()
@@ -141,6 +150,7 @@ func _position_model(model: Node3D, item: Dictionary) -> void:
 	model.rotation.y = -item.turn*PI*0.5
 
 func _cancel() -> void:
+	_recipe_kind = ""
 	if moving >= 0 and moving < _models.size():
 		_models[moving].show()
 	moving = -1
@@ -195,16 +205,56 @@ func _commit() -> void:
 func _changed() -> void:
 	_cancel()
 	_refresh_models()
+	toolbar.refresh_stock(layout)
 	toolbar.notice("UI_CAGE_SAVE" if layout.save() else "UI_CAGE_ERROR")
 
+func _refresh_recipe() -> void:
+	if not _recipe_kind.is_empty():
+		toolbar.recipe(_recipe_kind,layout,_pending)
+
+func _craft() -> void:
+	if _recipe_kind.is_empty() or _pending:
+		return
+	if not is_instance_valid(_service):
+		toolbar.notice("UI_CAGE_FAILED")
+		return
+	# Verify the profile can still be written before spending shared materials.
+	if not layout.save():
+		toolbar.notice("UI_CAGE_ERROR")
+		return
+	_pending = true
+	_refresh_recipe()
+	_service.request_furniture(_recipe_kind)
+
+func _on_craft_result(success: bool, message: String) -> void:
+	if not _pending or (success and message != _recipe_kind):
+		return
+	_pending = false
+	if success:
+		layout.grant(_recipe_kind)
+		toolbar.refresh_stock(layout)
+		toolbar.notice("UI_CAGE_CRAFTED" if layout.save() else "UI_CAGE_ERROR")
+	else:
+		toolbar.notice("HUD_CRAFT_MISSING" if message == "Not enough resources" else "UI_CAGE_FAILED")
+	_refresh_recipe()
+
 func _command(action: String) -> void:
+	if _pending:
+		return
 	if action == "mode":
 		_mode(not editing)
 	elif action == "exit":
 		_leave()
 	elif editing:
 		match action:
-			"pick": _cancel()
+			"pick","close": _cancel()
+			"craft": _craft()
+			"deploy":
+				if not _recipe_kind.is_empty() and layout.available(_recipe_kind) > 0:
+					var kind := _recipe_kind
+					_cancel()
+					candidate = Layout.piece(kind,0,0)
+					_show_piece()
 			"undo":
 				_cancel()
 				if layout.undo(feet):
@@ -222,8 +272,8 @@ func _command(action: String) -> void:
 			_:
 				if Layout.ITEMS.has(action):
 					_cancel()
-					candidate = Layout.piece(action,0,0)
-					_show_piece()
+					_recipe_kind = action
+					_refresh_recipe()
 
 func _at_cell(cell: Vector2i) -> int:
 	var rug := -1
@@ -254,6 +304,10 @@ func _pick_ray(pixel: Vector2) -> int:
 func _on_pointer(event: InputEvent) -> void:
 	if not editing or not event is InputEventMouse:
 		return
+	if not _recipe_kind.is_empty():
+		if not _pending and event is InputEventMouseButton and event.pressed:
+			_cancel()
+		return
 	var pixel: Vector2 = event.position
 	var origin := camera.project_ray_origin(pixel)
 	var dir := camera.project_ray_normal(pixel)
@@ -275,8 +329,10 @@ func _on_pointer(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if _closing or not (event is InputEventKey or event is InputEventAction or event is InputEventJoypadButton):
 		return
+	if event.is_action(&"debug_panel"):
+		return
 	get_viewport().set_input_as_handled()
-	if not event.is_pressed() or event.is_echo():
+	if _pending or not event.is_pressed() or event.is_echo():
 		return
 	if event.is_action_pressed(&"interact") and not editing:
 		_leave()
@@ -287,7 +343,7 @@ func _input(event: InputEvent) -> void:
 	match key:
 		KEY_B: _command("mode")
 		KEY_ESCAPE:
-			if editing and not candidate.is_empty():
+			if editing and (not candidate.is_empty() or not _recipe_kind.is_empty()):
 				_cancel()
 			elif editing:
 				_mode(false)
@@ -299,7 +355,7 @@ func _input(event: InputEvent) -> void:
 		KEY_DELETE,KEY_BACKSPACE: _command("remove")
 		KEY_Z: _command("undo")
 		KEY_ENTER,KEY_KP_ENTER:
-			if editing: _commit()
+			if editing and _recipe_kind.is_empty(): _commit()
 		KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN:
 			if editing and not candidate.is_empty():
 				cursor += {KEY_LEFT:Vector2i.LEFT,KEY_RIGHT:Vector2i.RIGHT,KEY_UP:Vector2i.UP,KEY_DOWN:Vector2i.DOWN}[key]

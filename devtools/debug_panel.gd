@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 var panel: PanelContainer
+var ignore_materials: CheckButton
 
 # Autoload signal connections owned by this panel; released in _exit_tree.
 var autoload_signals := SignalBindings.new()
@@ -9,6 +10,7 @@ func _ready() -> void:
 	if not OS.is_debug_build():
 		queue_free()
 		return
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	autoload_signals.add(NetworkManager.connected_to_server, _on_connected_to_server)
 	autoload_signals.connect_all()
@@ -17,9 +19,20 @@ func _build_ui() -> void:
 	panel = PanelContainer.new()
 	panel.visible = false
 	panel.position = Vector2(18, 100)
-	panel.custom_minimum_size = Vector2(260, 0)
+	panel.custom_minimum_size = Vector2(300, 0)
 	add_child(panel)
-	var buttons := VBoxContainer.new(); panel.add_child(buttons)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = 570
+	panel.add_child(scroll)
+	var buttons := VBoxContainer.new()
+	buttons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(buttons)
+	ignore_materials = CheckButton.new()
+	ignore_materials.text = "UI_DEBUG_IGNORE_MATERIALS"
+	ignore_materials.button_pressed = GameSession.debug_ignore_materials
+	ignore_materials.toggled.connect(func(enabled: bool) -> void: GameSession.debug_ignore_materials = enabled)
+	buttons.add_child(ignore_materials)
 	_add_button(buttons, "Toggle invincible", func() -> void:
 		var p := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
 		if p != null: p.health.god_mode = not p.health.god_mode
@@ -78,3 +91,4 @@ func _exit_tree() -> void:
 
 func _on_connected_to_server() -> void:
 	panel.visible = false
+	ignore_materials.button_pressed = false

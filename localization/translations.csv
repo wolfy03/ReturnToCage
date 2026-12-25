@@ -572,7 +572,15 @@ UI_CAGE_DONE,,Done,완료
 UI_CAGE_RETURN,,Back to settlement,정착지로 나가기
 UI_CAGE_GUIDE,,Walk to the back door to leave,나가려면 안쪽 문으로 이동하세요
 UI_CAGE_PICK,,Move,옮기기
-UI_CAGE_CHOOSE,,Select furniture below or click a placed item,아래에서 가구를 고르거나 놓인 물건을 클릭하세요
+UI_CAGE_CHOOSE,,Choose an item to craft or place · Click furniture to move it,아래 목록에서 제작·배치할 가구를 고르거나 놓인 가구를 클릭하세요
+UI_DEBUG_IGNORE_MATERIALS,,Ignore material requirements,재료 요구사항 무시
+UI_CAGE_COST,,Settlement storage   ·   Have / Need,정착지 창고   ·   보유 / 필요
+UI_CAGE_CRAFT,,Craft ×1,1개 제작
+UI_CAGE_AVAILABLE,,Ready to place  ×{count},배치 가능  ×{count}
+UI_CAGE_DEPLOY,,Place,배치하기
+UI_CAGE_CRAFTED,,Crafted,제작 완료
+UI_CAGE_FAILED,,Could not craft,제작할 수 없습니다
+UI_CAGE_WAIT,,Crafting…,제작 중…
 UI_CAGE_PLACE,,Click to place   ·   Right-click to cancel,클릭으로 배치   ·   우클릭으로 취소
 UI_CAGE_ROTATE,,Rotate,회전
 UI_CAGE_COLOR,,Color,색상

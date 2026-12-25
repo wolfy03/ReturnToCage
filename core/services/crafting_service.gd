@@ -1,7 +1,33 @@
 class_name CraftingService
 extends RefCounted
 
-static func craft(recipe: RecipeDefinition, settlement: SettlementState, progression: ProgressionState, owner_inventory: InventoryModel = null) -> CommandResult:
+## Each order produces one piece for the requesting player's personal cage.
+const FURNITURE := {
+	"bed": {&"tree_bark": 3, &"moss_fiber": 4},
+	"wheel": {&"rusty_scrap": 4, &"tree_bark": 2},
+	"house": {&"tree_bark": 4, &"moss_fiber": 2},
+	"sofa": {&"moss_fiber": 4, &"tree_bark": 2},
+	"table": {&"tree_bark": 3, &"rusty_scrap": 1},
+	"stool": {&"tree_bark": 2},
+	"shelf": {&"tree_bark": 4, &"rusty_scrap": 2},
+	"lamp": {&"rusty_scrap": 2, &"clean_pebble": 2},
+	"plant": {&"clean_pebble": 1, &"moss_fiber": 2},
+	"dish": {&"clean_pebble": 2},
+	"rug": {&"moss_fiber": 3},
+	"fence": {&"tree_bark": 2, &"moss_fiber": 1},
+}
+
+static func craft_furniture(kind: String, settlement: SettlementState, ignore_materials := false) -> CommandResult:
+	if not FURNITURE.has(kind):
+		return CommandResult.make(false, "Unknown recipe")
+	var costs: Array[ItemStack] = []
+	for id: StringName in FURNITURE[kind]:
+		costs.append(ItemStack.new(id, FURNITURE[kind][id]))
+	if OS.is_debug_build() and ignore_materials:
+		return CommandResult.make(true)
+	return settlement.storage.exchange(costs, [])
+
+static func craft(recipe: RecipeDefinition, settlement: SettlementState, progression: ProgressionState, owner_inventory: InventoryModel = null, ignore_materials := false) -> CommandResult:
 	if recipe == null:
 		return CommandResult.make(false, "Unknown recipe")
 	if not recipe.required_facility_id.is_empty() and (not settlement.facility_levels.has(recipe.required_facility_id) or settlement.facility_levels[recipe.required_facility_id] < recipe.required_facility_level):
@@ -15,6 +41,8 @@ static func craft(recipe: RecipeDefinition, settlement: SettlementState, progres
 		if amount <= 0:
 			return CommandResult.make(false, "Invalid recipe quantity")
 	var inputs := ProgressionService.item_amounts(recipe.input_item_ids, recipe.input_amounts)
+	if OS.is_debug_build() and ignore_materials:
+		inputs.clear()
 	var outputs := ProgressionService.item_amounts(recipe.output_item_ids, recipe.output_amounts)
 	if recipe.output_to_player_inventory:
 		if owner_inventory == null or not owner_inventory.definition_resolver.is_valid():
