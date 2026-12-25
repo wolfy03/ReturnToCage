@@ -187,6 +187,11 @@ func request_quest_action(action: QuestIntentCommand.Action, quest_id: StringNam
 		return 0
 	return _send_intent(action, quest_id, expected_run) if supports_intent_results() else 0
 
+func request_trade(action: QuestIntentCommand.Action, item_id: StringName) -> int:
+	if not supports_intent_results() or action not in [QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL]:
+		return 0
+	return _send_intent(action, item_id, 0)
+
 func request_achievement_reward(achievement_id: StringName) -> int:
 	return _send_intent(QuestIntentCommand.Action.CLAIM_ACHIEVEMENT, achievement_id, 0) if supports_intent_results() else 0
 
@@ -468,6 +473,21 @@ func execute_intent(peer_id: int, payload: Variant) -> CommandResult:
 		result = CommandResult.make(false, "Quest request rejected: %s" % command.error_message)
 	else:
 		result = _execute_valid_intent(peer_id, player_id, command)
+	if result.success and command.action == QuestIntentCommand.Action.TALK:
+		if command.target_id == VillageTradeService.MERCHANT:
+			result.message = "DIALOGUE_PODO_GREETING"
+		elif command.target_id == VillageTradeService.KEEPER:
+			result.message = "DIALOGUE_BORI_GREETING"
+	elif result.success and QuestIntentCommand.uses_run(command.action):
+		var definition := ContentRegistry.get_definition(command.target_id) as QuestDefinition
+		if definition != null and definition.offer_npc_id == VillageTradeService.KEEPER:
+			match command.action:
+				QuestIntentCommand.Action.ACCEPT:
+					result.message = "DIALOGUE_BORI_ACCEPTED"
+				QuestIntentCommand.Action.REPORT:
+					result.message = "DIALOGUE_BORI_REPORTED"
+				QuestIntentCommand.Action.CLAIM:
+					result.message = "QUEST_TOAST_REWARD_CLAIMED"
 	GameSession.notifications.notify_player(player_id, result.message)
 	return result
 
@@ -487,6 +507,15 @@ func _execute_valid_intent(peer_id: int, player_id: StringName, command: QuestIn
 	var conversation := _current_conversation(peer_id, player_id, actor, world)
 	if conversation == null:
 		return CommandResult.make(false, "Talk to a resident first", [], &"conversation_required")
+	if command.action in [QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL]:
+		if conversation.npc_id != VillageTradeService.MERCHANT:
+			return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"wrong_resident")
+		return GameSession.trade_village_item(peer_id, command.target_id, command.action == QuestIntentCommand.Action.BUY)
+	if conversation.npc_id == VillageTradeService.MERCHANT:
+		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"wrong_resident")
+	var quest := ContentRegistry.get_definition(command.target_id) as QuestDefinition
+	if quest != null and (quest.offer_npc_id == VillageTradeService.KEEPER) != (conversation.npc_id == VillageTradeService.KEEPER):
+		return CommandResult.make(false, "DIALOGUE_WRONG_RESIDENT", [], &"wrong_resident")
 	match command.action:
 		QuestIntentCommand.Action.ACCEPT:
 			return GameSession.start_quest_command(command.target_id, player_id, conversation, command.expected_run)

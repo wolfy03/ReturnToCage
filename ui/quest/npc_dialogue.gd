@@ -18,7 +18,9 @@ func discard() -> void:
 	QuestUIWidgets.clear(_body)
 
 func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary]) -> void:
-	var signature := [npc, approved, busy, rows]
+	var shop := approved and npc == VillageTradeService.MERCHANT
+	var bag := GameSession.get_local_player().inventory if shop else null
+	var signature := [npc, approved, busy, rows, GameSession.get_local_player().item_state_revision if shop else -1]
 	if signature == _signature:
 		return
 	_signature = signature
@@ -26,14 +28,20 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 	if not approved:
 		QuestUIWidgets.label(_body, "DIALOGUE_WAITING" if busy else "DIALOGUE_UNAVAILABLE")
 		return
-	QuestUIWidgets.label(_body, "DIALOGUE_GREETING", true)
+	if shop:
+		_shop(bag, busy)
+		return
+	var village := npc == VillageTradeService.KEEPER
+	if not village:
+		QuestUIWidgets.label(_body, "DIALOGUE_GREETING", true)
 	var related := 0
 	for row in _by_relevance(rows, npc):
+		if (row.offer_npc == VillageTradeService.KEEPER) != village:
+			continue
 		var offers_here := _offers_here(row, npc)
 		var can_accept: bool = offers_here and row.can_accept
 		# A quest names this resident, can be accepted or claimed here, or names no
-		# resident at all. Claims have no resident of their own: the authority asks
-		# only for a current conversation.
+		# resident at all. Bori handles the village errands exclusively.
 		if not (can_accept or row.claim_available or npc in [row.offer_npc, row.report_npc] \
 				or offers_here and row.report_npc == &""):
 			continue
@@ -45,6 +53,10 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 		QuestUIWidgets.label(content, row.title, true)
 		QuestUIWidgets.label(content, QuestDisplay.status_text(row.status))
 		QuestUIWidgets.label(content, row.description)
+		if village:
+			for goal in row.objectives:
+				QuestUIWidgets.label(content, "%s   %s" % [QuestDisplay.goal(goal), QuestDisplay.progress(goal, goal.required)])
+			QuestUIWidgets.reward_rows(content, row.rewards)
 		if can_accept:
 			_action(content, "DIALOGUE_ACCEPT_AGAIN" if row.run > 0 else "DIALOGUE_ACCEPT", QuestIntentCommand.Action.ACCEPT, row, busy)
 		if row.report_available:
@@ -53,6 +65,45 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 			_action(content, "DIALOGUE_CLAIM", QuestIntentCommand.Action.CLAIM, row, busy)
 	if related == 0:
 		QuestUIWidgets.label(_body, "DIALOGUE_NO_QUESTS")
+
+func _shop(bag: InventoryModel, busy: bool) -> void:
+	var balance := bag.count(VillageTradeService.CURRENCY)
+	var header := HBoxContainer.new()
+	_body.add_child(header)
+	var intro := QuestUIWidgets.label(header, "DIALOGUE_TRADE_HINT")
+	intro.size_flags_horizontal = SIZE_EXPAND_FILL
+	var purse := QuestUIWidgets.label(header, LocalizationManager.text("DIALOGUE_TRADE_BALANCE", {"count": balance}), true)
+	purse.autowrap_mode = TextServer.AUTOWRAP_OFF
+	header.add_theme_constant_override("separation", 18)
+	for id in VillageTradeService.GOODS:
+		var buy := VillageTradeService.price(id, true)
+		if buy == 0:
+			continue
+		var sell := VillageTradeService.price(id, false)
+		var count := bag.count(id)
+		var panel := PanelContainer.new()
+		_body.add_child(panel)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		panel.add_child(row)
+		var item := ContentRegistry.get_item(id)
+		var title := QuestUIWidgets.label(row, ContentText.display_name(item), true)
+		title.size_flags_horizontal = SIZE_EXPAND_FILL
+		title.mouse_filter = Control.MOUSE_FILTER_PASS
+		title.tooltip_text = ContentText.description(item)
+		var owned := QuestUIWidgets.label(row, LocalizationManager.text("DIALOGUE_TRADE_OWNED", {"count": count}))
+		owned.custom_minimum_size.x = 104
+		_trade_button(row, id, true, buy, busy or balance < buy)
+		_trade_button(row, id, false, sell, busy or count < 1)
+
+func _trade_button(row: Control, id: StringName, buying: bool, price: int, disabled: bool) -> void:
+	var action := QuestIntentCommand.Action.BUY if buying else QuestIntentCommand.Action.SELL
+	var key := "DIALOGUE_TRADE_BUY" if buying else "DIALOGUE_TRADE_SELL"
+	var button := QuestUIWidgets.button(row, LocalizationManager.text(key, {"price": price}),
+		func() -> void: action_requested.emit(action, id, 0))
+	button.name = "%s_%s" % ["Buy" if buying else "Sell", id]
+	button.custom_minimum_size = Vector2(124, 36)
+	button.disabled = disabled
 
 ## What this conversation can finish first, then what it can start (main quests
 ## before side quests), then quests under way, then locked and finished ones.
@@ -83,4 +134,5 @@ static func _offers_here(row: Dictionary, npc: StringName) -> bool:
 
 func _action(parent: Control, caption: String, action: QuestIntentCommand.Action, row: Dictionary, busy: bool) -> void:
 	var button := QuestUIWidgets.button(parent, caption, func() -> void: action_requested.emit(action, row.id, row.run))
+	button.name = "%s_%s" % [caption, row.id]
 	button.disabled = busy

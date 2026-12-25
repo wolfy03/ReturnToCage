@@ -115,6 +115,11 @@ func _ready() -> void:
 		await preload("res://tests/integration/benchmark_quest_ui.gd").new().run(self)
 		_finish_tests()
 		return
+	if arguments.has("--village-only"):
+		LocalizationManager.set_language("ko", false)
+		await preload("res://tests/integration/test_village.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--quest-achievement-ui-only"):
 		await preload("res://tests/integration/test_quest_achievement_ui.gd").new().run(self)
 		_finish_tests()
@@ -262,6 +267,7 @@ func run_all() -> void:
 	preload("res://tests/unit/test_localization_manager.gd").new().run(self)
 	await preload("res://tests/integration/test_localization_ui.gd").new().run(self)
 	await _run_production_progression()
+	await preload("res://tests/integration/test_village.gd").new().run(self)
 	await preload("res://tests/integration/test_quest_achievement_ui.gd").new().run(self)
 	await preload("res://tests/integration/test_quest_ui_stabilization.gd").new().run(self)
 	preload("res://tests/unit/test_quest_event_contract.gd").new().run(self)
@@ -627,7 +633,9 @@ func test_session_start_and_ownership() -> void:
 	# The Forest Trail is new starting content; the legacy fixture itself stays untouched.
 	expected["unlocked_regions"] = ["sewer_region", "forest_region"]
 	expected["unlocked_exits"] = ["sewer_gate", "forest_gate"]
-	_assert_saved_fields(GameSession.export_state(), expected, "new game retains legacy values apart from the issued identity")
+	for id in ["bori", "podo"]:
+		expected.resident_states[id] = {"unlocked": true, "state": "idle"}
+	_assert_saved_fields(GameSession.export_state(), expected, "new game matches the legacy inventory and expanded starting content")
 	assert_true(GameSession.get_player(GameSession.get_local_peer_id()) == GameSession.player, "active peer and local facade share one PlayerState")
 	assert_true(GameSession.get_player_state_by_player_id(GameSession.get_local_player_id()) == GameSession.player, "persistent registry and active view share one PlayerState")
 	GameSession.settlement.set_facility_level(&"workbench", 1)

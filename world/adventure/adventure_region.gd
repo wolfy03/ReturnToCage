@@ -58,6 +58,7 @@ func _ready() -> void:
 			signs.hide()
 	_gather_session = GameSession.adventure_session_for_world(PlayerWorldState.adventure_world_id(context.region_id))
 	_create_escape_points()
+	_create_village_counters()
 	_create_death_drops()
 	var spawn_enemies := (NetworkManager.is_authoritative_simulation()
 			and (server_runtime_mode or not NetworkManager.is_multiplayer_active()))
@@ -116,6 +117,32 @@ func _remove_runtime_duplicate_services() -> void:
 		if service != null:
 			remove_child(service)
 			service.free()
+
+## Both worlds use the authored stations, independent of local animation time.
+func _create_village_counters() -> void:
+	var residents := get_node_or_null("MouseVillage/Residents")
+	if residents == null:
+		return
+	for role: StringName in [&"Merchant", &"QuestGiver"]:
+		var marker := residents.get_node(NodePath(role)) as FieldDecoration
+		var merchant := role == &"Merchant"
+		var id := VillageTradeService.MERCHANT if merchant else VillageTradeService.KEEPER
+		var target := WorldHelpers.add_interaction(self, id, "PROMPT_TALK_TO",
+			to_local(marker.global_position), Vector2(78, 58), Color.TRANSPARENT, 3)
+		target.gather_depth = marker.depth
+		target.prompt_args = {"npc": id}
+		if server_runtime_mode:
+			continue
+		var label := WorldHelpers.add_label(target, "SIGN_PODO" if merchant else "SIGN_BORI",
+			Vector2(-90, -146), Color("ffedb8"))
+		label.size.x = 180
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		target.activated.connect(_talk_to_resident.bind(target))
+
+func _talk_to_resident(actor: Node, target: InteractionTarget) -> void:
+	var interface := get_tree().get_first_node_in_group(&"quest_interface") as QuestInterface
+	if interface != null and actor is PlayerActor and actor.peer_id == GameSession.get_local_peer_id():
+		interface.open_resident(target, actor)
 
 func _create_escape_points() -> void:
 	var points: Array[RegionPoint] = []

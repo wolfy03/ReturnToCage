@@ -1,5 +1,8 @@
 # 다국어(Localization)
 
+마을의 상점과 의뢰 대화는 `DIALOGUE_*`, 가격과 잔액은 해당 키의 숫자 치환을 쓴다.
+`LocalizationAudit`은 퀘스트 수락·보고 주민과 `TALK_TO_NPC` 목표 주민의 이름 키를 모두 검사한다.
+
 화면에 보이는 글은 Godot 기본 Localization(CSV → `Translation`)으로 번역한다. 지원 언어는 **영어(`en`)와
 한국어(`ko`)** 이고, 기본 언어이자 fallback locale 은 기존 작성 언어인 **영어**다. 언어는 이 설치본의 표시
 설정일 뿐이다. 세션·Save·복제 payload·게임플레이는 언어를 모르고, 언어를 바꿔도 진행 중인 게임 상태는

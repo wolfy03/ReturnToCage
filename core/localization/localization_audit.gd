@@ -214,6 +214,9 @@ func _check_content() -> void:
 			if english != keys[key]:
 				_fail("%s (en) '%s' differs from the authored text '%s' of %s" % [key, english, keys[key], definition.id])
 		if definition is QuestDefinition:
+			for objective in definition.objectives:
+				if objective != null and objective.type == QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC:
+					npcs[objective.target_id] = true
 			for npc in [definition.offer_npc_id, definition.report_npc_id]:
 				if not npc.is_empty():
 					npcs[npc] = true

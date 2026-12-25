@@ -31,6 +31,8 @@ var _bubble: Label
 var _speaking := false
 var _clock := 0.0
 var _round := 0
+var _stations: Dictionary[StringName, Vector2] = {}
+var _visitor_x := INF
 
 func setup(root: Node2D, unit: float, rise: float) -> void:
 	name = "VillageLife"
@@ -54,7 +56,10 @@ func bind_mouse(sprite: AnimatedSprite2D, marker: FieldDecoration) -> void:
 	mouse.bind(sprite, 1.0, 1.0 / cos(PITCH))
 	mouse.name = marker.name
 	residents[marker.name] = mouse
-	routes[marker.name] = _route(marker.name, Vector2(marker.position.x, marker.depth))
+	var home := Vector2(marker.position.x, marker.depth)
+	routes[marker.name] = _route(marker.name, home)
+	if marker.name in [&"Merchant", &"QuestGiver"]:
+		_stations[marker.name] = home
 
 func _route(role: StringName, home: Vector2) -> Array[Stop]:
 	# The garden and wheat are just beyond the low fence along the front lane.
@@ -108,6 +113,9 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or camera.position.x < position.x - camera.size:
 		return
+	var manager := village.get_parent().get_node("PlayerSpawnManager") as PlayerSpawnManager
+	var visitor := manager.get_actor(GameSession.get_local_peer_id())
+	_visitor_x = visitor.global_position.x - village.global_position.x if visitor != null else INF
 	_clock += delta
 	if _clock >= PERIOD:
 		_round += 1
@@ -116,7 +124,15 @@ func _process(delta: float) -> void:
 
 func present(time: float, cycle: int) -> void:
 	_speaking = false
+	# Return to the counter on approach. Only the local presentation changes.
 	var tools: Array[StringName] = []
+	var attending := &""
+	var weight := 0.0
+	for role in _stations:
+		var distance := absf(_stations[role].x - _visitor_x)
+		if distance < 200.0:
+			attending = role
+			weight = 1.0 - smoothstep(100.0, 200.0, distance)
 	for role in residents:
 		var stops: Array[Stop] = routes[role]
 		var index := 0
@@ -137,6 +153,17 @@ func present(time: float, cycle: int) -> void:
 			side = 1 if next.point.x >= current.point.x else -1
 			action = &"walk"
 			tool = current.carry
+		if role == attending:
+			var home := _stations[role]
+			side = 1 if home.x > point.x else -1
+			point = point.lerp(home, weight)
+			action = &"walk" if point.distance_to(home) > 2.0 else &"idle"
+			if action == &"idle":
+				side = 1 if _visitor_x > home.x else -1
+			tool = &""
+		elif action == &"talk" and ((current.at == 0 and attending != &"") \
+				or (current.at == 20 and attending == &"Merchant")):
+			action = &"idle"
 		var speaking := false
 		if action == &"talk":
 			var turn := floori(elapsed / 3.5)

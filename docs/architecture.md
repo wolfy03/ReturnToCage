@@ -2,6 +2,12 @@
 
 `core/boot.tscn`은 유지되는 UI와 교체되는 WorldLayer를 소유한다. SceneRouter는 검증된 AdventureContext를 지역에 전달하고 이전 월드를 즉시 트리에서 분리한다. 새 autoload는 추가하지 않았다.
 
+## 시골쥐 마을
+
+`AdventureRegion`은 가판대와 게시판에 `InteractionTarget`을 만든다. `QuestInterface`는 승인된 대화에 맞춰
+상품이나 의뢰를 보여 준다. `QuestReplicationService`가 대화와 거리를 확인하고 `GameSession`에 명령을 전달한다.
+`VillageTradeService`는 가격과 거래 가능 품목을 결정하며 지급과 차감은 `InventoryModel.exchange` 한 번으로 끝난다.
+
 ## 플레이어 활
 
 `CombatComponent`가 선딜 시작과 발사 직전에 무기와 탄약을 확인한다.

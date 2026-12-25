@@ -15,7 +15,8 @@ extends RefCounted
 ## a malformed command still occupied its sequence number, so the host
 ## consumes the sequence first and only then rejects the payload.
 
-enum Action { TALK, ACCEPT, REPORT, CLAIM, CLAIM_ACHIEVEMENT }
+## v37 BUY and SELL name an item, have no run and require a merchant conversation.
+enum Action { TALK, ACCEPT, REPORT, CLAIM, CLAIM_ACHIEVEMENT, BUY, SELL }
 
 const KEYS := ["action", "target_id", "expected_run", "sequence", "world_id", "world_revision"]
 const MAX_ID_LENGTH := 64
@@ -45,7 +46,7 @@ static func uses_run(p_action: Action) -> bool:
 	return p_action in [Action.ACCEPT, Action.REPORT, Action.CLAIM]
 
 static func needs_conversation(p_action: Action) -> bool:
-	return uses_run(p_action)
+	return uses_run(p_action) or p_action in [Action.BUY, Action.SELL]
 
 func to_payload() -> Dictionary:
 	return {
@@ -93,7 +94,7 @@ static func _payload_error(data: Dictionary) -> String:
 			return "Quest intent %s must be a string" % key
 	if data.sequence <= 0 or data.sequence > MAX_SEQUENCE:
 		return "Quest intent sequence is out of range"
-	if data.action < Action.TALK or data.action > Action.CLAIM_ACHIEVEMENT:
+	if data.action < Action.TALK or data.action > Action.SELL:
 		return "Unknown quest intent action"
 	if not _valid_id(data.target_id, false) or not _valid_id(data.world_id, true):
 		return "Quest intent IDs are malformed"

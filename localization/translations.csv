@@ -432,6 +432,32 @@ SIGN_FOREST_OVERLOOK,,Overlook,전망대
 SIGN_SEWER_TITLE,,SEWER ROUTE / Danger 1,하수도 길 / 위험도 1
 SIGN_SEWER_ENTRANCE,,Entrance,입구
 SIGN_SEWER_LADDER,,Emergency ladder,비상 사다리
+NPC_PODO_NAME,,Podo the Grocer,상인 포도
+NPC_BORI_NAME,,Bori the Steward,의뢰인 보리
+SIGN_PODO,,Podo · Shop,포도 · 잡화점
+SIGN_BORI,,Bori · Quests,보리 · 의뢰소
+DIALOGUE_PODO_GREETING,,What do you need for the road?,길 떠날 준비는 다 됐어?
+DIALOGUE_TRADE_BALANCE,,Clean Pebbles ×{count},깨끗한 조약돌 ×{count}
+DIALOGUE_TRADE_HINT,,Prices are in pebbles per item. Trade from your personal bag only. Earn pebbles by helping Bori at the notice board.,조약돌로 한 개씩 거래해. 개인 가방에 든 물건만 팔 수 있어. 조약돌이 필요하면 게시판 옆 보리를 도와줘.
+DIALOGUE_TRADE_OWNED,,Owned ×{count},보유 ×{count}
+DIALOGUE_TRADE_BUY,,Buy · −{price},구매 · −{price}
+DIALOGUE_TRADE_SELL,,Sell · +{price},판매 · +{price}
+DIALOGUE_TRADE_INVALID,,That trade is unavailable.,지금은 거래할 수 없습니다.
+DIALOGUE_TRADE_POOR,,Not enough clean pebbles.,깨끗한 조약돌이 부족합니다.
+DIALOGUE_TRADE_MISSING,,That item is no longer in your bag.,가방에 판매할 물건이 없습니다.
+DIALOGUE_TRADE_FULL,,Make room in your bag and try again.,가방에 공간을 비운 뒤 다시 시도하세요.
+DIALOGUE_TRADE_BOUGHT,,Purchase complete. Check your bag.,구매한 물건을 가방에 넣었습니다.
+DIALOGUE_TRADE_SOLD,,Sale complete. Pebbles added to your bag.,판매 대금으로 조약돌을 받았습니다.
+DIALOGUE_WRONG_RESIDENT,,Speak to the quest giver.,의뢰를 맡긴 주민과 대화하세요.
+DIALOGUE_BORI_GREETING,,Can you lend the village a paw?,우리 마을 일을 좀 도와줄래?
+DIALOGUE_BORI_ACCEPTED,,Quest accepted. Check your journal for progress.,의뢰를 받았습니다. 퀘스트 일지에서 진행 상황을 확인하세요.
+DIALOGUE_BORI_REPORTED,,Thanks for your help! Pick up your reward below.,고마워! 아래에서 보상을 받아 가.
+QUEST_VILLAGE_MESSAGE_TITLE,,A Note for the Grocer,장터에 전할 소식
+QUEST_VILLAGE_MESSAGE_DESC,,Please tell Podo at the striped stall that our berry jam is ready. Come back to the notice board for your pay.,줄무늬 천막 아래 포도에게 베리 잼이 다 됐다고 전해 줘. 게시판으로 돌아오면 품삯을 줄게.
+QUEST_VILLAGE_MESSAGE_OBJ_TELL_PODO,,Speak to Podo at the stall,노점 상인 포도와 대화하기
+QUEST_VILLAGE_BERRIES_TITLE,,The Next Batch,다음 잼을 위한 베리
+QUEST_VILLAGE_BERRIES_DESC,,Gather two fresh berries in the forest after accepting. The berry bushes west of the village are a good start. Keep the berries and report back to me.,의뢰를 받은 뒤 숲에서 베리 두 알을 따 봐. 마을 왼쪽 덤불을 살펴보면 좋을 거야. 딴 베리는 네가 갖고 내게 돌아와 줘.
+QUEST_VILLAGE_BERRIES_OBJ_PICK_BERRIES,,Pick new Wild Berries,야생 베리 새로 채집하기
 NPC_MILO_NAME,,Milo,마일로
 REASON_QUEST_ALREADY_STARTED,,Quest already started,이미 시작한 퀘스트입니다
 REASON_RUN_LIMIT_REACHED,,Quest has reached its run limit,퀘스트 반복 횟수 한도에 도달했습니다

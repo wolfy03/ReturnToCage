@@ -52,7 +52,8 @@ extends RefCounted
 # v34 adds visible main-hand weapons and confirmed player arrow launches.
 # v35 adds Archer perks, cursor offsets on attacks and confirmed bow angles.
 # v36 sends an authoritative XYZ heading for each released player arrow.
-const VERSION := 36
+# v37 adds BUY and SELL to the resident conversation protocol.
+const VERSION := 37
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

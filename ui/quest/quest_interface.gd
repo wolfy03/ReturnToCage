@@ -51,6 +51,7 @@ func _ready() -> void:
 	_commands.bind(_service)
 	_commands.changed.connect(_schedule_refresh)
 	_commands.completed.connect(_command_completed)
+	_bindings.add(GameSession.player_item_state_changed, _items_changed)
 	_bindings.add(GameSession.quest_changed, _schedule_refresh.unbind(1))
 	_bindings.add(GameSession.quest_state_changed, _authoritative_quest)
 	_bindings.add(GameSession.achievement_state_changed, _achievement_changed)
@@ -310,6 +311,10 @@ func _submit(action: QuestIntentCommand.Action, id: StringName, run: int) -> voi
 		_notice = "QUEST_NOTICE_UNAVAILABLE"
 	_schedule_refresh()
 
+func _items_changed(owner: StringName, _revision: int) -> void:
+	if _npc == VillageTradeService.MERCHANT and owner == GameSession.get_local_player_id():
+		_schedule_refresh()
+
 func _command_completed(result: QuestIntentResult) -> void:
 	if _page == Page.CLOSED:
 		return
@@ -377,7 +382,7 @@ func _refresh() -> void:
 		_achievements.display(_rows(true), &"", supported, _commands.busy)
 	if _dialogue.visible:
 		var related: Array[Dictionary] = []
-		if _approved:
+		if _approved and _npc != VillageTradeService.MERCHANT:
 			related = _rows(false)
 		_dialogue.display(_npc, _approved, _commands.busy, related)
 

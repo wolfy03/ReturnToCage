@@ -1,5 +1,8 @@
 # 저장 형식 v8
 
+시골쥐 마을의 조약돌과 물품은 개인 가방에, 보리의 의뢰 회차와 지급 여부는 기존 개인 퀘스트 레코드에 저장한다.
+새 게임의 `resident_states`에는 `podo`와 `bori`가 추가된다. 해당 기록이 없는 기존 저장에서도 숲에 진입할 수 있으면 두 주민과 대화할 수 있다. 원정 중 저장 제한은 유지한다.
+
 기본 경로는 `user://return_to_cage_save.json`이다. Save v6(STEP 4)은 v5의 envelope를 그대로 두고 퀘스트 회차 이력, 도전과제, 비활성 보존 기록을 더했다. Save v7(플레이어 스킬 S3)은 v6에 플레이어별 스킬 쿨다운(`player_state.skill_cooldowns`)을, Save v8(`SaveManager.CURRENT_VERSION = 8`, 별자리 퍽 P4)은 개인 퍽 등급(`personal_progression.perks`)을 더했다. transient ENet 연결 상태와 persistent domain state를 분리하는 원칙은 같다. 읽기는 v1–v8, 쓰기는 v8만 한다. 아래에서 "v6 레코드"·"엄격한 v6 reader"는 v7에서도 그대로인 퀘스트·도전과제 형식을 가리킨다.
 
 ```text

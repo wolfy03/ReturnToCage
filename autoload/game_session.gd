@@ -969,6 +969,16 @@ func report_npc_conversation(player_id: StringName, npc_id: StringName) -> Comma
 	report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC, player_id, npc_id, 1))
 	return CommandResult.make(true, "Talking to %s" % npc_id)
 
+## Called after the host has checked the merchant, reach, world and actor.
+func trade_village_item(peer_id: int, item_id: StringName, buying: bool) -> CommandResult:
+	var gate := _intent_gate()
+	if not gate.success:
+		return gate
+	var player := get_player(peer_id)
+	if player == null or get_peer_world_id(peer_id) != PlayerWorldState.adventure_world_id(&"forest_region"):
+		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"stale_world")
+	return VillageTradeService.exchange(player.inventory, item_id, buying)
+
 func start_quest_command(quest_id: StringName, player_id: StringName, context: QuestInteractionContext,
 		expected_previous_run: int) -> CommandResult:
 	var gate := _intent_gate()

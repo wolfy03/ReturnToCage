@@ -6,7 +6,7 @@ const PLAYER_TEST: StringName = &"player_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 func run(t: Node) -> void:
 	_test_jump_survives_packet_loss(t)
-	t.assert_equal(NetworkProtocol.VERSION, 36, "gameplay intent channels use current protocol v36")
+	t.assert_equal(NetworkProtocol.VERSION, 37, "gameplay intent channels use current protocol v37")
 	var valid := PlayerMoveCommand.new(1, 1.0, -1.0, true)
 	t.assert_true(valid.is_valid_after(0), "bounded movement command is accepted")
 	t.assert_true(not valid.is_valid_after(1), "duplicate movement sequence is rejected")

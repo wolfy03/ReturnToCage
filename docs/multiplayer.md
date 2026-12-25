@@ -2,6 +2,15 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
+## Village trade (protocol v37)
+
+The resident intent channel adds BUY and SELL. The target is an item ID, the run is zero,
+and one request trades one unit. The host consumes the sequence, checks the current world
+revision, actor, approved Podo conversation and counter reach, then looks up both prices.
+The existing owner item snapshot carries the resulting bag. Bori accepts, reports and pays
+only village errands. Their progress uses the existing personal quest replication path.
+Both peers must run v37.
+
 ## Player bows (protocol v36)
 
 The sequenced player transform includes the visible main-hand weapon ID. Equipping a weapon

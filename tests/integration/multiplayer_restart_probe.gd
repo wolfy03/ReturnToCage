@@ -49,12 +49,24 @@ var _last_diag_msec: int = 0
 func _ready() -> void:
 	_parse_arguments()
 	_install_probe_quests()
+	# Compare the same saved values across both attaches, independent of how
+	# long the first connection spends waiting for its owner snapshots.
+	if mode == MODE_RESUME_HOST:
+		get_tree().node_added.connect(_pause_fixture_drain)
 	_deadline_msec = Time.get_ticks_msec() + int(timeout_seconds * 1000.0)
 	NetworkManager.session_synchronized.connect(_on_session_synchronized)
 	NetworkManager.peer_joined.connect(_on_peer_joined)
 	NetworkManager.connection_failed.connect(_on_connection_failed)
 	NetworkManager.server_disconnected.connect(_on_server_disconnected)
 	call_deferred("_start")
+
+func _pause_fixture_drain(node: Node) -> void:
+	if node is SurvivalComponent:
+		node.drain_paused = true
+
+func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_pause_fixture_drain):
+		get_tree().node_added.disconnect(_pause_fixture_drain)
 
 func _process(_delta: float) -> void:
 	if _finishing:
@@ -203,6 +215,15 @@ func _seed_and_save() -> void:
 		if state == null or not _seed_player_state(state, player_id, player_label, index):
 			_fail("Could not seed player %s" % player_label)
 			return
+		# Only B returned from the village with a paid errand.
+		if player_label == "B":
+			var bori := QuestInteractionContext.new(&"bori", player_id)
+			if not GameSession.start_quest_command(&"village_message", player_id, bori, 0).success \
+					or not GameSession.report_npc_conversation(player_id, &"podo").success \
+					or not GameSession.report_quest_command(&"village_message", player_id, bori, 1).success \
+					or not GameSession.claim_quest_reward_command(&"village_message", player_id, 1).success:
+				_fail("Could not seed the paid village errand")
+				return
 		if not GameSession.start_quest(PERSONAL_QUEST_ID, player_id):
 			_fail("Could not start personal restart quest for %s" % player_label)
 			return
@@ -593,6 +614,11 @@ func _client_state_wait_reason(expected_record: Dictionary) -> String:
 	)
 	if quest == null or not quest.completed or shared_quest == null or not shared_quest.completed:
 		return "personal/shared quest snapshot is not complete"
+	var errand := GameSession.progression.get_quest_state(&"village_message", GameSession.get_local_player_id(), ContentRegistry)
+	if label == "B" and (errand == null or not errand.reward_claimed or state.inventory.count(&"clean_pebble") != 6):
+		return "paid village errand and pebbles have not been restored"
+	if label != "B" and errand != null:
+		return "unexpected village errand on another player"
 	# Protocol v21: the seeded kill survives Save v6 and the host restart in
 	# the owner's own achievement mirror.
 	var own := GameSession.progression.get_personal_progression(GameSession.get_local_player_id())
@@ -652,6 +678,8 @@ func _privacy_errors(local_id: StringName) -> PackedStringArray:
 				or remote.effects.active_effects.has(&"quick_paws"):
 			errors.append("remote private mirror leaked for %s" % _fingerprint(player_id))
 		var private_quest := GameSession.progression.get_quest_state(PERSONAL_QUEST_ID, player_id, ContentRegistry)
+		if GameSession.progression.get_quest_state(&"village_message", player_id, ContentRegistry) != null:
+			errors.append("remote village quest leaked for %s" % _fingerprint(player_id))
 		if private_quest != null:
 			errors.append("remote personal quest leaked for %s" % _fingerprint(player_id))
 		var personal := GameSession.progression.get_personal_progression(player_id)

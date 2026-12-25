@@ -4,6 +4,9 @@
 안내 메시지와 아래 다섯 State를 소유하고, 새 게임·복원 및 여러 도메인에 걸친 명령을 조정한다.
 새로운 autoload는 없다.
 
+시골쥐 상점에서 쓰는 깨끗한 조약돌과 거래 상품은 요청자 `PlayerState.inventory`에 있다.
+창고, 보호 가방, 미확보 원정 전리품은 거래에 사용하지 않는다. 보리의 두 의뢰는 개인 퀘스트로 기록한다.
+
 | 모델 | 추가할 데이터와 책임 |
 | --- | --- |
 | `PlayerState` (`GameSession.player`) | `stats`, `inventory`, `equipment`, `protected_inventory`, `survival`, `health`, `last_safe_position`, `effects`, `skills`, `hotbar`. 초기화와 플레이어 저장 필드 복원 |

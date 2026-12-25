@@ -192,7 +192,7 @@ func _client(port: int) -> bool:
 	return true
 
 func _ask_old_host() -> bool:
-	if not _check(_service.definition_ids(false).size() == 6, "this build lists its own quests"):
+	if not _check(_service.definition_ids(false).size() == 8, "this build lists its own quests"):
 		return false
 	if not await _wait(func() -> bool: return _service.supports_intent_results(), "structured results"):
 		return false

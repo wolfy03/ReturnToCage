@@ -16,6 +16,10 @@ const PEER_C := 43
 ## id -> [scope, category, start policy, report NPC, repeatable, objectives
 ## [id, type, target, amount, stage], rewards, prerequisites, follow-ups].
 const CONTRACT := {
+	&"village_message": [S.PERSONAL, QuestDefinition.Category.SIDE, P.NPC, &"bori", false,
+		[[&"tell_podo", T.TALK_TO_NPC, &"podo", 1, 0]], {&"clean_pebble": 6}, [], []],
+	&"village_berries": [S.PERSONAL, QuestDefinition.Category.SIDE, P.NPC, &"bori", true,
+		[[&"pick_berries", T.COLLECT_ITEM, &"berry", 2, 0]], {&"clean_pebble": 4, &"mushroom_stew": 1}, [], []],
 	&"sewer_supplies": [S.PARTY, QuestDefinition.Category.SIDE, P.EXPLICIT, &"", false,
 		[[&"collect_rusty_scrap", T.COLLECT_ITEM, &"rusty_scrap", 3, 0], [&"upgrade_workbench", T.UPGRADE_FACILITY, &"workbench", 1, 0]],
 		{&"mushroom_stew": 1}, [], []],
@@ -53,7 +57,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 101, "the registry includes both spears, recipes, Lancer and its three perks")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 103, "the registry includes both village errands")
 	_t.assert_true(ContentRegistry.validate_all().is_empty(), "the shipped set validates, graph included")
 	var shipped: Array[StringName] = []
 	for definition in ContentRegistry.all_definitions():
@@ -72,7 +76,7 @@ func _test_contract() -> void:
 			rewards[quest.reward_item_ids[index]] = quest.reward_amounts[index]
 		_t.assert_equal([quest.scope, quest.category, quest.start_policy, quest.report_npc_id, quest.repeatable, objectives, rewards,
 			Array(quest.prerequisite_quest_ids), Array(quest.follow_up_quest_ids)], CONTRACT[id], "%s keeps its contract" % id)
-		_t.assert_equal([quest.report_required, quest.offer_npc_id], [not quest.report_npc_id.is_empty(), &"milo" if quest.start_policy == P.NPC else &""],
+		_t.assert_equal([quest.report_required, quest.offer_npc_id], [not quest.report_npc_id.is_empty(), (&"bori" if id in [&"village_message", &"village_berries"] else &"milo") if quest.start_policy == P.NPC else &""],
 			"%s names its residents" % id)
 		_t.assert_true(not quest.title.is_empty() and not quest.description.is_empty() \
 			and quest.objectives.all(func(o: QuestObjectiveDefinition) -> bool: return not o.description.is_empty()), "%s has player text" % id)

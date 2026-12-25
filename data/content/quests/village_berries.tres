@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=4 format=3]
+
+[ext_resource path="res://data/definitions/quest_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/quest_objective_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="Goal"]
+script = ExtResource("2")
+objective_id = &"pick_berries"
+type = 0
+target_id = &"berry"
+required_amount = 2
+description = "Pick new Wild Berries"
+
+[resource]
+script = ExtResource("1")
+id = &"village_berries"
+title = "The Next Batch"
+description = "Gather two fresh berries in the forest after accepting. The berry bushes west of the village are a good start. Keep the berries and report back to me."
+scope = 0
+category = 1
+objectives = Array[QuestObjectiveDefinition]([SubResource("Goal")])
+reward_item_ids = Array[StringName]([&"clean_pebble", &"mushroom_stew"])
+reward_amounts = Array[int]([4, 1])
+repeatable = true
+start_policy = 1
+offer_npc_id = &"bori"
+report_required = true
+report_npc_id = &"bori"

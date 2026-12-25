@@ -253,9 +253,61 @@ func _run_host_scenario() -> void:
 		if not (_seen_animations.get(entity_id, {}) as Dictionary).has("death"):
 			_fail("host presentation never showed the death of enemy %d" % entity_id)
 			return
+	if not await _check_village(runtime, b_peer):
+		return
 	if not await _check_cross_world_kills(runtime, b_peer):
 		return
 	_finish_success()
+
+func _check_village(forest: ServerWorldRuntime, peer: int) -> bool:
+	var visitor := NetworkManager.authoritative_actor(peer)
+	for step: String in ["ACCEPT", "TRADE", "CLAIM"]:
+		var counter := forest.interaction_target(&"podo" if step == "TRADE" else &"bori")
+		if counter == null:
+			_fail("missing server counter for " + step)
+			return false
+		visitor.global_position = counter.global_position
+		visitor.movement.depth = counter.gather_depth
+		visitor.velocity = Vector2.ZERO
+		_send_command(peer, step, {})
+		if not await _wait_until(func() -> bool: return _confirmed(step, peer), 8.0):
+			_fail("remote village step failed: " + step)
+			return false
+	var bag := GameSession.get_player(peer).inventory
+	if bag.count(&"clean_pebble") != 6 or bag.count(&"berry") != 0 or bag.count(&"water_drop") != 2 \
+			or GameSession.get_local_player().inventory.count(&"clean_pebble") != 0:
+		_fail("village sale, purchase and quest reward must affect only B")
+		return false
+	print("FOREST VILLAGE TRADE AND QUEST OK")
+	return true
+
+func _village_step(step: String) -> bool:
+	var quests := $QuestReplicationService as QuestReplicationService
+	var bag := GameSession.get_local_player().inventory
+	var id := &"village_message"
+	var talk := quests.request_talk(&"podo" if step == "TRADE" else &"bori")
+	if talk <= 0 or not await _wait_until(func() -> bool: return not quests.is_intent_pending(talk)):
+		return false
+	match step:
+		"ACCEPT":
+			quests.request_quest_action(QuestIntentCommand.Action.ACCEPT, id, 0)
+			return await _wait_until(func() -> bool: return quests.quest_view(id).run == 1)
+		"TRADE":
+			for balance in [1, 2]:
+				quests.request_trade(QuestIntentCommand.Action.SELL, &"berry")
+				if not await _wait_until(func() -> bool: return bag.count(&"clean_pebble") == balance):
+					return false
+			quests.request_trade(QuestIntentCommand.Action.BUY, &"water_drop")
+			return await _wait_until(func() -> bool:
+				return quests.quest_view(id).completed and bag.count(&"water_drop") == 2 and bag.count(&"clean_pebble") == 0)
+		"CLAIM":
+			quests.request_quest_action(QuestIntentCommand.Action.REPORT, id, 1)
+			if not await _wait_until(func() -> bool: return quests.quest_view(id).reported):
+				return false
+			quests.request_quest_action(QuestIntentCommand.Action.CLAIM, id, 1)
+			return await _wait_until(func() -> bool:
+				return quests.quest_view(id).reward_claimed and bag.count(&"clean_pebble") == 6)
+	return false
 
 func _check_cross_world_kills(forest: ServerWorldRuntime, b_peer: int) -> bool:
 	var host := NetworkManager.authoritative_actor(1)
@@ -391,6 +443,11 @@ func _local_roster() -> Dictionary:
 @rpc("authority", "call_remote", "reliable")
 func _command(command: String, data: Dictionary) -> void:
 	match command:
+		"ACCEPT", "TRADE", "CLAIM":
+			if await _village_step(command):
+				_confirm.rpc_id(1, command, {})
+			else:
+				_fail("remote village action failed: " + command)
 		"ENTER":
 			var result := NetworkManager.request_enter_region(&"forest_gate", &"forest_region")
 			if not result.success:
