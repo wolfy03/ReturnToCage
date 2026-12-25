@@ -52,7 +52,8 @@ func _scan(node: Node) -> void:
 		_scan(child)
 
 func _on_added(node: Node) -> void:
-	if (node is AnimatedSprite2D or node is BowSprite or node is SpearSprite) and region.is_ancestor_of(node):
+	var held_weapon := node is Sprite2D and node.get_parent() is PlayerAnimationPresenter
+	if (node is AnimatedSprite2D or held_weapon) and region.is_ancestor_of(node):
 		_project(node)
 
 func _project(source: Node2D) -> void:

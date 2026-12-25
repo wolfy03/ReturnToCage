@@ -26,7 +26,7 @@ func bind(item: Node2D, unit: float, rise: float) -> void:
 	var owner_node := item.get_parent()
 	if owner_node is PlayerAnimationPresenter:
 		_player = owner_node
-		if item is BowSprite or item is SpearSprite:
+		if item is Sprite2D:
 			billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	elif owner_node is EnemyAnimationPresenter:
 		_enemy = owner_node
@@ -138,7 +138,7 @@ func _sync() -> void:
 	position = Vector3(pose.origin.x * _unit, -pose.origin.y * _rise, _depth * _unit)
 	# Put the weapon just in front of the player card along the camera axis.
 	# Compensating for pitch keeps the grip on the same screen pixel.
-	if source is BowSprite or source is SpearSprite:
+	if _player != null and source is Sprite2D:
 		position += Vector3(0, tan(GroundSpace.PITCH), 1) * _unit
 		# Project both axes, including their rotation, before compensating
 		# for camera pitch. A steep aim is not a facing change.

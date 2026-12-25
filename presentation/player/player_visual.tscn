@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://presentation/player/player_visual.gd" id="1_visual"]
 [ext_resource type="Script" path="res://presentation/player/player_animation_presenter.gd" id="2_presenter"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://presentation/player/bow_sprite.gd" id="4_bow"]
 
 [ext_resource type="Script" path="res://presentation/player/spear_sprite.gd" id="5_spear"]
+[ext_resource type="Script" path="res://presentation/player/twig_sprite.gd" id="6_twig"]
+[ext_resource type="Texture2D" path="res://assets/weapons/twig_sword.svg" id="7_twig"]
 
 [node name="PlayerVisual" type="Node2D"]
 script = ExtResource("1_visual")
@@ -30,6 +32,12 @@ script = ExtResource("4_bow")
 unique_name_in_owner = true
 visible = false
 script = ExtResource("5_spear")
+
+[node name="Twig" type="Sprite2D" parent="PlayerAnimationPresenter"]
+unique_name_in_owner = true
+visible = false
+texture = ExtResource("7_twig")
+script = ExtResource("6_twig")
 
 [node name="PlaceholderVisual" type="Node2D" parent="PlayerAnimationPresenter"]
 unique_name_in_owner = true

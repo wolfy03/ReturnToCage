@@ -13,6 +13,7 @@ const HURT_DIM := Color(1.0, 1.0, 1.0, 0.28)
 
 @export var profile: CharacterAnimationProfile
 @onready var sprite: AnimatedSprite2D = %Sprite
+@onready var twig: TwigSprite = %Twig
 @onready var spear: SpearSprite = %Spear
 @onready var bow: BowSprite = %Bow
 @onready var placeholder: Node2D = %PlaceholderVisual
@@ -50,7 +51,10 @@ func _refresh_weapon() -> void:
 	if actor == null or bow == null:
 		return
 	var weapon_id := actor.network.displayed_weapon_id
-	if sprite.animation in [&"shoot", &"attack_3"]:
+	# The twig's third strike and both spears share the lunge clip.
+	if TwigSprite.GRIP.has(sprite.animation) and TwigSprite.GRIP.has(_attack_key):
+		weapon_id = &"twig_sword"
+	elif sprite.animation in [&"shoot", &"attack_3"]:
 		weapon_id = _attack_key
 	elif actor.is_simulation_authority():
 		var weapon := actor.combat.equipped_weapon()
@@ -62,6 +66,7 @@ func _refresh_weapon() -> void:
 	var aiming := _preview_active or (shooting and not is_zero_approx(angle))
 	bow.follow(sprite, weapon_id, aiming, angle)
 	spear.follow(sprite, weapon_id)
+	twig.follow(sprite, weapon_id)
 
 func _update_aim_preview(delta: float, target: Vector2) -> void:
 	var was_aiming := _preview_active

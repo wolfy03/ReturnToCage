@@ -2,7 +2,7 @@ extends "res://tests/visual_smoke.gd"
 ## Render both directions and measure the distance from grip to paw on screen.
 const InputProbe := preload("res://tests/integration/test_inventory_windows.gd")
 const Billboard := preload("res://presentation/diorama/billboard.gd")
-const CELL := Vector2i(248, 128)
+const CELL := Vector2i(248, 176)
 
 func _ready() -> void:
 	var boot: Node = load("res://core/boot.tscn").instantiate()
@@ -17,13 +17,16 @@ func _ready() -> void:
 	var stage := region.get_node("Diorama/Stage") as SubViewport
 	var body: Sprite3D
 	var spear: Sprite3D
+	var twig: Sprite3D
 	for card in stage.get_node("Set").get_children():
 		if card is Billboard and card.source == presenter.sprite:
 			body = card
 		if card is Billboard and card.source == presenter.spear:
 			spear = card
-	if body == null or spear == null:
-		push_error("Missing body or spear")
+		if card is Billboard and card.source == presenter.twig:
+			twig = card
+	if body == null or spear == null or twig == null:
+		push_error("Missing body or melee weapon")
 		get_tree().quit(1)
 		return
 	LocalizationManager.set_language("ko", false)
@@ -52,6 +55,7 @@ func _ready() -> void:
 	actor.set_physics_process(false)
 	actor.movement.mode = MovementComponent.Mode.GROUND
 	actor.velocity = Vector2.ZERO
+	await _test_twig(actor, presenter, stage, body, twig)
 	var sheet := Image.create_empty(CELL.x * 9, CELL.y * 4, false, Image.FORMAT_RGBA8)
 	var row := 0
 	for id: StringName in [&"twig_spear", &"fork_spear"]:
@@ -60,6 +64,8 @@ func _ready() -> void:
 		await InputProbe.click(self, bag.tab_buttons[InventoryWindow.Tab.EQUIPMENT])
 		if row == 0:
 			await capture("spear_bag")
+		else:
+			await capture("twig_bag")
 		for slot in bag.slots:
 			if slot.stack != null and slot.stack.item_id == id:
 				await InputProbe.double_click(self, slot)
@@ -87,7 +93,7 @@ func _ready() -> void:
 				await get_tree().process_frame
 				await _sample(stage, body, spear, sheet, row, i + 1)
 				check(presenter.sprite.animation == &"attack_3" and presenter.sprite.frame == i, "lunge pose %d" % i)
-				check(spear.texture == SpearSprite.SPEARS[id] and not presenter.bow.visible, "correct weapon")
+				check(spear.texture == SpearSprite.SPEARS[id] and not presenter.bow.visible and not twig.visible, "correct weapon")
 				check(actor.combat.hitbox.active == (i == 4), "only full extension hits")
 				var hand: Vector2 = SpearSprite.GRIP[i]
 				var cell := body.texture as AtlasTexture
@@ -106,12 +112,37 @@ func _ready() -> void:
 	else:
 		get_tree().root.close_requested.emit()
 
-func _sample(stage: SubViewport, body: Sprite3D, spear: Sprite3D, sheet: Image, row: int, col: int) -> void:
+func _test_twig(actor: PlayerActor, presenter: PlayerAnimationPresenter, stage: SubViewport, body: Sprite3D, twig: Sprite3D) -> void:
+	var sheet := Image.create_empty(CELL.x * 7, CELL.y * 2, false, Image.FORMAT_RGBA8)
+	for row in 2:
+		actor.facing = 1.0 if row == 0 else -1.0
+		await frames(3)
+		await _sample(stage, body, twig, sheet, row, 0)
+		check(presenter.sprite.animation == &"idle" and twig.visible, "starting weapon")
+		for step_index in 3:
+			await InputProbe.key(self, KEY_J)
+			var step := actor.combat.current_attack_definition()
+			if step == null or actor.combat.combo_index() != step_index:
+				check(false, "twig combo step %d" % step_index)
+				return
+			actor.combat.physics_tick(step.startup_seconds * 0.75)
+			await get_tree().process_frame
+			await _sample(stage, body, twig, sheet, row, 1 + step_index * 2)
+			actor.combat.physics_tick(step.startup_seconds * 0.25 + step.active_seconds * 0.75)
+			await get_tree().process_frame
+			await _sample(stage, body, twig, sheet, row, 2 + step_index * 2)
+			check(actor.combat.hitbox.active and presenter.sprite.animation == step.presentation_key, "twig contact")
+			check(not presenter.spear.visible and not presenter.bow.visible, "no other weapon during combo")
+			var until := step.total_seconds() if step_index == 2 else step.chain_window.start_seconds + 0.02
+			actor.combat.physics_tick(until - actor.combat.attack_elapsed() + 0.001)
+	check(sheet.save_png("user://twig_combo.png") == OK, "save twig swings")
+
+func _sample(stage: SubViewport, body: Sprite3D, weapon: Sprite3D, sheet: Image, row: int, col: int) -> void:
 	await RenderingServer.frame_post_draw
-	check(spear.visible and body.flip_h == spear.flip_h and body.flip_h == (row % 2 == 1), "weapon facing")
+	check(weapon.visible and body.flip_h == weapon.flip_h and body.flip_h == (row % 2 == 1), "weapon facing")
 	var center := stage.get_camera_3d().unproject_position(body.position)
 	var screen: Vector2 = (stage.get_parent() as Sprite2D).get_global_transform_with_canvas() * center
 	var image := get_viewport().get_texture().get_image()
 	image.convert(sheet.get_format())
-	var offset := Vector2i(-74 if row % 2 == 0 else -174, -32)
+	var offset := Vector2i(-88 if row % 2 == 0 else -160, -66)
 	sheet.blit_rect(image, Rect2i(Vector2i(screen) + offset, CELL), Vector2i(col, row) * CELL)

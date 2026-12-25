@@ -2,6 +2,12 @@
 
 게임의 공식 검증 대상은 Windows x86-64의 공식 Godot Windows 엔진, Compatibility와 Forward+, 오프라인 및 호스트 포함 2~4인 ENet, Windows 배포 EXE다. Linux와 WSL 게임 실행은 지원 범위 밖이다. 과거 Linux 검증 실패의 기록과 독립 Python 편집 도구 테스트는 유지한다. Godot CI는 Windows 소스 검증을 출시 체인의 선행 조건으로 사용한다.
 
+## 날카로운 나뭇가지
+
+`res://tests/spear_smoke.tscn`은 새 게임의 기본 무기로 좌우 J 3연타를 실행하고 창으로 교체한다.
+`user://twig_combo.png`에서 대기와 세 공격의 준비·타격 자세를, `user://validation/twig_bag.png`에서
+교체 후 장비 아이콘을 확인한다.
+
 ## 창과 창병자리
 
 - `test_attack_timeline.gd`에서 작업대 레벨, 두 창의 제작과 장착, 좌우 사거리, 한 번의 명중,

@@ -42,6 +42,10 @@ when a frame canvas is not 256x256.
 | `shoot` | `hamster_shoot.png` | 4x2 / 8 | 12 | no |
 | `save_sleep` | `hamster_save_sleep.png` | 4x2 / 8 | 10 | no |
 
+The starting Sharpened Twig uses original vector art in `assets/weapons/twig_sword.svg`
+and `twig_sword_icon.svg`. `TwigSprite` follows the grip through all three attack clips.
+The twig and spears share the third body clip, with separate contact frames and angles.
+
 The spear bindings use the existing low lunge in `attack_3` with frame 4 as
 the contact pose. `SpearSprite` animates the grip and shaft pitch per pose.
 Both centered weapon textures and their inventory icons in `assets/weapons/*spear*.svg`

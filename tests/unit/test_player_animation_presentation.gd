@@ -222,6 +222,10 @@ func _test_presenter_resolution(t: Node) -> void:
 	actor.velocity = Vector2.ZERO
 	presenter.refresh()
 	t.assert_equal(presenter.current_animation(), &"idle", "grounded stationary actor resolves idle")
+	t.assert_true(not presenter.twig.visible, "no twig before a remote weapon snapshot")
+	actor.network.displayed_weapon_id = &"twig_sword"
+	presenter.refresh()
+	t.assert_true(presenter.twig.visible, "remote idle carries the starting twig")
 	presenter.sprite.pause()
 	presenter.sprite.frame = 2
 	presenter.refresh()
@@ -229,6 +233,7 @@ func _test_presenter_resolution(t: Node) -> void:
 	actor.velocity.x = 80.0
 	presenter.refresh()
 	t.assert_equal(presenter.current_animation(), &"run", "grounded velocity resolves run")
+	t.assert_true(presenter.twig.visible, "remote runner keeps the twig")
 	actor.movement.mode = MovementComponent.Mode.AIR
 	actor.velocity.y = -20.0
 	presenter.refresh()
@@ -240,6 +245,8 @@ func _test_presenter_resolution(t: Node) -> void:
 	actor.velocity.y = 30.0
 	presenter.refresh()
 	t.assert_equal(presenter.current_animation(), &"climb", "moving CLIMB resolves climb")
+	t.assert_true(not presenter.twig.visible, "climbing frees both paws")
+	actor.network.displayed_weapon_id = &""
 	actor.velocity.y = 0.0
 	presenter.refresh()
 	t.assert_equal(presenter.current_animation(), &"climb_idle", "stationary CLIMB resolves climb_idle")
@@ -285,6 +292,7 @@ func _test_presenter_resolution(t: Node) -> void:
 	actor.facing = 1.0
 	presenter.refresh(0.05)
 	t.assert_equal(presenter.current_animation(), &"attack_1", "remote attack event overrides locomotion")
+	t.assert_true(presenter.twig.visible and not presenter.spear.visible, "remote twig swing follows the committed key")
 	t.assert_true(presenter.scale.x < 0.0, "attack keeps committed LEFT facing despite live RIGHT facing")
 	t.assert_equal(presenter.current_combo_step(), 0, "attack event carries combo step 0")
 	actor.network_combat._on_attack_presented_received(actor.peer_id, 11, 1.0, 1, &"attack_2", 0.09, 0.12, 0.30)

@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=12 format=3]
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=13 format=3]
 [ext_resource path="res://data/definitions/weapon_definition.gd" type="Script" id="1"]
 [ext_resource path="res://data/definitions/attack_definition.gd" type="Script" id="2"]
 [ext_resource path="res://data/definitions/combat_action_window_definition.gd" type="Script" id="3"]
 [ext_resource path="res://data/definitions/attack_combo_definition.gd" type="Script" id="4"]
+[ext_resource path="res://assets/weapons/twig_sword_icon.svg" type="Texture2D" id="5"]
 
 [sub_resource type="Resource" id="Step1Chain"]
 script = ExtResource("3")
@@ -81,6 +82,7 @@ script = ExtResource("1")
 id = &"twig_sword"
 display_name = "Sharpened Twig"
 description = "A balanced first melee weapon."
+icon = ExtResource("5")
 category = 4
 max_stack = 1
 weight = 0.8
