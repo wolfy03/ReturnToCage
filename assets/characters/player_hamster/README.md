@@ -46,6 +46,9 @@ The bare-paw `shoot` clip draws on frames 0–3, releases on 4–5 and recovers 
 `BowSprite.HAND` stores the front paw in 256px frame coordinates. The two equipment
 sheets in `assets/weapons` have six 184×144 cells with a centered grip. They show the
 rest pose, three draw stages, release and a horizontal carry for lowered paws.
+For aimed shots, frames 1–6 rotate both paws around (128,179). Keep the arm masks
+in `archery.gdshaderinc`, `Billboard.DRAW_PAW` and the nock in each draw cell aligned.
+The release pivot on the attack definition matches this chest anchor in world units.
 Climbing, dodging, hurt, death and sleep hide the bow. Check the rendered result
 with `tests/bow_smoke.tscn` after changing the body or equipment artwork.
 

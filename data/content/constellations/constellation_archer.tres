@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ConstellationDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/constellation_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"constellation_archer"
+display_name = "Archer"
+description = "Master aiming and strengthen your shots."
+star_positions = Dictionary[StringName, Vector2]({&"perk_bow_aim": Vector2(0.14, 0.5), &"perk_bow_power": Vector2(0.4, 0.1), &"perk_bow_breath": Vector2(0.4, 0.9), &"perk_bow_impact": Vector2(0.72, 0.5)})

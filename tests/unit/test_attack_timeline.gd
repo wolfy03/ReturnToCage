@@ -287,12 +287,12 @@ func _test_bows(t: Node) -> void:
 		enemy.depth = actor.movement.depth
 		await t.get_tree().physics_frame
 		var health := enemy.health.current_health
-		t.assert_true(actor.combat.attack(facing), "draw equipped bow")
+		t.assert_true(actor.combat.attack(facing, Vector2(-facing * 140, -80)), "draw equipped bow")
 		actor.facing = -facing
 		t.assert_equal(bag.count(&"arrow"), arrows, "draw costs nothing")
 		actor.combat.physics_tick(step.startup_seconds)
 		var shot := _first_projectile(actor.get_parent()) as PlayerArrow
-		t.assert_true(shot != null and shot.direction == facing, "shot uses committed facing")
+		t.assert_true(shot != null and shot.direction == facing and shot.flight == Vector2(facing, 0), "no aim perk ignores injected target")
 		t.assert_equal(bag.count(&"arrow"), arrows - 1, "release consumes one arrow")
 		actor.combat.physics_tick(step.total_seconds())
 		t.assert_equal(_projectile_count(actor.get_parent()), 1, "one projectile per shot")
@@ -301,6 +301,33 @@ func _test_bows(t: Node) -> void:
 			t.assert_true(shot.is_queued_for_deletion() and enemy.health.current_health < health, "sweep hits once even across a long tick")
 		await t.get_tree().process_frame
 	t.assert_true(not actor.combat.attack(1.0), "last arrow spent")
+	var id := GameSession.get_local_player_id()
+	var personal := GameSession.progression.get_personal_progression(id)
+	personal.perks.restore({&"perk_bow_aim": 1, &"perk_bow_breath": 1, &"perk_bow_power": 1, &"perk_bow_impact": 1})
+	GameSession.apply_perks(id)
+	bag.add_item(&"arrow", 3)
+	t.assert_true(not actor.network_combat._server_execute_attack(actor.peer_id, 20, Vector2(NAN, 1)).success, "reject nonfinite aim")
+	t.assert_true(not actor.network_combat._server_execute_attack(actor.peer_id, 20, Vector2.RIGHT).success, "invalid aim consumes sequence")
+	for target: Vector2 in [Vector2(-140,-80), Vector2(150,-100), Vector2(0,-140)]:
+		var bow := actor.combat.equipped_weapon()
+		var draw := bow.attack_combo.step(0)
+		before = actor.combat.current_stamina()
+		t.assert_true(actor.combat.attack(-1.0, target), "start aimed shot")
+		# Survival updates can restore regeneration between awaited frames.
+		actor.combat.stamina_regen_multiplier = 0.0
+		actor.combat.physics_tick(draw.startup_seconds)
+		var aimed := _first_projectile(actor.get_parent()) as PlayerArrow
+		t.assert_true(aimed != null, "aimed shot released")
+		if aimed != null:
+			var to_cursor := actor.global_position + target - aimed.global_position
+			t.assert_true(absf(to_cursor.cross(aimed.flight)) < 0.001 and to_cursor.dot(aimed.flight) > 0, "shaft travels through cursor")
+			t.assert_equal(aimed.context.amount, bow.base_damage + player.stats.value(&"attack_power") + 3, "bow power")
+			t.assert_true(is_equal_approx(aimed.context.knockback.dot(aimed.flight), draw.knockback.x + 60), "impact along shot")
+			t.assert_equal(before - actor.combat.current_stamina(), bow.stamina_cost - 2, "steady breath on release")
+			aimed.queue_free()
+		actor.combat.physics_tick(draw.total_seconds())
+		await t.get_tree().process_frame
+	t.assert_equal(bag.count(&"arrow"), 0, "one arrow spent per aimed shot")
 	layer.queue_free()
 	await t.get_tree().process_frame
 	GameSession.start_new_game()

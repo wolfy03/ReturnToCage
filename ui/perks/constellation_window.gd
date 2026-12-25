@@ -19,6 +19,7 @@ signal purchase_finished(code: StringName)
 const TIMEOUT_SECONDS := 5.0
 
 var view: ConstellationView
+var _tabs: Dictionary[StringName, Button] = {}
 var _modal: ColorRect
 var _invest_button: Button
 var _close_button: Button
@@ -80,6 +81,21 @@ func _build() -> void:
 	view.anchor_top = 0.095
 	view.anchor_bottom = 0.94
 	view.selection_changed.connect(_on_selection_changed)
+	view.title_label.hide()
+	view.tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	view.tabs.add_theme_constant_override("separation", 12)
+	var group := ButtonGroup.new()
+	for id: StringName in [&"constellation_homebird", &"constellation_archer"]:
+		var tab := Button.new()
+		tab.text = ContentText.key(ContentRegistry.get_definition(id), &"display_name")
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.custom_minimum_size = Vector2(152, 40)
+		tab.add_theme_font_size_override("font_size", 20)
+		tab.add_theme_color_override("font_pressed_color", ConstellationStar.GOLD)
+		tab.pressed.connect(_switch_map.bind(id))
+		view.tabs.add_child(tab)
+		_tabs[id] = tab
 	_reason = Label.new()
 	_reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_reason.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -174,18 +190,25 @@ func _text_focused() -> bool:
 	var focus := get_viewport().gui_get_focus_owner()
 	return focus is LineEdit or focus is TextEdit
 
+func _switch_map(id: StringName) -> void:
+	if is_confirming() or is_pending():
+		return
+	var definition := ContentRegistry.get_definition(id) as ConstellationDefinition
+	_tabs[id].button_pressed = true
+	view.configure(definition, _quote, _points, GameSession.get_local_player_id())
+	_notice_code = &""
+	_refresh_actions()
+	view.focus_selected.call_deferred()
+
 func open() -> bool:
 	var runtime := GameSession.get_player_runtime(GameSession.get_local_peer_id())
 	if _open or not _active() or (runtime != null and runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE):
-		return false
-	var homebird := ContentRegistry.get_definition(&"constellation_homebird") as ConstellationDefinition
-	if homebird == null:
 		return false
 	_open = true
 	_notice_code = &""
 	LocalInputContext.acquire(self)
 	get_tree().call_group(&"item_windows", &"close_all")
-	view.configure(homebird, _quote, _points, GameSession.get_local_player_id())
+	_switch_map(view.constellation.id if view.constellation != null else &"constellation_homebird")
 	_modal.show()
 	_confirm.hide()
 	_refresh_actions()
@@ -214,10 +237,12 @@ func open_confirmation() -> void:
 		LocalizationManager.text("UI_PERK_IRREVERSIBLE"),
 	])
 	_confirm.show()
+	_refresh_actions()
 	_confirm_button.grab_focus.call_deferred()
 
 func close_confirmation() -> void:
 	_confirm.hide()
+	_refresh_actions()
 	view.focus_selected.call_deferred()
 
 ## Sends exactly one request for the selected star's next rank.
@@ -307,6 +332,8 @@ func _can_invest() -> bool:
 	return reason().is_empty()
 
 func _refresh_actions() -> void:
+	for tab in _tabs.values():
+		tab.disabled = is_confirming() or is_pending()
 	var why := reason()
 	_invest_button.disabled = not why.is_empty()
 	var notice := _notice_text(_notice_code)
@@ -318,6 +345,8 @@ func _notification(what: int) -> void:
 		_refresh_actions()
 
 func _on_selection_changed(_perk_id: StringName) -> void:
+	if is_confirming():
+		close_confirmation()
 	_notice_code = &""
 	if _open:
 		_refresh_actions()

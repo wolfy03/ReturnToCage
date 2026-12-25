@@ -24,6 +24,8 @@ var _remote_elapsed: float = 0.0
 var _remote_duration: float = 0.0
 var _hurt_blink_elapsed := -1.0
 var _pre_hit_modulate := Color.WHITE
+var _preview_angle := 0.0
+var _preview_active := false
 var _attack_key: StringName
 var _attack_combo_step: int = 0
 var _attack_facing: float = 1.0
@@ -52,7 +54,29 @@ func _refresh_bow() -> void:
 	elif actor.is_simulation_authority():
 		var weapon := actor.combat.equipped_weapon()
 		weapon_id = weapon.id if weapon != null else &""
-	bow.follow(sprite, weapon_id)
+	var shooting := sprite.animation == &"shoot"
+	var angle := _preview_angle
+	if shooting:
+		angle = actor.combat.current_bow_angle() if actor.is_simulation_authority() else actor.network_combat.replicated_bow_angle
+	var aiming := _preview_active or (shooting and not is_zero_approx(angle))
+	bow.follow(sprite, weapon_id, aiming, angle)
+
+func _update_aim_preview(delta: float, target: Vector2) -> void:
+	var was_aiming := _preview_active
+	_preview_active = false
+	if not actor.is_local_player() or not BowSprite.HAND.has(sprite.animation):
+		return
+	if sprite.animation == &"shoot":
+		_preview_active = actor.player_state().perk_effects.bow_aim
+		_preview_angle = actor.combat.current_bow_angle() if actor.is_simulation_authority() else actor.network_combat.replicated_bow_angle
+		return
+	if target == Vector2.ZERO:
+		return
+	var step := actor.combat.equipped_weapon().attack_combo.step(0)
+	var angle := step.aim_angle(target)
+	_preview_angle = lerp_angle(_preview_angle, angle, 1.0 - exp(-24.0 * delta)) if was_aiming else angle
+	_preview_active = true
+	_apply_facing(signf(target.x) if target.x != 0.0 else actor.facing)
 
 func configure(p_actor: PlayerActor) -> void:
 	_disconnect_actor()
@@ -100,6 +124,7 @@ func refresh(delta: float = 0.0) -> void:
 	_update_hurt_blink(delta)
 	_update_landing(delta)
 	_resolve_presentation()
+	_update_aim_preview(delta, actor.bow_cursor_target())
 	_refresh_bow()
 	if _current_animation != profile.land_animation:
 		_land_remaining = 0.0

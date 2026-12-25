@@ -19,7 +19,8 @@ active_seconds = 0.12
 recovery_seconds = 0.26
 range = 420.0
 hitbox_size = Vector2(10, 7)
-hitbox_offset = Vector2(23, -10)
+hitbox_offset = Vector2(24.85, -9.45)
+projectile_pivot = Vector2(0, -7.35)
 knockback = Vector2(64, -20)
 dodge_cancel_window = SubResource("Dodge")
 

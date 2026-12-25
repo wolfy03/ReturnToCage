@@ -2,15 +2,18 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
-## Player bows (protocol v34)
+## Player bows (protocol v35)
 
 The sequenced player transform includes the visible main-hand weapon ID. Equipping a weapon
 changes the stationary snapshot even when the player stands still. The draw uses the existing
 attack event. Only a committed shot triggers a reliable `PlayerArrowChannel` event for ready
 peers in the same world and revision. This child of NetworkManager keeps handshake RPC IDs
-stable. The host supplies the weapon, launch position, depth and facing. Presentation arrows
+stable. The attack request includes a relative cursor target. Only the host can authorize
+aim using the archer's weapon and personal perks. The host supplies the weapon, launch
+position, depth, facing and angle. Idle cursor tracking is local. The confirmed draw and
+release share the same angle. Presentation arrows
 carry no damage context. Ammo changes use the existing owner-only inventory snapshot.
-Both roles reject v33 peers at the handshake.
+Both roles reject v34 peers at the handshake.
 
 ## Ground depth
 

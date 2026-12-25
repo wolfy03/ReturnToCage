@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="PerkDefinition" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/perk_definition.gd" id="1"]
+[ext_resource type="Script" path="res://data/definitions/perk_effect.gd" id="2"]
+[ext_resource type="Script" path="res://data/definitions/perk_prerequisite.gd" id="3"]
+
+[sub_resource type="Resource" id="bow_aim"]
+script = ExtResource("3")
+perk_id = &"perk_bow_aim"
+min_rank = 1
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+kind = 4
+amount_per_rank = 3.0
+
+[resource]
+script = ExtResource("1")
+id = &"perk_bow_power"
+display_name = "Taut String"
+description = "Arrows deal 3 more damage."
+rank_costs = Array[int]([1])
+prerequisites = Array[ExtResource("3")]([SubResource("bow_aim")])
+effects = Array[ExtResource("2")]([SubResource("Effect")])

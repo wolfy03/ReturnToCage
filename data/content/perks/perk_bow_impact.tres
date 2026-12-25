@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="PerkDefinition" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/perk_definition.gd" id="1"]
+[ext_resource type="Script" path="res://data/definitions/perk_effect.gd" id="2"]
+[ext_resource type="Script" path="res://data/definitions/perk_prerequisite.gd" id="3"]
+
+[sub_resource type="Resource" id="bow_power"]
+script = ExtResource("3")
+perk_id = &"perk_bow_power"
+min_rank = 1
+
+[sub_resource type="Resource" id="bow_breath"]
+script = ExtResource("3")
+perk_id = &"perk_bow_breath"
+min_rank = 1
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+kind = 6
+amount_per_rank = 60.0
+
+[resource]
+script = ExtResource("1")
+id = &"perk_bow_impact"
+display_name = "Driving Shot"
+description = "Arrows push enemies back with 60 more force."
+rank_costs = Array[int]([1])
+prerequisites = Array[ExtResource("3")]([SubResource("bow_power"), SubResource("bow_breath")])
+effects = Array[ExtResource("2")]([SubResource("Effect")])

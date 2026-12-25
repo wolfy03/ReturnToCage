@@ -22,6 +22,7 @@ var constellation: ConstellationDefinition
 var selected: StringName = &""
 var map: ConstellationMap
 var title_label: Label
+var tabs := HBoxContainer.new()
 var points_label: Label
 var name_label: Label
 var description_label: Label
@@ -46,6 +47,7 @@ func _build() -> void:
 	add_child(content)
 	var header := HBoxContainer.new()
 	content.add_child(header)
+	header.add_child(tabs)
 	title_label = _label(header, 26, false)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	points_label = _label(header, 20, false)
@@ -94,9 +96,9 @@ func configure(p_constellation: ConstellationDefinition, reader: Callable, point
 	constellation = p_constellation
 	_reader = reader
 	_points = points
-	_owner_key = owner_key
+	_owner_key = StringName("%s/%s" % [owner_key, constellation.id])
 	map.configure(constellation)
-	var remembered: StringName = _last_selection.get(owner_key, &"")
+	var remembered: StringName = _last_selection.get(_owner_key, &"")
 	selected = remembered if constellation.star_positions.has(remembered) else root_star()
 	refresh()
 
@@ -189,6 +191,14 @@ static func effect_text(perk: PerkDefinition, rank: int) -> String:
 	for effect in perk.effects:
 		var amount := _number(effect.amount_per_rank * rank)
 		match effect.kind:
+			PerkEffect.Kind.BOW_AIM:
+				parts.append(LocalizationManager.text("UI_PERK_EFFECT_BOW_AIM"))
+			PerkEffect.Kind.BOW_DAMAGE:
+				parts.append(LocalizationManager.text("UI_PERK_EFFECT_BOW_DAMAGE", {"amount": amount}))
+			PerkEffect.Kind.BOW_COST:
+				parts.append(LocalizationManager.text("UI_PERK_EFFECT_BOW_COST", {"amount": amount}))
+			PerkEffect.Kind.BOW_IMPACT:
+				parts.append(LocalizationManager.text("UI_PERK_EFFECT_BOW_IMPACT", {"amount": amount}))
 			PerkEffect.Kind.STAT_ADD:
 				parts.append(LocalizationManager.text("UI_PERK_EFFECT_STAT", {"stat": String(TranslationServer.translate("STAT_" + String(effect.stat_id).to_upper())), "amount": amount}))
 			PerkEffect.Kind.UNLOCK_SKILL:

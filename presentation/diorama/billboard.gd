@@ -9,6 +9,7 @@ var _depth := -8.0
 var _enemy: EnemyAnimationPresenter
 var _player: PlayerAnimationPresenter
 var _silhouette: ShaderMaterial
+var _archery: ShaderMaterial
 
 func bind(item: Node2D, unit: float, rise: float) -> void:
 	source = item
@@ -24,6 +25,8 @@ func bind(item: Node2D, unit: float, rise: float) -> void:
 	var owner_node := item.get_parent()
 	if owner_node is PlayerAnimationPresenter:
 		_player = owner_node
+		if item is BowSprite:
+			billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	elif owner_node is EnemyAnimationPresenter:
 		_enemy = owner_node
 		_enable_silhouette(Color(1.0, 0.26, 0.14, 0.46))
@@ -104,6 +107,8 @@ func _sync() -> void:
 			texture = next
 			if _silhouette != null:
 				_silhouette.set_shader_parameter("sheet", next.atlas if next is AtlasTexture else next)
+		if _player != null:
+			_sync_arms(animated, next)
 	elif source is Sprite2D:
 		var sprite := source as Sprite2D
 		texture = sprite.texture
@@ -122,9 +127,16 @@ func _sync() -> void:
 	# Compensating for pitch keeps the grip on the same screen pixel.
 	if source is BowSprite:
 		position += Vector3(0, tan(GroundSpace.PITCH), 1) * _unit
-	scale = Vector3(pose.x.length(), pose.y.length() * _rise / _unit, 1.0)
-	flip_h = source.flip_h != (pose.x.x < 0.0)
-	flip_v = source.flip_v != (pose.y.y < 0.0)
+		# Project both axes, including their rotation, before compensating
+		# for camera pitch. A steep aim is not a facing change.
+		flip_h = pose.determinant() < 0.0
+		var right := Vector3(pose.x.x, -pose.x.y * _rise / _unit, 0)
+		var up := Vector3(-pose.y.x, pose.y.y * _rise / _unit, 0)
+		basis = Basis(-right if flip_h else right, up, Vector3.BACK)
+	else:
+		scale = Vector3(pose.x.length(), pose.y.length() * _rise / _unit, 1.0)
+		flip_h = source.flip_h != (pose.x.x < 0.0)
+		flip_v = source.flip_v != (pose.y.y < 0.0)
 	centered = source.centered
 	# Canvas Y points down, but Sprite3D offsets point up.
 	offset = source.offset * Vector2(1, -1)
@@ -134,3 +146,27 @@ func _sync() -> void:
 		tint *= parent.modulate
 		parent = parent.get_parent()
 	modulate = tint
+
+# Unmirrored rear paw centers for draw, release and recovery.
+const DRAW_PAW := [Vector2.ZERO, Vector2(139,187), Vector2(114,187), Vector2(108,173),
+		Vector2(101,166), Vector2(107,183), Vector2(112,187)]
+
+func _sync_arms(body: AnimatedSprite2D, cell: Texture2D) -> void:
+	var angle := _player.bow.arm_angle
+	if is_zero_approx(angle) or body.animation != &"shoot" or body.frame >= DRAW_PAW.size() or not cell is AtlasTexture:
+		if material_override != null:
+			material_override = null
+			if _silhouette != null:
+				_silhouette.set_shader_parameter("arm_angle", 0.0)
+		return
+	if _archery == null:
+		_archery = ShaderMaterial.new()
+		_archery.shader = preload("res://presentation/diorama/archery.gdshader")
+	material_override = _archery
+	_archery.set_shader_parameter("sheet", cell.atlas)
+	for material: ShaderMaterial in [_archery, _silhouette]:
+		if material != null:
+			material.set_shader_parameter("arm_angle", angle)
+			material.set_shader_parameter("shoulder", BowSprite.SHOULDER)
+			material.set_shader_parameter("grip", BowSprite.HAND[&"shoot"][body.frame])
+			material.set_shader_parameter("draw_paw", DRAW_PAW[body.frame])

@@ -17,6 +17,10 @@ class Effects:
 	extends RefCounted
 	## source -> [StatModifier]
 	var stat_modifiers: Dictionary[StringName, Array] = {}
+	var bow_aim := false
+	var bow_damage := 0.0
+	var bow_cost_reduction := 0.0
+	var bow_impact := 0.0
 	var unlocked_skills: Dictionary[StringName, bool] = {}
 	var cost_reductions: Dictionary[StringName, float] = {}
 
@@ -38,6 +42,14 @@ static func resolve(ranks: Dictionary, registry: Node) -> Effects:
 			if effect == null:
 				continue
 			match effect.kind:
+				PerkEffect.Kind.BOW_AIM:
+					effects.bow_aim = true
+				PerkEffect.Kind.BOW_DAMAGE:
+					effects.bow_damage += effect.amount_per_rank * rank
+				PerkEffect.Kind.BOW_COST:
+					effects.bow_cost_reduction += effect.amount_per_rank * rank
+				PerkEffect.Kind.BOW_IMPACT:
+					effects.bow_impact += effect.amount_per_rank * rank
 				PerkEffect.Kind.STAT_ADD:
 					modifiers.append(StatModifier.new(source, effect.stat_id, effect.amount_per_rank * rank, 1.0))
 				PerkEffect.Kind.UNLOCK_SKILL:
@@ -48,10 +60,10 @@ static func resolve(ranks: Dictionary, registry: Node) -> Effects:
 			effects.stat_modifiers[source] = modifiers
 	return effects
 
-static func apply_to_stats(stats: StatBlock, ranks: Dictionary, registry: Node) -> void:
-	if stats == null:
-		return
+static func apply_to_stats(stats: StatBlock, ranks: Dictionary, registry: Node) -> Effects:
 	var effects := resolve(ranks, registry)
+	if stats == null:
+		return effects
 	stats.begin_update()
 	for source in stats.source_ids():
 		if String(source).begins_with(SOURCE_PREFIX) and not effects.stat_modifiers.has(source):
@@ -63,3 +75,4 @@ static func apply_to_stats(stats: StatBlock, ranks: Dictionary, registry: Node) 
 		if not stats.source_matches(source, modifiers):
 			stats.replace_source(source, modifiers)
 	stats.end_update()
+	return effects

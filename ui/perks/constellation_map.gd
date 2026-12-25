@@ -24,6 +24,7 @@ func _init() -> void:
 func configure(p_constellation: ConstellationDefinition) -> void:
 	constellation = p_constellation
 	for child in get_children():
+		remove_child(child)
 		child.queue_free()
 	stars.clear()
 	for perk_id in constellation.perk_ids():
@@ -99,6 +100,8 @@ func _draw() -> void:
 		return
 	if constellation.id == &"constellation_homebird":
 		HomebirdBackdrop.draw(self, Rect2(Vector2.ZERO, size), Callable(self, "to_map"))
+	elif constellation.id == &"constellation_archer":
+		_draw_archer()
 	for edge in edges:
 		var from := star_center(edge[0])
 		var to := star_center(edge[1])
@@ -110,3 +113,23 @@ func _draw() -> void:
 			draw_line(from, split, MET, 4.0, true)
 		if fraction < 1.0:
 			draw_dashed_line(split, to, UNMET, 2.0, 8.0, true, true)
+
+func _draw_archer() -> void:
+	HomebirdBackdrop.draw_sky(self, Rect2(Vector2.ZERO, size))
+	var teal := Color(0.35, 0.95, 0.91, 0.55)
+	var gold := Color(1.0, 0.78, 0.36, 0.8)
+	var nock := to_map(Vector2(0.14, 0.5))
+	var tip := to_map(Vector2(0.96, 0.5))
+	var curve := PackedVector2Array()
+	for index in 65:
+		var t := (index - 32.0) / 32.0
+		curve.append(to_map(Vector2(0.72 - 0.32 * t * t, 0.5 + 0.4 * t)))
+	draw_polyline(curve, Color(0.17, 0.58, 0.67, 0.15), 26, true)
+	draw_polyline(curve, teal, 10, true)
+	draw_polyline(curve, Color(0.78, 1, 1, 0.85), 1.5, true)
+	draw_line(to_map(Vector2(0.02, 0.5)), tip, gold, 3, true)
+	for side: float in [-1.0, 1.0]:
+		draw_line(tip, tip + Vector2(-30, 12 * side), gold, 4, true)
+		for i in 3:
+			var tail := nock - Vector2(33 + 7 * i, 0)
+			draw_line(tail, tail + Vector2(-12, 10 * side), teal, 3, true)

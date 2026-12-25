@@ -23,6 +23,7 @@ signal hurt_presented(peer_id: int, sequence: int, duration_seconds: float)
 var actor: PlayerActor
 var input: PlayerInputComponent
 var _local_sequence: int = -1
+var replicated_bow_angle := 0.0
 var _last_server_sequence: int = -1
 var _last_attack_presentation_sequence: int = -1
 var _hurt_presentation_sequence: int = -1
@@ -50,9 +51,9 @@ func _on_commit() -> void:
 	var weapon := actor.combat.equipped_weapon()
 	if weapon != null and weapon.ammo_item_id == &"arrow":
 		var origin := Vector3(actor.global_position.x, actor.global_position.y, actor.movement.depth)
-		NetworkManager.broadcast_player_arrow(actor.peer_id, weapon.id, origin, actor.combat.current_attack_facing())
+		NetworkManager.broadcast_player_arrow(actor.peer_id, weapon.id, origin, actor.combat.current_attack_facing(), actor.combat.current_bow_angle())
 
-func _on_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float) -> void:
+func _on_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, angle: float) -> void:
 	if peer_id != actor.peer_id or actor.is_simulation_authority():
 		return
 	var weapon := ContentRegistry.get_definition(weapon_id) as WeaponDefinition
@@ -60,7 +61,7 @@ func _on_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, faci
 		return
 	var arrow := weapon.attack_scene.instantiate() as PlayerArrow
 	actor.get_parent().add_child(arrow)
-	arrow.present(actor, weapon.attack_combo.step(0), origin, facing)
+	arrow.present(actor, weapon.attack_combo.step(0), origin, facing, angle)
 
 func _exit_tree() -> void:
 	if NetworkManager.player_arrow_received.is_connected(_on_player_arrow):
@@ -76,30 +77,33 @@ func _on_attack_requested() -> void:
 	if actor == null or not actor.is_local_player():
 		return
 	_local_sequence += 1
+	var target := actor.bow_cursor_target()
 	if actor.is_simulation_authority() and not NetworkManager.is_multiplayer_active():
-		_server_execute_attack(actor.peer_id, _local_sequence)
+		_server_execute_attack(actor.peer_id, _local_sequence, target)
 	elif NetworkManager.is_session_connected() and NetworkManager.is_local_world_ready():
-		NetworkManager.submit_player_attack(actor.peer_id, _local_sequence)
+		NetworkManager.submit_player_attack(actor.peer_id, _local_sequence, target)
 
-func _on_attack_command_received(peer_id: int, sequence: int) -> void:
+func _on_attack_command_received(peer_id: int, sequence: int, target: Vector2) -> void:
 	if actor != null and actor.is_simulation_authority() and actor.peer_id == peer_id:
-		_server_execute_attack(peer_id, sequence)
+		_server_execute_attack(peer_id, sequence, target)
 
-func _server_execute_attack(peer_id: int, sequence: int) -> CombatResult:
+func _server_execute_attack(peer_id: int, sequence: int, target: Vector2 = Vector2.ZERO) -> CombatResult:
 	if actor == null or not actor.is_simulation_authority() or actor.peer_id != peer_id:
 		return CombatResult.make(false, peer_id, "Invalid attack authority")
-	var command := PlayerAttackCommand.new(sequence)
+	var command := PlayerAttackCommand.new(sequence, target)
 	if not command.is_valid_after(_last_server_sequence):
 		return CombatResult.make(false, peer_id, "Duplicate or stale attack")
 	# Consume a valid sequence before gameplay validation so rejected spam cannot be
 	# replayed later after cooldown or respawn.
 	_last_server_sequence = sequence
+	if not command.valid_target():
+		return CombatResult.make(false, peer_id, "Invalid attack target")
 	var runtime := GameSession.get_player_runtime(peer_id)
 	if runtime == null or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE \
 		or actor.is_death_handled() or GameSession.phase not in [GameSession.Phase.SETTLEMENT, GameSession.Phase.ADVENTURE]:
 		print("[NET-COMBAT] Attack rejected peer %d: invalid life or session state" % peer_id)
 		return CombatResult.make(false, peer_id, "Player cannot attack in the current state")
-	var result := ServerCombatService.submit_player_attack(actor, sequence)
+	var result := ServerCombatService.submit_player_attack(actor, sequence, command.target)
 	match result:
 		CombatInputBufferComponent.SubmitResult.EXECUTED:
 			print("[NET-COMBAT] Attack executed peer %d sequence %d" % [peer_id, sequence])
@@ -139,7 +143,8 @@ func _on_attack_started(sequence: int, facing: float) -> void:
 			definition.presentation_key,
 			definition.startup_seconds,
 			definition.active_seconds,
-			definition.recovery_seconds
+			definition.recovery_seconds,
+			actor.combat.current_bow_angle()
 		)
 
 func _on_attack_presented_received(
@@ -150,7 +155,8 @@ func _on_attack_presented_received(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float
+	recovery_seconds: float,
+	bow_angle: float = 0.0
 ) -> void:
 	if actor == null or actor.is_simulation_authority() or peer_id != actor.peer_id \
 			or sequence <= _last_attack_presentation_sequence \
@@ -161,10 +167,12 @@ func _on_attack_presented_received(
 				presentation_key,
 				startup_seconds,
 				active_seconds,
-				recovery_seconds
+				recovery_seconds,
+				bow_angle
 			):
 		return
 	_last_attack_presentation_sequence = sequence
+	replicated_bow_angle = bow_angle
 	actor.facing = replicated_facing
 	attack_presented.emit(
 		peer_id,

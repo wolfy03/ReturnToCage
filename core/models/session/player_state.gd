@@ -5,6 +5,7 @@ signal vitals_changed
 signal item_state_changed(revision: int)
 signal private_state_changed
 
+var perk_effects := PerkEffectResolver.Effects.new()
 var effects: EffectRuntimeModel
 ## Per-player skill cooldowns. Owned here (not by PlayerRuntimeState, which is
 ## rebuilt on every attach) so the remaining time follows the player_id.
@@ -251,6 +252,7 @@ func _can_mutate_domain() -> bool:
 	return not _item_mutation_guard.is_valid() or bool(_item_mutation_guard.call())
 
 func _reset_effects() -> void:
+	perk_effects = PerkEffectResolver.Effects.new()
 	# A scene/test may retain the retired model. Disconnect before dropping it;
 	# RefCounted lifetime alone does not protect this PlayerState from callbacks.
 	_disconnect_effect_callbacks()

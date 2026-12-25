@@ -1,13 +1,12 @@
 class_name PerkEffect
 extends Resource
-## One effect of a perk, embedded in its PerkDefinition. Exactly three kinds,
-## each with its own fields; nothing here branches on a perk's name.
+## One effect of a perk, embedded in its PerkDefinition. Each kind has its own fields.
 ##
 ## - STAT_ADD: stat_id gains amount_per_rank × rank (additive, source "perk:<id>").
 ## - UNLOCK_SKILL: skill_id becomes usable from rank 1. amount_per_rank stays 0.
 ## - SKILL_COST_REDUCTION: skill_id costs amount_per_rank × rank less stamina.
 
-enum Kind { STAT_ADD, UNLOCK_SKILL, SKILL_COST_REDUCTION }
+enum Kind { STAT_ADD, UNLOCK_SKILL, SKILL_COST_REDUCTION, BOW_AIM, BOW_DAMAGE, BOW_COST, BOW_IMPACT }
 
 ## max_health is excluded for now: SessionSnapshot clamps saved health before
 ## personal progression (and so perks) is read. Allowing it needs that order
@@ -25,6 +24,11 @@ func validate(owner_id: StringName, registry: Node) -> PackedStringArray:
 		errors.append("%s: effect amount_per_rank must be finite" % owner_id)
 		return errors
 	match kind:
+		Kind.BOW_AIM, Kind.BOW_DAMAGE, Kind.BOW_COST, Kind.BOW_IMPACT:
+			if not stat_id.is_empty() or not skill_id.is_empty():
+				errors.append("%s: bow effects take no stat or skill ID" % owner_id)
+			if (kind == Kind.BOW_AIM and amount_per_rank != 0.0) or (kind != Kind.BOW_AIM and amount_per_rank <= 0.0):
+				errors.append("%s: invalid bow effect amount" % owner_id)
 		Kind.STAT_ADD:
 			if EXCLUDED_STATS.has(stat_id) or not (StatBlock.DEFAULT_BASE_VALUES.has(stat_id) or StatBlock.OPTIONAL_BASE_VALUES.has(stat_id)):
 				errors.append("%s: STAT_ADD targets unknown or unsupported stat %s" % [owner_id, stat_id])

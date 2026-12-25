@@ -31,6 +31,8 @@ var stamina_regen_multiplier: float = 1.0
 var _pending_weapon: WeaponDefinition
 var _pending_attack: AttackDefinition
 var _pending_context: DamageContext
+var _pending_stamina_cost := 0.0
+var _pending_bow_angle := 0.0
 var _pending_facing: float = 1.0
 var _phase_remaining: float = 0.0
 ## Which step of the current combo is running. Reset to zero whenever the combo
@@ -92,7 +94,7 @@ func phase_remaining() -> float:
 ## Starts an attack wind-up. Returning true means the request was valid and
 ## ATTACK_STARTUP began — the hitbox is NOT armed and no stamina is spent yet.
 ## Both happen when the timeline reaches ATTACK_ACTIVE.
-func attack(facing: float) -> bool:
+func attack(facing: float, target: Vector2 = Vector2.ZERO) -> bool:
 	# A new combo may only start from an idle combat action. The action state is
 	# the single lock-out; there is no separate weapon cooldown any more, and
 	# continuing an existing combo goes through chain_attack() instead.
@@ -103,7 +105,7 @@ func attack(facing: float) -> bool:
 	var weapon := equipped_weapon()
 	if weapon == null:
 		return false
-	return _begin_step(weapon, 0, facing, false)
+	return _begin_step(weapon, 0, facing, false, target)
 
 ## Continues the combo into its next step, directly from ATTACK_RECOVERY. The
 ## authored chain window is the only thing that permits this, so a caller must
@@ -167,6 +169,9 @@ func can_dodge_cancel_now() -> bool:
 		return false
 	return _pending_attack.can_dodge_cancel_at(_attack_elapsed)
 
+func current_bow_angle() -> float:
+	return _pending_bow_angle
+
 func _has_ammo(weapon: WeaponDefinition) -> bool:
 	if weapon.ammo_item_id.is_empty():
 		return true
@@ -176,14 +181,26 @@ func _has_ammo(weapon: WeaponDefinition) -> bool:
 ## Starts one combo step. [param chained] selects the direct
 ## ATTACK_RECOVERY -> ATTACK_STARTUP transition, which never passes through IDLE
 ## so no observer can see a combo momentarily end.
-func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: bool) -> bool:
+func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: bool, target: Vector2 = Vector2.ZERO) -> bool:
 	var combo := weapon.attack_combo
 	if combo == null or not combo.validation_errors().is_empty():
 		return false
 	var attack_definition := combo.step(index)
 	if attack_definition == null:
 		return false
-	if not can_spend_stamina(weapon.stamina_cost) or not _has_ammo(weapon):
+	var cost := weapon.stamina_cost
+	var damage := weapon.base_damage + stats.value(&"attack_power")
+	var authored_knockback := attack_definition.knockback
+	var angle := 0.0
+	if weapon.ammo_item_id == &"arrow" and owner_actor is PlayerActor:
+		var perks: PerkEffectResolver.Effects = owner_actor.player_state().perk_effects
+		cost = maxf(0.0, cost - perks.bow_cost_reduction)
+		damage += perks.bow_damage
+		authored_knockback.x += perks.bow_impact
+		if perks.bow_aim and target.is_finite() and target != Vector2.ZERO:
+			facing = signf(target.x) if target.x != 0.0 else facing
+			angle = attack_definition.aim_angle(target)
+	if not can_spend_stamina(cost) or not _has_ammo(weapon):
 		return false
 	var strategy: AttackStrategy = strategies.get(weapon.attack_mode)
 	if strategy == null:
@@ -192,9 +209,8 @@ func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: b
 	# had when the player pressed the button. Every step builds its own context:
 	# knockback, effects and facing all belong to the swing that is starting, not
 	# to the one before it.
-	var damage := weapon.base_damage + stats.value(&"attack_power")
 	var direction := -1.0 if facing < 0.0 else 1.0
-	var authored_knockback := attack_definition.knockback
+	authored_knockback = authored_knockback.rotated(angle)
 	var resolved_knockback := Vector2(authored_knockback.x * direction, authored_knockback.y)
 	var context := DamageContext.new(damage, &"physical", owner_actor, &"player", resolved_knockback)
 	context.target_factions = weapon.target_factions.duplicate()
@@ -209,6 +225,8 @@ func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: b
 	_pending_weapon = weapon
 	_pending_attack = attack_definition
 	_pending_context = context
+	_pending_stamina_cost = cost
+	_pending_bow_angle = angle
 	_pending_facing = direction
 	_combo_index = index
 	_attack_elapsed = 0.0
@@ -248,6 +266,8 @@ func _clear_pending() -> void:
 	_pending_weapon = null
 	_pending_attack = null
 	_pending_context = null
+	_pending_stamina_cost = 0.0
+	_pending_bow_angle = 0.0
 	_pending_facing = 1.0
 	_phase_remaining = 0.0
 	_combo_index = 0
@@ -312,7 +332,7 @@ func _commit_attack() -> bool:
 		abort_attack()
 		return false
 	# Re-check affordability: the wind-up only reserved intent, not stamina.
-	if not can_spend_stamina(weapon.stamina_cost) or not _has_ammo(weapon):
+	if not can_spend_stamina(_pending_stamina_cost) or not _has_ammo(weapon):
 		abort_attack()
 		return false
 	var strategy: AttackStrategy = strategies.get(weapon.attack_mode)
@@ -326,7 +346,7 @@ func _commit_attack() -> bool:
 		push_error("Attack strategy failed to execute for weapon %s" % weapon.id)
 		abort_attack()
 		return false
-	spend_stamina(weapon.stamina_cost)
+	spend_stamina(_pending_stamina_cost)
 	_phase_remaining = attack_definition.active_seconds
 	attacked.emit()
 	return true

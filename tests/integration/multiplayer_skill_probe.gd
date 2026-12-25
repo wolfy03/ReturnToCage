@@ -304,8 +304,10 @@ func _run_host_scenario() -> void:
 	bow.durability = 80
 	archer.equipment.equip(bow)
 	archer.inventory.add_item(&"arrow", 2)
+	b_personal.achievements.unlock(&"safe_return", 1_800_000_000, false, AchievementState.Cause.LIVE_EVENT)
+	GameSession.achievement_state_changed.emit(b_personal.player_id, b_personal.achievements.revision)
 	_send_command(b, "BOW")
-	if not await _wait_until(func() -> bool: return _confirmed("BOW", b), 7.0):
+	if not await _wait_until(func() -> bool: return _confirmed("BOW", b), 12.0):
 		_fail("B did not see its equipped bow, confirmed arrow and remaining ammo")
 		return
 	if not _check(archer.inventory.count(&"arrow") == 1 and GameSession.player.inventory.count(&"arrow") == 0,
@@ -359,10 +361,20 @@ func _command(command: String) -> void:
 					and GameSession.player.inventory.count(&"arrow") == 2, 3.0):
 				_fail("B did not receive its bow and arrows")
 				return
-			archer.input.attack_requested.emit()
+			var perks := _perks()
+			if not await _wait_until(func() -> bool: return perks.can_request() and perks.mirror.available_points > 0, 3.0) \
+					or perks.request_rank_up(&"perk_bow_aim") <= 0:
+				_fail("could not request precision aim")
+				return
+			if not await _wait_until(func() -> bool: return archer.player_state().perk_effects.bow_aim, 3.0):
+				_fail("missing local aim effect")
+				return
+			var cursor := archer.global_position + Vector2(-140, -90) + Vector2.DOWN * archer.movement.depth * sin(GroundSpace.PITCH)
+			NetworkManager.submit_player_attack(archer.peer_id, 1, archer.bow_cursor_target(cursor))
 			if await _wait_until(func() -> bool:
 				for child in archer.get_parent().get_children():
-					if child is PlayerArrow and child.context == null and GameSession.player.inventory.count(&"arrow") == 1:
+					if child is PlayerArrow and child.context == null and child.flight.x < 0 and child.flight.y < 0 \
+							and GameSession.player.inventory.count(&"arrow") == 1:
 						return true
 				return false, 3.0):
 				_confirm.rpc_id(1, command, {})

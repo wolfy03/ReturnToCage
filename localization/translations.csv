@@ -463,6 +463,20 @@ EFFECT_HYDRATED_DESC,,Improves stamina recovery.,기력 회복이 빨라집니�
 EFFECT_HYDRATED_NAME,,Hydrated,수분 충전
 EFFECT_QUICK_PAWS_DESC,,Temporarily increases movement speed.,잠시 이동 속도가 빨라집니다.
 EFFECT_QUICK_PAWS_NAME,,Quick Paws,날쌘 앞발
+CONSTELLATION_CONSTELLATION_ARCHER_NAME,,Archer,궁수자리
+CONSTELLATION_CONSTELLATION_ARCHER_DESC,,Master aiming and strengthen your shots.,활의 조준법을 익히고 화살의 위력을 높입니다.
+UI_PERK_EFFECT_BOW_AIM,,Mouse aiming enabled,마우스 조준 가능
+UI_PERK_EFFECT_BOW_DAMAGE,,Arrow damage +{amount},화살 피해량 +{amount}
+UI_PERK_EFFECT_BOW_COST,,Bow stamina cost −{amount},활 기력 소모 −{amount}
+UI_PERK_EFFECT_BOW_IMPACT,,Arrow knockback +{amount},화살 밀치기 +{amount}
+PERK_PERK_BOW_AIM_NAME,,Precision Aim,정밀 조준
+PERK_PERK_BOW_AIM_DESC,,Aim your bow with the mouse and press J to shoot.,활을 장착하면 마우스 커서로 조준합니다. J를 눌러 발사하세요.
+PERK_PERK_BOW_POWER_NAME,,Taut String,강한 시위
+PERK_PERK_BOW_POWER_DESC,,Arrows deal 3 more damage.,화살 피해량이 3 증가합니다.
+PERK_PERK_BOW_BREATH_NAME,,Steady Breath,고른 호흡
+PERK_PERK_BOW_BREATH_DESC,,Bow shots cost 2 less stamina.,활을 쏠 때 기력을 2 적게 씁니다.
+PERK_PERK_BOW_IMPACT_NAME,,Driving Shot,밀어내는 화살
+PERK_PERK_BOW_IMPACT_DESC,,Arrows push enemies back with 60 more force.,화살이 적을 밀어내는 힘이 60 증가합니다.
 CONSTELLATION_CONSTELLATION_HOMEBIRD_DESC,,"A bird flying home: the left wing for movement, the right for survival, and a star where both meet.","집으로 날아가는 새. 왼쪽 날개는 기동, 오른쪽 날개는 생존, 두 날개가 만나는 곳에 별이 하나 있습니다."
 CONSTELLATION_CONSTELLATION_HOMEBIRD_NAME,,Homebird,귀환새자리
 PERK_PERK_DEEP_BREATH_DESC,,Maximum stamina +15.,최대 기력 +15.

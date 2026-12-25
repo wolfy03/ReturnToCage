@@ -36,6 +36,8 @@ extends Resource
 @export var hitbox_size: Vector2 = Vector2(52.0, 30.0)
 ## Attacker-local rectangle offset. Only x is mirrored by facing.
 @export var hitbox_offset: Vector2 = Vector2(26.0, 0.0)
+## Pivot in gameplay coordinates for rotating the authored projectile offset.
+@export var projectile_pivot := Vector2.ZERO
 ## Attacker-local impulse. Positive x means forward; y uses Godot world axes.
 @export var knockback: Vector2 = Vector2(120.0, -40.0)
 
@@ -45,6 +47,15 @@ extends Resource
 ## When a dodge may cut this step short. Disabled or absent means the step must
 ## be seen through to the end.
 @export var dodge_cancel_window: CombatActionWindowDefinition
+
+## Local angle from horizontal. The shaft passes just above the grip, so
+## compensate for that perpendicular offset to put the cursor on its line.
+func aim_angle(target: Vector2) -> float:
+	var local := Vector2(absf(target.x), target.y) - projectile_pivot
+	var shaft := hitbox_offset - projectile_pivot
+	if local.length_squared() <= shaft.y * shaft.y:
+		return 0.0
+	return wrapf(local.angle() - asin(shaft.y / local.length()), -PI, PI)
 
 ## Full cycle from the input that starts the attack to being able to attack again.
 func total_seconds() -> float:
@@ -83,6 +94,8 @@ func validation_errors(owner_id: StringName = &"") -> PackedStringArray:
 	if not is_finite(hitbox_size.x) or not is_finite(hitbox_size.y) \
 			or hitbox_size.x <= 0.0 or hitbox_size.y <= 0.0:
 		errors.append("%sattack hitbox_size components must be positive and finite" % prefix)
+	if not projectile_pivot.is_finite():
+		errors.append("%sattack projectile_pivot must be finite" % prefix)
 	if not is_finite(hitbox_offset.x) or not is_finite(hitbox_offset.y):
 		errors.append("%sattack hitbox_offset components must be finite" % prefix)
 	if not is_finite(knockback.x) or not is_finite(knockback.y):

@@ -39,8 +39,9 @@ var combat: CombatComponent
 var dodge: PlayerDodgeComponent
 var _intent: Intent = Intent.NONE
 var _sequence: int = -1
-## Facing snapshotted when an attack intent arrived. A buffered swing keeps the
+## Facing and cursor snapshotted when an attack intent arrived. A buffered swing keeps the
 ## direction the player asked for, even if the actor has since turned.
+var _target := Vector2.ZERO
 var _facing: float = 1.0
 ## Direction carried by a dodge command, already canonical when it arrives.
 var _direction: float = 0.0
@@ -73,8 +74,8 @@ func remaining() -> float:
 	return _remaining if _intent != Intent.NONE else 0.0
 
 ## Submits an attack intent. [param facing] is snapshotted here, at input time.
-func submit_attack(sequence: int, facing: float) -> SubmitResult:
-	return _submit(Intent.ATTACK, sequence, facing, 0.0)
+func submit_attack(sequence: int, facing: float, target: Vector2 = Vector2.ZERO) -> SubmitResult:
+	return _submit(Intent.ATTACK, sequence, facing, 0.0, target)
 
 ## Submits a dodge intent. [param direction] is the canonical facing the command
 ## carried; it is stored as-is and never re-derived later.
@@ -87,6 +88,7 @@ func submit_dodge(sequence: int, direction: float) -> SubmitResult:
 func clear() -> void:
 	_intent = Intent.NONE
 	_sequence = -1
+	_target = Vector2.ZERO
 	_facing = 1.0
 	_direction = 0.0
 	_remaining = 0.0
@@ -106,16 +108,16 @@ func physics_tick(delta: float) -> void:
 	# Eligible means the moment has arrived. It gets exactly one attempt: a
 	# gameplay refusal now (no stamina, no longer grounded) is a real refusal,
 	# not a reason to keep retrying every frame until it happens to work.
-	_execute(_intent, _sequence, _facing, _direction)
+	_execute(_intent, _sequence, _facing, _direction, _target)
 	clear()
 
-func _submit(intent: Intent, sequence: int, facing: float, direction: float) -> SubmitResult:
+func _submit(intent: Intent, sequence: int, facing: float, direction: float, target: Vector2 = Vector2.ZERO) -> SubmitResult:
 	if actor == null or action == null or combat == null or dodge == null:
 		return SubmitResult.REJECTED
 	if _is_eligible(intent):
 		# The action axis is free (or its window is open) right now, so there is
 		# nothing to wait for. Whatever gameplay decides is final.
-		if _execute(intent, sequence, facing, direction):
+		if _execute(intent, sequence, facing, direction, target):
 			clear()
 			return SubmitResult.EXECUTED
 		clear()
@@ -125,6 +127,7 @@ func _submit(intent: Intent, sequence: int, facing: float, direction: float) -> 
 	# Latest input wins: the previous intent is dropped, not queued behind this one.
 	_intent = intent
 	_sequence = sequence
+	_target = target
 	_facing = facing
 	_direction = direction
 	_remaining = definition.buffer_seconds
@@ -154,21 +157,21 @@ func _is_eligible(intent: Intent) -> bool:
 			return combat.can_dodge_cancel_now()
 	return false
 
-func _execute(intent: Intent, sequence: int, facing: float, direction: float) -> bool:
+func _execute(intent: Intent, sequence: int, facing: float, direction: float, target: Vector2) -> bool:
 	match intent:
 		Intent.ATTACK:
-			return _execute_attack(sequence, facing)
+			return _execute_attack(sequence, facing, target)
 		Intent.DODGE:
 			return _execute_dodge(sequence, direction)
 	return false
 
-func _execute_attack(sequence: int, facing: float) -> bool:
-	var started := combat.chain_attack(facing) if not action.is_idle() else combat.attack(facing)
+func _execute_attack(sequence: int, facing: float, target: Vector2) -> bool:
+	var started := combat.chain_attack(facing) if not action.is_idle() else combat.attack(facing, target)
 	if not started:
 		return false
 	# The snapshot, not the actor's current facing: a buffered swing lands the way
 	# the player asked for it, even if they have turned since.
-	attack_executed.emit(sequence, facing)
+	attack_executed.emit(sequence, combat.current_attack_facing())
 	return true
 
 func _execute_dodge(sequence: int, direction: float) -> bool:

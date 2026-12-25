@@ -26,16 +26,16 @@
     <use xlink:href="#limbs"/>
   </g>
   <g transform="translate(276 72) rotate(0)">
-    <path d="M-29 -50 L-27 -4 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
-    <path d="M-29 -50 L-27 -4 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
+    <path d="M-29 -50 L-22 3 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
+    <path d="M-29 -50 L-22 3 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
     <use xlink:href="#limbs"/>
-    <use xlink:href="#arrow" transform="translate(-27 -12) rotate(-8 0 8)"/>
+    <use xlink:href="#arrow" transform="translate(-22 -5) rotate(-8 0 8)"/>
   </g>
   <g transform="translate(460 72) rotate(0)">
-    <path d="M-29 -50 L-58 3 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
-    <path d="M-29 -50 L-58 3 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
+    <path d="M-29 -50 L-60 10 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>
+    <path d="M-29 -50 L-60 10 L-29 50" stroke="#ffecc0" stroke-width="1.5" fill="none"/>
     <use xlink:href="#limbs"/>
-    <use xlink:href="#arrow" transform="translate(-58 -5) rotate(-10 0 8)"/>
+    <use xlink:href="#arrow" transform="translate(-60 2) rotate(-10 0 8)"/>
   </g>
   <g transform="translate(644 72) rotate(0)">
     <path d="M-29 -50 L-71 -6 L-29 50" stroke="#462524" stroke-width="3.2" fill="none"/>

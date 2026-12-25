@@ -68,6 +68,16 @@ func is_local_player() -> bool:
 func is_simulation_authority() -> bool:
 	return simulation_enabled and NetworkManager.is_authoritative_simulation()
 
+## Mouse coordinates are in the projected world. Remove this player's
+## depth offset before using the cursor in the X/elevation plane.
+func bow_cursor_target(mouse_world: Vector2 = get_global_mouse_position()) -> Vector2:
+	if not is_local_player() or not _bound_state.perk_effects.bow_aim or LocalInputContext.is_gameplay_blocked():
+		return Vector2.ZERO
+	var weapon := combat.equipped_weapon()
+	if weapon == null or weapon.ammo_item_id != &"arrow":
+		return Vector2.ZERO
+	return mouse_world - global_position - Vector2.DOWN * movement.depth * sin(GroundSpace.PITCH)
+
 func item_throw_origin() -> Vector2:
 	return to_global(Vector2(ITEM_THROW_OFFSET.x * facing, ITEM_THROW_OFFSET.y))
 

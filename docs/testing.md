@@ -4,12 +4,14 @@
 
 ## 활과 화살
 
-- `test_attack_timeline.gd`에서 제작, 장착, 탄약 부족과 선딜 취소, 좌우 발사, 소모 및 명중을 검사한다.
-- `tools/test_multiplayer_skills.py`의 2인·4인 검사에서 원격 플레이어의 활 장착과 발사,
+- `test_attack_timeline.gd`에서 제작, 장착, 탄약 부족과 선딜 취소, 좌우 발사, 조준 권한과 궤적, 활 퍽 보너스, 소모 및 명중을 검사한다.
+- `tools/test_multiplayer_skills.py`의 2인·4인 검사에서 원격 플레이어의 활 장착과 정밀 조준 구매, 조준 사격,
   소유자 수량 갱신 및 표현용 화살의 피해 정보 부재를 확인한다.
 - 별도 사용자 경로에서 렌더링을 켜고 `res://tests/bow_smoke.tscn`을 실행한다.
   좌우 두 활의 대기와 사격, 이동 동작의 손 픽셀과 3D 투영 오차(0.5px 미만)를 확인한다.
   `user://bow.png`와 `user://bow_motion.png`에서 프레임별로 손과 활을 검토한다.
+  `user://validation/archer.png`에서 탭과 퍽 설명을, `user://bow_aim.png`에서 대각선과 수직에 가까운
+  조준을 확인한다. 앞손과 손잡이, 뒷손과 시위의 투영 오차를 각각 측정한다.
 
 ## 2.5D 회귀 검사
 

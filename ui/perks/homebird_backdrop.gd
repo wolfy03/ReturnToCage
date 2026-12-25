@@ -26,12 +26,15 @@ static func sky_points() -> Array[Vector2]:
 		points.append(Vector2(random.randf(), random.randf()))
 	return points
 
-static func draw(canvas: CanvasItem, rect: Rect2, to_map: Callable) -> void:
+static func draw_sky(canvas: CanvasItem, rect: Rect2) -> void:
 	var colors := PackedColorArray([SKY_TOP, SKY_TOP, SKY_BOTTOM, SKY_BOTTOM])
 	canvas.draw_polygon(PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
 		Vector2(rect.position.x, rect.end.y)]), colors)
 	for point in sky_points():
 		canvas.draw_circle(rect.position + point * rect.size, 1.2, Color(1, 1, 1, 0.35))
+
+static func draw(canvas: CanvasItem, rect: Rect2, to_map: Callable) -> void:
+	draw_sky(canvas, rect)
 	var outline := PackedVector2Array()
 	for point in BIRD:
 		outline.append(to_map.call(point))

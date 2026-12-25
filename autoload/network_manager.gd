@@ -18,7 +18,7 @@ signal player_move_command_received(peer_id: int, sequence: int, move_axis: floa
 signal player_transform_snapshot_received(peer_id: int, position: Vector2, velocity: Vector2, facing: float, movement_mode: int, sequence: int, depth_motion: Vector2, weapon_id: StringName)
 signal player_runtime_snapshot_received(payload: Dictionary)
 signal player_combat_runtime_snapshot_received(payload: Dictionary)
-signal player_attack_command_received(peer_id: int, sequence: int)
+signal player_attack_command_received(peer_id: int, sequence: int, target: Vector2)
 signal player_attack_presented_received(
 	peer_id: int,
 	sequence: int,
@@ -27,7 +27,8 @@ signal player_attack_presented_received(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float
+	recovery_seconds: float,
+	bow_angle: float
 )
 signal player_dodge_command_received(peer_id: int, sequence: int, direction: float)
 signal player_dodge_presented_received(peer_id: int, sequence: int, direction: float, duration_seconds: float)
@@ -48,7 +49,7 @@ signal player_respawn_received(world_id: StringName, peer_id: int, position: Vec
 signal enemy_spawn_received(world_id: StringName, payload: Dictionary)
 signal enemy_despawn_received(world_id: StringName, entity_id: int)
 signal enemy_snapshot_received(world_id: StringName, payload: Dictionary, reliable: bool)
-signal player_arrow_received(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float)
+signal player_arrow_received(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, angle: float)
 signal enemy_arrow_received(world_id: StringName, entity_id: int, origin: Vector3, direction: Vector3)
 signal loot_spawn_received(world_id: StringName, payload: Dictionary)
 signal loot_despawn_received(world_id: StringName, entity_id: int, collector_peer_id: int, collector_position: Vector2)
@@ -598,20 +599,20 @@ func _receive_player_combat_runtime(world_id: StringName, world_revision: int, p
 	if _accept_current_world_packet(world_id, world_revision):
 		player_combat_runtime_snapshot_received.emit(payload)
 
-func submit_player_attack(peer_id: int, sequence: int) -> void:
+func submit_player_attack(peer_id: int, sequence: int, target: Vector2 = Vector2.ZERO) -> void:
 	if is_server():
 		if peer_id == local_peer_id() and is_peer_world_ready(peer_id):
-			player_attack_command_received.emit(peer_id, sequence)
+			player_attack_command_received.emit(peer_id, sequence, target)
 	elif is_session_connected() and peer_id == local_peer_id() and is_local_world_ready():
-		_request_player_attack.rpc_id(1, sequence)
+		_request_player_attack.rpc_id(1, sequence, target)
 
 @rpc("any_peer", "call_remote", "reliable")
-func _request_player_attack(sequence: int) -> void:
+func _request_player_attack(sequence: int, target: Vector2) -> void:
 	if not is_host_session_ready():
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if sender > 1 and has_peer(sender) and GameSession.has_player(sender) and is_peer_world_ready(sender):
-		player_attack_command_received.emit(sender, sequence)
+		player_attack_command_received.emit(sender, sequence, target)
 
 ## Dodge is an edge-triggered intent, so it travels as its own reliable command
 ## instead of riding the unreliable movement packet where a dropped frame would
@@ -787,7 +788,8 @@ func broadcast_player_attack(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float
+	recovery_seconds: float,
+	bow_angle: float
 ) -> void:
 	if not is_host_session_ready() or not valid_attack_presentation(
 		sequence,
@@ -796,7 +798,8 @@ func broadcast_player_attack(
 		presentation_key,
 		startup_seconds,
 		active_seconds,
-		recovery_seconds
+		recovery_seconds,
+		bow_angle
 	):
 		return
 	var world_id := GameSession.get_peer_world_id(source_peer_id)
@@ -813,7 +816,8 @@ func broadcast_player_attack(
 			presentation_key,
 			startup_seconds,
 			active_seconds,
-			recovery_seconds
+			recovery_seconds,
+			bow_angle
 		)
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
 		player_attack_presented_received.emit(
@@ -824,7 +828,8 @@ func broadcast_player_attack(
 			presentation_key,
 			startup_seconds,
 			active_seconds,
-			recovery_seconds
+			recovery_seconds,
+			bow_angle
 		)
 
 func broadcast_player_hurt(source_peer_id: int, sequence: int, duration_seconds: float) -> void:
@@ -866,7 +871,8 @@ func _receive_player_attack(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float
+	recovery_seconds: float,
+	bow_angle: float
 ) -> void:
 	if _accept_current_world_packet(world_id, world_revision) and valid_attack_presentation(
 		sequence,
@@ -875,7 +881,8 @@ func _receive_player_attack(
 		presentation_key,
 		startup_seconds,
 		active_seconds,
-		recovery_seconds
+		recovery_seconds,
+		bow_angle
 	):
 		player_attack_presented_received.emit(
 			peer_id,
@@ -885,7 +892,8 @@ func _receive_player_attack(
 			presentation_key,
 			startup_seconds,
 			active_seconds,
-			recovery_seconds
+			recovery_seconds,
+			bow_angle
 		)
 
 @rpc("authority", "call_remote", "reliable")
@@ -907,13 +915,15 @@ func valid_attack_presentation(
 	presentation_key: StringName,
 	startup_seconds: float,
 	active_seconds: float,
-	recovery_seconds: float
+	recovery_seconds: float,
+	bow_angle: float = 0.0
 ) -> bool:
 	return sequence >= 0 and (facing == -1.0 or facing == 1.0) and combo_step >= 0 \
 		and not presentation_key.is_empty() \
 		and _valid_presentation_duration(startup_seconds) \
 		and _valid_presentation_duration(active_seconds) \
-		and _valid_presentation_duration(recovery_seconds)
+		and _valid_presentation_duration(recovery_seconds) \
+		and is_finite(bow_angle) and absf(bow_angle) <= PI + 0.00001
 
 func valid_dodge_presentation(sequence: int, direction: float, duration_seconds: float) -> bool:
 	return sequence >= 0 and (direction == -1.0 or direction == 1.0) \
@@ -940,14 +950,14 @@ func broadcast_enemy_snapshot(world_id: StringName, payload: Dictionary, reliabl
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
 		enemy_snapshot_received.emit(world_id, payload, reliable)
 
-func broadcast_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float) -> void:
+func broadcast_player_arrow(peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, angle: float) -> void:
 	_broadcast_world_payload(GameSession.get_peer_world_id(peer_id), &"player_arrow",
-		{"peer_id": peer_id, "weapon_id": weapon_id, "origin": origin, "facing": facing})
+		{"peer_id": peer_id, "weapon_id": weapon_id, "origin": origin, "facing": facing, "angle": angle})
 
-func _receive_player_arrow(world_id: StringName, revision: int, peer_id: int, weapon_id: StringName, origin: Vector3, facing: float) -> void:
+func _receive_player_arrow(world_id: StringName, revision: int, peer_id: int, weapon_id: StringName, origin: Vector3, facing: float, angle: float) -> void:
 	if _accept_current_world_packet(world_id, revision) and peer_id > 0 and origin.is_finite() \
-			and GroundSpace.valid_depth(origin.z) and facing in [-1.0, 1.0]:
-		player_arrow_received.emit(peer_id, weapon_id, origin, facing)
+			and GroundSpace.valid_depth(origin.z) and facing in [-1.0, 1.0] and is_finite(angle) and absf(angle) <= PI + 0.00001:
+		player_arrow_received.emit(peer_id, weapon_id, origin, facing, angle)
 
 func broadcast_enemy_arrow(world_id: StringName, entity_id: int, origin: Vector3, direction: Vector3) -> void:
 	_broadcast_world_payload(world_id, &"enemy_arrow", {"entity_id": entity_id, "origin": origin, "direction": direction})
@@ -1130,7 +1140,7 @@ func _broadcast_world_payload(world_id: StringName, kind: StringName, payload: D
 	for peer_id in ready_remote_peer_ids(world_id):
 		var ready: PeerWorldReadyState = world_ready_peers.get(peer_id)
 		match kind:
-			&"player_arrow": _arrow_channel.receive.rpc_id(peer_id, world_id, ready.revision, payload.peer_id, payload.weapon_id, payload.origin, payload.facing)
+			&"player_arrow": _arrow_channel.receive.rpc_id(peer_id, world_id, ready.revision, payload.peer_id, payload.weapon_id, payload.origin, payload.facing, payload.angle)
 			&"enemy_arrow": _receive_enemy_arrow.rpc_id(peer_id, world_id, ready.revision, payload.entity_id, payload.origin, payload.direction)
 			&"enemy_spawn": _receive_enemy_spawn.rpc_id(peer_id, world_id, ready.revision, payload)
 			&"enemy_despawn": _receive_enemy_despawn.rpc_id(peer_id, world_id, ready.revision, int(payload.get("entity_id", 0)))
@@ -1140,7 +1150,7 @@ func _broadcast_world_payload(world_id: StringName, kind: StringName, payload: D
 					payload.collector_peer_id, payload.collector_position)
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
 		match kind:
-			&"player_arrow": player_arrow_received.emit(payload.peer_id, payload.weapon_id, payload.origin, payload.facing)
+			&"player_arrow": player_arrow_received.emit(payload.peer_id, payload.weapon_id, payload.origin, payload.facing, payload.angle)
 			&"enemy_arrow": enemy_arrow_received.emit(world_id, payload.entity_id, payload.origin, payload.direction)
 			&"enemy_spawn": enemy_spawn_received.emit(world_id, payload)
 			&"enemy_despawn": enemy_despawn_received.emit(world_id, int(payload.get("entity_id", 0)))

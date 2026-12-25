@@ -531,7 +531,7 @@ func apply_perks(player_id: StringName) -> void:
 	if state == null:
 		return
 	var personal := progression.get_personal_progression(player_id)
-	PerkEffectResolver.apply_to_stats(state.stats, personal.perks.ranks() if personal != null else {}, ContentRegistry)
+	state.perk_effects = PerkEffectResolver.apply_to_stats(state.stats, personal.perks.ranks() if personal != null else {}, ContentRegistry)
 	for peer_id in _attached_player_ids:
 		if _attached_player_ids[peer_id] == player_id:
 			var runtime := get_player_runtime(peer_id)

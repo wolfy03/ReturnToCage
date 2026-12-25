@@ -7,6 +7,8 @@
 빈 값은 탄약이 필요 없는 무기에 사용한다. 화살은 `player_arrow.tscn`을 사용한다.
 공격 단계의 `range`는 캐릭터부터 잰 최대 거리, `hitbox_offset`은 화살촉이 처음 나갈 위치,
 `hitbox_size`는 화살촉 판정 크기다. 발사 위치까지의 짧은 구간도 검사한다.
+조준 시 `projectile_pivot`을 중심으로 화살촉과 양손이 회전한다. 256px 사격 프레임의 (128,179)에
+표시 배율 0.35와 몸체 오프셋을 적용한 값은 (0, −7.35)다. `hitbox_offset`은 당긴 화살촉에 맞춘다.
 각 활의 `presentation_key`는 장비 ID와 같으며 두 키 모두 `shoot`에 연결한다.
 활 시트와 손 위치는 [햄스터 스프라이트 규격](../assets/characters/player_hamster/README.md)을 따른다.
 
@@ -60,11 +62,12 @@ EquipmentDefinition.stat_modifiers는 가산 능력치, equip_effects는 장착 
 - 별: `display_name`, `description`, `max_rank`(1 이상), `rank_costs`(등급마다 1개, 각 1점 이상), `prerequisites`, `effects`.
 - `PerkPrerequisite`(내장 하위 Resource): `perk_id`와 `min_rank`(1..대상 `max_rank`). 자기 자신·중복·별이 아닌 ID는 거절한다.
   별자리 지도의 연결선도 이 기록을 그대로 그린다.
-- `PerkEffect`(내장 하위 Resource)는 세 종류만 있다. 별 이름으로 분기하지 않는다.
+- `PerkEffect`(내장 하위 Resource)는 효과 종류에 따라 적용한다.
   - `STAT_ADD`: `stat_id`가 `StatBlock.DEFAULT_BASE_VALUES`의 키이고 0이 아닌 유한 `amount_per_rank`(등급마다 가산).
     `max_health`는 아직 거절한다: 저장 복원이 개인 기록보다 먼저 체력을 제한하므로 순서를 바꾼 뒤에 허용한다.
   - `UNLOCK_SKILL`: `skill_id`가 `SkillDefinition`, `amount_per_rank`는 0.
   - `SKILL_COST_REDUCTION`: `skill_id`가 `SkillDefinition`, 양의 유한 `amount_per_rank`(등급마다 비용 감소).
+  - 궁수자리의 `BOW_AIM`은 수치가 0이며 조준을 연다. `BOW_DAMAGE`, `BOW_COST`, `BOW_IMPACT`는 양의 유한 수치로 화살 피해 증가, 기력 소모 감소, 밀치기 증가를 지정한다. 네 효과 모두 스탯과 스킬 ID는 비워 둔다.
 - 별자리: `display_name`, `description`, 비어 있지 않은 `star_positions`. 키는 모두 `PerkDefinition`, 좌표는 유한한 0~1.
 - 번역 키는 `PERK_<ID>_NAME/_DESC`, `CONSTELLATION_<ID>_NAME/_DESC`다.
 

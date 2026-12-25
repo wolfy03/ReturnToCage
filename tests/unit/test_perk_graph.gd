@@ -24,7 +24,8 @@ func _perks(definitions: Array[ContentDefinition]) -> Dictionary:
 
 func _test_reach(t: Node, perks: Dictionary) -> void:
 	var expected := {&"perk_first_breath": 1, &"perk_wingbeat": 2, &"perk_plumage": 2, &"perk_light_step": 4, &"perk_guard": 3, &"perk_deep_breath": 4,
-		&"perk_mana_flow": 2, &"perk_mana_pool": 2}
+		&"perk_mana_flow": 2, &"perk_mana_pool": 2,
+		&"perk_bow_aim": 1, &"perk_bow_breath": 2, &"perk_bow_power": 2, &"perk_bow_impact": 4}
 	for id in expected:
 		t.assert_equal(PerkGraphValidator.minimum_reach(id, perks).cost, expected[id], "%s is reached for %d points" % [id, expected[id]])
 	var deep := PerkGraphValidator.minimum_reach(&"perk_deep_breath", perks)

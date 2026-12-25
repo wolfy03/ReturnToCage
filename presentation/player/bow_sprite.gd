@@ -21,17 +21,30 @@ const HAND := {
 	&"shoot": [Vector2(148,197), Vector2(161,184), Vector2(174,177), Vector2(179,179),
 			Vector2(180,179), Vector2(180,179), Vector2(174,188), Vector2(147,197)],
 }
+# Arms rotate together around the chest during draw and release. The
+# same pivot in world units is authored on the attack for the arrow tip.
+const SHOULDER := Vector2(128, 179)
+var arm_angle := 0.0
+
 const SHOOT_FRAMES := [0, 1, 2, 3, 4, 4, 4, 0]
 
-func follow(body: AnimatedSprite2D, weapon_id: StringName) -> void:
+func follow(body: AnimatedSprite2D, weapon_id: StringName, aiming: bool, angle: float) -> void:
 	var anchors: Array = HAND.get(body.animation, [])
+	arm_angle = 0.0
 	visible = body.visible and SHEETS.has(weapon_id) and body.frame < anchors.size()
 	if not visible:
 		return
+	rotation = angle if aiming else 0.0
 	texture = SHEETS[weapon_id]
-	position = body.position + anchors[body.frame] - Vector2(128, 128)
+	var hand: Vector2 = anchors[body.frame]
+	if body.animation == &"shoot" and body.frame in [1, 2, 3, 4, 5, 6]:
+		arm_angle = rotation
+		hand = SHOULDER + (hand - SHOULDER).rotated(arm_angle)
+	position = body.position + hand - Vector2(128, 128)
 	# Lowered paws need a horizontal carry so the lower limb clears the floor.
 	if body.animation == &"shoot":
 		frame = SHOOT_FRAMES[body.frame]
 	else:
 		frame = 5 if anchors[body.frame].y > 211 else 0
+	if aiming and frame in [0, 5]:
+		frame = 4
