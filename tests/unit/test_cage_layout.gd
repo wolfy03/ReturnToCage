@@ -53,6 +53,22 @@ func run(t: Node) -> void:
 		"preserve an unsupported layout")
 	DirAccess.remove_absolute(path)
 	_test_recipes(t)
+	_test_interactions(t)
+
+func _test_interactions(t: Node) -> void:
+	t.assert_equal(CageActivity.ACTION.keys(),CageLayout.ITEMS.keys(),"every furnishing has an interaction")
+	var room := CageLayout.new()
+	room.grant("rug")
+	room.grant("fence")
+	var pos := Vector2(4.5,5.5)
+	t.assert_true(room.place(CageLayout.piece("rug",4,4),-1,HOME),"rug fixture")
+	t.assert_true(room.place(CageLayout.piece("fence",4,4,1),-1,HOME),"rotated fence fixture")
+	t.assert_equal(room.nearby(Vector2(5.4,5.5),Vector2.LEFT),[1,0],"target rotated fence before nearby rug")
+	t.assert_true(room.nearby(HOME,Vector2.LEFT).is_empty(),"no remote actions")
+	t.assert_true(not room.can_walk(pos) and room.switch(1,HOME) and room.can_walk(pos),"lowered fence passable")
+	t.assert_true(not room.switch(1,pos),"cannot raise fence through actor")
+	t.assert_true(room.switch(1,HOME) and not room.can_walk(pos),"raised fence blocks again")
+	t.assert_true(not room.switch(0,HOME) and not room.switch(-1,HOME),"reject non-switches")
 
 func _test_recipes(t: Node) -> void:
 	var settlement := SettlementState.new(Callable(ContentRegistry,"get_item"))

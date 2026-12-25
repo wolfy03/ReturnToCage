@@ -70,7 +70,8 @@ func _ready() -> void:
 	title.add_theme_stylebox_override("normal",_style(INK,Color("c1844b")))
 	_label(self,title,Rect2(28,20,230,48),tr("UI_CAGE_TITLE"),GOLD,21)
 	_mode = _button(self,"mode","",Rect2(1078,20,174,48))
-	_return = _button(self,"exit","",Rect2(504,648,272,49))
+	_return = _button(self,"interact","",Rect2(452,648,376,49))
+	_button(self,"next",tr("UI_CAGE_NEXT"),Rect2(840,648,157,49))
 	_hint.add_theme_stylebox_override("normal",_style(INK,Color("527774")))
 	_label(self,_hint,Rect2(337,648,606,49),"",PAPER,17)
 	_label(self,_message,Rect2(267,24,208,38),"",MINT,16)
@@ -195,13 +196,29 @@ func set_mode(editing: bool) -> void:
 	_hint.size.y = 44
 	_hint.add_theme_color_override("font_color",PAPER)
 	_return.hide()
+	_buttons.next.hide()
 	_hint.show()
 
-func door(near: bool) -> void:
-	_return.visible = near
-	_return.text = "[" + KeyBindings.caption(&"interact") + "]  " + tr("UI_CAGE_RETURN")
-	_hint.visible = not near
+func prompt(action: String, multiple: bool) -> void:
+	_return.visible = not action.is_empty()
+	_return.position.x = 368 if multiple else 452
+	_buttons.next.position.x = 755
+	_buttons.next.visible = multiple
+	_return.text = "[" + KeyBindings.caption(&"interact") + "]  " + tr(action)
+	_hint.position.y = 648
+	_hint.visible = action.is_empty()
 	_hint.text = tr("UI_CAGE_GUIDE")
+
+func activity(use: CageActivity) -> void:
+	var text := tr(CageLayout.ITEMS[use.kind][3]) + "   ·   " + tr(CageActivity.ACTION[use.kind])
+	match use.kind:
+		"wheel": text = tr("UI_CAGE_LAPS").format({"count":int(use.turns)})
+		"rug": text = tr("UI_CAGE_JUMPS").format({"count":int(use.elapsed*1.28)})
+		"shelf": text = tr(CageActivity.TIPS[int(use.elapsed/3.0)%CageActivity.TIPS.size()])
+		"lamp","fence": text = tr(CageLayout.ITEMS[use.kind][3])
+	_hint.visible = true
+	_hint.position.y = 590
+	_hint.text = text
 
 func select(kind: String, moving: bool, issue: String) -> void:
 	_recipe.hide()

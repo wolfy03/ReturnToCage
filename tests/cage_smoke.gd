@@ -162,5 +162,90 @@ func _exercise() -> void:
 	check(room!=null and room.layout.items==[expected],"layout survives re-entry")
 	if OS.is_debug_build():
 		check(room.layout.available("dish")==1,"unplaced furniture survives re-entry")
+	await _activities(room)
 	await _key(KEY_ESCAPE)
 	check(not get_tree().paused,"resume settlement")
+
+func _activities(room: Node) -> void:
+	var layout: CageLayout = room.layout
+	layout.remove(0)
+	var positions := [Vector2i(1,1), Vector2i(5,1), Vector2i(10,1), Vector2i(13,1),
+		Vector2i(4,5), Vector2i(1,5), Vector2i(9,5), Vector2i(13,5),
+		Vector2i(1,8), Vector2i(4,8), Vector2i(7,8), Vector2i(12,8)]
+	for kind: String in CageLayout.ITEMS:
+		var pos: Vector2i = positions[layout.items.size()]
+		layout.grant(kind)
+		check(layout.place(CageLayout.piece(kind,pos.x,pos.y,0,layout.items.size()%5),-1,room.feet),"fixture "+kind)
+	room._refresh_models()
+	for i in layout.items.size():
+		var item := layout.items[i]
+		var rect := Rect2(CageLayout.bounds(item))
+		var stand := Vector2(rect.get_center().x,minf(9.55,rect.end.y+0.45))
+		room.feet = stand
+		room._find_targets()
+		await frames(3)
+		check(room._nearby.front()==i and room._marker.visible,"prompt "+item.kind)
+		if item.kind=="bed": await _shot("use")
+		await _key(KEY_E)
+		check(room._activity != null and room._activity.kind==item.kind,"interact "+item.kind)
+		if room._activity==null: return
+		var model: Node3D = room._models[i]
+		if item.kind=="wheel": await _shot("wheel_start")
+		await frames(145 if item.kind=="wheel" else (97 if item.kind=="bed" else 79))
+		await _shot("use_"+item.kind)
+		match item.kind:
+			"bed": check(room.avatar.animation==&"save_sleep" and room.avatar.frame>=4,"sleep pose")
+			"wheel": check(room._activity.turns>1.0 and model.get_node("Moving").rotation.z!=0,"wheel revolves")
+			"house": check(not room.avatar.visible,"hidden hamster")
+			"lamp": check(model.get_node("Glow").visible,"lamp switched on")
+			"fence":
+				check(layout.can_walk(rect.get_center()),"lowered gate is passable")
+				Input.action_press(&"move_up")
+				await frames(12)
+				Input.action_release(&"move_up")
+				await frames(2)
+				await _key(KEY_E)
+				check(room._activity==null and layout.can_walk(room.feet),"can't close on hamster")
+				stand = room.feet
+		if room._activity!=null:
+			await _key(KEY_E)
+		check(room._activity==null and room.feet==stand and room.avatar.visible and room.avatar.animation==&"idle","stop "+item.kind)
+		await frames(2)
+	var restored := CageLayout.new()
+	restored.open("user://cage_%s.json" % NetworkManager.local_profile_player_id())
+	check(restored.items==layout.items and restored.items[7].active and restored.items[8].active and restored.items[11].active,"restore switches")
+	room.feet = Vector2(7.45,1.4)
+	room._find_targets()
+	await frames(3)
+	check(room._nearby.front()==-1,"exit has priority")
+	await _key(KEY_TAB)
+	await _key(KEY_E)
+	check(room._activity!=null and room._activity.kind=="wheel","cycle from door to wheel")
+	await _key(KEY_B)
+	check(room.editing and room._activity==null,"editing stops activity")
+	await _key(KEY_E)
+	check(room._activity==null and room.editing,"E disabled in build mode")
+	await _key(KEY_B)
+	for turn in [1,2,3]:
+		var rotated := CageLayout.piece("wheel",5,1,turn,1)
+		check(layout.place(rotated,1,room.feet),"rotate wheel")
+		room._refresh_models()
+		room.feet = Vector2(4.6,1.45)
+		room._find_targets()
+		Input.action_press(&"move_right")
+		await frames(3)
+		Input.action_release(&"move_right")
+		await frames(2)
+		await _key(KEY_E)
+		await frames(62)
+		check(room._activity!=null and room._activity.kind=="wheel","rotated wheel reachable")
+		if room._activity==null: return
+		check(room.camera.basis.z.dot(room._models[1].basis.z)>0.8,"camera aligned with rotated wheel")
+		if turn==2: await _shot("turned")
+		if turn==1:
+			Input.action_press(&"move_down")
+			await frames(3)
+			Input.action_release(&"move_down")
+		else:
+			await _key(KEY_ESCAPE)
+		check(room._activity==null and not room.is_queued_for_deletion(),"movement or escape ends use without leaving")

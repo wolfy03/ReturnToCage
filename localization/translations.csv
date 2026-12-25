@@ -576,7 +576,31 @@ UI_CAGE_TITLE,,My hamster cage,나의 햄스터 케이지
 UI_CAGE_EDIT,,Decorate,꾸미기
 UI_CAGE_DONE,,Done,완료
 UI_CAGE_RETURN,,Back to settlement,정착지로 나가기
-UI_CAGE_GUIDE,,Walk to the back door to leave,나가려면 안쪽 문으로 이동하세요
+UI_CAGE_GUIDE,,Walk up to furniture to use it or to the back door to leave,가구에 다가가 사용하거나 안쪽 문으로 나갈 수 있어요
+UI_CAGE_SLEEP,,Sleep,잠자기
+UI_CAGE_RUN,,Run on wheel,쳇바퀴 달리기
+UI_CAGE_HIDE_IN,,Hide inside,숨기
+UI_CAGE_REST,,Relax,소파에서 쉬기
+UI_CAGE_TEA,,Sip tea,차 마시기
+UI_CAGE_SPIN,,Spin on stool,의자 돌리기
+UI_CAGE_READ,,Read a book,책 읽기
+UI_CAGE_LIGHT,,Turn light on,불 켜기
+UI_CAGE_UNLIGHT,,Turn light off,불 끄기
+UI_CAGE_WATER,,Water plant,물 주기
+UI_CAGE_EAT,,Nibble seeds,씨앗 먹기
+UI_CAGE_HOP,,Bounce on rug,러그에서 뛰기
+UI_CAGE_LOWER,,Lower fence,울타리 내리기
+UI_CAGE_RAISE,,Raise fence,울타리 올리기
+UI_CAGE_STEP_AWAY,,Step off the fence first,울타리에서 한 걸음 떨어져 주세요
+UI_CAGE_NEXT,,Tab  Next,Tab  대상 변경
+UI_CAGE_STOP,,Stop,그만하기
+UI_CAGE_WAKE,,Wake up,일어나기
+UI_CAGE_LAPS,,Wheel  ·  {count} turns,쳇바퀴  ·  {count}바퀴
+UI_CAGE_JUMPS,,Rug  ·  {count} jumps,러그  ·  {count}번 뛰기
+UI_CAGE_TIP_RUG,,Furniture can sit on top of rugs.,러그 위에도 가구를 놓을 수 있어요.
+UI_CAGE_TIP_WOOD,,Find tree bark in the forest.,숲에서 나무껍질을 모을 수 있어요.
+UI_CAGE_TIP_METAL,,Find rusty scrap in the sewers.,하수도에서 녹슨 고철을 찾아보세요.
+UI_CAGE_TIP_MOVE,,Reclaimed furniture is free to place again.,회수한 가구는 재료 없이 다시 놓을 수 있어요.
 UI_CAGE_PICK,,Move,옮기기
 UI_CAGE_CHOOSE,,Choose an item to craft or place · Click furniture to move it,아래 목록에서 제작·배치할 가구를 고르거나 놓인 가구를 클릭하세요
 UI_DEBUG_IGNORE_MATERIALS,,Ignore material requirements,재료 요구사항 무시

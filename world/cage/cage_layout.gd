@@ -5,6 +5,7 @@ const SIZE := Vector2i(16, 10)
 const DOOR := Rect2i(7, 0, 2, 2)
 const RADIUS := 0.31
 const COLORS := 5
+const SWITCHES := ["lamp", "plant", "fence"]
 const ITEMS := {
 	"bed": [3, 2, 1.3, "UI_CAGE_BED"],
 	"wheel": [2, 1, 2.1, "UI_CAGE_WHEEL"],
@@ -51,9 +52,57 @@ func can_walk(point: Vector2) -> bool:
 	if not Rect2(Vector2.ZERO, SIZE).grow(-RADIUS).has_point(point):
 		return false
 	for item in items:
+		if item.kind == "fence" and item.get("active", false):
+			continue
 		if item.kind != "rug" and Rect2(bounds(item)).grow(RADIUS).has_point(point):
 			return false
 	return true
+
+## Keep closed footprints reserved in the construction path test so that
+## lowering a fence never makes it possible to build a trap around it.
+func switch(index: int, actor: Vector2) -> bool:
+	if index < 0 or index >= items.size() or items[index].kind not in SWITCHES:
+		return false
+	var item := items[index].duplicate()
+	var enabled := not bool(item.get("active", false))
+	if item.kind == "fence" and not enabled and Rect2(bounds(item)).grow(RADIUS).has_point(actor):
+		return false
+	if enabled or item.kind == "plant":
+		item.active = true
+	else:
+		item.erase("active")
+	items[index] = item
+	return true
+
+## Choose a free patch of a rug even when furniture covers its center.
+func rug_spot(item: Dictionary, actor: Vector2) -> Vector2:
+	var rect := bounds(item)
+	var best := Vector2.INF
+	for x in range(rect.position.x,rect.end.x):
+		for z in range(rect.position.y,rect.end.y):
+			var point := Vector2(x+0.5,z+0.5)
+			if actor.distance_squared_to(point) < actor.distance_squared_to(best) and can_walk(point):
+				best = point
+	return best
+
+## Distance to the footprint. A rug beneath another object remains selectable
+## by cycling through nearby actions if a free patch is within reach.
+func nearby(actor: Vector2, facing: Vector2) -> Array[int]:
+	var scores := {}
+	var result: Array[int] = []
+	for i in items.size():
+		var rect := Rect2(bounds(items[i]))
+		var offset := actor.clamp(rect.position, rect.end) - actor
+		var distance := offset.length()
+		if distance > 1.05:
+			continue
+		if items[i].kind == "rug" and actor.distance_to(rug_spot(items[i],actor)) > 1.65:
+			continue
+		var priority := 0.85 if items[i].kind == "rug" else 0.0
+		scores[i] = distance - 0.24 * facing.dot(offset.normalized()) + priority
+		result.append(i)
+	result.sort_custom(func(a: int, b: int) -> bool: return scores[a] < scores[b])
+	return result
 
 ## A one-cell path must remain from the door to every walkable tile, even
 ## after a whole run of dividers has been built. Rugs occupy their own layer.
@@ -176,6 +225,8 @@ func _restore(data: Variant) -> bool:
 		if raw.turn >= 4 or raw.color >= COLORS:
 			return false
 		var item := piece(raw.kind, raw.x, raw.z, raw.turn, raw.color)
+		if raw.kind in SWITCHES and raw.get("active") is bool and raw.active:
+			item.active = true
 		# The list is in creation order. After moves, a prefix may have a sealed
 		# tile filled by a later piece. Only fresh edits need a connectivity test.
 		if not _check(item, -1, Vector2(8, 1), false).is_empty():

@@ -2,6 +2,8 @@ extends CanvasLayer
 ## A personal room runs in its own viewport. The settlement stays loaded at
 ## the doorway so leaving never commits an adventure or changes the party.
 const Layout := preload("res://world/cage/cage_layout.gd")
+const DOOR := -1
+const ROOM_CENTER := Vector3(8,1.19,5)
 var layout := Layout.new()
 var feet := Vector2(8,1.5)
 var editing := false
@@ -15,7 +17,17 @@ var _models: Array[Node3D] = []
 var _paused_here := false
 var _closing := false
 var _issue := ""
-var _last_near := false
+var _nearby: Array[int] = []
+var _selected := 0
+var _facing := Vector2.DOWN
+var _marker := Label3D.new()
+var _activity: CageActivity
+var _release_move := false
+var _focus := ROOM_CENTER
+var _yaw := 0.0
+var _dim := 0.0
+var _walls: Node3D
+var _foreground: Array[GeometryInstance3D] = []
 var _recipe_kind := ""
 var _pending := false
 var _service: SettlementReplicationService
@@ -44,7 +56,18 @@ func _ready() -> void:
 	GameSession.storage_changed.connect(_refresh_recipe)
 	GameSession.crafting_rules_changed.connect(_refresh_recipe)
 	toolbar.refresh_stock(layout)
-	stage.add_child(CageModels.new().interior())
+	var interior := CageModels.new().interior()
+	_walls = interior.get_node("Walls")
+	stage.add_child(interior)
+	_marker.text = "▼"
+	_marker.font_size = 42
+	_marker.pixel_size = 0.0085
+	_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_marker.modulate = Color("ffcf63")
+	_marker.outline_modulate = Color("462f24")
+	_marker.outline_size = 10
+	_marker.no_depth_test = true
+	stage.add_child(_marker)
 	_build_grid()
 	_refresh_models()
 	avatar.position = Vector3(feet.x,0.02,feet.y)
@@ -79,16 +102,118 @@ func _exit_tree() -> void:
 func _near_door() -> bool:
 	return absf(feet.x-8) < 1.25 and feet.y < 1.95
 
-func _leave() -> void:
-	if not _closing and not editing and _near_door():
+func _find_targets() -> void:
+	_nearby = layout.nearby(feet,_facing)
+	if _near_door():
+		_nearby.push_front(DOOR)
+	_selected = 0
+	_prompt()
+
+func _prompt() -> void:
+	var action := ""
+	_marker.hide()
+	if not _nearby.is_empty():
+		var index := _nearby[_selected]
+		if index == DOOR:
+			action = "UI_CAGE_RETURN"
+		else:
+			var item := layout.items[index]
+			action = CageActivity.verb(item)
+			_marker.position = _models[index].position + Vector3.UP*(Layout.ITEMS[item.kind][2]+0.34)
+			_marker.show()
+	toolbar.prompt(action,_nearby.size()>1)
+
+func _interact() -> void:
+	if editing or _closing:
+		return
+	if _activity != null:
+		_stop_activity()
+		return
+	if _nearby.is_empty():
+		return
+	var index := _nearby[_selected]
+	if index == DOOR and _near_door():
 		_closing = true
 		queue_free()
+		return
+	if index < 0:
+		return
+	if layout.items[index].kind in Layout.SWITCHES:
+		if not layout.switch(index,feet):
+			toolbar.notice("UI_CAGE_STEP_AWAY")
+			return
+		if not layout.save():
+			toolbar.notice("UI_CAGE_ERROR")
+	_activity = CageActivity.new(layout.items[index],_models[index],avatar,layout)
+	_release_move = not Input.get_vector(&"move_left",&"move_right",&"move_up",&"move_down").is_zero_approx()
+	_cutaway()
+	_marker.hide()
+	toolbar.prompt("UI_CAGE_WAKE" if _activity.kind=="bed" else "UI_CAGE_STOP",false)
+	toolbar.activity(_activity)
+
+func _stop_activity() -> void:
+	for part in _foreground:
+		part.transparency = 0.0
+	_foreground.clear()
+	_activity.finish()
+	_activity = null
+	_prompt()
+
+## Fade nearby tall objects crossing the final camera's sight line. Use the
+## rotated footprint so that the same check works from all four sides.
+func _cutaway() -> void:
+	if _activity.kind in ["lamp","fence"]:
+		return
+	var side := Vector3.RIGHT.rotated(Vector3.UP,_activity.yaw)
+	var front := Vector3.BACK.rotated(Vector3.UP,_activity.yaw)
+	for i in _models.size():
+		var other := _models[i]
+		if other == _activity.model:
+			continue
+		var item := layout.items[i]
+		var rect := Layout.bounds(item)
+		var size := Vector3(rect.size.x,0,rect.size.y)
+		var offset := other.position - _activity.center
+		var depth := front.dot(offset)
+		if depth < 0.25 or absf(side.dot(offset)) > 0.85 + absf(side.dot(size))*0.5:
+			continue
+		var top: float = Layout.ITEMS[item.kind][2] - (depth-absf(front.dot(size))*0.5)*0.67
+		if top < (-0.38 if _activity.kind=="house" else 0.05):
+			continue
+		for part: GeometryInstance3D in other.find_children("*","GeometryInstance3D",true,false):
+			part.transparency = 0.83
+			_foreground.append(part)
+
+func _camera_step(delta: float) -> void:
+	var blend := 1.0-exp(-delta*6.8)
+	var close := _activity != null and _activity.kind not in ["lamp","fence"]
+	_focus = _focus.lerp(_activity.center if close else ROOM_CENTER, blend)
+	_yaw = rotate_toward(_yaw,_activity.yaw if close else 0.0,delta*5.2)
+	camera.size = lerpf(camera.size,8.0 if close else 19.0,blend)
+	camera.rotation = Vector3(deg_to_rad(-34),_yaw,0)
+	camera.position = _focus + camera.basis.z*22.0
+	# Cut away the rails when looking in from behind a rotated piece.
+	_walls.visible = cos(_yaw)>0.35
+	_dim = lerpf(_dim,1.0 if close and _activity.kind=="bed" else 0.0,blend)
+	view.modulate = Color.WHITE.lerp(Color("96aceb"),_dim)
 
 func _physics_process(delta: float) -> void:
 	if editing or _closing:
 		return
 	var axis := Input.get_vector(&"move_left",&"move_right",&"move_up",&"move_down")
+	_camera_step(delta)
+	if _activity != null:
+		if axis.is_zero_approx():
+			_release_move = false
+		if (not _release_move and not axis.is_zero_approx()) or _activity.tick(delta):
+			_stop_activity()
+		else:
+			toolbar.activity(_activity)
+		return
 	var before := feet
+	var turned := not axis.is_zero_approx() and not _facing.is_equal_approx(axis)
+	if turned:
+		_facing = axis
 	var step := axis * (4.5 * delta)
 	if layout.can_walk(feet+Vector2(step.x,0)):
 		feet.x += step.x
@@ -98,24 +223,30 @@ func _physics_process(delta: float) -> void:
 	avatar.play(&"idle" if feet==before else &"run")
 	if axis.x != 0:
 		avatar.flip_h = axis.x<0
-	var near := _near_door()
-	if near != _last_near:
-		toolbar.door(near)
-		_last_near = near
+	if before != feet or turned:
+		_find_targets()
 
 func _mode(enabled: bool) -> void:
+	if _activity != null:
+		_stop_activity()
+	_marker.hide()
+	_focus = ROOM_CENTER
+	_yaw = 0.0
+	_dim = 0.0
+	view.modulate = Color.WHITE
+	camera.rotation.y = 0
+	_walls.show()
 	editing = enabled
 	avatar.play(&"idle")
 	_grid.visible = enabled
 	toolbar.set_mode(enabled)
 	camera.rotation_degrees.x = -44 if enabled else -34
 	camera.size = 21.5 if enabled else 19.0
-	var center := Vector3(8,0,5.88) if enabled else Vector3(8,1.19,5)
+	var center := Vector3(8,0,5.88) if enabled else ROOM_CENTER
 	camera.position = center + camera.basis.z*22.0
 	_cancel()
 	if not editing:
-		_last_near = _near_door()
-		toolbar.door(_last_near)
+		_find_targets()
 
 func _build_grid() -> void:
 	var grid := CageModels.new()
@@ -141,6 +272,8 @@ func _refresh_models() -> void:
 	for item in layout.items:
 		var model := CageModels.new().furniture(item.kind,item.color)
 		_position_model(model,item)
+		if item.get("active",false):
+			CageModels.apply_switch(model,item.kind,1.0)
 		$Stage/Furniture.add_child(model)
 		_models.append(model)
 
@@ -165,8 +298,10 @@ func _show_piece() -> void:
 	if is_instance_valid(_preview):
 		_preview.free()
 	_preview = CageModels.new().furniture(candidate.kind,candidate.color)
-	for part: GeometryInstance3D in _preview.get_children():
+	for part: GeometryInstance3D in _preview.find_children("*","GeometryInstance3D",true,false):
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if candidate.get("active",false):
+		CageModels.apply_switch(_preview,candidate.kind,1.0)
 	stage.add_child(_preview)
 	_update_preview()
 	toolbar.select(candidate.kind,moving>=0,_issue)
@@ -243,8 +378,11 @@ func _command(action: String) -> void:
 		return
 	if action == "mode":
 		_mode(not editing)
-	elif action == "exit":
-		_leave()
+	elif action == "interact":
+		_interact()
+	elif action == "next" and not editing and _activity == null and _nearby.size()>1:
+		_selected = (_selected+1)%_nearby.size()
+		_prompt()
 	elif editing:
 		match action:
 			"pick","close": _cancel()
@@ -335,15 +473,18 @@ func _input(event: InputEvent) -> void:
 	if _pending or not event.is_pressed() or event.is_echo():
 		return
 	if event.is_action_pressed(&"interact") and not editing:
-		_leave()
+		_interact()
 		return
 	if not event is InputEventKey:
 		return
 	var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
 	match key:
+		KEY_TAB: _command("next")
 		KEY_B: _command("mode")
 		KEY_ESCAPE:
-			if editing and (not candidate.is_empty() or not _recipe_kind.is_empty()):
+			if _activity != null:
+				_stop_activity()
+			elif editing and (not candidate.is_empty() or not _recipe_kind.is_empty()):
 				_cancel()
 			elif editing:
 				_mode(false)

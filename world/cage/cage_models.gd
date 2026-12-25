@@ -75,7 +75,7 @@ func finish(label := "Model") -> Node3D:
 		root.add_child(node)
 	return root
 
-func _wheel(x: float, y: float, z: float, r: float, color: String) -> void:
+func _wheel(x: float, y: float, z: float, r: float, color: String, recessed := false) -> void:
 	drum(x,y,z-r*0.27,r*1.92,r*0.17,color,true)
 	drum(x,y,z-r*0.17,r*1.68,r*0.08,"583332",true)
 	for i in 24:
@@ -85,8 +85,12 @@ func _wheel(x: float, y: float, z: float, r: float, color: String) -> void:
 		box(x,y,z-r*0.11,r*1.75,r*0.074,r*0.1,color,i*PI/4.0)
 	rim(x,y,z+r*0.33,r*2,color)
 	rim(x,y,z+r*0.344,r*1.83,GOLD)
-	drum(x,y,z,r*0.37,r*0.65,GOLD,true)
-	drum(x,y,z+r*0.34,r*0.21,r*0.12,CREAM,true)
+	if recessed:
+		drum(x,y,z-r*0.105,r*0.31,r*0.075,GOLD,true)
+		drum(x,y,z-r*0.025,r*0.16,r*0.026,CREAM,true)
+	else:
+		drum(x,y,z,r*0.37,r*0.65,GOLD,true)
+		drum(x,y,z+r*0.34,r*0.21,r*0.12,CREAM,true)
 
 func _face(x: float, y: float, z: float, s: float) -> void:
 	for side in [-1,1]:
@@ -168,6 +172,8 @@ func exterior() -> Node3D:
 func furniture(kind: String, paint := 0) -> Node3D:
 	var c: String = PAINT[paint]
 	var light: String = LIGHT[paint]
+	var moving := CageModels.new()
+	var pivot := Vector3.ZERO
 	match kind:
 		"bed":
 			box(0,0.26,0,2.9,0.36,1.81,WOOD)
@@ -186,7 +192,8 @@ func furniture(kind: String, paint := 0) -> Node3D:
 		"wheel":
 			box(0,0.09,0,1.65,0.18,0.86,WOOD)
 			box(0,0.63,-0.36,0.22,1.18,0.16,EDGE)
-			_wheel(0,1.1,0,0.96,c)
+			pivot.y = 1.1
+			moving._wheel(0,0,0,0.96,c,true)
 		"house":
 			box(0,0.6,0,1.72,1.18,1.75,EDGE)
 			for j in 5:
@@ -213,11 +220,13 @@ func furniture(kind: String, paint := 0) -> Node3D:
 			box(0,0.61,0,width,0.16,0.88,EDGE)
 			if kind=="table":
 				box(-0.28,0.71,0,0.46,0.05,0.91,c)
-				drum(0.42,0.81,0,0.31,0.23,CREAM)
-				drum(0.42,0.93,0,0.25,0.02,DARK)
-				rim(0.6,0.82,0,0.18,CREAM)
+				pivot = Vector3(0.42,0.81,0)
+				moving.drum(0,0,0,0.31,0.14,CREAM)
+				moving.drum(0,0.14,0,0.25,0.008,DARK)
+				moving.rim(0.18,0.01,0,0.18,CREAM)
 			else:
-				box(0,0.73,0,width,0.14,0.87,c)
+				pivot.y = 0.73
+				moving.box(0,0,0,width,0.14,0.87,c)
 		"shelf":
 			box(0,0.91,-0.4,1.89,1.81,0.13,DARK)
 			for x in [-0.89,0.89]:
@@ -234,7 +243,10 @@ func furniture(kind: String, paint := 0) -> Node3D:
 			drum(0,0.08,0,0.67,0.15,WOOD)
 			drum(0,0.78,0,0.09,1.38,GOLD)
 			for i in 6:
-				drum(0,1.19+i*0.079,0,0.92-i*0.068,0.095,CREAM if i>0 and i<5 else c)
+				if i>0 and i<5:
+					moving.drum(0,1.19+i*0.079,0,0.92-i*0.068,0.095,CREAM)
+				else:
+					drum(0,1.19+i*0.079,0,0.92-i*0.068,0.095,c)
 			ball(0,1.68,0,0.13,0.16,0.13,GOLD)
 		"plant":
 			drum(0,0.28,0,0.59,0.54,c)
@@ -244,6 +256,10 @@ func furniture(kind: String, paint := 0) -> Node3D:
 				var a := TAU*j/7
 				ball(cos(a)*0.23,0.85+(j%3)*0.09,sin(a)*0.23,0.25,0.76,0.28,["478950","97b83c","2d7547"][j%3],-cos(a)*0.68)
 			ball(0,1.36,0,0.27,0.29,0.27,GOLD)
+			pivot.y = 1.36
+			for i in 8:
+				var a := TAU*i/8
+				moving.ball(0.22*sin(a),0.16*cos(a),-0.15*cos(a),0.18,0.29,0.24,"ff8069" if i%2 else "ffd4b0",-a)
 		"dish":
 			drum(0,0.13,0,0.83,0.26,c)
 			drum(0,0.25,0,0.94,0.12,light)
@@ -266,7 +282,40 @@ func furniture(kind: String, paint := 0) -> Node3D:
 				box(-0.8+i*0.4,0.49,0.06,0.27,0.98,0.15,c)
 				box(-0.8+i*0.4,0.98,0.06,0.19,0.19,0.15,light,PI/4)
 				drum(-0.8+i*0.4,0.71,0.153,0.07,0.04,GOLD,true)
-	return finish(kind)
+	var model := finish(kind)
+	if not moving._parts.is_empty():
+		var part := moving.finish("Moving")
+		part.position = pivot
+		part.visible = kind != "plant"
+		model.add_child(part)
+	if kind == "lamp":
+		var glow := OmniLight3D.new()
+		glow.name = "Glow"
+		glow.position.y = 1.18
+		glow.light_color = Color("ffbf65")
+		glow.omni_range = 4.0
+		glow.light_energy = 0.0
+		glow.visible = false
+		model.add_child(glow)
+	return model
+
+static func apply_switch(model: Node3D, kind: String, amount: float) -> void:
+	match kind:
+		"lamp":
+			var glow := model.get_node("Glow") as OmniLight3D
+			glow.visible = amount > 0
+			glow.light_energy = 5.0*amount
+			var mesh := model.get_node("Moving").get_child(0) as MultiMeshInstance3D
+			var material := mesh.multimesh.mesh.material as StandardMaterial3D
+			material.emission_enabled = glow.visible
+			material.emission = Color("ffbc48")
+			material.emission_energy_multiplier = 2.5*amount
+		"plant":
+			var flower := model.get_node("Moving") as Node3D
+			flower.visible = amount > 0
+			flower.scale = Vector3.ONE*maxf(amount,0.01)
+		"fence":
+			model.scale.y = lerpf(1.0,0.06,amount)
 
 func interior() -> Node3D:
 	var rng := RandomNumberGenerator.new()
@@ -284,6 +333,8 @@ func interior() -> Node3D:
 				for i in 3:
 					box(rng.randf_range(left+0.45,right-0.45),0.002,z*0.5+rng.randf_range(0.05,0.45),rng.randf_range(0.3,0.87),0.005,0.012,"c38246")
 	# Tall back grille, low cutaway rails at the sides and front.
+	var floor_model := finish("Floor")
+	_parts = {}
 	box(8,1.75,-0.46,16.42,3.65,0.19,"3a6662")
 	for i in 41:
 		var x := i*0.40
@@ -314,4 +365,5 @@ func interior() -> Node3D:
 				ball(x,y-0.23,0.07,0.21,0.27,0.21,["ffde74","ffa486","fffac1"][i%5%3])
 	for i in range(3):
 		box(8,0.012,0.42+0.32*i,1.91,0.025,0.29,"a45a39")
-	return finish("Room")
+	floor_model.add_child(finish("Walls"))
+	return floor_model
