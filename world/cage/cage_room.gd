@@ -145,6 +145,8 @@ func _interact() -> void:
 		if not layout.save():
 			toolbar.notice("UI_CAGE_ERROR")
 	_activity = CageActivity.new(layout.items[index],_models[index],avatar,layout)
+	if _activity.kind == "dish" and is_instance_valid(_service):
+		_service.request_cage_hunger()
 	_release_move = not Input.get_vector(&"move_left",&"move_right",&"move_up",&"move_down").is_zero_approx()
 	_cutaway()
 	_marker.hide()
@@ -205,7 +207,14 @@ func _physics_process(delta: float) -> void:
 	if _activity != null:
 		if axis.is_zero_approx():
 			_release_move = false
-		if (not _release_move and not axis.is_zero_approx()) or _activity.tick(delta):
+		if not _release_move and not axis.is_zero_approx():
+			_stop_activity()
+			return
+		var before_tick := _activity.recovery_ticks()
+		var finished := _activity.tick(delta)
+		if _activity.recovery_ticks() > before_tick and is_instance_valid(_service):
+			_service.request_cage_recovery(_activity.kind)
+		if finished:
 			_stop_activity()
 		else:
 			toolbar.activity(_activity)

@@ -62,6 +62,11 @@ func _shot(id: String) -> void:
 func _exercise() -> void:
 	var door := world.get_node("cage_door") as InteractionTarget
 	check(not door.can_interact(actor),"door does not steal interaction at spawn")
+	var authority := NetworkManager.authoritative_actor(actor.peer_id)
+	var service := get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
+	authority.player_state().set_health(50)
+	service.request_cage_recovery(&"bed")
+	check(authority.health.current_health==50,"cannot recover away from cage")
 	Input.action_press(&"move_up")
 	await frames(61)
 	Input.action_release(&"move_up")
@@ -165,9 +170,15 @@ func _exercise() -> void:
 	await _activities(room)
 	await _key(KEY_ESCAPE)
 	check(not get_tree().paused,"resume settlement")
+	check(GameSession.player.health==authority.health.max_health and GameSession.player.survival.hunger>99,"vitals retained on return")
 
 func _activities(room: Node) -> void:
 	var layout: CageLayout = room.layout
+	var authority := NetworkManager.authoritative_actor(actor.peer_id)
+	var survival := authority.survival
+	survival.drain_paused = true
+	survival.set_values(40,65)
+	authority.player_state().set_health(50)
 	layout.remove(0)
 	var positions := [Vector2i(1,1), Vector2i(5,1), Vector2i(10,1), Vector2i(13,1),
 		Vector2i(4,5), Vector2i(1,5), Vector2i(9,5), Vector2i(13,5),
@@ -186,6 +197,11 @@ func _activities(room: Node) -> void:
 		await frames(3)
 		check(room._nearby.front()==i and room._marker.visible,"prompt "+item.kind)
 		if item.kind=="bed": await _shot("use")
+		if item.kind in ["bed","dish"]:
+			await _key(KEY_E)
+			await frames(20)
+			await _key(KEY_ESCAPE)
+			check(GameSession.player.health==(50.0 if item.kind=="bed" else authority.health.max_health) and survival.hunger==40,"early cancel grants nothing "+item.kind)
 		await _key(KEY_E)
 		check(room._activity != null and room._activity.kind==item.kind,"interact "+item.kind)
 		if room._activity==null: return
@@ -194,7 +210,30 @@ func _activities(room: Node) -> void:
 		await frames(145 if item.kind=="wheel" else (97 if item.kind=="bed" else 79))
 		await _shot("use_"+item.kind)
 		match item.kind:
-			"bed": check(room.avatar.animation==&"save_sleep" and room.avatar.frame>=4,"sleep pose")
+			"bed":
+				check(room.avatar.animation==&"save_sleep" and room.avatar.frame>=4,"sleep pose")
+				check(GameSession.player.health==55 and survival.hunger==40,"sleep restores only health once per second")
+				await frames(60)
+				check(GameSession.player.health==60,"sleep continues healing")
+				await _key(KEY_E)
+				await frames(70)
+				check(GameSession.player.health==60,"waking stops healing")
+				authority.player_state().set_health(authority.health.max_health-2)
+				await _key(KEY_E)
+				await frames(65)
+				check(GameSession.player.health==authority.health.max_health,"sleep caps at maximum")
+			"dish":
+				check(survival.hunger==50 and survival.thirst==65,"first bite restores hunger only")
+				await _key(KEY_E)
+				await frames(72)
+				check(survival.hunger==50,"interrupted meal grants no extra bites")
+				await _key(KEY_E)
+				await frames(215)
+				check(room._activity==null and GameSession.player.survival.hunger==80,"three bites then auto finish")
+				survival.set_values(survival.config.max_hunger-2,65)
+				await _key(KEY_E)
+				await frames(64)
+				check(survival.hunger==survival.config.max_hunger and survival.thirst==65,"dish caps at maximum")
 			"wheel": check(room._activity.turns>1.0 and model.get_node("Moving").rotation.z!=0,"wheel revolves")
 			"house": check(not room.avatar.visible,"hidden hamster")
 			"lamp": check(model.get_node("Glow").visible,"lamp switched on")
@@ -212,6 +251,7 @@ func _activities(room: Node) -> void:
 		check(room._activity==null and room.feet==stand and room.avatar.visible and room.avatar.animation==&"idle","stop "+item.kind)
 		await frames(2)
 	var restored := CageLayout.new()
+	survival.drain_paused = false
 	restored.open("user://cage_%s.json" % NetworkManager.local_profile_player_id())
 	check(restored.items==layout.items and restored.items[7].active and restored.items[8].active and restored.items[11].active,"restore switches")
 	room.feet = Vector2(7.45,1.4)

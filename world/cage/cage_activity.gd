@@ -9,7 +9,8 @@ const ACTION := {
 	"dish": "UI_CAGE_EAT", "rug": "UI_CAGE_HOP", "fence": "UI_CAGE_LOWER",
 }
 const TIPS := ["UI_CAGE_TIP_RUG", "UI_CAGE_TIP_WOOD", "UI_CAGE_TIP_METAL", "UI_CAGE_TIP_MOVE"]
-const DURATIONS := {"lamp": 0.55, "fence": 0.65, "plant": 2.3, "dish": 3.0, "table": 3.7}
+const DURATIONS := {"lamp": 0.55, "fence": 0.65, "plant": 2.3, "dish": 3.5, "table": 3.7}
+const BITE_TIME := 0.96
 const FRONT_VIEW := ["wheel", "bed", "sofa", "house", "stool", "table"]
 var kind: String
 var model: Node3D
@@ -134,6 +135,13 @@ func _hop_to(local: Vector3, progress: float) -> void:
 	avatar.position = origin.lerp(model.to_global(local),progress)
 	avatar.position.y += sin(PI*progress)*0.49
 
+## Count completed seconds of rest or seeds that have reached the mouth.
+func recovery_ticks() -> int:
+	match kind:
+		"bed": return floori(elapsed + 0.00001)
+		"dish": return clampi(floori(elapsed + 1.0 - BITE_TIME),0,3)
+	return 0
+
 func tick(delta: float) -> bool:
 	elapsed += delta
 	var t := elapsed
@@ -200,11 +208,11 @@ func tick(delta: float) -> bool:
 			CageModels.apply_switch(model,kind,smoothstep(0.38,1.92,t))
 		"dish":
 			var bite := fposmod(t,1.0)
-			avatar.frame = 2 if bite<0.48 else 1
+			avatar.frame = 2 if bite<0.48 and t<3 else 1
 			var mouth := origin+Vector3(-0.45 if avatar.flip_h else 0.45,0.55,0.12).rotated(Vector3.UP,yaw)
 			for i in 3:
 				var p := clampf(t-i,0,1)
-				_effects[i].visible = p>0 and p<0.96
+				_effects[i].visible = p>0 and p<BITE_TIME
 				_effects[i].position = (model.position+Vector3.UP*0.39).lerp(mouth,p)+Vector3.UP*sin(p*PI)*0.53
 		"rug":
 			var p := fposmod(t*1.28,1.0)

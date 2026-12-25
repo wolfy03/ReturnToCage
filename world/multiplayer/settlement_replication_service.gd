@@ -5,8 +5,11 @@ signal craft_result(success: bool, message: String)
 signal furniture_result(success: bool, kind_or_error: String)
 signal facility_upgrade_result(success: bool, message: String)
 
-enum CommandType { CRAFT, UPGRADE_FACILITY, FURNITURE = 4 }
+enum CommandType { CRAFT, UPGRADE_FACILITY, FURNITURE = 4, CAGE_RECOVERY }
 const FURNITURE_PREFIX := "cage/"
+const RECOVERY_PREFIX := "cage/use/"
+const SLEEP_HEAL := 5.0
+const BITE_HUNGER := 10.0
 # v21 receivers prior to STEP 5.2 discard types outside the settlement enum.
 # These owner-only extension messages use the existing reliable RPC signature.
 const QUEST_INTENT_RESULT := 2
@@ -26,6 +29,7 @@ static var _last_command_sequences: Dictionary[int, int] = {}
 var _flush_scheduled: bool = false
 var _last_settlement_revision: int = -1
 var _last_progression_revision: int = -1
+var _last_recovery_frame: Dictionary[int, int] = {}
 
 func _ready() -> void:
 	add_to_group(&"settlement_replication_service")
@@ -60,6 +64,52 @@ func request_furniture(kind: String) -> void:
 	else:
 		furniture_result.emit(false, "Not connected")
 
+## Reuse the reliable furniture channel. Owners only request a single tick,
+## never a quantity, a target player or a continuing regeneration effect.
+func request_cage_recovery(kind: StringName) -> void:
+	if kind not in [&"bed", &"dish"]:
+		return
+	if NetworkManager.is_authoritative_simulation():
+		_recover(NetworkManager.local_peer_id(), kind)
+	elif NetworkManager.is_session_connected():
+		_request_craft.rpc_id(1, StringName(RECOVERY_PREFIX + String(kind)), _next_sequence())
+
+func request_cage_hunger() -> void:
+	# Natural hunger drain runs only on the host. Refresh the owner's displayed
+	# value before the first bite, even if the player joined a long time ago.
+	if not NetworkManager.is_authoritative_simulation() and NetworkManager.is_session_connected():
+		_request_craft.rpc_id(1, StringName(RECOVERY_PREFIX + "status"), _next_sequence())
+
+func _recover(peer_id: int, kind: StringName) -> void:
+	if not NetworkManager.is_authoritative_simulation() or not GameSession.is_peer_in_settlement(peer_id):
+		return
+	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_peer_world_ready(peer_id):
+		return
+	var actor := NetworkManager.authoritative_actor(peer_id)
+	if actor == null or not actor.has_current_life() or actor.is_death_handled() or actor.health.current_health <= 0:
+		return
+	var door := actor.get_parent().get_node_or_null("cage_door") as InteractionTarget
+	if door == null or not door.is_in_range(actor):
+		return
+	if kind == &"status":
+		_send_result(peer_id, CommandType.CAGE_RECOVERY, true, str(actor.survival.hunger))
+		return
+	# Allow a little delivery jitter, but never a burst of grants or a replay.
+	var frame := Engine.get_physics_frames()
+	if frame - _last_recovery_frame.get(peer_id, -Engine.physics_ticks_per_second) < Engine.physics_ticks_per_second * 0.85:
+		return
+	_last_recovery_frame[peer_id] = frame
+	if kind == &"bed":
+		if actor.health.current_health < actor.health.max_health:
+			actor.health.heal(SLEEP_HEAL)
+	elif kind == &"dish":
+		var survival := actor.survival
+		if survival.hunger < survival.config.max_hunger:
+			survival.set_values(survival.hunger + BITE_HUNGER, survival.thirst)
+		# Health has its own runtime channel. Hunger is private to this owner.
+		if peer_id != NetworkManager.local_peer_id():
+			_send_result(peer_id, CommandType.CAGE_RECOVERY, true, str(survival.hunger))
+
 func request_upgrade_facility(facility_id: StringName) -> void:
 	var sequence := _next_sequence()
 	if NetworkManager.is_authoritative_simulation():
@@ -69,7 +119,9 @@ func request_upgrade_facility(facility_id: StringName) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_craft(recipe_id: StringName, sequence: int) -> void:
-	if String(recipe_id).begins_with(FURNITURE_PREFIX):
+	if String(recipe_id).begins_with(RECOVERY_PREFIX):
+		_server_receive(CommandType.CAGE_RECOVERY, String(recipe_id).trim_prefix(RECOVERY_PREFIX), sequence)
+	elif String(recipe_id).begins_with(FURNITURE_PREFIX):
 		_server_receive(CommandType.FURNITURE, String(recipe_id).trim_prefix(FURNITURE_PREFIX), sequence)
 	else:
 		_server_receive(CommandType.CRAFT, recipe_id, sequence)
@@ -87,6 +139,10 @@ func _server_receive(command_type: CommandType, target_id: StringName, sequence:
 		return
 	if not _accept_sequence(sender, sequence):
 		_send_result(sender, command_type, false, "Settlement command rejected: stale sequence")
+		return
+	if command_type == CommandType.CAGE_RECOVERY:
+		if target_id in [&"bed", &"dish", &"status"]:
+			_recover(sender, target_id)
 		return
 	_server_execute(command_type, sender, player_id, target_id, sequence, false)
 
@@ -207,6 +263,7 @@ func _send_current_to_peer(
 
 func _on_peer_left(peer_id: int) -> void:
 	_last_command_sequences.erase(peer_id)
+	_last_recovery_frame.erase(peer_id)
 
 func _send_result(peer_id: int, command_type: CommandType, success: bool, message: String) -> void:
 	if NetworkManager.can_send_to_peer(peer_id):
@@ -240,6 +297,12 @@ func _receive_progression_snapshot(payload: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _receive_command_result(command_type: int, success: bool, message: String) -> void:
+	if command_type == CommandType.CAGE_RECOVERY:
+		if success and NetworkManager.is_session_connected() and not NetworkManager.is_server() \
+				and message.is_valid_float() and is_finite(message.to_float()) and GameSession.player != null:
+			var config := GameSession.get_start_definition().survival_config
+			GameSession.player.survival.hunger = clampf(message.to_float(),0.0,config.max_hunger)
+		return
 	if command_type in [QUEST_INTENT_RESULT, QUEST_INTENT_CAPABILITY]:
 		if NetworkManager.is_server() or not NetworkManager.is_session_connected():
 			return

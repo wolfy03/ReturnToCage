@@ -212,6 +212,10 @@ func prompt(action: String, multiple: bool) -> void:
 func activity(use: CageActivity) -> void:
 	var text := tr(CageLayout.ITEMS[use.kind][3]) + "   ·   " + tr(CageActivity.ACTION[use.kind])
 	match use.kind:
+		"bed":
+			text += "     %s  %.0f / %.0f" % [tr("HUD_HEALTH"), GameSession.player.health, GameSession.player.stats.value(&"max_health")]
+		"dish":
+			text += "     %s  %.0f / %.0f" % [tr("HUD_HUNGER"), GameSession.player.survival.hunger, GameSession.get_start_definition().survival_config.max_hunger]
 		"wheel": text = tr("UI_CAGE_LAPS").format({"count":int(use.turns)})
 		"rug": text = tr("UI_CAGE_JUMPS").format({"count":int(use.elapsed*1.28)})
 		"shelf": text = tr(CageActivity.TIPS[int(use.elapsed/3.0)%CageActivity.TIPS.size()])

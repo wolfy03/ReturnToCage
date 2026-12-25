@@ -38,8 +38,8 @@ func _ready() -> void:
 	_create_npc(milo_position)
 	_create_exits()
 	_create_save_post()
+	_create_cage_door()
 	if not server_runtime_mode:
-		_create_cage_door()
 		_center_label(WorldHelpers.add_label($save_post, "SIGN_ARCHIVE_POST", Vector2(0, -65)))
 		_create_park_visuals(floor_body, ledge_body)
 	(get_node("PlayerSpawnManager") as PlayerSpawnManager).initialize_spawns()
@@ -50,6 +50,9 @@ func _create_cage_door() -> void:
 	var door := WorldHelpers.add_interaction(self, &"cage_door", "PROMPT_CAGE_ENTER",
 		Vector2(GroundSpace.HOUSE_X, 514), Vector2(54, 58), Color.TRANSPARENT, 4)
 	door.gather_depth = GroundSpace.HOUSE_Z + 8.0
+	# The server uses the same reach check for recovery while the owner is inside.
+	if server_runtime_mode:
+		return
 	door.activated.connect(func(actor: Node) -> void:
 		if actor is PlayerActor and actor.is_local_player() and door.is_in_range(actor) \
 				and not LocalInputContext.is_gameplay_blocked() and not has_node("CageRoom"):
