@@ -84,6 +84,11 @@ func _test_settlement_runtime_validation(t: Node) -> void:
 	t.add_child(world)
 	await t.get_tree().physics_frame
 	var manager := world.get_node("PlayerSpawnManager") as PlayerSpawnManager
+	# Settlement builds its floor on ready and has already placed the local player.
+	var actor := manager.get_actor(GameSession.get_local_peer_id())
+	t.assert_true(actor != null, "settlement spawns the local player")
+	if actor != null:
+		_check_spawn_clearance(t, world, null, [actor.get_rid()])
 	t.assert_equal(manager._position_issue(Vector2(350, 456)), "", "configured Settlement world accepts a walkable collision-safe position")
 	manager.spawn_validation_collision_mask = 0
 	t.assert_equal(manager._position_issue(Vector2(350, 456)), "INVALID_COLLISION_MASK", "zero spawn-validation collision mask is an explicit configuration error")
@@ -135,16 +140,16 @@ func _test_safe_position_authority(t: Node) -> void:
 	t.assert_equal(state.last_safe_position, Vector2(222, 500), "client-side direct safe-position mutation is blocked")
 	NetworkManager.state = NetworkManager.ConnectionState.OFFLINE
 
-func _check_spawn_clearance(t: Node, root: Node2D, entry: RegionPoint) -> void:
+func _check_spawn_clearance(t: Node, root: Node2D, entry: RegionPoint, excluded: Array[RID] = []) -> void:
 	var manager := root.get_node("PlayerSpawnManager") as PlayerSpawnManager
 	var template := PlayerSpawnManager.PLAYER_SCENE.instantiate()
 	var body := template.get_node("CollisionShape2D") as CollisionShape2D
 	for index in NetworkManager.MAX_PLAYERS:
 		var slot := root.get_node("PlayerSpawnPoint%d" % index) as PlayerSpawnPoint
-		if index == 0:
+		if index == 0 and entry != null:
 			t.assert_equal(slot.global_position, entry.global_position, "%s entry aligns with the first spawn" % root.name)
 		var result := PlayerSpawnManager.analyze_authored_spawn(root, slot.position, manager.clearance_radius,
-			manager.support_distance, manager.spawn_validation_collision_mask, [], body.shape, body.transform)
+			manager.support_distance, manager.spawn_validation_collision_mask, excluded, body.shape, body.transform)
 		t.assert_true(result.clearance == "PASS" and result.support == "PASS",
 			"%s slot %d fits the player above walkable ground" % [root.name, index])
 	template.free()

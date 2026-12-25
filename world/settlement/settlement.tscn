@@ -12,18 +12,18 @@ script = ExtResource("4")
 script = ExtResource("5")
 world_id = &"settlement"
 [node name="PlayerSpawnPoint0" type="Marker2D" parent="."]
-position = Vector2(160, 520)
+position = Vector2(160, 517)
 script = ExtResource("3")
 [node name="PlayerSpawnPoint1" type="Marker2D" parent="."]
-position = Vector2(208, 520)
+position = Vector2(208, 517)
 script = ExtResource("3")
 spawn_index = 1
 [node name="PlayerSpawnPoint2" type="Marker2D" parent="."]
-position = Vector2(256, 520)
+position = Vector2(256, 517)
 script = ExtResource("3")
 spawn_index = 2
 [node name="PlayerSpawnPoint3" type="Marker2D" parent="."]
-position = Vector2(304, 520)
+position = Vector2(304, 517)
 script = ExtResource("3")
 spawn_index = 3
 
