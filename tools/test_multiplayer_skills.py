@@ -39,10 +39,16 @@ def main() -> int:
     parser.add_argument("--players", type=int, choices=(2, 3, 4), default=2)
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--timeout", type=float, default=80.0)
+    parser.add_argument("--spears", action="store_true", help="Run the sewer spear combat scenario")
+    parser.add_argument("--render", nargs="?", choices=("forward_plus", "gl_compatibility"), const="forward_plus",
+                        help="Render the peers and capture spear contact frames")
     args = parser.parse_args()
     port = args.port if args.port > 0 else free_port()
+    scene = "res://tests/integration/multiplayer_spear_probe.tscn" if args.spears else SCENE
+    display = (["--rendering-method", args.render, "--audio-driver", "Dummy", "--max-fps", "60"]
+               if args.render else ["--headless"])
     common = [
-        args.godot, "--headless", "--path", str(ROOT), SCENE, "--",
+        args.godot, *display, "--path", str(ROOT), scene, "--",
         f"--port={port}", f"--players={args.players}",
     ]
     processes: list[tuple[str, subprocess.Popen[bytes], Path, object]] = []
@@ -66,7 +72,7 @@ def main() -> int:
                                 "started": time.time(), "forced": False})
 
             launch("host", "host", 0)
-            wait_for_marker(processes[0][1], processes[0][2], "SKILL HOST LISTENING", 10.0)
+            wait_for_marker(processes[0][1], processes[0][2], "SKILL HOST LISTENING", 30.0 if args.render or args.spears else 10.0)
             for index in range(1, args.players):
                 launch(f"client-{index}", "client", index)
             deadline = time.monotonic() + args.timeout
@@ -85,6 +91,7 @@ def main() -> int:
                 output = log_path.read_text(encoding="utf-8", errors="replace")
                 print(f"[{name}]\n{output}")
                 if process.returncode != 0 or "SKILL PROBE PASS" not in output \
+                        or (args.spears and output.count("SPEAR VIEW PASS") != 4) \
                         or any(marker in output for marker in ("ERROR:", "SCRIPT ERROR:", "CowData", "ObjectDB instances leaked", "resources still in use")):
                     failures.append(f"{name} failed with exit code {process.returncode}")
             if failures:
