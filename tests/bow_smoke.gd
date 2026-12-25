@@ -68,7 +68,7 @@ func _ready() -> void:
 		presenter._apply_facing(1.0 if row % 2 == 0 else -1.0)
 		for index in presenter.sprite.sprite_frames.get_frame_count(clip):
 			presenter.sprite.frame = index
-			presenter._refresh_bow()
+			presenter._refresh_weapon()
 			await get_tree().process_frame
 			await _sample(stage, presenter, body, bow, poses, row, index)
 		row += 1
@@ -116,7 +116,7 @@ func _test_aim(actor: PlayerActor, presenter: PlayerAnimationPresenter, stage: S
 			check(cursor.distance_to(target) < 0.01, "projected cursor at depth %s" % cursor)
 			presenter.set_process(false)
 			presenter._update_aim_preview(0.5, cursor)
-			presenter._refresh_bow()
+			presenter._refresh_weapon()
 			await get_tree().process_frame
 			await _sample(stage, presenter, body, bow, sheet, row, 0)
 			var preview := presenter.bow.rotation

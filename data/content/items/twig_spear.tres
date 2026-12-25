@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="WeaponDefinition" load_steps=9 format=3]
+
+[ext_resource path="res://data/definitions/weapon_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/attack_definition.gd" type="Script" id="2"]
+[ext_resource path="res://data/definitions/attack_combo_definition.gd" type="Script" id="3"]
+[ext_resource path="res://data/definitions/combat_action_window_definition.gd" type="Script" id="4"]
+[ext_resource path="res://assets/weapons/twig_spear_icon.svg" type="Texture2D" id="5"]
+
+[sub_resource type="Resource" id="Dodge"]
+script = ExtResource("4")
+enabled = true
+start_seconds = 0.29
+end_seconds = 0.52
+
+[sub_resource type="Resource" id="Thrust"]
+script = ExtResource("2")
+presentation_key = &"twig_spear"
+startup_seconds = 0.16
+active_seconds = 0.1
+recovery_seconds = 0.27
+range = 82.0
+hitbox_size = Vector2(82, 18)
+hitbox_offset = Vector2(41, -7)
+knockback = Vector2(105, -20)
+dodge_cancel_window = SubResource("Dodge")
+
+[sub_resource type="Resource" id="Combo"]
+script = ExtResource("3")
+steps = Array[AttackDefinition]([SubResource("Thrust")])
+
+[resource]
+script = ExtResource("1")
+id = &"twig_spear"
+display_name = "Twig Spear"
+description = "A sharpened branch bound with moss fiber for quick thrusts."
+icon = ExtResource("5")
+category = 4
+max_stack = 1
+weight = 0.7
+base_value = 14
+tags = Array[StringName]([&"spear"])
+equipment_slot = 0
+max_durability = 60
+base_damage = 9.0
+attack_combo = SubResource("Combo")
+stamina_cost = 8.0

@@ -102,6 +102,8 @@ func _draw() -> void:
 		HomebirdBackdrop.draw(self, Rect2(Vector2.ZERO, size), Callable(self, "to_map"))
 	elif constellation.id == &"constellation_archer":
 		_draw_archer()
+	elif constellation.id == &"constellation_lancer":
+		_draw_lancer()
 	for edge in edges:
 		var from := star_center(edge[0])
 		var to := star_center(edge[1])
@@ -113,6 +115,27 @@ func _draw() -> void:
 			draw_line(from, split, MET, 4.0, true)
 		if fraction < 1.0:
 			draw_dashed_line(split, to, UNMET, 2.0, 8.0, true, true)
+
+func _draw_lancer() -> void:
+	HomebirdBackdrop.draw_sky(self, Rect2(Vector2.ZERO, size))
+	var butt := to_map(Vector2(0.02, 0.98))
+	var tip := to_map(Vector2(0.98, 0.02))
+	var axis := butt.direction_to(tip)
+	var side := axis.orthogonal()
+	var socket := butt.lerp(tip, 0.76)
+	var gold := Color(1.0, 0.76, 0.38, 0.88)
+	var jade := Color(0.42, 0.98, 0.8, 0.64)
+	draw_line(butt, socket, Color(0.16, 0.72, 0.66, 0.14), 28, true)
+	for sign_side: float in [-1.0, 1.0]:
+		var offset := side * sign_side
+		draw_line(butt + offset * 6, socket + offset * 6, jade, 2, true)
+		var wing := socket.lerp(tip, 0.32) + offset * 26
+		draw_colored_polygon(PackedVector2Array([socket, wing, tip]), Color(jade, 0.18))
+		draw_polyline(PackedVector2Array([socket, wing, tip]), jade, 3, true)
+	draw_line(socket, tip, gold, 3, true)
+	for i in 3:
+		var wrap := socket - axis * (5 + 8 * i)
+		draw_line(wrap + side * 10, wrap - side * 10, gold, 4, true)
 
 func _draw_archer() -> void:
 	HomebirdBackdrop.draw_sky(self, Rect2(Vector2.ZERO, size))

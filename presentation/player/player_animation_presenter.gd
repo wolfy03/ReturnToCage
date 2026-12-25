@@ -13,6 +13,7 @@ const HURT_DIM := Color(1.0, 1.0, 1.0, 0.28)
 
 @export var profile: CharacterAnimationProfile
 @onready var sprite: AnimatedSprite2D = %Sprite
+@onready var spear: SpearSprite = %Spear
 @onready var bow: BowSprite = %Bow
 @onready var placeholder: Node2D = %PlaceholderVisual
 
@@ -43,13 +44,13 @@ var _base_scale: Vector2 = Vector2.ONE
 var _warned_missing: Dictionary[StringName, bool] = {}
 
 func _ready() -> void:
-	sprite.frame_changed.connect(_refresh_bow)
+	sprite.frame_changed.connect(_refresh_weapon)
 
-func _refresh_bow() -> void:
+func _refresh_weapon() -> void:
 	if actor == null or bow == null:
 		return
 	var weapon_id := actor.network.displayed_weapon_id
-	if sprite.animation == &"shoot":
+	if sprite.animation in [&"shoot", &"attack_3"]:
 		weapon_id = _attack_key
 	elif actor.is_simulation_authority():
 		var weapon := actor.combat.equipped_weapon()
@@ -60,6 +61,7 @@ func _refresh_bow() -> void:
 		angle = actor.combat.current_bow_angle() if actor.is_simulation_authority() else actor.network_combat.replicated_bow_angle
 	var aiming := _preview_active or (shooting and not is_zero_approx(angle))
 	bow.follow(sprite, weapon_id, aiming, angle)
+	spear.follow(sprite, weapon_id)
 
 func _update_aim_preview(delta: float, target: Vector2) -> void:
 	var was_aiming := _preview_active
@@ -125,7 +127,7 @@ func refresh(delta: float = 0.0) -> void:
 	_update_landing(delta)
 	_resolve_presentation()
 	_update_aim_preview(delta, actor.bow_cursor_target())
-	_refresh_bow()
+	_refresh_weapon()
 	if _current_animation != profile.land_animation:
 		_land_remaining = 0.0
 	if _current_animation != profile.save_sleep_animation:

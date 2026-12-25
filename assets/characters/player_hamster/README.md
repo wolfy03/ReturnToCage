@@ -42,6 +42,11 @@ when a frame canvas is not 256x256.
 | `shoot` | `hamster_shoot.png` | 4x2 / 8 | 12 | no |
 | `save_sleep` | `hamster_save_sleep.png` | 4x2 / 8 | 10 | no |
 
+The spear bindings use the existing low lunge in `attack_3` with frame 4 as
+the contact pose. `SpearSprite` animates the grip and shaft pitch per pose.
+Both centered weapon textures and their inventory icons in `assets/weapons/*spear*.svg`
+are original vector drawings for this project.
+
 The bare-paw `shoot` clip draws on frames 0–3, releases on 4–5 and recovers on 6–7.
 `BowSprite.HAND` stores the front paw in 256px frame coordinates. The two equipment
 sheets in `assets/weapons` have six 184×144 cells with a centered grip. They show the

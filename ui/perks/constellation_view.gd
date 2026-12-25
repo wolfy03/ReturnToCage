@@ -199,6 +199,12 @@ static func effect_text(perk: PerkDefinition, rank: int) -> String:
 				parts.append(LocalizationManager.text("UI_PERK_EFFECT_BOW_COST", {"amount": amount}))
 			PerkEffect.Kind.BOW_IMPACT:
 				parts.append(LocalizationManager.text("UI_PERK_EFFECT_BOW_IMPACT", {"amount": amount}))
+			PerkEffect.Kind.SPEAR_DAMAGE:
+				parts.append(LocalizationManager.text("UI_PERK_EFFECT_SPEAR_DAMAGE", {"amount": amount}))
+			PerkEffect.Kind.SPEAR_COST:
+				parts.append(LocalizationManager.text("UI_PERK_EFFECT_SPEAR_COST", {"amount": amount}))
+			PerkEffect.Kind.SPEAR_IMPACT:
+				parts.append(LocalizationManager.text("UI_PERK_EFFECT_SPEAR_IMPACT", {"amount": amount}))
 			PerkEffect.Kind.STAT_ADD:
 				parts.append(LocalizationManager.text("UI_PERK_EFFECT_STAT", {"stat": String(TranslationServer.translate("STAT_" + String(effect.stat_id).to_upper())), "amount": amount}))
 			PerkEffect.Kind.UNLOCK_SKILL:

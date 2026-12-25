@@ -463,6 +463,17 @@ EFFECT_HYDRATED_DESC,,Improves stamina recovery.,기력 회복이 빨라집니�
 EFFECT_HYDRATED_NAME,,Hydrated,수분 충전
 EFFECT_QUICK_PAWS_DESC,,Temporarily increases movement speed.,잠시 이동 속도가 빨라집니다.
 EFFECT_QUICK_PAWS_NAME,,Quick Paws,날쌘 앞발
+CONSTELLATION_CONSTELLATION_LANCER_NAME,,Lancer,창병자리
+CONSTELLATION_CONSTELLATION_LANCER_DESC,,Strike harder and hold enemies at bay with a spear.,창으로 더 강하게 찌르고 적을 밀어내 거리를 벌립니다.
+UI_PERK_EFFECT_SPEAR_DAMAGE,,Spear damage +{amount},창 피해량 +{amount}
+UI_PERK_EFFECT_SPEAR_COST,,Spear stamina cost −{amount},창 기력 소모 −{amount}
+UI_PERK_EFFECT_SPEAR_IMPACT,,Spear knockback +{amount},창 밀치기 +{amount}
+PERK_PERK_SPEAR_POWER_NAME,,Spear Training,창술 수련
+PERK_PERK_SPEAR_POWER_DESC,,Deal 3 more damage with spear thrusts.,창으로 찌를 때 피해량이 3 증가합니다.
+PERK_PERK_SPEAR_BREATH_NAME,,Light Grip,가벼운 손놀림
+PERK_PERK_SPEAR_BREATH_DESC,,Spear thrusts cost 2 less stamina.,창으로 찌를 때 기력을 2 적게 씁니다.
+PERK_PERK_SPEAR_IMPACT_NAME,,Hold the Line,밀어내기
+PERK_PERK_SPEAR_IMPACT_DESC,,Spear thrusts push enemies back with 60 more force.,창으로 적을 밀어내는 힘이 60 증가합니다.
 CONSTELLATION_CONSTELLATION_ARCHER_NAME,,Archer,궁수자리
 CONSTELLATION_CONSTELLATION_ARCHER_DESC,,Master aiming and strengthen your shots.,활의 조준법을 익히고 화살의 위력을 높입니다.
 UI_PERK_EFFECT_BOW_AIM,,Mouse aiming enabled,마우스 조준 가능
@@ -551,6 +562,10 @@ ITEM_SAFETY_PIN_BOW_DESC,,A springy steel safety pin bent into a long-range bow.
 ITEM_SAFETY_PIN_BOW_NAME,,Safety Pin Bow,옷핀 활
 ITEM_WOODEN_BOW_DESC,,A light bow bent from layers of bark. Uses arrows.,나무껍질을 여러 겹 휘어 만든 가벼운 활. 화살이 필요합니다.
 ITEM_WOODEN_BOW_NAME,,Wooden Bow,나무 활
+ITEM_TWIG_SPEAR_NAME,,Twig Spear,나뭇가지 창
+ITEM_TWIG_SPEAR_DESC,,A sharpened branch bound with moss fiber for quick thrusts.,끝을 깎고 이끼 섬유를 감은 가벼운 창. 빠르게 찌를 수 있습니다.
+ITEM_FORK_SPEAR_NAME,,Fork (Spear),포크(창)
+ITEM_FORK_SPEAR_DESC,,A four-tined steel fork. A slower thrust with greater reach and force.,네 갈래 쇠 포크. 찌르기가 느리지만 더 멀리 닿고 위력이 강합니다.
 ITEM_TWIG_SWORD_DESC,,A balanced first melee weapon.,균형 잡힌 첫 근접 무기.
 ITEM_TWIG_SWORD_NAME,,Sharpened Twig,날카로운 나뭇가지
 ITEM_WATER_DROP_DESC,,Safe water carried in a curled leaf.,말린 잎에 담아 온 안전한 물.

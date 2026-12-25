@@ -53,7 +53,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 93, "the registry includes the Archer constellation and its four perks")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 101, "the registry includes both spears, recipes, Lancer and its three perks")
 	_t.assert_true(ContentRegistry.validate_all().is_empty(), "the shipped set validates, graph included")
 	var shipped: Array[StringName] = []
 	for definition in ContentRegistry.all_definitions():

@@ -85,7 +85,7 @@ func _build() -> void:
 	view.tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	view.tabs.add_theme_constant_override("separation", 12)
 	var group := ButtonGroup.new()
-	for id: StringName in [&"constellation_homebird", &"constellation_archer"]:
+	for id: StringName in [&"constellation_homebird", &"constellation_archer", &"constellation_lancer"]:
 		var tab := Button.new()
 		tab.text = ContentText.key(ContentRegistry.get_definition(id), &"display_name")
 		tab.toggle_mode = true

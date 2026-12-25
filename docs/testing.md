@@ -2,6 +2,14 @@
 
 게임의 공식 검증 대상은 Windows x86-64의 공식 Godot Windows 엔진, Compatibility와 Forward+, 오프라인 및 호스트 포함 2~4인 ENet, Windows 배포 EXE다. Linux와 WSL 게임 실행은 지원 범위 밖이다. 과거 Linux 검증 실패의 기록과 독립 Python 편집 도구 테스트는 유지한다. Godot CI는 Windows 소스 검증을 출시 체인의 선행 조건으로 사용한다.
 
+## 창과 창병자리
+
+- `test_attack_timeline.gd`에서 작업대 레벨, 두 창의 제작과 장착, 좌우 사거리, 한 번의 명중,
+  창 전용 퍽의 피해량·기력·밀치기와 기존 검에 미치는 영향을 검사한다.
+- 격리한 사용자 경로에서 `res://tests/spear_smoke.tscn`을 렌더링과 함께 실행한다.
+  창병자리에서 창술 수련을 구매하고 제작 메뉴에서 두 창을 만든다. 가방의 장비 탭에서 각각 장착한 뒤 J로 좌우를 찌른다.
+  `user://spears.png`에서 대기와 찌르기 8프레임을, `user://validation/lancer.png`에서 퍽 화면을 확인한다.
+
 ## 활과 화살
 
 - `test_attack_timeline.gd`에서 제작, 장착, 탄약 부족과 선딜 취소, 좌우 발사, 조준 권한과 궤적, 활 퍽 보너스, 소모 및 명중을 검사한다.

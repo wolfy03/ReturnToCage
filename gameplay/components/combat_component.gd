@@ -206,6 +206,11 @@ func _begin_step(weapon: WeaponDefinition, index: int, facing: float, chained: b
 			facing = signf(target.x) if target.x != 0.0 else facing
 			angle = attack_definition.aim_angle(target)
 			bow_direction = PlayerArrow.aim_direction(owner_actor, attack_definition, target, facing, angle)
+	elif weapon.tags.has(&"spear") and owner_actor is PlayerActor:
+		var perks: PerkEffectResolver.Effects = owner_actor.player_state().perk_effects
+		cost = maxf(0.0, cost - perks.spear_cost_reduction)
+		damage += perks.spear_damage
+		authored_knockback.x += perks.spear_impact
 	if not can_spend_stamina(cost) or not _has_ammo(weapon):
 		return false
 	var strategy: AttackStrategy = strategies.get(weapon.attack_mode)

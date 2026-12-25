@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PerkDefinition" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/perk_definition.gd" id="1"]
+[ext_resource type="Script" path="res://data/definitions/perk_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="Effect"]
+script = ExtResource("2")
+kind = 7
+amount_per_rank = 3.0
+
+[resource]
+script = ExtResource("1")
+id = &"perk_spear_power"
+display_name = "Spear Training"
+description = "Deal 3 more damage with spear thrusts."
+rank_costs = Array[int]([1])
+effects = Array[ExtResource("2")]([SubResource("Effect")])

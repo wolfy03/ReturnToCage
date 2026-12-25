@@ -21,6 +21,9 @@ class Effects:
 	var bow_damage := 0.0
 	var bow_cost_reduction := 0.0
 	var bow_impact := 0.0
+	var spear_damage := 0.0
+	var spear_cost_reduction := 0.0
+	var spear_impact := 0.0
 	var unlocked_skills: Dictionary[StringName, bool] = {}
 	var cost_reductions: Dictionary[StringName, float] = {}
 
@@ -50,6 +53,12 @@ static func resolve(ranks: Dictionary, registry: Node) -> Effects:
 					effects.bow_cost_reduction += effect.amount_per_rank * rank
 				PerkEffect.Kind.BOW_IMPACT:
 					effects.bow_impact += effect.amount_per_rank * rank
+				PerkEffect.Kind.SPEAR_DAMAGE:
+					effects.spear_damage += effect.amount_per_rank * rank
+				PerkEffect.Kind.SPEAR_COST:
+					effects.spear_cost_reduction += effect.amount_per_rank * rank
+				PerkEffect.Kind.SPEAR_IMPACT:
+					effects.spear_impact += effect.amount_per_rank * rank
 				PerkEffect.Kind.STAT_ADD:
 					modifiers.append(StatModifier.new(source, effect.stat_id, effect.amount_per_rank * rank, 1.0))
 				PerkEffect.Kind.UNLOCK_SKILL:

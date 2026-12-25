@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ConstellationDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/definitions/constellation_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"constellation_lancer"
+display_name = "Lancer"
+description = "Strike harder and hold enemies at bay with a spear."
+star_positions = Dictionary[StringName, Vector2]({&"perk_spear_power": Vector2(0.42, 0.58), &"perk_spear_breath": Vector2(0.14, 0.86), &"perk_spear_impact": Vector2(0.7, 0.3)})

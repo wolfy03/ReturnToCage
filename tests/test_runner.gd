@@ -13,6 +13,11 @@ func _ready() -> void:
 		LocalSettings.initialize()
 	else:
 		LocalSettings.apply_config(ConfigFile.new())
+	if arguments.has("--spears-only"):
+		await preload("res://tests/unit/test_attack_timeline.gd").new()._test_spears(self)
+		await preload("res://tests/integration/test_constellation_window.gd").new().run(self)
+		_finish_tests()
+		return
 	if arguments.has("--skill-definitions-only"):
 		preload("res://tests/unit/test_skill_definition.gd").new().run(self)
 		_finish_tests()

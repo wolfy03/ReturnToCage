@@ -16,6 +16,7 @@ func run(t: Node) -> void:
 	await _test_death_during_active(t)
 	await _test_projectile_commits_once(t)
 	await _test_bows(t)
+	await _test_spears(t)
 
 func _valid_definition() -> AttackDefinition:
 	var definition := AttackDefinition.new()
@@ -237,6 +238,62 @@ func _test_projectile_commits_once(t: Node) -> void:
 	_restore_equipment(replaced, weapon.id)
 	layer.queue_free()
 	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+	GameSession.start_new_game()
+
+func _test_spears(t: Node) -> void:
+	GameSession.start_new_game()
+	var layer := Node.new()
+	t.add_child(layer)
+	var actor: PlayerActor = await _spawn_settlement_player(t, layer)
+	actor.set_physics_process(false)
+	var player := actor.player_state()
+	var storage := GameSession.settlement.storage
+	storage.add_item(&"tree_bark", 2)
+	storage.add_item(&"moss_fiber", 2)
+	storage.add_item(&"rusty_scrap", 7)
+	t.assert_true(GameSession.craft(&"twig_spear_recipe").success, "craft twig spear at base bench")
+	t.assert_true(not GameSession.craft(&"fork_spear_recipe").success, "fork requires upgraded bench")
+	t.assert_true(GameSession.upgrade_facility(&"workbench") and GameSession.craft(&"fork_spear_recipe").success, "craft fork after upgrade")
+	var items := PlayerItemCommandService.new(ContentRegistry)
+	var enemy: EnemyAgent = await _spawn_enemy_in_range(t, actor)
+	var id := GameSession.get_local_player_id()
+	var personal := GameSession.progression.get_personal_progression(id)
+	var combat := actor.combat
+	for weapon_id: StringName in [&"twig_spear", &"fork_spear", &"twig_sword"]:
+		for stack in player.inventory.stacks():
+			if stack.item_id == weapon_id:
+				t.assert_true(items.try_equip(player, stack.instance_id).success, "equip %s" % weapon_id)
+				break
+		var weapon := combat.equipped_weapon()
+		t.assert_equal(weapon.id, weapon_id, "equipped the expected weapon")
+		var step := weapon.attack_combo.step(0)
+		for facing: float in [1.0, -1.0]:
+			var trained := facing < 0
+			if trained:
+				personal.perks.restore({&"perk_spear_power": 1, &"perk_spear_breath": 1, &"perk_spear_impact": 1})
+			else:
+				personal.perks.restore({})
+			GameSession.apply_perks(id)
+			var bonus := trained and weapon_id != &"twig_sword"
+			enemy.global_position = actor.global_position + Vector2(78 * facing, 0)
+			enemy.depth = actor.movement.depth
+			await t.get_tree().physics_frame
+			combat.stamina_regen_multiplier = 0.0
+			var stamina := combat.current_stamina()
+			var health := enemy.health.current_health
+			t.assert_true(combat.attack(facing), "start melee attack without ammo")
+			t.assert_true(not combat.hitbox.active, "no hit during wind-up")
+			combat.physics_tick(step.startup_seconds)
+			var damage := weapon.base_damage + player.stats.value(&"attack_power") + (3 if bonus else 0)
+			t.assert_equal(combat.hitbox.context.amount, damage, "training affects only spears")
+			t.assert_equal(combat.hitbox.context.knockback.x, facing * (step.knockback.x + (60 if bonus else 0)), "outward knockback")
+			t.assert_equal(stamina - combat.current_stamina(), weapon.stamina_cost - (2 if bonus else 0), "light grip cost")
+			combat.hitbox._sweep_overlaps_now()
+			t.assert_equal(health - enemy.health.current_health, 0.0 if weapon_id == &"twig_sword" else damage, "only a spear reaches 78 and hits once")
+			combat.physics_tick(step.total_seconds())
+			t.assert_true(not combat.hitbox.active, "hitbox retracts")
+	layer.queue_free()
 	await t.get_tree().process_frame
 	GameSession.start_new_game()
 

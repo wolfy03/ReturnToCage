@@ -56,6 +56,13 @@ func _test_open_and_cancel(t: Node, window: ConstellationWindow) -> void:
 	window._tabs[&"constellation_archer"].pressed.emit()
 	t.assert_equal(window.view.selected, &"perk_bow_aim", "archer opens at precision aim")
 	t.assert_true(window.reason().is_empty(), "aim has no prerequisite")
+	window._tabs[&"constellation_lancer"].pressed.emit()
+	t.assert_equal(window.view.selected, &"perk_spear_power", "Lancer opens at spear training")
+	t.assert_true(window.reason().is_empty(), "spear training is immediately available")
+	for id: StringName in [&"perk_spear_breath", &"perk_spear_impact"]:
+		window.view.select(id)
+		t.assert_true(not window.reason().is_empty(), "advanced spear perks require training")
+	window._tabs[&"constellation_archer"].pressed.emit()
 	window.view.select(&"perk_bow_power")
 	t.assert_true(not window.reason().is_empty(), "power requires aim")
 	window._tabs[&"constellation_homebird"].pressed.emit()
