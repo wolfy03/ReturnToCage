@@ -582,6 +582,7 @@ func test_projectile(actor: PlayerActor, enemy: EnemyAgent) -> void:
 	var strategy := ProjectileAttackStrategy.new()
 	enemy.set_physics_process(false)
 	enemy.global_position = actor.global_position + Vector2(80, 0)
+	enemy.depth = actor.movement.depth
 	enemy.health.invulnerable_remaining = 0.0
 	var before: float = enemy.health.current_health
 	var context := DamageContext.new(3.0, &"projectile", actor, &"player")

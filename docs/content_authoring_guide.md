@@ -7,6 +7,10 @@
 [맵 편집기](python_map_editor.md)와 [Godot 플러그인](field_editor.md)의
 깊이 표시로 범위를 확인한다. 몬스터의 추격과 공격 거리는 높이와 앞뒤 간격을 포함한다. [공격 거리 확인법](monster_editor_runtime_contract.md)을 참고한다.
 
+하수도의 고철과 열매는 해당 발판 위에 두고, 방패쥐를 기준으로 궁수쥐는 뒤쪽에, 우회하는 쥐는 앞쪽에 둔다.
+숲 서쪽 발판의 딱정벌레는 Z=−4에서 −40까지 순찰하므로 양 끝이 모두 발판 범위에 들어가야 한다.
+숲의 참나무는 줄기와 껍질 채집 위치가 같은 Z를 쓴다. 줄기 앞쪽 48px 지점에서 통행과 채집을 함께 확인할 수 있다.
+
 ## 공통 규칙
 
 정적 데이터는 data/content 아래 `.tres`로 추가하고 안정적인 snake_case id를 부여한다. 현재 수량·내구도·효과 시간·회수 여부는 런타임 모델에만 기록한다. 새 콘텐츠를 추가한 뒤 `godot --headless --path . res://core/validation/validate_content.tscn`을 실행한다.

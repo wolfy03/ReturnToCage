@@ -41,6 +41,15 @@ func run(t: Node) -> void:
 		spawn_count += 1
 		t.assert_true(spawn != null and definition.enemy_ids.has(spawn.enemy_id), "forest spawn uses a declared enemy: " + String(marker.name))
 	t.assert_true(spawn_count >= 2, "forest places enemies")
+	var ledge := scene.get_node("Terrain/WestLedge") as FieldPlatform
+	var beetle := scene.get_node("SpawnPoints/LedgeBeetle") as FieldEnemySpawnPoint
+	t.assert_true(ledge.supports_depth(beetle.depth) and ledge.supports_depth(beetle.depth - 36.0),
+		"both ends of the beetle patrol stay on the west ledge")
+	var supports := {"BerryBush": "WestLedge", "MossPatch": "RootStepHigh", "OverlookBerries": "Overlook"}
+	for marker_name in supports:
+		var gather := scene.get_node("GatherPoints/" + marker_name) as FieldGatherPoint
+		var support := scene.get_node("Terrain/" + supports[marker_name]) as FieldPlatform
+		t.assert_true(gather.custom_depth and support.supports_depth(gather.depth), "forest gather stands on " + support.name)
 	scene.free()
 	var gate := ContentRegistry.get_definition(&"forest_gate") as SettlementExitDefinition
 	t.assert_true(gate != null and not gate.development_locked and gate.connected_region_ids == [&"forest_region"] \

@@ -39,12 +39,14 @@ def main():
         draft, original = session.import_region(FOREST, design=True)
         assert draft.region_id == "forest_region" and draft.design is not None
         payload = encode(draft)
-        assert json.loads(payload)["schema_version"] == 7 and decode(payload) == draft
+        assert json.loads(payload)["schema_version"] == 8 and decode(payload) == draft
         authored = {row.spawn_id: row for row in draft.design.enemy_spawns}
         assert {key: (row.enemy_id, row.enabled) for key, row in authored.items()} == {
             "forest_beetle_ledge": ("sewer_beetle", True), "forest_frog_hollow": ("frog", True),
             "forest_beetle_trail": ("sewer_beetle", True), "forest_frog_east": ("frog", True)}
         assert authored["forest_frog_hollow"].position == (1100, 565)
+        assert all(row.depth != 0 for row in authored.values())
+        assert all(row.depth is not None for row in draft.design.gather_points)
         platforms = [item for item in draft.objects if item.type == "platform"]
         decorations = [item for item in draft.objects if item.type == "decoration"]
         assert len(platforms) == 12 and len(decorations) == 8, (len(platforms), len(decorations))
@@ -65,19 +67,25 @@ def main():
         for field in ("scene_hash", "region_hash", "scene_state", "scene_uid", "region_uid", "definition_state"):
             assert original[field] == unchanged[field], field
 
-        # A draft saved before Schema V6 knows no enemy markers. It still stages, as V5,
-        # and the bridge leaves every FieldEnemySpawnPoint exactly as authored.
+        # Omitting managed groups must preserve their authored depths. Decorations
+        # still carry Z, so even a terrain-only edit now uses V8.
         gather_ids = {row.id for row in draft.design.gather_points}
         assert len(gather_ids) == 11
-        v6_source = replace(draft.source, bindings=tuple(b for b in draft.source.bindings if b.id not in gather_ids))
-        v6 = replace(draft, source=v6_source, design=replace(draft.design, gather_points=None))
+        source = replace(draft.source, bindings=tuple(b for b in draft.source.bindings if b.id not in gather_ids))
+        without_gathers = replace(draft, source=source, design=replace(draft.design, gather_points=None))
+        _, receipt = session.stage_design(without_gathers)
+        assert receipt["scene_hash"] == original["scene_hash"]
+        # Reconstruct the pre-depth V6 encoding separately.
+        defaults = tuple(replace(item, depth=None) for item in draft.objects)
+        spawns = tuple(replace(row, depth=0) for row in draft.design.enemy_spawns)
+        v6 = replace(without_gathers, objects=defaults, design=replace(without_gathers.design, enemy_spawns=spawns))
         assert json.loads(encode(v6))["schema_version"] == 6 and decode(encode(v6)) == v6
-        _, v6_receipt = session.stage_design(v6)
-        assert v6_receipt["scene_hash"] == original["scene_hash"]
         enemy_ids = {row.id for row in draft.design.enemy_spawns} | gather_ids
         legacy_source = replace(draft.source, bindings=tuple(item for item in draft.source.bindings if item.id not in enemy_ids))
         legacy = replace(draft, source=legacy_source, design=replace(draft.design, enemy_spawns=None, gather_points=None))
-        assert json.loads(encode(legacy))["schema_version"] == 5 and b"enemy_spawns" not in encode(legacy)
+        assert json.loads(encode(legacy))["schema_version"] == 8 and b"enemy_spawns" not in encode(legacy)
+        v5 = replace(legacy, objects=defaults)
+        assert json.loads(encode(v5))["schema_version"] == 5 and decode(encode(v5)) == v5
         staged_legacy, legacy_receipt = session.stage_design(legacy)
         assert staged_legacy.design.enemy_spawns is None
         for field in ("scene_hash", "region_hash", "scene_state", "definition_state"):
@@ -136,7 +144,7 @@ def main():
         assert receipt["node_count"] == original["node_count"]
         assert receipt["scene_uid"] == draft.source.scene_uid and receipt["region_uid"] == draft.source.region_uid
         assert spawned.objects == draft.objects and spawned.design.region_points == draft.design.region_points
-        assert json.loads(encode(spawned))["schema_version"] == 7 and decode(encode(spawned)) == spawned
+        assert json.loads(encode(spawned))["schema_version"] == 8 and decode(encode(spawned)) == spawned
         session.assert_source_unchanged()
     # Exercise the scripted GatherPoints parent, preserving flipped and scaled markers.
     with GodotSession(settings, Event(), print) as session:

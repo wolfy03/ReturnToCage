@@ -29,12 +29,14 @@ func run(t: Node) -> void:
 	t.assert_true(gather_target != null, "authoritative gather HURT fixture exists")
 	if gather_target != null:
 		player.global_position = gather_target.global_position
+		player.movement.depth = gather_target.interaction_depth()
 		player.hurt.begin_hurt()
 		t.assert_true(not world._try_gather(player.peer_id, &"scrap_cache_a"), "authoritative gather rejects a HURT player")
 		t.assert_true(not world._consumed_gather.has(&"scrap_cache_a"), "rejected HURT gather preserves the target")
 		player.hurt.physics_tick(player.hurt.duration_seconds + 0.01)
 
 	enemy.global_position = player.global_position + Vector2(38, 0)
+	enemy.depth = player.movement.depth
 	player.facing = 1.0
 	var enemy_health_before := enemy.health.current_health
 	var attack := player.network_combat._server_execute_attack(player.peer_id, 0)
@@ -57,6 +59,7 @@ func run(t: Node) -> void:
 	enemy.health.invulnerable_remaining = 0.0
 	enemy.health.current_health = 1.0
 	var dead_enemy_id := enemy.network_entity_id
+	var death_depth := enemy.depth
 	var original_items: Array[ItemDefinition] = [ContentRegistry.get_item(&"moss_fiber"), ContentRegistry.get_item(&"clean_pebble")]
 	for original in original_items:
 		var fixture := original.duplicate() as ItemDefinition
@@ -74,8 +77,9 @@ func run(t: Node) -> void:
 	var loot_id := loot_manager.entity_ids()[0]
 	var loot := loot_manager.get_loot(loot_id)
 	var sprite := loot.get_node_or_null("Visual") as Sprite2D
-	t.assert_true(not loot._throw_origin.is_finite() and sprite != null and sprite.position == Vector2(0, -5),
-		"monster loot appears already settled")
+	var settled_position := Vector2(0, -5 + death_depth * sin(GroundSpace.PITCH))
+	t.assert_true(loot.depth == death_depth and not loot._throw_origin.is_finite() and sprite != null
+		and sprite.position.is_equal_approx(settled_position), "monster loot appears settled at the enemy's death depth")
 	t.assert_true(sprite != null and sprite.texture == ItemSlotView.PLACEHOLDER,
 		"monster materials display their authored item icons")
 	loot.global_position = player.global_position

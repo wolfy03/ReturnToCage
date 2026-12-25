@@ -29,6 +29,11 @@ func run(t: Node) -> void:
 	t.assert_equal([rat.enemy_id, rat.position], [&"sewer_rat", Vector2(650, 517)], "sewer rat guards the rope")
 	var flanker := scene.get_node("SpawnPoints/SewerRatFlanker") as FieldEnemySpawnPoint
 	t.assert_equal([flanker.enemy_id, flanker.position], [&"sewer_rat", Vector2(1250, 517)], "second unarmed rat joins the shield")
+	var shield := scene.get_node("SpawnPoints/SewerRatShield") as FieldEnemySpawnPoint
+	var bow := scene.get_node("SpawnPoints/SewerRatBow") as FieldEnemySpawnPoint
+	t.assert_true(bow.depth < shield.depth and flanker.depth - shield.depth >= SewerRat.PASS_DEPTH,
+		"archer starts behind the shield and the flanker has a clear outer lane")
+	var supports := {"ScrapCacheA": "WestPlatform", "ScrapCacheB": "MidPlatform", "BerryDrop": "EastPlatform"}
 	var gathers := {
 		"ScrapCacheA": [&"scrap_cache_a", &"rusty_scrap", 2, Vector2(430, 395)],
 		"ScrapCacheB": [&"scrap_cache_b", &"rusty_scrap", 2, Vector2(760, 305)],
@@ -36,6 +41,8 @@ func run(t: Node) -> void:
 	}
 	for marker_name in gathers:
 		var gather := scene.get_node("GatherPoints/" + marker_name) as FieldGatherPoint
+		var support := scene.get_node("Terrain/" + supports[marker_name]) as FieldPlatform
+		t.assert_true(gather.custom_depth and support.supports_depth(gather.depth), "sewer gather stands on " + support.name)
 		t.assert_equal([gather.interaction_id, gather.item_id, gather.amount, gather.position], gathers[marker_name], "original gather placement preserved")
 	var first := scene.get_node("GatherPoints/ScrapCacheA") as FieldGatherPoint
 	first.position += Vector2(10, 5)

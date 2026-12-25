@@ -80,7 +80,7 @@ def data_safety(settings, round_trips):
                        and item.properties.terrain.theme_id == "forest_fallen_log")
             moved = replace(log, position=(log.position[0] + 16, log.position[1]))
             legacy = replace(draft, source=source, design=replace(draft.design, enemy_spawns=None, gather_points=None),
-                             objects=tuple(moved if item.id == log.id else item for item in draft.objects))
+                             objects=tuple(moved if item.id == log.id else replace(item, depth=None) for item in draft.objects))
             assert json.loads(encode(legacy))["schema_version"] == 5 and decode(encode(legacy)) == legacy
             return legacy
 
@@ -89,6 +89,8 @@ def data_safety(settings, round_trips):
         assert staged.design.enemy_spawns is None and json.loads(encode(staged))["schema_version"] == 5
         after, _ = reload(isolated)
         assert by_spawn(after.design) == by_spawn(imported.design) and {k: v[0] for k, v in by_spawn(after.design).items()} == AUTHORED
+        assert after.design.enemy_spawns == imported.design.enemy_spawns
+        assert after.design.gather_points == imported.design.gather_points
         assert {row.id for row in after.design.enemy_spawns} == {row.id for row in imported.design.enemy_spawns}
         assert declared_enemies(project) == ["sewer_beetle", "frog"] and marker_count(project) == 4
         assert after.objects != imported.objects  # the terrain edit did land
@@ -96,7 +98,7 @@ def data_safety(settings, round_trips):
 
         # B. An empty V6 list removes every enemy marker and empties RegionDefinition.enemy_ids.
         _, staged, receipt = publish(isolated, lambda draft: replace(draft, design=replace(draft.design, enemy_spawns=())))
-        assert staged.design.enemy_spawns == () and json.loads(encode(staged))["schema_version"] == 7
+        assert staged.design.enemy_spawns == () and json.loads(encode(staged))["schema_version"] == 8
         emptied, _ = reload(isolated)
         assert emptied.design.enemy_spawns == () and declared_enemies(project) == [] and marker_count(project) == 0
         assert emptied.objects == after.objects and emptied.design.region_points == after.design.region_points
@@ -112,7 +114,7 @@ def data_safety(settings, round_trips):
         assert {row.id: row for row in readded.design.enemy_spawns} == {row.id: row for row in wanted}
         assert by_spawn(readded.design)["forest_beetle_off"] == ("sewer_beetle", False, (640, 477))
         assert declared_enemies(project) == ["frog", "sewer_beetle"] and marker_count(project) == 3
-        assert decode(encode(readded)) == readded and json.loads(encode(readded))["schema_version"] == 7
+        assert decode(encode(readded)) == readded and json.loads(encode(readded))["schema_version"] == 8
         results["readd_after_removal_and_disabled_reload"] = "PASS"
 
         # Dropping the only beetle updates enemy_ids; the frogs keep their declaration.

@@ -133,8 +133,8 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
         offered = {window.enemy_palette.itemText(index) for index in range(window.enemy_palette.count())}
         sewer_enemies = {"sewer_beetle", "sewer_rat", "sewer_rat_shield", "sewer_rat_spear", "sewer_rat_bow"}
         require(authored and {row.enemy_id for row in authored} == sewer_enemies and sewer_enemies | {"frog"} <= offered
-                and read_document_version(window.draft) == 7,
-                "frozen V6 import read the Sewer enemy spawns and the registry's enemy list")
+                and all(row.depth != 0 for row in authored) and read_document_version(window.draft) == 8,
+                "frozen V8 import read the Sewer enemy spawns with depth and the registry's enemy list")
         window.tool_actions["place_enemy"].trigger()
         require(window.region_dock.isVisible() and window.enemy_palette.isVisibleTo(window) and window.enemy_palette.isEnabled(),
                 "enemy placement tool shows its kind selector")
@@ -173,7 +173,7 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
         enemy_path = report.parent / "하수구 Enemy 배치.rtcmap"
         window.save_document(enemy_path)
         published = window.draft
-        require(read_document_version(published) == 7 and not window.dirty, "V7 region draft saved")
+        require(read_document_version(published) == 8 and not window.dirty, "V8 region draft saved")
         checkpoint("packaged V6 enemy reload requested")
         window.godot_import_design_action.trigger()
         wait_job()
@@ -181,6 +181,7 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
         require(not errors and len(reloaded) == len(authored) + 1 and reloaded.get("frog_spawn_1") is not None
                 and (reloaded["frog_spawn_1"].enemy_id, reloaded["frog_spawn_1"].position) == ("frog", placed.position)
                 and all(reloaded[row.spawn_id].enemy_id == row.enemy_id and reloaded[row.spawn_id].position == row.position
+                        and reloaded[row.spawn_id].depth == row.depth
                         for row in authored),
                 "published frog and the authored enemies reloaded from Godot")
         require(gather in window.draft.design.gather_points

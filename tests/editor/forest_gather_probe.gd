@@ -37,9 +37,12 @@ func _run() -> void:
 		var before := bag.count(point.item_id)
 		var bark := point.item_id == &"tree_bark"
 		actor.global_position = point.global_position + Vector2(-32, -4)
+		# Approach from just outside the solid trunk, within interaction reach.
+		actor.movement.depth = point.depth + (48.0 if bark else 0.0)
 		actor.velocity = Vector2.ZERO
 		await _settle(16)
-		var valid := actor.is_on_floor() and actor.interaction.current_target == target
+		var valid := point.custom_depth and target.interaction_depth() == point.depth
+		valid = valid and actor.is_on_floor() and actor.interaction.current_target == target
 		valid = valid and target.display_prompt().contains(labels[point.item_id])
 		await _capture(String(id))
 		for pressed in [true, false]:

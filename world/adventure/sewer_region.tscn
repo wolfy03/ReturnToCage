@@ -228,36 +228,42 @@ text = "SIGN_SEWER_LADDER"
 [node name="SewerBeetle" type="Marker2D" parent="SpawnPoints"]
 position = Vector2(970, 525)
 script = ExtResource("11")
+depth = 78.0
 spawn_id = &"sewer_beetle_a"
 enemy_id = &"sewer_beetle"
 
 [node name="SewerRat" type="Marker2D" parent="SpawnPoints"]
 position = Vector2(650, 517)
 script = ExtResource("11")
+depth = -54.0
 spawn_id = &"sewer_rat_rope"
 enemy_id = &"sewer_rat"
 
 [node name="SewerRatShield" type="Marker2D" parent="SpawnPoints"]
 position = Vector2(1120, 517)
 script = ExtResource("11")
+depth = 16.0
 spawn_id = &"sewer_rat_shield_a"
 enemy_id = &"sewer_rat_shield"
 
 [node name="SewerRatSpear" type="Marker2D" parent="SpawnPoints"]
 position = Vector2(1190, 517)
 script = ExtResource("11")
+depth = 42.0
 spawn_id = &"sewer_rat_spear_a"
 enemy_id = &"sewer_rat_spear"
 
 [node name="SewerRatBow" type="Marker2D" parent="SpawnPoints"]
 position = Vector2(1310, 517)
 script = ExtResource("11")
+depth = -46.0
 spawn_id = &"sewer_rat_bow_a"
 enemy_id = &"sewer_rat_bow"
 
 [node name="SewerRatFlanker" type="Marker2D" parent="SpawnPoints"]
 position = Vector2(1250, 517)
 script = ExtResource("11")
+depth = 94.0
 spawn_id = &"sewer_rat_flanker"
 enemy_id = &"sewer_rat"
 
@@ -271,6 +277,8 @@ scenes_by_item = Dictionary[StringName, String]({
 [node name="ScrapCacheA" type="Marker2D" parent="GatherPoints"]
 position = Vector2(430, 395)
 script = ExtResource("12")
+custom_depth = true
+depth = -32.0
 interaction_id = &"scrap_cache_a"
 item_id = &"rusty_scrap"
 amount = 2
@@ -278,6 +286,8 @@ amount = 2
 [node name="ScrapCacheB" type="Marker2D" parent="GatherPoints"]
 position = Vector2(760, 305)
 script = ExtResource("12")
+custom_depth = true
+depth = -8.0
 interaction_id = &"scrap_cache_b"
 item_id = &"rusty_scrap"
 amount = 2
@@ -286,6 +296,8 @@ amount = 2
 position = Vector2(1070, 405)
 scale = Vector2(1, 1.1333333)
 script = ExtResource("12")
+custom_depth = true
+depth = -22.0
 interaction_id = &"berry_drop"
 item_id = &"berry"
 amount = 1
