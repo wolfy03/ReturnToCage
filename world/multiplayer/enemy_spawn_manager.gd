@@ -31,7 +31,7 @@ func _exit_tree() -> void:
 	if NetworkManager.peer_world_ready.is_connected(_on_peer_world_ready):
 		NetworkManager.peer_world_ready.disconnect(_on_peer_world_ready)
 
-func spawn_enemy(enemy_id: StringName, position: Vector2, report_warning: bool = true) -> int:
+func spawn_enemy(enemy_id: StringName, position: Vector2, report_warning: bool = true, depth := 0.0) -> int:
 	if not NetworkManager.is_authoritative_simulation() or _registry == null or not position.is_finite():
 		return 0
 	var definition := ContentRegistry.get_definition(enemy_id) as EnemyDefinition
@@ -39,9 +39,11 @@ func spawn_enemy(enemy_id: StringName, position: Vector2, report_warning: bool =
 		if report_warning:
 			push_warning("Unknown enemy id: %s" % enemy_id)
 		return 0
-	return _spawn_definition(definition, position, report_warning)
+	return _spawn_definition(definition, position, report_warning, depth)
 
-func _spawn_definition(definition: EnemyDefinition, position: Vector2, report_warning: bool = true) -> int:
+func _spawn_definition(definition: EnemyDefinition, position: Vector2, report_warning: bool = true, depth := 0.0) -> int:
+	if not GroundSpace.valid_depth(depth):
+		return 0
 	if not NetworkManager.is_authoritative_simulation() or _registry == null or definition == null or not position.is_finite():
 		return 0
 	var actor := _instantiate_enemy_actor(definition, report_warning)
@@ -56,6 +58,7 @@ func _spawn_definition(definition: EnemyDefinition, position: Vector2, report_wa
 	actor.name = "Enemy_%d" % entity_id
 	actor.setup_enemy(definition, entity_id, true, world_id, not authoritative_runtime)
 	actor.global_position = position
+	actor.depth = depth
 	get_parent().add_child(actor, true)
 	actor.finished.connect(_on_enemy_finished.bind(GameSession.gameplay_event_generation))
 	_enemies[entity_id] = actor
@@ -131,6 +134,7 @@ func _on_enemy_spawn_received(p_world_id: StringName, payload: Dictionary) -> vo
 	actor.name = "Enemy_%d" % snapshot.entity_id
 	actor.setup_enemy(definition, snapshot.entity_id, false, world_id)
 	actor.global_position = snapshot.position
+	actor.depth = snapshot.depth_motion.x
 	get_parent().add_child(actor, true)
 	_enemies[snapshot.entity_id] = actor
 	actor.network.apply_snapshot(snapshot)

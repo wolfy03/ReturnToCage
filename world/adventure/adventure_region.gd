@@ -66,7 +66,7 @@ func _ready() -> void:
 		if marker is FieldGatherPoint and marker.enabled:
 			_create_gather(marker)
 		elif spawn_enemies and marker is FieldEnemySpawnPoint and marker.enabled:
-			enemy_manager.spawn_enemy(marker.enemy_id, marker.global_position)
+			enemy_manager.spawn_enemy(marker.enemy_id, marker.global_position, true, marker.depth)
 	var points: Array[RegionPoint] = []
 	RegionPoint.collect(self, points)
 	var entry: RegionPoint
@@ -166,6 +166,11 @@ func _create_gather(point: FieldGatherPoint) -> void:
 		return
 	var target := WorldHelpers.add_interaction(self, id, "PROMPT_GATHER", to_local(point.global_position), FieldGatherPoint.TARGET_SIZE, Color("8b6f47"), 2)
 	target.prompt_args = {"item": definition.id, "quantity": point.amount}
+	if point.custom_depth:
+		target.gather_depth = point.depth
+		for child in target.get_children():
+			if child is Polygon2D:
+				child.position.y += point.depth * sin(GroundSpace.PITCH)
 	target.add_to_group(&"world_gather")
 	_gather_targets[id] = target
 	_gather_items[id] = point

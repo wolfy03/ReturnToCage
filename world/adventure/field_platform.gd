@@ -2,6 +2,12 @@
 class_name FieldPlatform
 extends StaticBody2D
 
+## Z offset of the thin ledge. Floors and walls span the whole path.
+@export_range(GroundSpace.BACK, GroundSpace.FRONT, 1, "suffix:px") var depth := 0.0
+
+func supports_depth(z: float) -> bool:
+	return size.y > size.x or GroundSpace.is_ground(size) or GroundSpace.on_ledge(z - depth)
+
 @export var size := Vector2(192, 24):
 	set(value):
 		size = value.max(Vector2.ONE) if value.is_finite() else Vector2(192, 24)

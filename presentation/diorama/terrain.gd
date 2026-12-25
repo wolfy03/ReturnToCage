@@ -35,6 +35,9 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 			back = -215.0
 		elif wall:
 			back = -216.0
+		elif body is FieldPlatform:
+			front += body.depth
+			back += body.depth
 		var box := BoxMesh.new()
 		box.size = Vector3(size.x * unit, size.y * rise, (front - back) * unit)
 		var block := MeshInstance3D.new()

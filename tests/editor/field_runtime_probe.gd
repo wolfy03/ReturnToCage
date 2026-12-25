@@ -191,6 +191,23 @@ func _playtest_region(id: StringName) -> bool:
 			observed_assignments.append(assignment))
 	authority.configure_server_runtime(world_id, id)
 	add_child(authority)
+	# Inspect the first snapshot before AI movement changes the authored position.
+	var spawned := (authority.get_node("EnemySpawnManager") as EnemySpawnManager)._enemies.values()
+	var depths_ok := true
+	var spawn_index := 0
+	for marker in authority.find_children("*", "Marker2D", true, false):
+		if marker is FieldEnemySpawnPoint and marker.enabled:
+			if spawn_index >= spawned.size():
+				depths_ok = false
+				break
+			var enemy := spawned[spawn_index] as EnemyAgent
+			depths_ok = depths_ok and enemy.patrol_depth == marker.depth and is_equal_approx(enemy.network.make_snapshot().depth_motion.x, marker.depth)
+			spawn_index += 1
+		elif marker is FieldGatherPoint and marker.enabled and marker.custom_depth:
+			var site := authority._gather_targets.get(marker.interaction_id) as InteractionTarget
+			depths_ok = depths_ok and site != null and site.interaction_depth() == marker.depth
+	_result("Placement Z", "PASS" if depths_ok else "FAIL", "Initial enemy snapshot, patrol origin and gather distance")
+	valid = valid and depths_ok
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	var peer := GameSession.get_local_peer_id()
@@ -226,6 +243,7 @@ func _playtest_region(id: StringName) -> bool:
 	var ground_detail := "No actor available for the live support query"
 	if has_actor:
 		var ray := PhysicsRayQueryParameters2D.create(actor.global_position, actor.global_position + Vector2.DOWN * manager.support_distance, manager.spawn_validation_collision_mask, [actor.get_rid()])
+		ray.exclude = actor.movement._ground.ray_exclusions(actor, actor.movement.depth)
 		var hit := actor.get_world_2d().direct_space_state.intersect_ray(ray)
 		ground = not hit.is_empty()
 		var source: Node = hit.get("collider")
@@ -251,7 +269,12 @@ func _playtest_region(id: StringName) -> bool:
 	if has_actor and not authority._gather_targets.is_empty():
 		var gather_id: StringName = authority._gather_targets.keys()[0]
 		actor.global_position = authority._gather_targets[gather_id].global_position
+		var pickup_z: float = authority._gather_targets[gather_id].interaction_depth()
+		actor.movement.depth = GroundSpace.FRONT if pickup_z < 0 else GroundSpace.BACK
+		var far_rejected: bool = not authority._try_gather(peer, gather_id)
+		actor.movement.depth = pickup_z
 		var gathered: bool = authority._try_gather(peer, gather_id) and not authority._try_gather(peer, gather_id)
+		gathered = gathered and far_rejected
 		print("PLAYTEST: authoritative gather ", "PASS" if gathered else "FAIL")
 		_result("GatherPoint Request", "PASS" if gathered else "FAIL", "First server request succeeds and repeated request is rejected")
 		valid = valid and gathered

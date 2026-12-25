@@ -17,7 +17,7 @@ from document import (
 )
 from editing import EditingMixin, MetadataEdit
 from godot_ui import GodotMixin
-from ground_space import BACK, FRONT, LEDGE_BACK, LEDGE_FRONT
+from ground_space import BACK, FRONT
 from region_ui import RegionMixin
 from strings import tr
 from validation_ui import ValidationMixin
@@ -63,11 +63,18 @@ class MainWindow(GodotMixin, ValidationMixin, RegionMixin, EditingMixin, QMainWi
         self.depth_label = QLabel()
         self.depth_slider = QSlider(Qt.Orientation.Horizontal)
         self.depth_slider.setRange(BACK, FRONT)
+        self.depth_input = QSpinBox()
+        self.depth_input.setRange(BACK, FRONT)
+        self.depth_input.setSuffix(" px")
+        self.depth_input.setAccessibleName(tr("z_placement"))
+        self.depth_input.valueChanged.connect(self.depth_slider.setValue)
+        self.depth_slider.valueChanged.connect(self.depth_input.setValue)
         self.depth_slider.valueChanged.connect(self._update_depth)
         reset = QPushButton(tr("depth_reset"))
         reset.clicked.connect(lambda: self.depth_slider.setValue(0))
         bar.addWidget(self.depth_label)
         bar.addWidget(self.depth_slider, 1)
+        bar.addWidget(self.depth_input)
         bar.addWidget(reset)
         self.depth_bar.hide()
         layout.addWidget(self.depth_bar)
@@ -109,8 +116,7 @@ class MainWindow(GodotMixin, ValidationMixin, RegionMixin, EditingMixin, QMainWi
         self.depth_bar.setVisible(enabled)
         self.depth_hint.setVisible(enabled)
         z = self.depth_slider.value()
-        status = tr("depth_active" if LEDGE_BACK <= z <= LEDGE_FRONT else "depth_bypass")
-        self.depth_label.setText(f"Z {z:+d} px  ·  {status} ({LEDGE_BACK}…+{LEDGE_FRONT})")
+        self.depth_label.setText(tr("z_placement"))
         self.view.set_depth(z if enabled else None)
 
     def _dock(self, key, widget, area):

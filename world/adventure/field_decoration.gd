@@ -2,6 +2,8 @@
 class_name FieldDecoration
 extends Marker2D
 
+@export_range(GroundSpace.BACK, GroundSpace.FRONT, 1, "suffix:px") var depth := -36.0
+
 ## A path keeps textures and scenes out of the authoritative world's dependencies.
 @export_file var asset_path: String = "":
 	set(value):

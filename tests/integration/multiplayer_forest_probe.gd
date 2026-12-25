@@ -277,14 +277,27 @@ func _check_cross_world_kills(forest: ServerWorldRuntime, b_peer: int) -> bool:
 		_fail("expected a remaining Forest beetle")
 		return false
 	var manager := _server_root.runtime(sewer_id).enemy_manager()
-	var shared_id := forest_enemy.network_entity_id
-	for index in shared_id:
-		if manager.get_enemy(shared_id) != null:
+	# Authored rosters differ: a sewer rat can already own the Forest beetle's ID.
+	# Allocate matching beetles through each world's real registry at distinct depths.
+	var forest_manager := forest.enemy_manager()
+	var shared_id := forest_manager.spawn_enemy(&"sewer_beetle", Vector2(400, 395), true, -75.0)
+	var sewer_entity := manager.spawn_enemy(&"sewer_beetle", Vector2(400, 395), true, 86.0)
+	for attempt in 32:
+		if shared_id == sewer_entity or mini(shared_id, sewer_entity) <= 0:
 			break
-		manager.spawn_enemy(&"sewer_beetle", Vector2(400, 395))
+		if shared_id < sewer_entity:
+			shared_id = forest_manager.spawn_enemy(&"sewer_beetle", Vector2(400, 395), true, -75.0)
+		else:
+			sewer_entity = manager.spawn_enemy(&"sewer_beetle", Vector2(400, 395), true, 86.0)
+	forest_enemy = forest_manager.get_enemy(shared_id)
 	var sewer_enemy := manager.get_enemy(shared_id)
-	if sewer_enemy == null or sewer_enemy.definition.id != forest_enemy.definition.id:
+	if shared_id != sewer_entity or forest_enemy == null or sewer_enemy == null or sewer_enemy.definition.id != forest_enemy.definition.id:
 		_fail("two world instances did not allocate the same beetle entity id")
+		return false
+	if forest_enemy.patrol_depth != -75.0 or sewer_enemy.patrol_depth != 86.0 or not await _wait_until(func() -> bool:
+		var replica := _enemy_manager().get_enemy(shared_id)
+		return replica != null and replica.patrol_depth == 86.0):
+		_fail("enemy spawn depth was lost across world registries or the replicated initial spawn")
 		return false
 	var objective := QuestObjectiveDefinition.new()
 	objective.objective_id = &"kill_sewer_beetle"

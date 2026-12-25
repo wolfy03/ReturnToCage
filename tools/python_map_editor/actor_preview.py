@@ -19,6 +19,7 @@ class MarkerSprite(QGraphicsPixmapItem):
     def __init__(self, pixmap, key, z):
         super().__init__(pixmap)
         self.marker_id = key
+        self.original_order = z
         self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         self.setZValue(z)
         self.setOffset(-pixmap.width() / 2, -pixmap.height() / 2)

@@ -4,6 +4,10 @@
 
 ## 2.5D 회귀 검사
 
+- `tools/python_map_editor/check_v4_region_bridge.py --only publish`에 `--godot`과 `--artifacts`를 지정한다.
+  격리 사본에서 적·장식·채집물·발판의 깊이를 게시하고 재임포트한다. 런타임에서 적의 첫 스냅샷과 순찰 기준,
+  채집 지점의 Z, 멀리 떨어진 요청 거부와 반복 수확 방지를 확인한다.
+
 - 두 Python 편집기 폴더에서 각각 `python -m pytest -q`를 실행한다. 맵은 기본 바닥 두께와 깊이 표시, 몬스터는 공격 시작과 타격의 경계 및 편집 취소를 검사한다.
 - `python tools/python_monster_editor/check_godot_contract.py --godot <Godot>`로 엔진에서 읽은 근접 깊이, 프로토콜과 예제의 원본 파일을 확인한다.
 

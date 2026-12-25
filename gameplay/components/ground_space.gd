@@ -28,6 +28,13 @@ var _ignored: Dictionary[int, bool] = {}
 static func is_ground(size: Vector2) -> bool:
 	return size.y >= MIN_GROUND_HEIGHT and size.y <= size.x
 
+static func valid_depth(value: Variant) -> bool:
+	return (value is float or value is int) and value >= BACK and value <= FRONT
+
+static func ledge_depth(shape: CollisionShape2D) -> float:
+	var platform := shape.get_parent() as FieldPlatform
+	return platform.depth if platform != null else 0.0
+
 static func on_ledge(z: float) -> bool:
 	return z >= LEDGE_BACK and z <= LEDGE_FRONT
 
@@ -49,7 +56,7 @@ func configure(world: Node) -> void:
 		_props.append(Rect2(post.global_position.x - 27, ARCHIVE_Z - 18, 54, 36))
 	for point in world.find_children("*", "Marker2D", true, false):
 		if point is FieldGatherPoint and point.enabled and point.item_id == &"tree_bark":
-			_props.append(Rect2(point.global_position.x - 55, OAK_Z - 43, 110, 86))
+			_props.append(Rect2(point.global_position.x - 55, point.trunk_depth() - 43, 110, 86))
 	for terrain in world.find_children("*", "StaticBody2D", true, false):
 		if not terrain is FieldPlatform and not (settlement and terrain.get_parent() == world):
 			continue
@@ -76,7 +83,7 @@ func waypoint(body: CharacterBody2D, start: Vector2, goal: Vector2) -> Vector2:
 		if body.global_position.y <= ledge.global_position.y - size.y / 2.0:
 			continue
 		var width := size.x + 2.0 * FOOT_RADIUS
-		var step := Rect2(ledge.global_position.x - width / 2.0, LEDGE_BACK, width, LEDGE_FRONT - LEDGE_BACK)
+		var step := Rect2(ledge.global_position.x - width / 2.0, ledge_depth(ledge) + LEDGE_BACK, width, LEDGE_FRONT - LEDGE_BACK)
 		if not step.has_point(goal) and _crosses(step, start, goal):
 			return _corner(step, start, goal)
 	return goal
@@ -134,13 +141,15 @@ func clip_z(body: CharacterBody2D, start: float, end: float) -> float:
 			end = _clip(start, end, prop.position.y, prop.end.y)
 	# A solid step can be walked around, but not entered from its side.
 	# One-way platforms remain passable from below.
-	if not on_ledge(start) and (on_ledge(end) or signf(start) != signf(end)):
-		var capsule := body.get_node_or_null("CollisionShape2D") as CollisionShape2D
-		for ledge in _ledges:
-			if not is_instance_valid(ledge) or ledge.one_way_collision or capsule == null:
-				continue
-			if capsule.shape.collide(capsule.global_transform, ledge.shape, ledge.global_transform):
-				return start
+	var capsule := body.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	for ledge in _ledges:
+		if not is_instance_valid(ledge) or ledge.one_way_collision or capsule == null:
+			continue
+		var offset := ledge_depth(ledge)
+		if on_ledge(start - offset) or maxf(start, end) < offset + LEDGE_BACK or minf(start, end) > offset + LEDGE_FRONT:
+			continue
+		if capsule.shape.collide(capsule.global_transform, ledge.shape, ledge.global_transform):
+			return start
 	return end
 
 static func _clip(start: float, end: float, low: float, high: float) -> float:
@@ -152,16 +161,15 @@ static func _clip(start: float, end: float, low: float, high: float) -> float:
 
 func ray_exclusions(body: CharacterBody2D, z: float) -> Array[RID]:
 	var excluded: Array[RID] = [body.get_rid()]
-	if not on_ledge(z):
-		for ledge in _ledges:
-			if is_instance_valid(ledge):
-				excluded.append(ledge.get_parent().get_rid())
+	for ledge in _ledges:
+		if is_instance_valid(ledge) and not on_ledge(z - ledge_depth(ledge)):
+			excluded.append(ledge.get_parent().get_rid())
 	return excluded
 
 func sync_collisions(body: CharacterBody2D, z: float) -> void:
 	for ledge in _ledges:
 		if is_instance_valid(ledge):
-			_filter(body, ledge.get_parent(), not on_ledge(z))
+			_filter(body, ledge.get_parent(), not on_ledge(z - ledge_depth(ledge)))
 	# Never change a platform's global mask. Two players can use different
 	# sides of the same step at the same time.
 	for other in body.get_parent().get_children():

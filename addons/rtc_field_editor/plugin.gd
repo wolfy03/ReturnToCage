@@ -28,6 +28,8 @@ var _status: RichTextLabel
 var _enabled: CheckButton
 var _snap: CheckButton
 var _interval: SpinBox
+var _use_depth: CheckButton
+var _placement_depth: SpinBox
 var _nested: CheckButton
 var _drop_surface: Control
 var _drag: Dictionary = {}
@@ -102,6 +104,14 @@ func _enter_tree() -> void:
 	_interval.value = 32
 	_interval.suffix = "px"
 	_dock.add_child(_interval)
+	_use_depth = _toggle("Set placement Z", false)
+	_placement_depth = SpinBox.new()
+	_placement_depth.min_value = GroundSpace.BACK
+	_placement_depth.max_value = GroundSpace.FRONT
+	_placement_depth.suffix = "px"
+	_placement_depth.hide()
+	_use_depth.toggled.connect(_placement_depth.set_visible)
+	_dock.add_child(_placement_depth)
 	_nested = _toggle("Use selected Node2D group", false)
 	_add_terrain_controls()
 	_add_maintenance_controls()
@@ -426,6 +436,8 @@ func _place(entry: Dictionary, world: Vector2) -> bool:
 		_status.text = "Invalid asset, duplicate content ID, or all player slots are occupied."
 		return false
 	child.position = parent.to_local(world)
+	if _use_depth.button_pressed and (child is FieldEnemySpawnPoint or child is FieldGatherPoint or child is FieldDecoration or child is FieldPlatform):
+		child.depth = _placement_depth.value
 	var undo := get_undo_redo()
 	var selection := EditorInterface.get_selection()
 	var previous := selection.get_selected_nodes()
@@ -681,7 +693,8 @@ func _end_stroke(world: Vector2) -> void:
 			if _stroke_parent == _stroke_root:
 				group = Node2D.new()
 				group.name = "Decorations"
-			TerrainCommands.decorate(get_undo_redo(), _stroke_root, _stroke_parent, group, _decoration_path, _decoration.transforms)
+			TerrainCommands.decorate(get_undo_redo(), _stroke_root, _stroke_parent, group, _decoration_path, _decoration.transforms,
+				_placement_depth.value if _use_depth.button_pressed else -36.0)
 			_status.text = "Placed %d decorations." % _decoration.transforms.size()
 	elif _stroke.mode == Stroke.Mode.ERASE:
 		var targets: Array[FieldPlatform] = []
@@ -707,7 +720,8 @@ func _end_stroke(world: Vector2) -> void:
 			if _stroke_parent == _stroke_root:
 				group = Node2D.new()
 				group.name = "Terrain"
-			TerrainCommands.add(get_undo_redo(), _stroke_root, _stroke_parent, group, rectangles, _stroke_obstacle, _select_nodes)
+			TerrainCommands.add(get_undo_redo(), _stroke_root, _stroke_parent, group, rectangles, _stroke_obstacle, _select_nodes,
+				_placement_depth.value if _use_depth.button_pressed else 0.0)
 			_status.text = "Created %d terrain objects." % rectangles.size()
 	_cancel_stroke()
 

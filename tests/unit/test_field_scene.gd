@@ -41,6 +41,16 @@ func run(t: Node) -> void:
 	first.position += Vector2(10, 5)
 	first.amount = 7
 	first.enabled = false
+	first.depth = -84.0
+	enemy.depth = 71.0
+	landing.depth = 66.0
+	var other := scene.get_node("GatherPoints/ScrapCacheB") as FieldGatherPoint
+	other.depth = 0.0
+	var reset := scene.get_node("GatherPoints/BerryDrop") as FieldGatherPoint
+	reset.depth = 45.0
+	reset.custom_depth = false
+	t.assert_true(not landing.supports_depth(0) and landing.supports_depth(20) and landing.supports_depth(72)
+		and not landing.supports_depth(73), "ledge limits move with its authored depth")
 	var copy := PackedScene.new()
 	t.assert_equal(copy.pack(scene), OK, "edited field packs")
 	var path := "user://field_scene_roundtrip.tscn"
@@ -48,6 +58,10 @@ func run(t: Node) -> void:
 	var reloaded := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	var copy_scene := reloaded.instantiate()
 	var copy_gather := copy_scene.get_node("GatherPoints/ScrapCacheA") as FieldGatherPoint
+	t.assert_equal([copy_gather.custom_depth, copy_gather.depth, copy_scene.get_node("SpawnPoints/SewerBeetle").depth,
+		copy_scene.get_node("Landing").depth], [true, -84.0, 71.0, 66.0], "field Z survives save and reload")
+	t.assert_true(copy_scene.get_node("GatherPoints/ScrapCacheB").custom_depth and not copy_scene.get_node("GatherPoints/BerryDrop").custom_depth,
+		"explicit zero is distinct from legacy gather depth")
 	t.assert_equal([copy_gather.position, copy_gather.amount, copy_gather.enabled], [first.position, 7, false], "saved field reload preserves edits")
 	var original := packed.instantiate()
 	t.assert_equal(original.get_node("GatherPoints/ScrapCacheA").amount, 2, "editing a field copy preserves original")
@@ -70,6 +84,51 @@ func run(t: Node) -> void:
 	t.assert_true(errors.contains("GatherPoints/ScrapCacheA and GatherPoints/ScrapCacheB"), "gather duplicate identifies both nodes")
 	scene.free()
 	_test_structure(t, definition, packed)
+	_test_depth(t)
+
+func _test_depth(t: Node) -> void:
+	var root := Node2D.new()
+	t.add_child(root)
+	var oak := FieldGatherPoint.new()
+	oak.item_id = &"tree_bark"
+	oak.depth = 64
+	oak.position = Vector2(220, 500)
+	root.add_child(oak)
+	var platform := (load("res://world/adventure/field_platform.tscn") as PackedScene).instantiate() as FieldPlatform
+	platform.size = Vector2(210, 20)
+	platform.depth = -70
+	root.add_child(platform)
+	var space := GroundSpace.new()
+	space.configure(root)
+	t.assert_equal(space.clip_x(100, 300, 64), 165.0, "the moved oak blocks its new depth")
+	t.assert_equal(space.clip_x(100, 300, GroundSpace.OAK_Z), 300.0, "the former oak depth is clear")
+	var body := CharacterBody2D.new()
+	root.add_child(body)
+	t.assert_true(platform.get_rid() in space.ray_exclusions(body, 0.0) and not platform.get_rid() in space.ray_exclusions(body, -70.0),
+		"depth-aware floor rays use the moved ledge")
+	space.sync_collisions(body, 0.0)
+	t.assert_true(platform in body.get_collision_exceptions(), "moved ledge can be bypassed at Z=0")
+	space.sync_collisions(body, -70.0)
+	t.assert_true(not platform in body.get_collision_exceptions(), "moved ledge is solid at its depth")
+	var decoration := FieldDecoration.new()
+	decoration.depth = -62
+	decoration.asset_path = "res://assets/decorations/forest/gather/oak.png"
+	root.add_child(decoration)
+	decoration.build_visual()
+	var target := InteractionTarget.new()
+	target.gather_depth = oak.depth
+	root.add_child(target)
+	var scenery := (load("res://world/adventure/gather/tree_bark.tscn") as PackedScene).instantiate()
+	oak.add_child(scenery)
+	var harvest := scenery.get_node("Harvest")
+	harvest.reparent(target)
+	for sprite: Sprite2D in [decoration.get_child(0, true), scenery.get_node("Oak"), harvest]:
+		var card := preload("res://presentation/diorama/billboard.gd").new()
+		root.add_child(card)
+		card.bind(sprite, 0.01, 0.01)
+		var expected := decoration.depth if sprite.get_parent() == decoration else oak.depth
+		t.assert_true(is_equal_approx(card.position.z, expected * 0.01), "billboard depth follows its source " + str(sprite.name))
+	root.free()
 
 func _test_structure(t: Node, definition: RegionDefinition, packed: PackedScene) -> void:
 	var scene := packed.instantiate() as Node2D

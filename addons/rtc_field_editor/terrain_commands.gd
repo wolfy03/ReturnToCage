@@ -4,7 +4,7 @@ extends RefCounted
 const Placement := preload("placement.gd")
 
 static func add(undo: EditorUndoRedoManager, root: Node2D, parent: Node2D, group: Node2D,
-		rectangles: Array[Rect2], obstacle: bool, select_nodes: Callable) -> void:
+		rectangles: Array[Rect2], obstacle: bool, select_nodes: Callable, depth := 0.0) -> void:
 	var transform := (root if group != null else parent).global_transform
 	var children: Array[Node] = []
 	var previous := EditorInterface.get_selection().get_selected_nodes()
@@ -18,6 +18,8 @@ static func add(undo: EditorUndoRedoManager, root: Node2D, parent: Node2D, group
 		var platform := Placement.PLATFORM.instantiate() as FieldPlatform
 		platform.name = "Obstacle" if obstacle else "Platform"
 		platform.size = rectangle.size
+		if platform.size.x >= platform.size.y and not GroundSpace.is_ground(platform.size):
+			platform.depth = depth
 		platform.transform = transform.affine_inverse() * Transform2D(0.0, rectangle.get_center())
 		undo.add_do_method(parent, "add_child", platform, true)
 		undo.add_do_method(platform, "set_owner", root)
@@ -48,7 +50,7 @@ static func erase(undo: EditorUndoRedoManager, root: Node2D, platforms: Array[Fi
 	undo.commit_action()
 
 static func decorate(undo: EditorUndoRedoManager, root: Node2D, parent: Node2D, group: Node2D,
-		path: String, transforms: Array[Transform2D]) -> void:
+		path: String, transforms: Array[Transform2D], depth := -36.0) -> void:
 	var inverse := parent.global_transform.affine_inverse()
 	undo.create_action("Paint field decorations", UndoRedo.MERGE_DISABLE, root)
 	if group != null:
@@ -60,6 +62,7 @@ static func decorate(undo: EditorUndoRedoManager, root: Node2D, parent: Node2D, 
 		var decoration := FieldDecoration.new()
 		decoration.name = "Decoration"
 		decoration.asset_path = path
+		decoration.depth = depth
 		decoration.transform = inverse * transform
 		undo.add_do_method(parent, "add_child", decoration, true)
 		undo.add_do_method(decoration, "set_owner", root)

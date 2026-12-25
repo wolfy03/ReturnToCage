@@ -4,6 +4,8 @@ from dataclasses import asdict, dataclass
 import math
 import re
 
+from ground_space import BACK, FRONT, DECORATION_Z, is_ledge
+
 MIN_SIZE = 4
 MAX_GEOMETRY = 1_000_000
 MAX_OBJECTS = 50_000
@@ -118,6 +120,7 @@ class MapObject:
     size: tuple
     rotation: float = 0
     properties: ObjectProperties = ObjectProperties()
+    depth: float | None = None
 
     def __post_init__(self):
         validate_id(self.id)
@@ -130,8 +133,19 @@ class MapObject:
         object.__setattr__(self, "position", validate_vector(self.position, -MAX_GEOMETRY))
         object.__setattr__(self, "size", validate_vector(self.size, MIN_SIZE))
         validate_number(self.rotation)
+        if self.depth is None:
+            object.__setattr__(self, "depth", self.default_depth)
+        validate_number(self.depth, BACK, FRONT)
         if any(n < minimum for n, minimum in zip(self.size, self.minimum_size)):
             raise DocumentError("platform is smaller than the terrain margins")
+
+    @property
+    def default_depth(self):
+        return DECORATION_Z if self.type == "decoration" else 0
+
+    @property
+    def depth_editable(self):
+        return self.type == "decoration" or is_ledge(self.size)
 
     @property
     def minimum_size(self):
@@ -139,14 +153,18 @@ class MapObject:
 
     def to_data(self):
         data = asdict(self)
+        if self.depth == self.default_depth:
+            del data["depth"]
         if self.properties.terrain is None:
             del data["properties"]["terrain"]
         return data
 
     @classmethod
     def from_data(cls, data):
-        if not isinstance(data, dict) or data.keys() != cls.__dataclass_fields__.keys():
+        if not isinstance(data, dict) or (data.keys() | {"depth"}) != cls.__dataclass_fields__.keys():
             raise DocumentError("unrecognized or missing object fields")
+        if "depth" in data:
+            validate_number(data["depth"], BACK, FRONT)
         properties = data["properties"]
         if not isinstance(properties, dict):
             raise DocumentError("invalid object properties")

@@ -79,6 +79,7 @@ class ObjectItem(QGraphicsRectItem):
         self.update()
 
     def set_layer(self, layer, order):
+        self.layer_order = order
         self.setVisible(layer.visible)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, layer.visible and not layer.locked)
         self.setZValue(order)

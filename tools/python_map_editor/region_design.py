@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 
-from objects import MAX_GEOMETRY, DocumentError, validate_id, validate_text, validate_vector
+from objects import MAX_GEOMETRY, DocumentError, validate_id, validate_number, validate_text, validate_vector
 from source_region import relative_path
-from ground_space import OAK_Z, supports_depth
+from ground_space import BACK, FRONT, OAK_Z, supports_depth
 
 SPAWN_SLOTS = 4
 POINT_KINDS = ("ENTRY", "ESCAPE")
@@ -71,13 +71,13 @@ def unique_spawn_id(enemy_id, taken):
     return _unique_id(enemy_id, "spawn", taken)
 
 
-def gather_ground_position(position, item_id, objects, scale_y=1):
+def gather_ground_position(position, item_id, objects, scale_y=1, depth=None):
     """Align the sprite base with the closest horizontal platform near the click."""
     x, y = position
     height = GATHER_BASE_Y.get(item_id, 21) * scale_y
-    z = OAK_Z if item_id == "tree_bark" else 0
+    z = depth if depth is not None else (OAK_Z if item_id == "tree_bark" else 0)
     tops = (obj.position[1] - obj.size[1] / 2 for obj in objects
-            if obj.type == "platform" and obj.rotation % 180 == 0 and supports_depth(obj.size, z)
+            if obj.type == "platform" and obj.rotation % 180 == 0 and supports_depth(obj.size, z, obj.depth)
             and abs(x - obj.position[0]) <= obj.size[0] / 2)
     top = min(tops, key=lambda value: abs(y - value), default=None)
     return (x, top - height) if top is not None and abs(y - top) <= 48 else position
@@ -148,10 +148,12 @@ class EnemySpawn:
     enemy_id: str
     position: tuple
     enabled: bool = True
+    depth: float = 0
 
     def __post_init__(self):
         for value in (self.id, self.spawn_id, self.enemy_id):
             validate_id(value)
+        validate_number(self.depth, BACK, FRONT)
         if type(self.enabled) is not bool:
             raise DocumentError("invalid enemy spawn enabled flag")
         object.__setattr__(self, "position", validate_vector(self.position, -MAX_GEOMETRY))
@@ -166,10 +168,13 @@ class GatherPoint:
     position: tuple
     amount: int = 1
     enabled: bool = True
+    depth: float | None = None  # Original sites have separate pickup and scenery depths.
 
     def __post_init__(self):
         for value in (self.id, self.interaction_id, self.item_id):
             validate_id(value)
+        if self.depth is not None:
+            validate_number(self.depth, BACK, FRONT)
         if type(self.amount) is not int or not 1 <= self.amount <= 2_147_483_647:
             raise DocumentError("invalid gather amount")
         if type(self.enabled) is not bool:
