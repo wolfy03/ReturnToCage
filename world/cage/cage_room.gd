@@ -93,8 +93,13 @@ func _update_outline() -> void:
 
 func _resize() -> void:
 	var area := get_viewport().get_visible_rect().size
-	screen.scale = Vector2.ONE * minf(area.x/1280,area.y/720)
-	screen.position = (area - screen.size*screen.scale)*0.5
+	# The toolbar and mouse events stay in the authored 16:9 canvas.
+	screen.scale = Vector2.ONE * minf(area.x / screen.size.x, area.y / screen.size.y)
+	screen.position = (area - screen.size * screen.scale) * 0.5
+	var drawing := view.size * screen.scale
+	var pixels := Vector2i(get_viewport().get_stretch_transform().basis_xform(drawing).round())
+	if pixels.x >= 2 and pixels.y >= 2 and stage.size != pixels:
+		stage.size = pixels
 
 func _exit_tree() -> void:
 	LocalInputContext.release(self)
@@ -461,7 +466,8 @@ func _on_pointer(event: InputEvent) -> void:
 		if not _pending and event is InputEventMouseButton and event.pressed:
 			_cancel()
 		return
-	var pixel: Vector2 = event.position
+	# TextureRect delivers local canvas units, Camera3D expects stage pixels.
+	var pixel: Vector2 = event.position * Vector2(stage.size) / view.size
 	var origin := camera.project_ray_origin(pixel)
 	var dir := camera.project_ray_normal(pixel)
 	var p := origin - dir * (origin.y/dir.y)

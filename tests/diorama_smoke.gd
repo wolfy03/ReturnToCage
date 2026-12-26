@@ -74,6 +74,18 @@ func _ready() -> void:
 	await frames(10)
 	await _check_alignment(stage, card, sprite)
 	await capture("resized")
+	var window := get_window()
+	window.size = Vector2i(1920, 1080)
+	await frames(6)
+	await _check_alignment(stage, card, sprite)
+	check(stage.size == Vector2i(1920, 1080), "native FHD renders once")
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	await frames(6)
+	await _check_alignment(stage, card, sprite)
+	check(stage.size == window.content_scale_size, "base resolution stays at the selected size")
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	window.size = Vector2i(960, 600)
+	await frames(6)
 	var context := GameSession.request_adventure_from_exit(&"forest_gate", &"forest_region")
 	SceneRouter.go_to_adventure(context)
 	await frames(16)
@@ -96,6 +108,7 @@ func _ready() -> void:
 
 func _check_alignment(stage: SubViewport, card: Sprite3D, sprite: AnimatedSprite2D) -> void:
 	await RenderingServer.frame_post_draw
+	check(stage.size == get_viewport().get_texture().get_image().get_size(), "stage matches output pixels")
 	var projected := stage.get_camera_3d().unproject_position(card.position)
 	var actual := (stage.get_parent() as Sprite2D).get_global_transform_with_canvas() * projected
 	var expected := sprite.get_global_transform_with_canvas().origin

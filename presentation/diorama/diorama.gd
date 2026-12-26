@@ -93,7 +93,9 @@ func _sync_camera() -> void:
 	var screen := viewport.get_visible_rect().size
 	var inverse := viewport.canvas_transform.affine_inverse()
 	var target := inverse * (screen * 0.5)
-	var pixels := Vector2i(viewport.get_texture().get_size())
+	# ViewportTexture.get_size() can include an extra stretch factor. Map the
+	# logical canvas to render pixels once, excluding any letterbox margins.
+	var pixels := Vector2i(viewport.get_stretch_transform().basis_xform(screen).round())
 	if pixels.x < 2 or pixels.y < 2:
 		return
 	if stage.size != pixels:

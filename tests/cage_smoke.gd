@@ -94,7 +94,15 @@ func _exercise() -> void:
 	await frames(5)
 	await _shot("catalog")
 	check(room.editing,"build mode")
+	if DisplayServer.get_name() != "headless":
+		get_window().size = Vector2i(1920, 1080)
+		await frames(6)
+		check(room.stage.size == Vector2i(1920, 1080), "room follows native FHD")
+		get_window().size = Vector2i(960, 600)
+		await frames(6)
+		check(room.stage.size == Vector2i(960, 540), "room excludes margins after resizing")
 	var screen: Transform2D = room.view.get_global_transform_with_canvas()
+	screen = screen.scaled_local(room.view.size / Vector2(room.stage.size))
 	var count: int = room.layout.items.size()
 	var buttons: Dictionary = room.toolbar._buttons
 	await _click(buttons.plant.get_global_rect().get_center())
