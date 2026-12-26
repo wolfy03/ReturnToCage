@@ -11,6 +11,11 @@ var _angle := 0.0
 var _circling := false
 var _returning := false
 
+func _create_presentation() -> void:
+	super._create_presentation()
+	if animation_presenter != null:
+		animation_presenter.add_child(load("res://presentation/enemy/bat_audio.gd").new())
+
 func _on_damaged(context: DamageContext) -> void:
 	# Interrupt the dive before applying knockback, so its speed cannot carry
 	# the wounded bat through the ground.
