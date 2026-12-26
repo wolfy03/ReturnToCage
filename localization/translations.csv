@@ -438,7 +438,13 @@ SIGN_PODO,,Podo · Shop,포도 · 잡화점
 SIGN_BORI,,Bori · Quests,보리 · 의뢰소
 DIALOGUE_PODO_GREETING,,What do you need for the road?,길 떠날 준비는 다 됐어?
 DIALOGUE_TRADE_BALANCE,,Clean Pebbles ×{count},깨끗한 조약돌 ×{count}
-DIALOGUE_TRADE_HINT,,Prices are in pebbles per item. Trade from your personal bag only. Earn pebbles by helping Bori at the notice board.,조약돌로 한 개씩 거래해. 개인 가방에 든 물건만 팔 수 있어. 조약돌이 필요하면 게시판 옆 보리를 도와줘.
+DIALOGUE_TRADE_HINT,,Trade one item at a time. Sell expedition loot here to spend the pebbles right away.,한 번에 하나씩 거래해. 원정 전리품을 팔면 받은 조약돌을 바로 쓸 수 있어.
+DIALOGUE_LOOT_TITLE,,Expedition loot,원정 전리품
+DIALOGUE_TRADE_BAG,,Shop & personal bag,잡화점과 개인 가방
+DIALOGUE_LOOT_SELL,,Sell loot · +{price},전리품 판매 · +{price}
+DIALOGUE_LOOT_BANK,,Move to bag · +{price},가방에 넣기 · +{price}
+DIALOGUE_LOOT_MOVED,,Moved one clean pebble to your bag.,깨끗한 조약돌 한 개를 가방에 넣었습니다.
+DIALOGUE_LOOT_MISSING,,You no longer have that expedition loot.,해당 원정 전리품이 없습니다.
 DIALOGUE_TRADE_OWNED,,Owned ×{count},보유 ×{count}
 DIALOGUE_TRADE_BUY,,Buy · −{price},구매 · −{price}
 DIALOGUE_TRADE_SELL,,Sell · +{price},판매 · +{price}

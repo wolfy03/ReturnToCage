@@ -2,14 +2,18 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
-## Village trade (protocol v37)
+## Village trade (protocol v38)
 
 The resident intent channel adds BUY and SELL. The target is an item ID, the run is zero,
 and one request trades one unit. The host consumes the sequence, checks the current world
 revision, actor, approved Podo conversation and counter reach, then looks up both prices.
 The existing owner item snapshot carries the resulting bag. Bori accepts, reports and pays
 only village errands. Their progress uses the existing personal quest replication path.
-Both peers must run v37.
+In v38, SELL_LOOT spends one unit from the sender's current expedition. A found pebble
+moves into the bag at face value. An empty stack never falls back to a bag sale.
+The result envelope requires a `loot` object. Only successful TALK to Podo and SELL_LOOT
+include nonempty counts, sent privately to the requester. The client matches the pending
+sequence, session and world revision before displaying them. Both peers must run v38.
 
 ## Player bows (protocol v36)
 

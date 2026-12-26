@@ -188,7 +188,7 @@ func request_quest_action(action: QuestIntentCommand.Action, quest_id: StringNam
 	return _send_intent(action, quest_id, expected_run) if supports_intent_results() else 0
 
 func request_trade(action: QuestIntentCommand.Action, item_id: StringName) -> int:
-	if not supports_intent_results() or action not in [QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL]:
+	if not supports_intent_results() or not QuestIntentCommand.is_trade(action):
 		return 0
 	return _send_intent(action, item_id, 0)
 
@@ -429,7 +429,7 @@ func _send_intent(action: QuestIntentCommand.Action, target_id: StringName, run:
 		intent_result.emit(int(action), result.success, result.message)
 		_executing_intents.erase(request)
 		if _pending_intents.erase(command.sequence):
-			_finish_request(request, QuestIntentResult.make(command, result.success, result.code, result.message))
+			_finish_request(request, _reply(NetworkManager.local_peer_id(), command, result))
 	elif NetworkManager.is_session_connected():
 		if not supports_intent_results():
 			_pending_intents.erase(command.sequence)
@@ -448,7 +448,17 @@ func _request_intent(payload: Dictionary) -> void:
 	var command := QuestIntentCommand.from_payload(payload)
 	var transport := _result_transport()
 	if transport != null and command.error_message.is_empty():
-		transport.send_quest_intent_reply(sender, QuestIntentResult.make(command, result.success, result.code, result.message))
+		transport.send_quest_intent_reply(sender, _reply(sender, command, result))
+
+func _reply(peer_id: int, command: QuestIntentCommand, outcome: CommandResult) -> QuestIntentResult:
+	var result := QuestIntentResult.make(command, outcome.success, outcome.code, outcome.message)
+	if result.success and command.returns_loot():
+		var loot := GameSession.village_loot_for_peer(peer_id)
+		if loot != null:
+			for stack in loot.stacks():
+				if VillageTradeService.loot_price(stack.item_id) > 0:
+					result.loot[stack.item_id] = result.loot.get(stack.item_id, 0) + stack.quantity
+	return result
 
 func _result_transport() -> SettlementReplicationService:
 	return get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
@@ -507,10 +517,10 @@ func _execute_valid_intent(peer_id: int, player_id: StringName, command: QuestIn
 	var conversation := _current_conversation(peer_id, player_id, actor, world)
 	if conversation == null:
 		return CommandResult.make(false, "Talk to a resident first", [], &"conversation_required")
-	if command.action in [QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL]:
+	if QuestIntentCommand.is_trade(command.action):
 		if conversation.npc_id != VillageTradeService.MERCHANT:
 			return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"wrong_resident")
-		return GameSession.trade_village_item(peer_id, command.target_id, command.action == QuestIntentCommand.Action.BUY)
+		return GameSession.trade_village_item(peer_id, command.target_id, command.action)
 	if conversation.npc_id == VillageTradeService.MERCHANT:
 		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"wrong_resident")
 	var quest := ContentRegistry.get_definition(command.target_id) as QuestDefinition

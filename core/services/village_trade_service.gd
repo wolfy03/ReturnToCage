@@ -1,7 +1,7 @@
 class_name VillageTradeService
 extends RefCounted
 ## The shop and the host share this price list. One request exchanges one
-## unit of goods. Expedition loot is still at risk until the player escapes.
+## unit of goods. A loot sale transfers only the proceeds into the bag.
 
 const MERCHANT := &"podo"
 const KEEPER := &"bori"
@@ -21,6 +21,25 @@ static func price(id: StringName, buying: bool) -> int:
 		return 0
 	var cost := maxi(2, ceili(float(item.base_value) / stone.base_value))
 	return cost if buying else maxi(1, floori(cost * 0.5))
+
+static func loot_price(id: StringName) -> int:
+	# A found pebble is already money. Move it to the bag at face value.
+	if id != CURRENCY:
+		return price(id, false)
+	var stone := ContentRegistry.get_item(id)
+	return 1 if stone != null and not stone is EquipmentDefinition and not stone.quest_protected and stone.discardable else 0
+
+static func sell_loot(loot: InventoryModel, bag: InventoryModel, id: StringName) -> CommandResult:
+	var value := loot_price(id)
+	if value == 0 or loot == null or bag == null or bag == loot:
+		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"invalid_goods")
+	if loot.count(id) < 1:
+		return CommandResult.make(false, "DIALOGUE_LOOT_MISSING", [], &"insufficient_items")
+	# Stage both layouts together. Never substitute the same item from the bag.
+	var result := loot.transfer_to(bag, [ItemStack.new(id, 1)], [ItemStack.new(CURRENCY, value)])
+	if not result.success:
+		return CommandResult.make(false, "DIALOGUE_TRADE_FULL", [], &"inventory_rejected")
+	return CommandResult.make(true, "DIALOGUE_LOOT_MOVED" if id == CURRENCY else "DIALOGUE_TRADE_SOLD")
 
 static func exchange(bag: InventoryModel, id: StringName, buying: bool) -> CommandResult:
 	var cost := price(id, buying)

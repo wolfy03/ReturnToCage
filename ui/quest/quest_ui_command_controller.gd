@@ -37,7 +37,7 @@ func submit(action: QuestIntentCommand.Action, target: StringName, run: int = 0)
 	match action:
 		QuestIntentCommand.Action.TALK:
 			request.sequence = service.request_talk(target)
-		QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL:
+		QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL, QuestIntentCommand.Action.SELL_LOOT:
 			request.sequence = service.request_trade(action, target)
 		QuestIntentCommand.Action.CLAIM_ACHIEVEMENT:
 			request.sequence = service.request_achievement_reward(target)

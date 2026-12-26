@@ -261,6 +261,19 @@ func _run_host_scenario() -> void:
 
 func _check_village(forest: ServerWorldRuntime, peer: int) -> bool:
 	var visitor := NetworkManager.authoritative_actor(peer)
+	# Pick up a real drop from one of the two enemies defeated above.
+	var drops := forest.loot_manager()
+	if drops.entity_ids().is_empty():
+		_fail("no enemy loot to sell")
+		return false
+	var drop := drops.get_loot(drops.entity_ids()[0])
+	var item_id := drop.stack.item_id
+	var quantity := drop.stack.quantity
+	visitor.global_position = drop.global_position
+	visitor.movement.depth = drop.depth
+	if not drops.server_try_pickup(peer, drop.network_entity_id).success:
+		_fail("B could not pick up enemy loot")
+		return false
 	for step: String in ["ACCEPT", "TRADE", "CLAIM"]:
 		var counter := forest.interaction_target(&"podo" if step == "TRADE" else &"bori")
 		if counter == null:
@@ -274,7 +287,8 @@ func _check_village(forest: ServerWorldRuntime, peer: int) -> bool:
 			_fail("remote village step failed: " + step)
 			return false
 	var bag := GameSession.get_player(peer).inventory
-	if bag.count(&"clean_pebble") != 6 or bag.count(&"berry") != 0 or bag.count(&"water_drop") != 2 \
+	if GameSession.village_loot_for_peer(peer).count(item_id) != quantity - 1 \
+			or bag.count(&"clean_pebble") != 7 or bag.count(&"berry") != 0 or bag.count(&"water_drop") != 2 \
 			or GameSession.get_local_player().inventory.count(&"clean_pebble") != 0:
 		_fail("village sale, purchase and quest reward must affect only B")
 		return false
@@ -285,6 +299,9 @@ func _village_step(step: String) -> bool:
 	var quests := $QuestReplicationService as QuestReplicationService
 	var bag := GameSession.get_local_player().inventory
 	var id := &"village_message"
+	var replies: Array[QuestIntentResult] = []
+	var capture := func(reply: QuestIntentResult) -> void: replies.append(reply)
+	quests.command_completed.connect(capture, CONNECT_ONE_SHOT)
 	var talk := quests.request_talk(&"podo" if step == "TRADE" else &"bori")
 	if talk <= 0 or not await _wait_until(func() -> bool: return not quests.is_intent_pending(talk)):
 		return false
@@ -293,20 +310,29 @@ func _village_step(step: String) -> bool:
 			quests.request_quest_action(QuestIntentCommand.Action.ACCEPT, id, 0)
 			return await _wait_until(func() -> bool: return quests.quest_view(id).run == 1)
 		"TRADE":
-			for balance in [1, 2]:
+			if replies.size() != 1 or replies[0].loot_items().size() != 1:
+				return false
+			var drop := replies[0].loot_items()[0]
+			quests.command_completed.connect(capture, CONNECT_ONE_SHOT)
+			var sale := quests.request_trade(QuestIntentCommand.Action.SELL_LOOT, drop.item_id)
+			if sale <= 0 or not await _wait_until(func() -> bool:
+				return replies.size() == 2 and replies[1].success and replies[1].loot_count(drop.item_id) == drop.quantity - 1 \
+					and bag.count(&"clean_pebble") == 1):
+				return false
+			for balance in [2, 3]:
 				quests.request_trade(QuestIntentCommand.Action.SELL, &"berry")
 				if not await _wait_until(func() -> bool: return bag.count(&"clean_pebble") == balance):
 					return false
 			quests.request_trade(QuestIntentCommand.Action.BUY, &"water_drop")
 			return await _wait_until(func() -> bool:
-				return quests.quest_view(id).completed and bag.count(&"water_drop") == 2 and bag.count(&"clean_pebble") == 0)
+				return quests.quest_view(id).completed and bag.count(&"water_drop") == 2 and bag.count(&"clean_pebble") == 1)
 		"CLAIM":
 			quests.request_quest_action(QuestIntentCommand.Action.REPORT, id, 1)
 			if not await _wait_until(func() -> bool: return quests.quest_view(id).reported):
 				return false
 			quests.request_quest_action(QuestIntentCommand.Action.CLAIM, id, 1)
 			return await _wait_until(func() -> bool:
-				return quests.quest_view(id).reward_claimed and bag.count(&"clean_pebble") == 6)
+				return quests.quest_view(id).reward_claimed and bag.count(&"clean_pebble") == 7)
 	return false
 
 func _check_cross_world_kills(forest: ServerWorldRuntime, b_peer: int) -> bool:

@@ -969,15 +969,29 @@ func report_npc_conversation(player_id: StringName, npc_id: StringName) -> Comma
 	report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.TALK_TO_NPC, player_id, npc_id, 1))
 	return CommandResult.make(true, "Talking to %s" % npc_id)
 
+func village_loot_for_peer(peer_id: int) -> InventoryModel:
+	if not can_mutate_authoritative_state() or get_peer_world_id(peer_id) != PlayerWorldState.adventure_world_id(&"forest_region"):
+		return null
+	var session := adventure_session_for_peer(peer_id)
+	var personal := session.get_player_adventure(peer_id) if session != null and session.result == AdventureSession.Result.ACTIVE else null
+	return personal.unsecured_loot if personal != null else null
+
 ## Called after the host has checked the merchant, reach, world and actor.
-func trade_village_item(peer_id: int, item_id: StringName, buying: bool) -> CommandResult:
+func trade_village_item(peer_id: int, item_id: StringName, action: QuestIntentCommand.Action) -> CommandResult:
 	var gate := _intent_gate()
 	if not gate.success:
 		return gate
 	var player := get_player(peer_id)
 	if player == null or get_peer_world_id(peer_id) != PlayerWorldState.adventure_world_id(&"forest_region"):
 		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"stale_world")
-	return VillageTradeService.exchange(player.inventory, item_id, buying)
+	if not can_replace_gameplay_state():
+		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"actor_busy")
+	match action:
+		QuestIntentCommand.Action.SELL_LOOT:
+			return VillageTradeService.sell_loot(village_loot_for_peer(peer_id), player.inventory, item_id)
+		QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL:
+			return VillageTradeService.exchange(player.inventory, item_id, action == QuestIntentCommand.Action.BUY)
+	return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"invalid_action")
 
 func start_quest_command(quest_id: StringName, player_id: StringName, context: QuestInteractionContext,
 		expected_previous_run: int) -> CommandResult:

@@ -17,10 +17,10 @@ func discard() -> void:
 	_signature = []
 	QuestUIWidgets.clear(_body)
 
-func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary]) -> void:
+func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary], loot: Array[ItemStack] = []) -> void:
 	var shop := approved and npc == VillageTradeService.MERCHANT
 	var bag := GameSession.get_local_player().inventory if shop else null
-	var signature := [npc, approved, busy, rows, GameSession.get_local_player().item_state_revision if shop else -1]
+	var signature := [npc, approved, busy, rows, loot, GameSession.get_local_player().item_state_revision if shop else -1]
 	if signature == _signature:
 		return
 	_signature = signature
@@ -29,7 +29,7 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 		QuestUIWidgets.label(_body, "DIALOGUE_WAITING" if busy else "DIALOGUE_UNAVAILABLE")
 		return
 	if shop:
-		_shop(bag, busy)
+		_shop(bag, busy, loot)
 		return
 	var village := npc == VillageTradeService.KEEPER
 	if not village:
@@ -66,7 +66,7 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 	if related == 0:
 		QuestUIWidgets.label(_body, "DIALOGUE_NO_QUESTS")
 
-func _shop(bag: InventoryModel, busy: bool) -> void:
+func _shop(bag: InventoryModel, busy: bool, loot: Array[ItemStack]) -> void:
 	var balance := bag.count(VillageTradeService.CURRENCY)
 	var header := HBoxContainer.new()
 	_body.add_child(header)
@@ -75,26 +75,42 @@ func _shop(bag: InventoryModel, busy: bool) -> void:
 	var purse := QuestUIWidgets.label(header, LocalizationManager.text("DIALOGUE_TRADE_BALANCE", {"count": balance}), true)
 	purse.autowrap_mode = TextServer.AUTOWRAP_OFF
 	header.add_theme_constant_override("separation", 18)
+	if not loot.is_empty():
+		QuestUIWidgets.label(_body, "DIALOGUE_LOOT_TITLE", true)
+		for stack in loot:
+			var id := stack.item_id
+			var row := _item_row(id, stack.quantity)
+			var caption := "DIALOGUE_LOOT_BANK" if id == VillageTradeService.CURRENCY else "DIALOGUE_LOOT_SELL"
+			var button := QuestUIWidgets.button(row, LocalizationManager.text(caption, {"price": VillageTradeService.loot_price(id)}),
+				func() -> void: action_requested.emit(QuestIntentCommand.Action.SELL_LOOT, id, 0))
+			button.name = "SellLoot_%s" % id
+			button.custom_minimum_size = Vector2(262, 36)
+			button.disabled = busy or stack.quantity == 0
+		QuestUIWidgets.label(_body, "DIALOGUE_TRADE_BAG", true)
 	for id in VillageTradeService.GOODS:
 		var buy := VillageTradeService.price(id, true)
 		if buy == 0:
 			continue
 		var sell := VillageTradeService.price(id, false)
 		var count := bag.count(id)
-		var panel := PanelContainer.new()
-		_body.add_child(panel)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 14)
-		panel.add_child(row)
-		var item := ContentRegistry.get_item(id)
-		var title := QuestUIWidgets.label(row, ContentText.display_name(item), true)
-		title.size_flags_horizontal = SIZE_EXPAND_FILL
-		title.mouse_filter = Control.MOUSE_FILTER_PASS
-		title.tooltip_text = ContentText.description(item)
-		var owned := QuestUIWidgets.label(row, LocalizationManager.text("DIALOGUE_TRADE_OWNED", {"count": count}))
-		owned.custom_minimum_size.x = 104
+		var row := _item_row(id, count)
 		_trade_button(row, id, true, buy, busy or balance < buy)
 		_trade_button(row, id, false, sell, busy or count < 1)
+
+func _item_row(id: StringName, count: int) -> HBoxContainer:
+	var panel := PanelContainer.new()
+	_body.add_child(panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	panel.add_child(row)
+	var item := ContentRegistry.get_item(id)
+	var title := QuestUIWidgets.label(row, ContentText.display_name(item), true)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	title.mouse_filter = Control.MOUSE_FILTER_PASS
+	title.tooltip_text = ContentText.description(item)
+	var owned := QuestUIWidgets.label(row, LocalizationManager.text("DIALOGUE_TRADE_OWNED", {"count": count}))
+	owned.custom_minimum_size.x = 104
+	return row
 
 func _trade_button(row: Control, id: StringName, buying: bool, price: int, disabled: bool) -> void:
 	var action := QuestIntentCommand.Action.BUY if buying else QuestIntentCommand.Action.SELL

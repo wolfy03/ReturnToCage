@@ -6,7 +6,8 @@
 
 `AdventureRegion`은 가판대와 게시판에 `InteractionTarget`을 만든다. `QuestInterface`는 승인된 대화에 맞춰
 상품이나 의뢰를 보여 준다. `QuestReplicationService`가 대화와 거리를 확인하고 `GameSession`에 명령을 전달한다.
-`VillageTradeService`는 가격과 거래 가능 품목을 결정하며 지급과 차감은 `InventoryModel.exchange` 한 번으로 끝난다.
+게임에서 거래할 수 있는 품목과 가격은 `VillageTradeService`가 결정한다. 개인 가방 안에서의 거래에는 `InventoryModel.exchange`를,
+원정 전리품 판매에는 `transfer_to`를 사용한다. 두 가방 모두 수량과 공간 검사에 통과한 뒤에만 변경한다.
 
 ## 플레이어 활
 

@@ -15,8 +15,8 @@ extends RefCounted
 ## a malformed command still occupied its sequence number, so the host
 ## consumes the sequence first and only then rejects the payload.
 
-## v37 BUY and SELL name an item, have no run and require a merchant conversation.
-enum Action { TALK, ACCEPT, REPORT, CLAIM, CLAIM_ACHIEVEMENT, BUY, SELL }
+## v38 SELL_LOOT always draws from this expedition. SELL only draws from the bag.
+enum Action { TALK, ACCEPT, REPORT, CLAIM, CLAIM_ACHIEVEMENT, BUY, SELL, SELL_LOOT }
 
 const KEYS := ["action", "target_id", "expected_run", "sequence", "world_id", "world_revision"]
 const MAX_ID_LENGTH := 64
@@ -46,7 +46,13 @@ static func uses_run(p_action: Action) -> bool:
 	return p_action in [Action.ACCEPT, Action.REPORT, Action.CLAIM]
 
 static func needs_conversation(p_action: Action) -> bool:
-	return uses_run(p_action) or p_action in [Action.BUY, Action.SELL]
+	return uses_run(p_action) or is_trade(p_action)
+
+static func is_trade(p_action: Action) -> bool:
+	return p_action in [Action.BUY, Action.SELL, Action.SELL_LOOT]
+
+func returns_loot() -> bool:
+	return (action == Action.TALK and target_id == VillageTradeService.MERCHANT) or action == Action.SELL_LOOT
 
 func to_payload() -> Dictionary:
 	return {
@@ -94,7 +100,7 @@ static func _payload_error(data: Dictionary) -> String:
 			return "Quest intent %s must be a string" % key
 	if data.sequence <= 0 or data.sequence > MAX_SEQUENCE:
 		return "Quest intent sequence is out of range"
-	if data.action < Action.TALK or data.action > Action.SELL:
+	if data.action < Action.TALK or data.action > Action.SELL_LOOT:
 		return "Unknown quest intent action"
 	if not _valid_id(data.target_id, false) or not _valid_id(data.world_id, true):
 		return "Quest intent IDs are malformed"

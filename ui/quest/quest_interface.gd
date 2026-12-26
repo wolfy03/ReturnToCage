@@ -30,6 +30,7 @@ var _npc: StringName
 var _approved := false
 var _refresh_queued := false
 var _notice := ""
+var _shop_loot: Array[ItemStack] = []
 var _quest_history: Dictionary[StringName, Dictionary] = {}
 var _known_unlocks: Dictionary[StringName, bool] = {}
 # Whose history this is: [session, transport, player, event generation]. A
@@ -240,6 +241,7 @@ func _leave_page() -> void:
 	var was_dialogue := _page == Page.DIALOGUE
 	_page = Page.CLOSED
 	_npc = &""
+	_shop_loot = []
 	_target = null
 	_actor = null
 	_approved = false
@@ -320,6 +322,14 @@ func _command_completed(result: QuestIntentResult) -> void:
 		return
 	if result.action == QuestIntentCommand.Action.TALK:
 		_approved = result.success and result.target_id == _npc
+		_shop_loot = result.loot_items() if _approved else []
+	elif result.success and result.action == QuestIntentCommand.Action.SELL_LOOT:
+		# Keep sold-out rows in place until closing so repeated clicks cannot
+		# sell the next item or a matching item in the bag.
+		var updated: Array[ItemStack] = []
+		for stack in _shop_loot:
+			updated.append(ItemStack.new(stack.item_id, result.loot_count(stack.item_id)))
+		_shop_loot = updated
 	match result.code:
 		&"timed_out", &"cancelled":
 			_notice = "QUEST_NOTICE_UNKNOWN_OUTCOME"
@@ -384,7 +394,7 @@ func _refresh() -> void:
 		var related: Array[Dictionary] = []
 		if _approved and _npc != VillageTradeService.MERCHANT:
 			related = _rows(false)
-		_dialogue.display(_npc, _approved, _commands.busy, related)
+		_dialogue.display(_npc, _approved, _commands.busy, related, _shop_loot)
 
 func _world_changed(owner: StringName, _world: PlayerWorldState) -> void:
 	if owner == GameSession.get_local_player_id():

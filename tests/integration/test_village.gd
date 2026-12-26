@@ -45,6 +45,29 @@ func _boundaries() -> void:
 	bag.remove_item(&"berry", 1)
 	_t.assert_true(VillageTradeService.exchange(bag, &"berry", false).success and bag.count(STONE) == 1,
 		"a sale may reuse the emptied slot")
+	var loot := InventoryModel.new(2, Callable(ContentRegistry, "get_item"))
+	loot.add_item(&"berry", 2)
+	bag.clear()
+	bag.add_item(&"berry", 2)
+	_t.assert_true(not VillageTradeService.sell_loot(loot, bag, &"berry").success, "no room for loot payment")
+	_t.assert_true(not VillageTradeService.sell_loot(loot, bag, &"return_seed").success, "protected loot cannot be sold")
+	_t.assert_equal([bag.count(&"berry"), loot.count(&"berry")], [2, 2], "both sources survive failed transfers")
+	var command := QuestIntentCommand.make(A.SELL_LOOT, &"berry", 0, 8, &"adventure:forest_region", 1)
+	var reply := QuestIntentResult.make(command, true, &"ok", "")
+	reply.loot[&"berry"] = 1
+	var raw: Dictionary = JSON.parse_string(reply.encode())
+	var decoded := QuestIntentResult.decode(true, raw, command)
+	_t.assert_true(decoded != null and decoded.loot_count(&"berry") == 1, "private loot round trip")
+	var ordinary := QuestIntentCommand.make(A.SELL, &"berry", 0, 8, &"adventure:forest_region", 1)
+	var unrelated := raw.duplicate(true)
+	unrelated.action = A.SELL
+	_t.assert_true(QuestIntentResult.decode(true, unrelated, ordinary) == null, "ordinary bag replies cannot carry loot")
+	var old := raw.duplicate(true)
+	old.erase("loot")
+	_t.assert_true(QuestIntentResult.decode(true, old, command) == null, "v37 reply fails the v38 contract")
+	for invalid in [{"berry": -1}, {"berry": 1.2}, {"twig_sword": 1}, {"fake": 1}, []]:
+		raw.loot = invalid
+		_t.assert_true(QuestIntentResult.decode(true, raw, command) == null, "invalid shop data rejected")
 	var payload := QuestIntentCommand.make(A.BUY, &"berry", 1, 7, &"adventure:forest_region", 1).to_payload()
 	_t.assert_true(not QuestIntentCommand.from_payload(payload).error_message.is_empty(), "trades cannot carry a run")
 	payload.expected_run = 0
@@ -106,23 +129,47 @@ func _visit() -> void:
 		_actor.global_position = target.global_position
 		_actor.movement.depth = target.gather_depth
 		_t.assert_true(target.interact(_actor) and not target.enabled, "pick one berry at " + bush)
+	var manager := _actor.get_parent().get_node("LootSpawnManager") as LootSpawnManager
+	for id: StringName in [&"moss_fiber", STONE]:
+		var entity := manager.spawn_loot(ItemStack.new(id, 1), _actor.global_position, Callable(), Vector2.INF, _actor.movement.depth)
+		_t.assert_true(manager.server_try_pickup(_actor.peer_id, entity).success, "pick up dropped " + id)
+	var loot := GameSession.village_loot_for_peer(_actor.peer_id)
+	await _talk(&"podo")
+	await _capture("expedition")
+	await _press("SellLoot_berry")
+	_t.assert_equal([loot.count(&"berry"), bag.count(&"berry"), bag.count(STONE)], [1, 2, 6],
+		"sale only removes a gathered berry, even with an identical bag item")
+	await _press("SellLoot_moss_fiber")
+	var sold := _ui._dialogue.find_child("SellLoot_moss_fiber", true, false) as Button
+	_t.assert_true(sold != null and sold.disabled, "depleted loot stays disabled in its original row")
+	await _press("SellLoot_clean_pebble")
+	_t.assert_equal([loot.count(&"moss_fiber"), loot.count(STONE), bag.count(STONE)], [0, 0, 8],
+		"drop payment and found currency reach bag")
+	_service.request_trade(A.SELL_LOOT, &"water_drop")
+	_t.assert_equal([bag.count(&"water_drop"), bag.count(STONE)], [1, 8], "no fallback to bag on empty loot")
+	await _press("Buy_water_drop")
+	_t.assert_equal([bag.count(&"water_drop"), bag.count(STONE)], [2, 6], "spend proceeds immediately")
+	_t.assert_true(_service.quest_view(PICK).completed, "sale preserves gathering credit")
 	await _talk(&"bori")
 	await _press("DIALOGUE_REPORT_village_berries")
 	await _press("DIALOGUE_CLAIM_village_berries")
 	await _press("DIALOGUE_ACCEPT_AGAIN_village_berries")
-	_t.assert_equal([bag.count(STONE), bag.count(&"mushroom_stew"), _service.quest_view(PICK).run], [9, 1, 2],
+	_t.assert_equal([bag.count(STONE), bag.count(&"mushroom_stew"), _service.quest_view(PICK).run], [10, 1, 2],
 		"repeatable harvest pays once and starts a fresh run")
 	_ui.close()
 	_t.assert_true(NetworkManager.request_escape_at_point(&"mouse_village").success, "return with purchases")
 	await InputProbe._frames(_t)
-	_t.assert_true(_service.quest_view(NOTE).reward_claimed and GameSession.get_local_player().inventory.count(STONE) == 9,
+	_t.assert_true(_service.quest_view(NOTE).reward_claimed and GameSession.get_local_player().inventory.count(STONE) == 10,
 		"village progress and purchases survive escape")
+	var storage := GameSession.settlement.storage
+	_t.assert_equal([storage.count(&"berry"), storage.count(&"moss_fiber"), storage.count(STONE)], [1, 0, 0],
+		"only unsold expedition loot reaches storage")
 	var path := "user://village_%d.json" % Time.get_ticks_usec()
 	_t.assert_true(SaveManager.save_game(path), "village state saves back in the settlement")
 	GameSession.start_new_game()
 	_t.assert_true(SaveManager.load_game(path), "load the village save")
 	_t.assert_true(_service.quest_view(NOTE).reward_claimed and _service.quest_view(PICK).run == 2 \
-		and GameSession.get_local_player().inventory.count(STONE) == 9, "owner bag and both quest runs restored")
+		and GameSession.get_local_player().inventory.count(STONE) == 10, "owner bag and both quest runs restored")
 	DirAccess.remove_absolute(path)
 
 func _capture(file: String) -> void:
