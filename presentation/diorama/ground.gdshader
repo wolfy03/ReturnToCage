@@ -4,8 +4,9 @@ render_mode specular_disabled;
 uniform bool path;
 uniform vec2 brook_span;
 uniform bool stone;
-uniform bool bark;
-uniform bool forest;
+uniform int forest_tile = -1;
+uniform sampler2D forest_atlas : filter_nearest, repeat_disable;
+uniform vec3 block_size;
 uniform float edge;
 uniform float height;
 varying vec3 pos;
@@ -29,6 +30,28 @@ float noise(vec2 p) {
 		mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
 }
 
+// The upper half holds four square surfaces. Each strip below is its matching face.
+// Fetch encoded RGB like the procedural colors and convert once at ALBEDO.
+vec3 forest_top(int tile, vec2 coords) {
+	ivec2 cell = ivec2(tile % 2, tile / 2);
+	return texelFetch(forest_atlas, cell * 256 + ivec2(fract(coords) * 256.0), 0).rgb;
+}
+
+vec3 forest_side(float x, float below) {
+	// Keep the leafy lip near the surface even on very deep ground blocks.
+	float depth = below / min(100.0, block_size.y);
+	float row = clamp(depth, 0.0, 0.99);
+	float width = forest_tile >= 2 ? 192.0 : 360.0;
+	// Break up the repeated foliage without moving the collision edge.
+	float shade = noise(vec2(x * 0.014, 7.0));
+	x += (shade - 0.5) * 15.0;
+	if (forest_tile == 0) row += row * (1.0 - row) * (shade - 0.5) * 0.48;
+	ivec2 pixel = ivec2(vec2(fract(x / width) * 512.0, row * 128.0));
+	pixel.y += 512 + forest_tile * 128;
+	vec3 color = texelFetch(forest_atlas, pixel, 0).rgb;
+	return color * vec3(0.80, 0.92, 1.0) * (0.74 + shade * 0.26) * (1.0 - 0.75 * smoothstep(0.8, 1.6, depth));
+}
+
 void fragment() {
 	bool top = face.y > 0.5;
 	float below = (height - pos.y) * 100.0;
@@ -49,16 +72,19 @@ void fragment() {
 		if (seams.x < 0.026 || seams.y < 0.04) rgb *= 0.48;
 		else if (seams.y < 0.08) rgb *= 1.32;
 		if (!top && below < 3.0) rgb *= 1.36;
-	} else if (bark) {
-		float rings = noise(p * vec2(0.033,0.38));
-		rgb = mix(vec3(0.2,0.10,0.065), vec3(0.69,0.44,0.21), rings * 0.7 + n * 0.3);
-		if (!top) rgb *= 1.05 - smoothstep(0.0, 36.0, below) * 0.55;
+	} else if (forest_tile >= 0 && !top) {
+		rgb = forest_side(uv.x, below);
+	} else if (forest_tile > 0) {
+		rgb = forest_top(forest_tile, uv / vec2(192.0, 320.0) + 0.5) * vec3(0.66, 0.72, 0.76);
 	} else {
 		vec3 grass = mix(vec3(0.19,0.28,0.10), vec3(0.65,0.69,0.24), n);
 		vec3 soil = mix(vec3(0.42,0.24,0.12), vec3(0.93,0.75,0.48), n);
-		if (forest) {
-			grass *= vec3(0.64,0.91,0.83);
-			soil *= vec3(0.88,0.83,0.78);
+		if (forest_tile == 0) {
+			vec2 trail = uv / vec2(256.0, 520.0);
+			trail.x += 0.03 * broad;
+			trail.y += 0.45 + 0.08 * noise(vec2(p.x * 0.005, 1.0));
+			grass = forest_top(0, trail) * vec3(0.61, 0.74, 0.89);
+			soil = forest_top(1, trail) * vec3(0.66, 0.76, 0.89);
 		}
 		if (top) {
 			float winding = sin(p.x * 0.016) * 11.0 + (broad - 0.5) * 62.0;
@@ -78,11 +104,19 @@ void fragment() {
 				water += smoothstep(0.72,0.9,wave) * vec3(0.38,0.39,0.31);
 				rgb = mix(water, rgb, smoothstep(0.24,0.36,shore));
 			}
-			if (edge - uv.y < 2.0) rgb *= 1.25;
+			if (forest_tile < 0 && edge - uv.y < 2.0) rgb *= 1.25;
 		} else {
 			rgb = mix(soil * 0.66, grass, step(below, 5.0 + fleck * 7.0));
 			rgb *= 1.0 - smoothstep(5.0, 66.0, below) * 0.56;
 		}
+	}
+	if (forest_tile >= 0 && !path) {
+		float end = block_size.x * 0.5 - abs(pos.x - NODE_POSITION_WORLD.x) * 100.0;
+		float rim = top ? block_size.z - (edge - uv.y) : block_size.y - below;
+		// Clip only the outer corners of thin ledges and keep the landing surface continuous.
+		float border = min(min(end, rim), (end + rim - 6.0) * 0.71);
+		if (border < 0.0) discard;
+		rgb *= 0.24 + 0.76 * smoothstep(0.6, 3.2, border);
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? rgb : pow(rgb, vec3(2.2));
 	ROUGHNESS = 1.0;

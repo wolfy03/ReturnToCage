@@ -390,5 +390,5 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 - 통나무·뿌리는 사각형 `FieldPlatform` + nine-slice 테마다. 불규칙 충돌체는 쓰지 않는다.
 - 새 게임만 `forest_gate`/`forest_region`이 해금된다(`default_game_start.tres`). 기존 Save는
   저장된 해금 목록을 그대로 쓰므로 숲이 열리지 않는다.
-- **임시 프로그래머 아트**: 위 지형 테마 4종, `assets/backgrounds/forest/*.png`,
-  `assets/decorations/forest/*.png`는 전부 스크립트로 그린 placeholder다. 완성 아트가 아니다.
+- 숲의 배경과 장식에는 임시 이미지가 남아 있다. 지형은 편집기용 9조각 PNG와
+  [플레이 화면용 아틀라스](diorama.md)를 함께 관리한다.

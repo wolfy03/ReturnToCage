@@ -2,6 +2,8 @@ extends RefCounted
 ## Extrude authored rectangles around the gameplay plane. Thin ledges
 ## project backwards to keep their front lip clear of actors below.
 const Surface := preload("res://presentation/diorama/ground.gdshader")
+const ForestSurfaces := preload("res://assets/terrain/forest_surfaces.png")
+const FOREST_TILES := ["forest_grass_dirt", "forest_soil", "forest_fallen_log", "forest_tree_root"]
 var underground := false
 
 func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
@@ -50,8 +52,11 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		material.set_shader_parameter("stone", sewer)
 		if body.name == &"BrookBed":
 			material.set_shader_parameter("brook_span", Vector2(rect.get_center().x, size.x))
-		material.set_shader_parameter("bark", theme in ["forest_tree_root", "forest_fallen_log"])
-		material.set_shader_parameter("forest", theme.begins_with("forest"))
+		var tile := FOREST_TILES.find(theme)
+		if tile >= 0:
+			material.set_shader_parameter("forest_tile", tile)
+			material.set_shader_parameter("forest_atlas", ForestSurfaces)
+			material.set_shader_parameter("block_size", box.size / unit)
 		material.set_shader_parameter("edge", front)
 		material.set_shader_parameter("height", -rect.position.y * rise)
 		block.material_override = material
