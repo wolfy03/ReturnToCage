@@ -3,12 +3,13 @@
     python tools/python_monster_editor/main.py [document.rtcmonster]
 
     python tools/python_monster_editor/main.py --smoke-report <report.json> --smoke-shots <folder>
-                                               [--project <ReturnToCage> --godot <Godot 4.8>]
+                                               [--project <ReturnToCage> --godot <Godot 4.8> --smoke-stage]
 
 The smoke run drives the real window through the STEP 2 workflow with real key and mouse input, saves a
 screenshot of each stage and a JSON report with timings. It uses its own temporary settings and drafts
 folder, so it never touches the user's settings or documents. With ``--project`` and ``--godot`` it also
-imports the game's monsters through the real Godot bridge.
+imports the game's monsters through the real Godot bridge. Add ``--smoke-stage`` to stage and verify
+an imported monster's presentation resources.
 """
 
 import argparse
@@ -54,6 +55,7 @@ def run_smoke(app, args):
     shots = args.smoke_shots
     shots.mkdir(parents=True, exist_ok=True)
     checks, timings = [], {}
+    stage_evidence = None
 
     def check(name, condition, detail=""):
         checks.append({"name": name, "passed": bool(condition), "detail": "" if condition else str(detail)})
@@ -87,7 +89,7 @@ def run_smoke(app, args):
         if args.project:
             ok = timed("project_switch", lambda: window.apply_project_settings({
                 "project_root": str(args.project), "godot_path": str(args.godot or ""),
-                "drafts_folder": str(drafts), "logs_folder": ""}))
+                "drafts_folder": str(drafts), "logs_folder": str(shots / "godot-logs") if args.smoke_stage else ""}))
             check("project settings are accepted", ok and window.project.connected, prompts.last_error())
         else:
             window.apply_project_settings({"project_root": "", "godot_path": "", "drafts_folder": str(drafts)})
@@ -229,6 +231,25 @@ def run_smoke(app, args):
                     check(f"{monster_id}: the imported draft saves and reopens identically",
                           read_document(drafts / f"{monster_id}_import.rtcmonster")[0] == window.session.document,
                           prompts.last_error())
+            if args.smoke_stage:
+                stage_job = window.stage_presentation() if "frog" in imported else None
+                finished = stage_job is not None and timed("godot_stage", window.wait_for_jobs)
+                if not finished:
+                    window.cancel_jobs()
+                    window.wait_for_jobs()
+                stage = window.last_stage
+                if stage is not None:
+                    stage_evidence = {
+                        "monster_id": stage.monster_id, "godot_version": stage.godot_version,
+                        "areas": stage.areas, "verdicts": stage.verdicts, "process": stage.process,
+                        "resources": stage.resources, "cleanup_error": stage.cleanup_error,
+                    }
+                check("Godot stages the imported frog and reads both resources back from disk",
+                      finished and stage is not None and stage.monster_id == "frog"
+                      and window.stage_state() == "passed" and len(stage.resources) == 2
+                      and all(stage.areas.get(area) == "PASS" for area in ("readback", "images", "attach"))
+                      and not stage.cleanup_error and not stage.staging_root.exists(),
+                      prompts.last_error() or stage_evidence)
         else:
             checks.append({"name": "Godot import", "passed": None, "detail": "NOT_EVALUATED: no --project/--godot"})
             print("NOT_EVALUATED Godot import (no --project/--godot)")
@@ -392,9 +413,12 @@ def run_smoke(app, args):
     from PySide6 import __version__ as pyside_version
     report = {"platform": app.platformName(), "device_pixel_ratio": app.devicePixelRatio(),
               "pyside6": pyside_version, "python": sys.version.split()[0],
+              "frozen": bool(getattr(sys, "frozen", False)), "executable": sys.executable,
               "project": str(args.project or ""), "godot": str(args.godot or ""),
               "counts": {"pass": len(passed), "fail": len(failed), "not_evaluated": len(checks) - len(passed) - len(failed)},
               "timings_ms": timings, "checks": checks}
+    if args.smoke_stage:
+        report["godot_stage"] = stage_evidence
     args.smoke_report.parent.mkdir(parents=True, exist_ok=True)
     args.smoke_report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"MONSTER EDITOR SMOKE {'FAIL' if failed else 'PASS'} ({len(passed)} passed, {len(failed)} failed)")
@@ -408,7 +432,10 @@ def main():
     parser.add_argument("--smoke-shots", type=Path, help="folder for the smoke run's screenshots")
     parser.add_argument("--project", type=Path, help="ReturnToCage project for the smoke run")
     parser.add_argument("--godot", type=Path, help="Godot executable for the smoke run")
+    parser.add_argument("--smoke-stage", action="store_true", help="also verify staged Godot presentation resources")
     args = parser.parse_args()
+    if args.smoke_stage and not (args.smoke_report and args.project and args.godot):
+        parser.error("--smoke-stage needs --smoke-report, --project and --godot")
     if args.smoke_report and not args.smoke_shots:
         parser.error("--smoke-report needs --smoke-shots")
 

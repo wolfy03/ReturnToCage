@@ -29,6 +29,39 @@ python tools/python_monster_editor/main.py [문서.rtcmonster]
 - 기존 몬스터·Map Editor: [`docs/monster_editor_compatibility.md`](../../docs/monster_editor_compatibility.md)
 - 이후 단계: [`docs/monster_editor_roadmap.md`](../../docs/monster_editor_roadmap.md)
 
+## Windows EXE와 ZIP 빌드
+
+Windows x64에서 Python 3.14.5를 사용한다. 프로젝트 루트의 PowerShell에서 실행한다.
+
+```powershell
+python -m venv build/monster-editor-venv
+$editorPython = "./build/monster-editor-venv/Scripts/python.exe"
+& $editorPython -m pip install -r tools/python_monster_editor/requirements-build.txt
+& ./tools/python_monster_editor/build_windows.ps1 -Python $editorPython
+```
+
+빌드마다 `build/python-monster-editor/<빌드 ID>/`에 EXE 폴더와
+`ReturnToCageMonsterEditor-win-x64.zip`을 만들고 경로를 출력한다. 다른 위치에
+저장하려면 `-OutputRoot`를 지정한다. ZIP을 모두 풀고 `ReturnToCageMonsterEditor.exe`와
+`_internal`을 같은 폴더에 둔다. DLL을 찾을 수 없다는 창이 뜨면 ZIP 전체를 새 폴더에
+풀고, 그 폴더 안의 EXE를 실행한다. Godot 연동에는 외부 프로젝트와 해당 프로젝트의
+`.godot-version`에 맞는 Godot 실행 파일이 필요하다.
+
+압축을 푼 EXE에서 Godot 연동을 자동 검사할 수 있다. `<...>`에는 실제 경로를 넣는다.
+이 검사는 네이티브 창을 사용한다. 보고서의 `frozen`과 `godot_stage`에서 패키지 실행과
+표현 리소스 생성·재읽기 결과를 확인할 수 있다.
+
+```powershell
+$smoke = Start-Process -Wait -PassThru -FilePath "<압축을 푼 EXE>" -ArgumentList @(
+    '--smoke-report', '"<보고서 JSON>"',
+    '--smoke-shots', '"<스크린샷 폴더>"',
+    '--project', '"<Godot 프로젝트 폴더>"',
+    '--godot', '"<Godot 실행 파일>"',
+    '--smoke-stage'
+)
+if ($smoke.ExitCode -ne 0) { throw "Monster Editor verification failed: $($smoke.ExitCode)" }
+```
+
 ## core API
 
 ```python
