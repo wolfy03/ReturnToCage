@@ -57,6 +57,7 @@ const LOCAL_EVENT_ACTOR: StringName = &"__local_player__"
 
 var session_id: String = ""
 var play_time_seconds: float = 0.0
+var _client_visual_seconds := 0.0
 # This process's own HUD status line. Writing it is a local message only.
 # Authoritative code acting for a peer routes text through
 # notifications.notify_player()/notify_shared() (GameplayNotificationService),
@@ -112,8 +113,12 @@ func _ready() -> void:
 	if start != null:
 		_reset_states(start)
 
+func visual_time_seconds() -> float:
+	return play_time_seconds if NetworkManager.is_authoritative_simulation() else _client_visual_seconds
+
 func _process(delta: float) -> void:
 	if not NetworkManager.is_authoritative_simulation():
+		_client_visual_seconds += delta
 		return
 	if not session_id.is_empty():
 		play_time_seconds += delta
@@ -1892,6 +1897,7 @@ func to_network_snapshot(protocol_version: int) -> Dictionary:
 			identities.append(PlayerIdentityRecord.new(peer_id, player_id).to_payload())
 	return {
 		"protocol_version": protocol_version,
+		"play_time_seconds": play_time_seconds,
 		"session_id": session_id,
 		"phase": int(_phase),
 		"difficulty_id": String(difficulty.id),
@@ -1927,6 +1933,7 @@ func apply_network_snapshot(snapshot: NetworkSessionSnapshot) -> bool:
 	session_id = snapshot.session_id
 	get_local_player().hotbar.client_preferences(get_local_player_id(), session_id, false)
 	play_time_seconds = 0.0
+	_client_visual_seconds = snapshot.play_time_seconds
 	_phase = snapshot.phase as Phase
 	_connect_model_signals()
 	phase_changed.emit()

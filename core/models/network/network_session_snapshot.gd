@@ -2,6 +2,7 @@ class_name NetworkSessionSnapshot
 extends RefCounted
 
 var session_id: String = ""
+var play_time_seconds := 0.0
 var phase: int = 0
 var difficulty_id: StringName = &""
 var player_ids: Array[int] = []
@@ -39,6 +40,9 @@ static func from_payload(payload: Dictionary, expected_protocol: int, max_player
 		logical_ids.append(identity.player_id)
 		result.identities.append(identity)
 	result.session_id = payload["session_id"]
+	var elapsed: Variant = payload.get("play_time_seconds", 0.0)
+	if (elapsed is float or elapsed is int) and is_finite(float(elapsed)):
+		result.play_time_seconds = maxf(0.0, float(elapsed))
 	result.phase = payload["phase"]
 	result.difficulty_id = StringName(payload["difficulty_id"])
 	return result

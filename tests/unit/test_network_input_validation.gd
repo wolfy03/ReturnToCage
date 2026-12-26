@@ -31,8 +31,10 @@ func run(t: Node) -> void:
 			{"peer_id": 42, "player_id": PLAYER_TWO},
 		],
 	}
+	payload["play_time_seconds"] = 235.5
 	var snapshot := NetworkSessionSnapshot.from_payload(payload, NetworkProtocol.VERSION, NetworkManager.MAX_PLAYERS)
 	t.assert_true(snapshot.error_message.is_empty() and snapshot.player_ids == [1, 42], "network session schema validates stable player identities")
+	t.assert_equal(snapshot.play_time_seconds, 235.5, "joining client receives the host daylight clock")
 	t.assert_equal(snapshot.identities[1].player_id, StringName(PLAYER_TWO), "session identity roundtrip preserves logical player id")
 	var duplicate := payload.duplicate(true)
 	duplicate["players"][1]["player_id"] = PLAYER_ONE

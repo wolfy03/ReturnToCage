@@ -6,6 +6,7 @@ const vec2 SUN = vec2(226.0, 108.0);
 uniform float wind_strength : hint_range(0.0, 1.5) = 1.0;
 uniform float cloud_opacity : hint_range(0.0, 0.7) = 0.42;
 uniform float sunlight : hint_range(0.0, 1.0) = 0.7;
+instance uniform float night = 0.0;
 varying vec4 tint;
 
 void vertex() {
@@ -60,6 +61,25 @@ void fragment() {
 	float shafts = smoothstep(-0.4, 1.5, sin(11.0 * angle + sin(TIME * 0.64)) + 0.56 * sin(19.0 * angle - TIME * 0.91));
 	float beam = cone * shafts * (1.0 - smoothstep(0.42, 1.35, abs(angle)));
 	float halo = (1.0 - smoothstep(26.0, 190.0, length(ray))) * (0.62 + 0.21 * sin(TIME * 1.2));
-	park.rgb += sunlight * vec3(1.0, 0.84, 0.45) * (0.10 * beam + 0.08 * halo);
+	park.rgb += (1.0 - night) * sunlight * vec3(1.0, 0.84, 0.45) * (0.10 * beam + 0.08 * halo);
 	COLOR = tint * park;
+	if (night > 0.0 && SCREEN_UV.y < 0.42) {
+		// Keep the moon round when the window changes shape.
+		vec2 pos = SCREEN_UV * SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE;
+		vec2 ray_moon = pos - vec2(0.73 * SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x, 0.13);
+		float radius = length(ray_moon);
+		float glow = exp(-radius * 23.0);
+		float disc = 1.0 - smoothstep(0.038, 0.040, radius);
+		float crater = noise2d(ray_moon * 115.0) * noise2d(ray_moon * 61.0);
+		vec2 grid = pos * 25.0;
+		vec2 cell = floor(grid);
+		float id = seed(cell);
+		float star = length(fract(grid) - (0.16 + 0.68 * vec2(seed(cell + 5.0), seed(cell + 13.0))));
+		float spark = step(0.72, id) * (1.0 - smoothstep(0.01, 0.066, star));
+		spark *= 0.63 + 0.27 * sin(TIME * 1.8 + id * 76.0);
+		vec3 sky_color = COLOR.rgb * mix(0.54, 1.0, smoothstep(0.0, 0.32, SCREEN_UV.y));
+		sky_color += vec3(0.57, 0.74, 1.0) * (glow + spark * sky);
+		sky_color = mix(sky_color, vec3(0.97, 0.99, 1.0) - 0.19 * crater, disc);
+		COLOR.rgb = mix(COLOR.rgb, sky_color, night * (1.0 - smoothstep(0.28, 0.42, SCREEN_UV.y)));
+	}
 }

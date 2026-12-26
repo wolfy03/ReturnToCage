@@ -9,6 +9,13 @@ const PITCH := GroundSpace.PITCH
 const UNIT := 0.01
 const RISE := UNIT / cos(PITCH)
 const ZOOM := 1.55
+const DAY_SECONDS := 480.0
+const START_HOUR := 10.0
+
+@onready var sun: DirectionalLight3D = $Stage/Sun
+var _outdoors: EnvironmentPresenter
+var _archive_light: OmniLight3D
+var _previous_light := Vector2(-1, -1)
 
 @onready var stage: SubViewport = $Stage
 @onready var camera: Camera3D = $Stage/Camera3D
@@ -29,10 +36,47 @@ func _ready() -> void:
 	if terrain.underground:
 		$Stage/Sun.light_color = Color("ffebc8")
 		$Stage/Sun.light_energy = 0.85
+	else:
+		_outdoors = region.get_node_or_null("EnvironmentPresenter")
+		camera.environment = camera.environment.duplicate()
+		var archive := region.get_node_or_null("save_post") as Node2D
+		if archive != null:
+			_archive_light = OmniLight3D.new()
+			_archive_light.position = Vector3(archive.global_position.x * UNIT,
+					-archive.global_position.y * RISE + 0.66, GroundSpace.ARCHIVE_Z * UNIT)
+			_archive_light.light_color = Color("ffab49")
+			_archive_light.omni_range = 1.65
+			_archive_light.omni_attenuation = 1.1
+			stage.add_child(_archive_light)
+		elif _outdoors != null:
+			var fireflies := preload("res://presentation/diorama/fireflies.gd").new()
+			fireflies.background = _outdoors
+			add_child(fireflies)
+		_update_lighting()
 	# Gather visuals are attached in the region's ready signal. Scan after them.
 	region.ready.connect(_start_tracking, CONNECT_ONE_SHOT)
 	RenderingServer.frame_pre_draw.connect(_sync_camera)
 	_sync_camera()
+
+func _update_lighting() -> void:
+	if _outdoors == null:
+		return
+	var time := fposmod(START_HOUR / 24.0 + GameSession.visual_time_seconds() / DAY_SECONDS, 1.0)
+	_outdoors.set_time_normalized(time)
+	var night := _outdoors.night
+	var twilight := _outdoors.twilight
+	if _previous_light == Vector2(night, twilight):
+		return
+	_previous_light = Vector2(night, twilight)
+	if _archive_light != null:
+		_archive_light.light_energy = 1.65 * night
+	sun.light_color = Color(1, 0.9, 0.72).lerp(Color("ff9552"), twilight).lerp(Color("aacaff"), night)
+	sun.light_energy = 1.25 - 0.28 * twilight - 0.67 * night
+	sun.rotation_degrees.x = -47.0 + 22.0 * twilight
+	camera.environment.ambient_light_color = Color(0.82, 0.84, 0.96).lerp(Color("bb91ac"), twilight).lerp(Color("8498ea"), night)
+	camera.environment.ambient_light_energy = 0.62 - 0.22 * night
+	# Also grade unshaded foliage and billboard sprites, leaving the HUD alone.
+	self_modulate = Color.WHITE.lerp(Color("ffdec7"), twilight).lerp(Color("9fb6ef"), night)
 
 func _start_tracking() -> void:
 	var village := region.get_node_or_null("MouseVillage") as Node2D
@@ -77,6 +121,7 @@ func _project(source: Node2D) -> void:
 	card.bind(source, UNIT, RISE, _tops)
 
 func _sync_camera() -> void:
+	_update_lighting()
 	var viewport := get_viewport()
 	var view := viewport.get_camera_2d()
 	if view != _view and view != null and region.is_ancestor_of(view):

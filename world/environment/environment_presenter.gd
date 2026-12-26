@@ -38,8 +38,9 @@ var definition: EnvironmentDefinition
 ## Tests may silence push_warning() while probing failure paths.
 var report_warnings: bool = true
 var last_warning: String = ""
-## Reserved day/night input in [0, 1]; -1 while nothing has set it. A future
-## authoritative time system feeds this; the presenter never advances it itself.
+## Midnight is 0, noon is 0.5. Unset for interiors.
+var night := 0.0
+var twilight := 0.0
 var time_normalized: float = -1.0
 
 var _backdrop: Parallax2D
@@ -196,19 +197,20 @@ func get_layer_node(layer_name: StringName) -> Parallax2D:
 func fallback_color() -> Color:
 	return _fallback_color
 
-## Extension point for a future day/night system. The value is stored only; the
-## presenter never runs its own clock so every client keeps identical visuals
-## until an authoritative time source exists.
 func set_time_normalized(value: float) -> void:
 	if not is_finite(value):
 		return
 	time_normalized = clampf(value, 0.0, 1.0)
-	_apply_time_of_day()
-
-func _apply_time_of_day() -> void:
-	# Intentionally empty for now. Planned: sky tint, star alpha, sun/moon
-	# visibility and position driven by time_normalized and per-layer roles.
-	pass
+	var hours_from_noon := absf(time_normalized * 24.0 - 12.0)
+	var next_night := smoothstep(5.8, 8.0, hours_from_noon)
+	if night != next_night:
+		night = next_night
+		var park := get_layer_node(&"roadside")
+		if park != null:
+			park.get_node("Texture").set_instance_shader_parameter(&"night", night)
+	twilight = smoothstep(3.8, 6.0, hours_from_noon) * (1.0 - night)
+	# Inherited by the backdrop and any layers loaded asynchronously.
+	modulate = Color.WHITE.lerp(Color("ffac89"), twilight).lerp(Color("384e91"), night)
 
 ## Recomputes fit scale and sprite placement for the current viewport size.
 func relayout() -> void:
@@ -275,6 +277,8 @@ func _build_layer(layer: BackgroundLayerDefinition) -> void:
 		sprite.name = "Texture"
 		sprite.texture = layer.texture
 		sprite.material = layer.texture_material
+		if layer.layer_name == &"roadside":
+			sprite.set_instance_shader_parameter(&"night", night)
 		if layer.texture_effect != null:
 			sprite.add_child(layer.texture_effect.instantiate())
 		node.add_child(sprite)
