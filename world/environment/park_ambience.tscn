@@ -4,7 +4,8 @@
 [ext_resource type="AudioStream" path="res://assets/audio/settlement/acorn_road.ogg" id="2_music"]
 
 [node name="ParkAmbience" type="Node2D"]
-position = Vector2(-836, -470.5)
+position = Vector2(-1280, -720)
+scale = Vector2(1.5311005, 1.5302869)
 script = ExtResource("1_park")
 
 [node name="AcornRoad" type="AudioStreamPlayer" parent="."]

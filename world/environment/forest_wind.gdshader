@@ -32,7 +32,7 @@ void fragment() {
 	float breeze = sin(1.52 * TIME - 2.0 * x) + 0.38 * sin(2.43 * TIME - 5.0 * x);
 	float gust = 0.63 + 0.28 * sin(0.74 * TIME - x);
 	vec2 uv = UV;
-	uv.x = fract(uv.x - TEXTURE_PIXEL_SIZE.x * sway_pixels * height * gust * breeze);
+	uv.x = fract(uv.x - (sway_pixels / 1280.0) * height * gust * breeze);
 	vec4 tree = texture(TEXTURE, uv);
 	// Break up the flat canopy with moving patches of warm light.
 	if (tree.a > 0.0 && tree.g > tree.r + 0.09 && height > 0.0) {

@@ -54,6 +54,7 @@ class Layer:
     scroll: tuple
     repeat: float
     z: int
+    fit_height: bool = False
 
 
 def _load_preset(root, path):
@@ -100,7 +101,7 @@ def _load_preset(root, path):
         scroll = _vector(data.get("scroll_scale", "Vector2(0, 0)").strip())
         repeat, _ = _vector(data.get("repeat_size", "Vector2(0, 0)").strip())
         result.append(Layer(image, int(data.get("fit_mode", 0)) == 1, scroll, repeat,
-                            int(data.get("z_index", -1000))))
+                            int(data.get("z_index", -1000)), int(data.get("fit_mode", 0)) == 3))
     return backdrop, sorted(result, key=lambda layer: layer.z)
 
 
@@ -155,7 +156,11 @@ class EnvironmentPreview:
         painter.fillRect(exposed, self.color)
         for layer in self.layers:
             image = layer.image
-            scale = max(width / image.width(), height / image.height()) if layer.cover else height / HEIGHT
+            scale = height / HEIGHT
+            if layer.cover:
+                scale = max(width / image.width(), height / image.height())
+            elif layer.fit_height:
+                scale = height / image.height()
             w, h = image.width() * scale, image.height() * scale
             x = center.x() - left * layer.scroll[0] - w / 2
             y = center.y() - top * layer.scroll[1] - h / 2

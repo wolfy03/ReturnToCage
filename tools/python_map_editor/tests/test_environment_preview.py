@@ -32,6 +32,8 @@ def render(preview, x, y, width=1280, height=720):
 def test_forest_scrolls_at_game_speed_and_repeats(app, region):
     preview = EnvironmentPreview()
     preview.configure(None, PRESETS[region])
+    assert all(layer.image.size().toTuple() == (2560, 1440) for layer in preview.layers)
+    assert [layer.fit_height for layer in preview.layers] == [False, True, True]
     assert [layer.z for layer in preview.layers] == [-1000, -600, -200]
     assert [layer.scroll for layer in preview.layers] == [(0, 0), (0.25, 0.85), (0.55, 1)]
     # At camera origin (560, 80) Godot scrolls the mid layer by (140, 68)
@@ -50,7 +52,7 @@ def test_sewer_is_fixed_and_centered_at_zoom(app):
     preview = EnvironmentPreview()
     preview.configure(None, PRESETS["sewer_region"])
     wall, = preview.layers
-    assert wall.cover and wall.image.size().toTuple() == (1672, 941)
+    assert wall.cover and wall.image.size().toTuple() == (2560, 1440)
     image = render(preview, 0, 0)
     assert image == render(preview, 240, -80)
     expected = image.copy(320, 180, 640, 360)
