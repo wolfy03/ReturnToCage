@@ -15,6 +15,7 @@ func run(t: Node) -> void:
 	_t = t
 	_boundaries()
 	_batch_boundaries()
+	_purchase_boundaries()
 	var boot := preload("res://core/boot.tscn").instantiate() as AppRoot
 	t.add_child(boot)
 	await t.get_tree().process_frame
@@ -104,7 +105,7 @@ func _batch_boundaries() -> void:
 	bag.add_item(&"berry", 2)
 	loot.add_item(&"berry", 2)
 	loot.add_item(&"mushroom_stew", 1)
-	var sale := VillageSale.new()
+	var sale := VillageTradeBatch.new(false)
 	sale.add(&"berry", 1, false)
 	sale.add(&"berry", 1, true)
 	sale.add(&"mushroom_stew", 1, true)
@@ -112,10 +113,10 @@ func _batch_boundaries() -> void:
 	_t.assert_true(not VillageTradeService.sell_batch(loot, bag, sale).success, "no room for total")
 	_t.assert_equal([bag.to_slot_dict(), loot.to_slot_dict()], before, "both inventories unchanged")
 	var command := QuestIntentCommand.make(A.SELL_BATCH, &"podo", 0, 8, &"adventure:mouse_village_region", 1)
-	command.sale = sale
+	command.batch = sale
 	var payload := command.to_payload()
 	var parsed := QuestIntentCommand.from_payload(payload)
-	_t.assert_true(parsed.error_message.is_empty() and parsed.sale.total() == 4, "two sources, different unit prices")
+	_t.assert_true(parsed.error_message.is_empty() and parsed.batch.total() == 4, "two sources, different unit prices")
 	for invalid in [[], [["berry", 0, true]], [["berry", -1, true]], [["berry", 2.5, true]],
 			[["berry", 1, 1]], [["berry", 1, true, 9]], [["berry", 1, true], ["berry", 2, true]],
 			[["return_seed", 1, false]], [["clean_pebble", 1, true]], [["twig_sword", 1, false]]]:
@@ -123,7 +124,7 @@ func _batch_boundaries() -> void:
 		_t.assert_true(not QuestIntentCommand.from_payload(payload).error_message.is_empty(), "invalid sale rejected")
 	payload.erase("sale")
 	_t.assert_true(not QuestIntentCommand.from_payload(payload).error_message.is_empty(), "missing selection")
-	sale = VillageSale.new()
+	sale = VillageTradeBatch.new(false)
 	sale.add(&"berry", 2, false)
 	sale.add(&"mushroom_stew", 2, true)
 	_t.assert_true(not VillageTradeService.sell_batch(loot, bag, sale).success, "stale loot quantity")
@@ -135,6 +136,44 @@ func _batch_boundaries() -> void:
 	_t.assert_true(VillageTradeService.sell_batch(loot, bag, sale).success, "sale frees payment slot")
 	bag.changed.disconnect(observe)
 	_t.assert_equal(seen, [[6, 0]], "one notification after both inventories commit")
+
+func _purchase_boundaries() -> void:
+	var order := VillageTradeBatch.new(true)
+	_t.assert_true(order.add(&"berry", 2) and order.add(&"mushroom_stew", 1), "two lines")
+	_t.assert_true(not order.add(&"water_drop", 1, true), "a purchase cannot use expedition loot")
+	var command := QuestIntentCommand.make(A.BUY_BATCH, &"podo", 0, 9, &"adventure:mouse_village_region", 1)
+	command.batch = order
+	var payload := command.to_payload()
+	var parsed := QuestIntentCommand.from_payload(payload)
+	_t.assert_true(parsed.error_message.is_empty() and parsed.batch.buying and parsed.batch.total() == 8,
+		"purchase round trip uses buy prices")
+	for invalid in [[], [["berry", 0]], [["berry", 1.2]], [["berry", -1]], [["berry", 1, false]],
+			[["berry", 1], ["berry", 2]], [["clean_pebble", 1]], [["twig_sword", 1]], [["berry", 1, 0]],
+			[["berry", VillageTradeService.MAX_QUANTITY + 1]]]:
+		payload.purchase = invalid
+		_t.assert_true(not QuestIntentCommand.from_payload(payload).error_message.is_empty(), "invalid purchase line")
+	payload.erase("purchase")
+	payload.sale = [["berry", 1, false]]
+	_t.assert_true(not QuestIntentCommand.from_payload(payload).error_message.is_empty(), "no sale data on a purchase")
+	var small := InventoryModel.new(1, Callable(ContentRegistry, "get_item"))
+	small.add_item(STONE, 8)
+	var before := small.to_slot_dict()
+	_t.assert_true(not VillageTradeService.buy_batch(small, order, true).success, "combined order needs two slots")
+	_t.assert_true(not VillageTradeService.buy_batch(small, order).success, "no partial purchases")
+	_t.assert_equal(small.to_slot_dict(), before, "neither a partial charge nor the first item")
+	var bag := InventoryModel.new(2, Callable(ContentRegistry, "get_item"))
+	bag.add_item(STONE, 8)
+	_t.assert_true(VillageTradeService.buy_batch(bag, order, true).success and bag.count(STONE) == 8,
+		"preview reuses the emptied payment slot without charging")
+	bag.remove_item(STONE, 1)
+	_t.assert_true(not VillageTradeService.buy_batch(bag, order).success and bag.count(STONE) == 7,
+		"host checks balance again after the preview")
+	bag.add_item(STONE, 1)
+	var changes := []
+	bag.changed.connect(func() -> void: changes.append(true))
+	_t.assert_true(VillageTradeService.buy_batch(bag, order).success, "full order fits after payment")
+	_t.assert_equal([bag.count(STONE), bag.count(&"berry"), bag.count(&"mushroom_stew"), changes.size()],
+		[0, 2, 1, 1], "one atomic purchase")
 
 func _talk(id: StringName) -> void:
 	_ui.close()
@@ -206,11 +245,35 @@ func _batch_sale(bag: InventoryModel, loot: InventoryModel) -> void:
 			_t.assert_true(panel._confirm.disabled, "invalid quantity blocks entire sale")
 			entry.field.select_all()
 			await InputProbe.key(_t, KEY_2, 50)
-	_t.assert_true(panel._sale.total() == 3 and not panel._confirm.disabled, "two selected lines")
+	_t.assert_true(panel._selection.total() == 3 and not panel._confirm.disabled, "two selected lines")
 	await _capture("batch")
 	await InputProbe.click(_t, panel._confirm)
 	_t.assert_equal([bag.count(STONE), bag.count(&"berry"), loot.count(&"berry"), loot.count(&"moss_fiber")],
 		[7, 1, 1, 1], "combined payment without touching unselected loot")
+
+func _batch_buy(bag: InventoryModel) -> void:
+	var panel := _ui._batch
+	await _press("BatchBuy")
+	_t.assert_true(panel.visible and panel._confirm.disabled and panel._entries.size() == VillageTradeService.GOODS.size(),
+		"shop includes unowned goods and starts with nothing selected")
+	await InputProbe.click(_t, panel._all)
+	_t.assert_true(panel._confirm.disabled, "selecting more than the purse allows blocks purchase")
+	await InputProbe.key(_t, KEY_ESCAPE)
+	_t.assert_true(not panel.visible and _ui._approved and bag.count(STONE) == 11, "cancel purchase without charge")
+	await _press("BatchBuy")
+	for entry in panel._entries:
+		if entry.id in [&"berry", &"mushroom_stew"]:
+			await InputProbe.click(_t, entry.box)
+		if entry.id == &"water_drop":
+			await InputProbe.click(_t, entry.plus)
+			await InputProbe.click(_t, entry.plus)
+			await InputProbe.click(_t, entry.minus)
+	_t.assert_true(panel._selection.total() == 10 and not panel._confirm.disabled, "three goods cost ten pebbles")
+	await InputProbe._hover(_t, panel._title.get_global_rect().get_center())
+	await _capture("purchase")
+	await InputProbe.click(_t, panel._confirm)
+	_t.assert_equal([bag.count(&"berry"), bag.count(&"water_drop"), bag.count(&"mushroom_stew"), bag.count(STONE)],
+		[2, 3, 1, 1], "spend sale proceeds across multiple goods at once")
 
 func _cross(passage: StringName, destination: StringName) -> bool:
 	var target := _actor.get_parent().get_node(NodePath(passage)) as InteractionTarget
@@ -294,19 +357,18 @@ func _visit() -> void:
 		"drop payment and found currency reach bag")
 	_service.request_trade(A.SELL_LOOT, &"water_drop")
 	_t.assert_equal([bag.count(&"water_drop"), bag.count(STONE)], [1, 11], "no fallback to bag on empty loot")
-	await _press("Buy_water_drop", 2)
-	_t.assert_equal([bag.count(&"water_drop"), bag.count(STONE)], [3, 7], "spend proceeds immediately")
+	await _batch_buy(bag)
 	_t.assert_true(_service.quest_view(PICK).completed, "sale preserves gathering credit")
 	await _talk(&"bori")
 	await _press("DIALOGUE_REPORT_village_berries")
 	await _press("DIALOGUE_CLAIM_village_berries")
 	await _press("DIALOGUE_ACCEPT_AGAIN_village_berries")
-	_t.assert_equal([bag.count(STONE), bag.count(&"mushroom_stew"), _service.quest_view(PICK).run], [11, 1, 2],
+	_t.assert_equal([bag.count(STONE), bag.count(&"mushroom_stew"), _service.quest_view(PICK).run], [5, 2, 2],
 		"repeatable harvest pays once and starts a fresh run")
 	_ui.close()
 	_t.assert_true(NetworkManager.request_escape_at_point(&"mouse_village").success, "return with purchases")
 	await InputProbe._frames(_t)
-	_t.assert_true(_service.quest_view(NOTE).reward_claimed and GameSession.get_local_player().inventory.count(STONE) == 11,
+	_t.assert_true(_service.quest_view(NOTE).reward_claimed and GameSession.get_local_player().inventory.count(STONE) == 5,
 		"village progress and purchases survive escape")
 	var storage := GameSession.settlement.storage
 	_t.assert_equal([storage.count(&"berry"), storage.count(&"moss_fiber"), storage.count(STONE)], [1, 0, 0],
@@ -316,7 +378,8 @@ func _visit() -> void:
 	GameSession.start_new_game()
 	_t.assert_true(SaveManager.load_game(path), "load the village save")
 	_t.assert_true(_service.quest_view(NOTE).reward_claimed and _service.quest_view(PICK).run == 2 \
-		and GameSession.get_local_player().inventory.count(STONE) == 11, "owner bag and both quest runs restored")
+		and GameSession.get_local_player().inventory.count(STONE) == 5 \
+		and GameSession.get_local_player().inventory.count(&"mushroom_stew") == 2, "purchase and quest rewards restored")
 	DirAccess.remove_absolute(path)
 
 func _capture(file: String) -> void:

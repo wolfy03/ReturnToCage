@@ -9,7 +9,7 @@ world revision, nearby passage and adjacent destination before moving a player.
 The six maps share one expedition until the player returns to the settlement.
 Clients predating v39 cannot load these destinations.
 
-## Village trade (protocol v41)
+## Village trade (protocol v42)
 
 BUY, SELL and SELL_LOOT carry an item ID, a zero run and a positive integer `quantity`.
 Other intents carry zero quantity. The host consumes the sequence, checks the current world
@@ -19,13 +19,17 @@ The existing owner item snapshot carries the resulting bag. Bori accepts, report
 only village errands. Their progress uses the existing personal quest replication path.
 SELL_LOOT spends only the sender's current expedition loot. Found pebbles move into
 the bag at face value. Insufficient loot never triggers a sale from the bag.
+BUY_BATCH targets Podo with a zero run and zero top-level quantity. Only this action
+carries a nonempty `purchase` array of [item ID, quantity] rows. The host checks unique item IDs,
+positive integer quantities and current buy prices, then exchanges the entire payment for all goods.
+A purchase cannot draw from expedition loot. The shop preview uses the same inventory layout checks.
 SELL_BATCH targets Podo with a zero run and zero top-level quantity. Only this action
 carries a `sale` array of [item ID, quantity, from loot] rows. The host allows at most
 one row per item per source, rejects empty selections and recalculates all prices.
 It stages bag removals, expedition removals and the pebble payment before committing either inventory.
 The result envelope requires a `loot` object. Only successful TALK to Podo, SELL_LOOT and SELL_BATCH
 include nonempty counts, sent privately to the requester. The client matches the pending
-sequence, quantity, session and world revision before displaying them. Both peers must run v41.
+sequence, quantity, session and world revision before displaying them. Both peers must run v42.
 
 ## Player bows (protocol v36)
 

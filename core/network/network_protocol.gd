@@ -57,7 +57,8 @@ extends RefCounted
 # v39 assigns separate forest and village worlds that older peers cannot load.
 # v40 binds a whole trade quantity to the request and its reply.
 # v41 adds one merchant request for a selection from the bag and expedition.
-const VERSION := 41
+# v42 adds a single merchant request for multiple purchase lines.
+const VERSION := 42
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

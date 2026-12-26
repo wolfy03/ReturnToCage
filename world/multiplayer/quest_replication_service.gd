@@ -188,16 +188,17 @@ func request_quest_action(action: QuestIntentCommand.Action, quest_id: StringNam
 	return _send_intent(action, quest_id, expected_run) if supports_intent_results() else 0
 
 func request_trade(action: QuestIntentCommand.Action, item_id: StringName, quantity: int = 1) -> int:
-	if not supports_intent_results() or not QuestIntentCommand.is_trade(action) or action == QuestIntentCommand.Action.SELL_BATCH:
+	if not supports_intent_results() or not QuestIntentCommand.is_trade(action) or QuestIntentCommand.is_batch(action):
 		return 0
 	if quantity < 1 or quantity > VillageTradeService.MAX_QUANTITY:
 		return 0
 	return _send_intent(action, item_id, 0, &"", quantity)
 
-func request_sale(sale: VillageSale) -> int:
-	if not supports_intent_results() or sale == null or sale.total() <= 0:
+func request_batch(batch: VillageTradeBatch) -> int:
+	if not supports_intent_results() or batch == null or batch.total() <= 0:
 		return 0
-	return _send_intent(QuestIntentCommand.Action.SELL_BATCH, VillageTradeService.MERCHANT, 0, &"", 0, sale)
+	var action := QuestIntentCommand.Action.BUY_BATCH if batch.buying else QuestIntentCommand.Action.SELL_BATCH
+	return _send_intent(action, VillageTradeService.MERCHANT, 0, &"", 0, batch)
 
 func request_achievement_reward(achievement_id: StringName) -> int:
 	return _send_intent(QuestIntentCommand.Action.CLAIM_ACHIEVEMENT, achievement_id, 0) if supports_intent_results() else 0
@@ -397,7 +398,7 @@ func _cancel_previous_dialogue(generation: int) -> void:
 			cancel_intent(sequence)
 
 func _send_intent(action: QuestIntentCommand.Action, target_id: StringName, run: int, follow_up: StringName = &"",
-		quantity: int = 0, sale: VillageSale = null) -> int:
+		quantity: int = 0, batch: VillageTradeBatch = null) -> int:
 	# Replication stays READY across world changes; requests still need the
 	# world they are made in to be loaded (the host checks it again).
 	if not NetworkManager.is_authoritative_simulation() \
@@ -414,7 +415,7 @@ func _send_intent(action: QuestIntentCommand.Action, target_id: StringName, run:
 		_local_npc = &""
 	_next_intent_sequence += 1
 	var command := QuestIntentCommand.make(action, target_id, run, _next_intent_sequence, world.world_id, world.revision, quantity)
-	command.sale = sale
+	command.batch = batch
 	var request := PendingIntent.new()
 	request.command = command
 	request.follow_up = follow_up
@@ -529,7 +530,7 @@ func _execute_valid_intent(peer_id: int, player_id: StringName, command: QuestIn
 	if QuestIntentCommand.is_trade(command.action):
 		if conversation.npc_id != VillageTradeService.MERCHANT:
 			return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"wrong_resident")
-		return GameSession.trade_village_item(peer_id, command.target_id, command.action, command.quantity, command.sale)
+		return GameSession.trade_village_item(peer_id, command.target_id, command.action, command.quantity, command.batch)
 	if conversation.npc_id == VillageTradeService.MERCHANT:
 		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"wrong_resident")
 	var quest := ContentRegistry.get_definition(command.target_id) as QuestDefinition

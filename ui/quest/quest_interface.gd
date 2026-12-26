@@ -329,24 +329,25 @@ func _track(id: StringName) -> void:
 func _claim_achievement(id: StringName) -> void:
 	_submit(QuestIntentCommand.Action.CLAIM_ACHIEVEMENT, id, 0)
 
-func _open_batch() -> void:
+func _open_batch(buying: bool) -> void:
 	if _approved and _npc == VillageTradeService.MERCHANT and not _commands.busy and not _quantity.visible:
-		_batch.open(_shop_loot)
+		_batch.open(buying, _shop_loot)
 
-func _confirm_batch(sale: VillageSale) -> void:
-	_submit(QuestIntentCommand.Action.SELL_BATCH, VillageTradeService.MERCHANT, 0, 0, sale)
+func _confirm_batch(batch: VillageTradeBatch) -> void:
+	var action := QuestIntentCommand.Action.BUY_BATCH if batch.buying else QuestIntentCommand.Action.SELL_BATCH
+	_submit(action, VillageTradeService.MERCHANT, 0, 0, batch)
 
 func _confirm_trade(action: QuestIntentCommand.Action, id: StringName, quantity: int) -> void:
 	_submit(action, id, 0, quantity)
 
 func _submit(action: QuestIntentCommand.Action, id: StringName, run: int, quantity: int = 0,
-		sale: VillageSale = null) -> void:
+		batch: VillageTradeBatch = null) -> void:
 	if _commands.busy or _quantity.visible or _batch.visible:
 		return
 	if QuestIntentCommand.is_trade(action):
 		if not _approved or _npc != VillageTradeService.MERCHANT:
 			return
-		if quantity == 0 and action != QuestIntentCommand.Action.SELL_BATCH:
+		if quantity == 0 and not QuestIntentCommand.is_batch(action):
 			var loot_count := 0
 			for stack in _shop_loot:
 				if stack.item_id == id:
@@ -354,7 +355,7 @@ func _submit(action: QuestIntentCommand.Action, id: StringName, run: int, quanti
 			_quantity.open(action, id, loot_count)
 			return
 	_notice = ""
-	if not _commands.submit(action, id, run, quantity, sale) and _page != Page.CLOSED and _notice.is_empty():
+	if not _commands.submit(action, id, run, quantity, batch) and _page != Page.CLOSED and _notice.is_empty():
 		_notice = "QUEST_NOTICE_UNAVAILABLE"
 	_schedule_refresh()
 

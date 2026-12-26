@@ -438,7 +438,11 @@ SIGN_PODO,,Podo · Shop,포도 · 잡화점
 SIGN_BORI,,Bori · Quests,보리 · 의뢰소
 DIALOGUE_PODO_GREETING,,What do you need for the road?,길 떠날 준비는 다 됐어?
 DIALOGUE_TRADE_BALANCE,,Clean Pebbles ×{count},깨끗한 조약돌 ×{count}
-DIALOGUE_TRADE_HINT,,Prices are per item. Choose a quantity and check the total before confirming.,표시된 가격은 한 개 기준이야. 수량을 고르고 총액을 확인한 뒤 거래해.
+DIALOGUE_TRADE_HINT,,Prices are per item. Check the total before confirming.,가격은 한 개 기준이야. 수량과 총액을 확인해 줘.
+DIALOGUE_BATCH_BUY,,Bulk purchase,일괄 구매
+DIALOGUE_BATCH_BUY_CONFIRM,,Buy selected items,선택한 물건 구매
+DIALOGUE_BATCH_COST,,{rows} selected  ·  {count} items  ·  −{total} pebbles,{rows}항목 선택  ·  총 {count}개  ·  조약돌 −{total}개
+DIALOGUE_BATCH_SHORT,,You need {missing} more pebbles.,조약돌이 {missing}개 부족합니다.
 DIALOGUE_BATCH_TITLE,,Bulk sale,일괄 판매
 DIALOGUE_BATCH_ALL,,Select all,전체 선택
 DIALOGUE_BATCH_CLEAR,,Clear selection,선택 해제

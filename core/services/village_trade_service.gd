@@ -79,8 +79,21 @@ static func fits(bag: InventoryModel, id: StringName, buying: bool, from_loot: b
 		return bag.preview_exchange([], [stones]).success
 	return bag.preview_exchange([stones if buying else goods], [goods if buying else stones]).success
 
-static func sell_batch(loot: InventoryModel, bag: InventoryModel, sale: VillageSale) -> CommandResult:
-	var total := sale.total() if sale != null else 0
+static func buy_batch(bag: InventoryModel, purchase: VillageTradeBatch, preview: bool = false) -> CommandResult:
+	var cost := purchase.total() if purchase != null and purchase.buying else 0
+	if bag == null or cost <= 0:
+		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"invalid_goods")
+	if bag.count(CURRENCY) < cost:
+		return CommandResult.make(false, "DIALOGUE_TRADE_POOR", [], &"insufficient_items")
+	var payment: Array[ItemStack] = [ItemStack.new(CURRENCY, cost)]
+	var goods := purchase.items(false)
+	var result := bag.preview_exchange(payment, goods) if preview else bag.exchange(payment, goods)
+	if not result.success:
+		return CommandResult.make(false, "DIALOGUE_TRADE_FULL", [], &"inventory_rejected")
+	return CommandResult.make(true, "DIALOGUE_TRADE_BOUGHT")
+
+static func sell_batch(loot: InventoryModel, bag: InventoryModel, sale: VillageTradeBatch) -> CommandResult:
+	var total := sale.total() if sale != null and not sale.buying else 0
 	if total <= 0 or bag == null:
 		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"invalid_goods")
 	var personal := sale.items(false)

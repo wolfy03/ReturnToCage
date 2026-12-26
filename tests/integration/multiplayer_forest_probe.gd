@@ -319,7 +319,7 @@ func _check_village(forest: ServerWorldRuntime, peer: int) -> bool:
 			return false
 	var bag := GameSession.get_player(peer).inventory
 	if GameSession.village_loot_for_peer(peer).count(item_id) != quantity - 1 \
-			or bag.count(&"clean_pebble") != 6 or bag.count(&"berry") != 0 or bag.count(&"water_drop") != 2 \
+			or bag.count(&"clean_pebble") != 6 or bag.count(&"berry") != 1 or bag.count(&"water_drop") != 1 \
 			or GameSession.get_local_player().inventory.count(&"clean_pebble") != 0:
 		_fail("village sale, purchase and quest reward must affect only B")
 		return false
@@ -350,17 +350,21 @@ func _village_step(step: String) -> bool:
 				return replies.size() == 2 and replies[1].success and replies[1].loot_count(drop.item_id) == drop.quantity - 1 \
 					and bag.count(&"clean_pebble") == 1):
 				return false
-			var batch := VillageSale.new()
+			var batch := VillageTradeBatch.new(false)
 			batch.add(&"berry", 2, false)
 			batch.add(&"water_drop", 1, false)
 			quests.command_completed.connect(capture, CONNECT_ONE_SHOT)
-			if quests.request_sale(batch) <= 0 or not await _wait_until(func() -> bool:
+			if quests.request_batch(batch) <= 0 or not await _wait_until(func() -> bool:
 				return replies.size() == 3 and replies[2].success and bag.count(&"clean_pebble") == 4 \
 					and bag.count(&"berry") == 0 and bag.count(&"water_drop") == 0):
 				return false
-			quests.request_trade(QuestIntentCommand.Action.BUY, &"water_drop", 2)
-			return await _wait_until(func() -> bool:
-				return quests.quest_view(id).completed and bag.count(&"water_drop") == 2 and bag.count(&"clean_pebble") == 0)
+			var purchase := VillageTradeBatch.new(true)
+			purchase.add(&"berry", 1)
+			purchase.add(&"water_drop", 1)
+			quests.command_completed.connect(capture, CONNECT_ONE_SHOT)
+			return quests.request_batch(purchase) > 0 and await _wait_until(func() -> bool:
+				return replies.size() == 4 and replies[3].success and quests.quest_view(id).completed \
+					and bag.count(&"berry") == 1 and bag.count(&"water_drop") == 1 and bag.count(&"clean_pebble") == 0)
 		"CLAIM":
 			quests.request_quest_action(QuestIntentCommand.Action.REPORT, id, 1)
 			if not await _wait_until(func() -> bool: return quests.quest_view(id).reported):
