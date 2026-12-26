@@ -62,6 +62,7 @@ func _ready() -> void:
 	check(player.global_position.y < start.y - 20, "jump")
 	check(is_equal_approx(footprint.global_position.y, floor_height) and footprint.scale.x < width,
 			"jump shadow stays on ground and shrinks")
+	check(footprint.material_override.get_shader_parameter("strength") > 0.84, "visible local jump shadow")
 	await capture("jump_shadow")
 	await _check_alignment(stage, card, sprite)
 	await frames(48)
@@ -169,12 +170,19 @@ func _check_free_walk(player: PlayerActor, card: Sprite3D) -> void:
 
 func _check_ledge(player: PlayerActor) -> void:
 	player.health.god_mode = true
+	var guide := player.get_parent().get_node("Diorama/Stage/Set").find_child("LedgeGuide", true, false) as MeshInstance3D
+	check(guide != null and not guide.visible, "no distant platform marker")
+	if guide == null:
+		return
+	var ink := guide.material_override as ShaderMaterial
 	player.global_position.x = 466
 	_key(KEY_D, true)
 	await frames(24)
 	_key(KEY_D, false)
 	await frames(12)
 	check(player.global_position.x < 520, "the WestLedge blocks the central route")
+	check(guide.visible and ink.get_shader_parameter("direction") == 0, "aligned ledge")
+	await capture("ledge_aligned")
 	_key(KEY_S, true)
 	await frames(26)
 	_key(KEY_S, false)
@@ -183,6 +191,8 @@ func _check_ledge(player: PlayerActor) -> void:
 	_key(KEY_D, false)
 	await frames(12)
 	check(player.global_position.x > 580 and player.is_on_floor(), "walk around the ledge")
+	check(guide.visible and ink.get_shader_parameter("direction") == -1, "move away from camera")
+	await capture("ledge_up")
 	_key(KEY_W, true)
 	await frames(50)
 	_key(KEY_W, false)
@@ -197,4 +207,16 @@ func _check_ledge(player: PlayerActor) -> void:
 	_key(KEY_D, false)
 	await frames(12)
 	check(player.movement.depth < GroundSpace.LEDGE_BACK and player.global_position.x > 560, "walk behind the ledge")
+	check(guide.visible and ink.get_shader_parameter("direction") == 1, "move toward camera")
 	await capture("behind_ledge")
+	var shadow := guide.get_parent().get_node("ContactShadow") as MeshInstance3D
+	player.movement.depth = GroundSpace.LEDGE_FRONT
+	player.position.y = 450
+	player.velocity = Vector2.ZERO
+	await frames(3)
+	check(guide.visible and ink.get_shader_parameter("direction") == 0, "front boundary is inclusive")
+	check(shadow.material_override.get_shader_parameter("ring") > 0.9, "ring projects at actual depth")
+	await capture("ledge_ring")
+	await frames(20)
+	check(player.is_on_floor() and shadow.material_override.get_shader_parameter("ring") == 0.0,
+			"ring fades after landing")

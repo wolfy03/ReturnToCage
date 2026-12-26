@@ -3,7 +3,9 @@ extends Sprite3D
 ## follows network interpolation, profile scaling, hurt flashes and facing.
 const OakWind := preload("res://presentation/diorama/oak.gdshader")
 const ContactShadow := preload("res://presentation/diorama/contact_shadow.gd")
+const LedgeGuide := preload("res://presentation/diorama/ledge_guide.gd")
 var shadow: ContactShadow
+var _guide: LedgeGuide
 var _tops: Array[AABB]
 var _foot_offset := NAN
 var source: Node2D
@@ -193,8 +195,18 @@ func _sync_shadow() -> void:
 				if collider.shape != null:
 					_foot_offset = collider.position.y + collider.shape.get_rect().end.y
 					break
-	shadow.project(_tops, body.global_position + Vector2.DOWN * _foot_offset, _depth,
-			width, _unit, _rise, modulate.a)
+	var feet := body.global_position + Vector2.DOWN * _foot_offset
+	var local := _player != null and _player.actor.is_local_player()
+	# The sprite's draw-order bias must not move the guide past a ledge edge.
+	var depth := _player.actor.movement.depth if local else _depth
+	if local:
+		if _guide == null:
+			_guide = LedgeGuide.new()
+			add_child(_guide)
+		_guide.project(_tops, feet, _player.actor, _unit, _rise)
+	elif _guide != null:
+		_guide.hide()
+	shadow.project(_tops, feet, depth, width, _unit, _rise, modulate.a, local)
 
 # Unmirrored rear paw centers for draw, release and recovery.
 const DRAW_PAW := [Vector2.ZERO, Vector2(139,187), Vector2(114,187), Vector2(108,173),

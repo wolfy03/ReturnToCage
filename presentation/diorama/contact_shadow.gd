@@ -13,17 +13,18 @@ func _init() -> void:
 	material_override = _ink
 	hide()
 
-func place(point: Vector3, width: float, lift: float, opacity: float) -> void:
+func place(point: Vector3, width: float, lift: float, opacity: float, local := false) -> void:
 	var falloff := clampf(lift / (width * 3.2), 0.0, 1.0)
-	var diameter := width * (1.0 - falloff * 0.43)
+	var diameter := width * (1.0 - falloff * (0.22 if local else 0.43))
 	global_position = point + Vector3.UP * 0.008
 	scale = Vector3(diameter, 1, diameter * 0.62)
-	_ink.set_shader_parameter("strength", opacity * (1.0 - falloff * 0.85))
+	var strength := 1.40 - falloff * 0.35 if local else 1.0 - falloff * 0.85
+	_ink.set_shader_parameter("strength", opacity * strength)
 	show()
 
 # Terrain tops are in map pixels, with Y increasing downwards.
 func project(tops: Array[AABB], feet: Vector2, depth: float, width: float,
-		unit: float, rise: float, opacity: float) -> void:
+		unit: float, rise: float, opacity: float, local := false) -> void:
 	var floor_y := INF
 	var surface: AABB
 	for top in tops:
@@ -37,5 +38,8 @@ func project(tops: Array[AABB], feet: Vector2, depth: float, width: float,
 		return
 	_ink.set_shader_parameter("bounds", Vector4(surface.position.x, surface.position.z,
 			surface.end.x, surface.end.z) * unit)
+	var ledge := surface.size.z == GroundSpace.LEDGE_FRONT - GroundSpace.LEDGE_BACK
+	var ring := smoothstep(1.0, 8.0, floor_y - feet.y) if local and ledge else 0.0
+	_ink.set_shader_parameter("ring", opacity * ring)
 	place(Vector3(feet.x * unit, -floor_y * rise, depth * unit),
-			width * unit, maxf(0, floor_y - feet.y) * rise, opacity)
+			width * unit, maxf(0, floor_y - feet.y) * rise, opacity, local)

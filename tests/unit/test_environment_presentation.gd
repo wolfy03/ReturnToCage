@@ -3,6 +3,7 @@ extends RefCounted
 ## failure tolerance, and the client-vs-server-runtime boundary.
 
 const Billboard := preload("res://presentation/diorama/billboard.gd")
+const LedgeGuide := preload("res://presentation/diorama/ledge_guide.gd")
 const SETTLEMENT_PRESET := "res://world/environment/presets/settlement_environment.tres"
 const SEWER_PRESET := "res://world/environment/presets/sewer_environment.tres"
 const FOREST_PRESET := "res://world/environment/presets/forest_environment.tres"
@@ -11,6 +12,7 @@ const SEWER_SCENE := "res://world/adventure/sewer_region.tscn"
 const SEWER_WORLD: StringName = &"adventure:sewer_region"
 
 func run(t: Node) -> void:
+	_test_ledge_guide(t)
 	_test_resources(t)
 	await _test_presenter_layers_and_layout(t)
 	await _test_aspect_ratio_layout(t)
@@ -24,6 +26,25 @@ func run(t: Node) -> void:
 	await _test_settlement_presentation_boundary(t)
 	await _test_adventure_presentation_boundary(t)
 	await _test_server_world_runtime_has_no_environment(t)
+
+func _test_ledge_guide(t: Node) -> void:
+	var base := AABB(Vector3(0, 535, -26), Vector3(130, 0, 52))
+	var next := AABB(Vector3(132, 483, -26), Vector3(114, 0, 52))
+	var high := AABB(Vector3(264, 431, -26), Vector3(130, 0, 52))
+	var floor_tile := AABB(Vector3(0, 535, -215), Vector3(500, 0, 433))
+	var tops: Array[AABB] = [floor_tile, base, next, high]
+	t.assert_equal(LedgeGuide.select_ledge(tops, Vector2(75, 535), 0, true, 466), next,
+			"guide skips the standing surface and the step above jump height")
+	t.assert_equal(LedgeGuide.select_ledge(tops, Vector2(104, 490), 0, false, 466), next,
+			"ascending keeps the next branch over the takeoff surface")
+	t.assert_equal(LedgeGuide.select_ledge(tops, Vector2(170, 490), 0, false, 490), base,
+			"falling below a branch removes it from the candidates")
+	t.assert_equal(LedgeGuide.select_ledge(tops, Vector2(75, 535), -164, true, 466), next,
+			"nearest edge is measured in the ground plane")
+	t.assert_equal(LedgeGuide.select_ledge(tops, Vector2(10, 535), -164, true, 466), AABB(),
+			"no guide outside proximity range")
+	t.assert_equal(LedgeGuide.select_ledge([floor_tile], Vector2(30, 500), 0, false, 500), AABB(),
+			"ordinary ground has no ledge marker")
 
 func _texture(width: int, height: int) -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create_empty(width, height, false, Image.FORMAT_RGBA8))
@@ -416,6 +437,7 @@ func _test_settlement_presentation_boundary(t: Node) -> void:
 	for card in visible.get_node("Diorama/Stage/Set").get_children():
 		if card is Billboard and card.source == sprite:
 			overlay = card.material_overlay as ShaderMaterial
+			t.assert_true(card.has_node("LedgeGuide"), "respawn restores the local ledge guide")
 	t.assert_true(overlay != null and overlay.get_shader_parameter("sheet") != null, "respawn restores the local silhouette and its texture")
 	t.assert_true(presenter.configure_from_path(FOREST_PRESET, true), "the forest can replace the park")
 	t.assert_true(not music.is_inside_tree(), "leaving settlement detaches the theme")
