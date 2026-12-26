@@ -7,14 +7,21 @@ const LEAF_COLORS := [Color("a7c952"), Color("e5c55e"), Color("71ab4e")]
 @onready var _rustle: AudioStreamPlayer = $Rustle
 @onready var _birds: Array[AudioStreamPlayer] = [$Call, $Trill]
 
+# Original Sound recordings: a crossfaded insect loop and two isolated owl calls.
+@onready var _crickets: AudioStreamPlayer = $Crickets
+@onready var _cricket_level := _crickets.volume_linear
+@onready var _owls: Array[AudioStreamPlayer] = [$OwlCall, $OwlReply]
+@onready var _owl_calls := Variations.Bag.new(_owls.size())
+
 var _leaf := PackedVector2Array([Vector2(-7, 0), Vector2(-2, -3), Vector2(3, -2),
 		Vector2(7, 0), Vector2(1, 3), Vector2(-4, 2)])
 var _rng := RandomNumberGenerator.new()
 var _pollen := PackedVector2Array()
 @onready var _calls := Variations.Bag.new(_birds.size())
 @onready var _gust_sound := Variations.new(_rustle.volume_db)
-var _bird_sounds: Array[Variations] = []
-var _bird_wait := 0.0
+var _sounds: Dictionary[AudioStreamPlayer, Variations] = {}
+var _night := false
+var _call_wait := 0.0
 var _gust_wait := 0.0
 var _time := 0.0
 var _drift := 0.0
@@ -23,22 +30,49 @@ func _ready() -> void:
 	for i in 64:
 		_pollen.append(Vector2(_rng.randf_range(0.0, 1300.0), _rng.randf_range(55.0, 565.0)))
 	_time = _rng.randf_range(0.0, 60.0)
-	for bird in _birds:
-		_bird_sounds.append(Variations.new(bird.volume_db))
-	_bird_wait = _rng.randf_range(1.6, 3.0)
+	for voice in _birds + _owls:
+		_sounds[voice] = Variations.new(voice.volume_db)
+	_crickets.volume_linear = 0.0
+	_set_night(GameSession.is_night())
 	_gust_wait = _rng.randf_range(3.8, 5.4)
 	var level := _breeze.volume_linear
 	_breeze.volume_linear = 0.0
 	_breeze.play(_rng.randf_range(0.0, _breeze.stream.get_length()))
 	create_tween().tween_property(_breeze, "volume_linear", level, 1.2)
 
+func _set_night(night: bool) -> void:
+	_night = night
+	if night:
+		_call_wait = _rng.randf_range(8.0, 16.0)
+		if not _crickets.playing:
+			_crickets.play(_rng.randf_range(0.0, _crickets.stream.get_length()))
+	else:
+		_call_wait = _rng.randf_range(1.6, 3.0)
+
+func _update_wildlife(delta: float) -> void:
+	var night := GameSession.is_night()
+	if night != _night:
+		_set_night(night)
+	# Fade a call already in progress without leaving a delayed stop on the next call.
+	for voice in (_birds if night else _owls):
+		if voice.playing:
+			voice.volume_db -= 150.0 * delta
+			if voice.volume_db <= -65.0:
+				voice.stop()
+	if _crickets.playing:
+		var target := _cricket_level if night else 0.0
+		_crickets.volume_linear = move_toward(_crickets.volume_linear, target, _cricket_level * delta / 2.0)
+		if not night and is_zero_approx(_crickets.volume_linear):
+			_crickets.stop()
+	_call_wait -= delta
+	if _call_wait <= 0.0:
+		var voice := _owls[_owl_calls.draw()] if night else _birds[_calls.draw()]
+		_sounds[voice].play(voice)
+		_call_wait = _rng.randf_range(22.0, 40.0) if night else _rng.randf_range(5.5, 11.0)
+
 func _process(delta: float) -> void:
-	_bird_wait -= delta
+	_update_wildlife(delta)
 	_gust_wait -= delta
-	if _bird_wait <= 0.0:
-		var index := _calls.draw()
-		_bird_sounds[index].play(_birds[index])
-		_bird_wait = _rng.randf_range(5.5, 11.0)
 	if _gust_wait <= 0.0:
 		_gust_sound.play(_rustle)
 		_gust_wait = _rng.randf_range(8.0, 14.0)

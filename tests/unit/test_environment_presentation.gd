@@ -333,6 +333,8 @@ func _test_real_presets(t: Node) -> void:
 	await t.get_tree().process_frame
 
 func _test_forest_ambience(t: Node) -> void:
+	var saved_time := GameSession.play_time_seconds
+	GameSession.play_time_seconds = 0.0
 	var presenter := EnvironmentPresenter.new()
 	t.add_child(presenter)
 	t.assert_true(presenter.configure_from_path(FOREST_PRESET, true), "forest preset loads")
@@ -354,6 +356,31 @@ func _test_forest_ambience(t: Node) -> void:
 	t.assert_true(call.playing != trill.playing and not rustle.playing, "one bird calls before the first gust")
 	air._process(2.5)
 	t.assert_true(rustle.playing and not (rustle.stream as AudioStreamOggVorbis).loop, "gusts play a single rustle")
+	var crickets := air.get_node("Crickets") as AudioStreamPlayer
+	var owl := air.get_node("OwlCall") as AudioStreamPlayer
+	var reply := air.get_node("OwlReply") as AudioStreamPlayer
+	t.assert_true(not crickets.playing and not owl.playing and not reply.playing, "daytime has no night wildlife")
+	GameSession.play_time_seconds = 240.0 # 22:00
+	air._process(0.5)
+	var fading_in := crickets.volume_linear
+	t.assert_true(not call.playing and not trill.playing, "dusk fades out daytime birds")
+	t.assert_true(crickets.playing and (crickets.stream as AudioStreamOggVorbis).loop, "night insects loop")
+	air._process(2.0)
+	t.assert_true(fading_in > 0 and fading_in < crickets.volume_linear, "insects fade in before the owl")
+	t.assert_true(not owl.playing and not reply.playing, "owl leaves space at nightfall")
+	air._process(14.0)
+	t.assert_true(owl.playing != reply.playing, "one owl calls at night")
+	var next_owl := reply if owl.playing else owl
+	air._process(21.0)
+	t.assert_true(not next_owl.playing, "owl calls are sparse")
+	air._process(20.0)
+	t.assert_true(next_owl.playing and not call.playing and not trill.playing, "next owl differs and birds remain silent")
+	GameSession.play_time_seconds = 420.0 # 07:00
+	air._process(0.5)
+	t.assert_true(not owl.playing and not reply.playing and crickets.playing, "dawn ends owl calls and fades insects")
+	air._process(2.6)
+	t.assert_true(not crickets.playing and call.playing != trill.playing, "morning birds return after the insects stop")
+	GameSession.play_time_seconds = saved_time
 	t.assert_true(presenter.configure_from_path(SEWER_PRESET, true), "sewer replaces the forest")
 	t.assert_true(not air.is_inside_tree() and not breeze.is_inside_tree(), "forest players leave with their sky")
 	presenter.queue_free()
