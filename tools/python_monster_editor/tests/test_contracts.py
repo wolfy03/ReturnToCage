@@ -101,13 +101,14 @@ def test_visual_scale_never_reaches_collision(beetle):
 
 def test_bottom_centre_preset_reproduces_the_beetle_offset(beetle, frog):
     body = beetle.data["collision"]["body"]["shape"]
-    assert bottom_center_offset((64, 48), (1, 1), body) == beetle.data["presentation"]["visual_offset"]
+    assert bottom_center_offset((384, 256), (0.35, 0.35), body, foot_margin=50) == pytest.approx(
+        beetle.data["presentation"]["visual_offset"], abs=0.5)
     # The frog's art leaves two empty rows under the feet and is nudged 4 px by hand.
     assert bottom_center_offset((64, 64), (1, 1), frog.data["collision"]["body"]["shape"], foot_margin=2) == [0, -19]
 
 
 def test_grid_slicing_is_row_major_and_matches_the_shipped_strips(beetle):
-    assert slice_grid("attack_strip", 64, 48, 7) == clip(beetle, "attack")["frames"]
+    assert slice_grid("attack_strip", 384, 256, 7) == clip(beetle, "attack")["frames"]
     frames = slice_grid("sheet", 256, 256, 4, 2, count=6, origin=(50, 50), spacing=(10, 20))
     assert [frame["rect"] for frame in frames] == [
         [50, 50, 256, 256], [316, 50, 256, 256], [582, 50, 256, 256], [848, 50, 256, 256],

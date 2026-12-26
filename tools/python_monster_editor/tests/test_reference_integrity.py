@@ -420,7 +420,7 @@ def test_refreshing_an_image_that_shrank_refuses_instead_of_inventing_rects(rat,
     with pytest.raises(DocumentError, match="no longer fit") as refused:
         animation.refresh_image(whole.data, project, image_id)
     assert "walk[" in str(refused.value)
-    assert whole.data["animations"]["clips"][0]["frames"][5]["rect"] == [320, 0, 64, 48]     # nothing was shrunk
+    assert whole.data["animations"]["clips"][0]["frames"][5]["rect"] == [1920, 0, 384, 256]     # nothing was shrunk
 
 
 # -------------------------------------------------------------------------------------------------- hitboxes

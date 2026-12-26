@@ -30,7 +30,7 @@ def test_registering_an_image_records_its_measured_size_and_hash(rat):
     image_id, edits = animation.register_image(rat.data, PROJECT, f"{BEETLE}/idle.png")
     row = applied(rat, edits).data["assets"]["images"][0]
     assert image_id == "idle" and row["path"] == f"{BEETLE}/idle.png"
-    assert (row["width"], row["height"]) == (256, 48) and len(row["sha256"]) == 64
+    assert (row["width"], row["height"]) == (1536, 256) and len(row["sha256"]) == 64
 
 
 def test_image_ids_are_unique_and_come_from_the_file_name(rat):
@@ -75,10 +75,10 @@ def test_a_grid_clip_cuts_equal_row_major_frames(rat):
     document, image_id = with_clip(rat, columns=6, fps=12, loop=True)
     clip = document.data["animations"]["clips"][0]
     assert (clip["id"], clip["fps"], clip["loop"], len(clip["frames"])) == ("walk", 12, True, 6)
-    assert [list(frame["rect"]) for frame in clip["frames"][:2]] == [[0, 0, 64, 48], [64, 0, 64, 48]]
+    assert [list(frame["rect"]) for frame in clip["frames"][:2]] == [[0, 0, 384, 256], [384, 0, 384, 256]]
     assert all(frame["image"] == image_id and frame["duration"] == 1 for frame in clip["frames"])
-    assert animation.frame_size(document.data, clip, 3) == (64, 48)
-    assert animation.frame_source(document.data, clip, 1) == (f"{BEETLE}/move.png", [64, 0, 64, 48])
+    assert animation.frame_size(document.data, clip, 3) == (384, 256)
+    assert animation.frame_source(document.data, clip, 1) == (f"{BEETLE}/move.png", [384, 0, 384, 256])
 
 
 def test_a_grid_that_does_not_divide_the_sheet_is_refused(rat):
@@ -105,7 +105,7 @@ def test_a_clip_from_whole_images_keeps_their_order(rat):
     document = applied(document, animation.clip_from_images(document.data, "poses", list(reversed(ids))))
     clip = document.data["animations"]["clips"][0]
     assert [frame["image"] for frame in clip["frames"]] == ["move", "idle"] and clip["frames"][0]["rect"] is None
-    assert animation.frame_size(document.data, clip, 0) == (384, 48)
+    assert animation.frame_size(document.data, clip, 0) == (2304, 256)
     with pytest.raises(DocumentError, match="already exists"):
         animation.clip_from_images(document.data, "poses", ids)
     with pytest.raises(DocumentError, match="at least one"):
@@ -166,7 +166,7 @@ def test_the_bottom_centre_preset_puts_the_feet_on_the_body_bottom(rat):
     body_bottom = shape_bounds(placed.data["collision"]["body"]["shape"])[3]
     # Frame bottom minus the empty rows, through the document's own transform, lands on the body's bottom edge.
     from rtcmonster.geometry import sprite_to_actor
-    foot = sprite_to_actor([32, 48 - 4], (64, 48), placed.data["presentation"])
+    foot = sprite_to_actor([192, 256 - 4], (384, 256), placed.data["presentation"])
     assert offset[0] == 0 and foot[0] == 0 and foot[1] == pytest.approx(body_bottom)
     with pytest.raises(DocumentError):
         animation.bottom_center_edits(document.data, "absent")

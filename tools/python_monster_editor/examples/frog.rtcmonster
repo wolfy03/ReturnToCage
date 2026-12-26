@@ -941,7 +941,7 @@
       },
       {
         "path": "gameplay/components/ground_space.gd",
-        "sha256": "c5eadc022f50e1e923531c568697680ca79620ed1a70ff1346c79ab1723cb354"
+        "sha256": "123d59ac262974758074439a5d9db8dd396f5e08e3383dc097bf042e3eb3b41e"
       },
       {
         "path": "gameplay/components/network_enemy_component.gd",
@@ -953,7 +953,7 @@
       },
       {
         "path": "presentation/enemy/enemy_animation_presenter.gd",
-        "sha256": "9653103b374f5bf26d26371c153a47a2f739da32714115ae9c15dd2b7713c5a3"
+        "sha256": "7ff7f8f2b2d66c5bbe56cea62fadcc8f1ac21b20b5f2d85bae275b3f2b3af270"
       },
       {
         "path": "presentation/enemy/profiles/frog_animation_profile.tres",

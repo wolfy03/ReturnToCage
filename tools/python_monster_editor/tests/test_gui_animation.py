@@ -79,7 +79,7 @@ def test_input_registering_an_image_and_cutting_a_grid_clip(window):
     assert image_id == "move" and clip["id"] == "walk" and len(clip["frames"]) == 6
     assert panel.image_list.count() == 1 and panel.clip_list.count() == 1 and panel.strip.count() == 6
     assert panel.current_clip()["id"] == "walk" and panel.image_path.text() == "" and panel.clip_id.text() == ""
-    assert panel.canvas.pixmap is not None and panel.canvas.frame_size == (64, 48)
+    assert panel.canvas.pixmap is not None and panel.canvas.frame_size == (384, 256)
     assert not panel.strip.item(0).icon().isNull()
     window.undo()
     assert data(window)["animations"]["clips"] == [] and panel.strip.count() == 0
@@ -96,7 +96,7 @@ def test_input_a_refused_action_changes_nothing_and_says_why(window):
     assert "absent.png" in panel.notice.text() or panel.notice.text()
     image_id = register(window, "move")
     select_image(panel, image_id)
-    panel.columns.setValue(5)                     # 384 px does not divide into 5 equal frames
+    panel.columns.setValue(5)                     # 2304 px does not divide into 5 equal frames
     middle = window.session.document.fingerprint
     QTest.mouseClick(panel.grid_button, Qt.MouseButton.LeftButton)
     assert window.session.document.fingerprint == middle != before
@@ -143,7 +143,7 @@ def test_input_roles_and_the_bottom_centre_preset(window):
     QTest.mouseClick(panel.anchor_button, Qt.MouseButton.LeftButton)
     offset = list(data(window)["presentation"]["visual_offset"])
     body_bottom = shape_bounds(data(window)["collision"]["body"]["shape"])[3]
-    assert offset == [0, body_bottom - 24] and panel.offset_y.value() == offset[1]
+    assert offset == [0, body_bottom - 128] and panel.offset_y.value() == offset[1]
     panel.scale_x.setValue(0.5)
     panel.scale_y.setValue(0.5)
     panel.scale_y.editingFinished.emit()

@@ -131,7 +131,7 @@ def schedule_bridge_smoke(app, report, project, godot, include_design=False):
         checkpoint("packaged V6 enemy placement requested")
         authored = window.draft.design.enemy_spawns
         offered = {window.enemy_palette.itemText(index) for index in range(window.enemy_palette.count())}
-        sewer_enemies = {"sewer_beetle", "sewer_rat", "sewer_rat_shield", "sewer_rat_spear", "sewer_rat_bow"}
+        sewer_enemies = {"cave_spider", "sewer_beetle", "sewer_rat", "sewer_rat_shield", "sewer_rat_spear", "sewer_rat_bow"}
         require(authored and {row.enemy_id for row in authored} == sewer_enemies and sewer_enemies | {"frog"} <= offered
                 and all(row.depth != 0 for row in authored) and read_document_version(window.draft) == 8,
                 "frozen V8 import read the Sewer enemy spawns with depth and the registry's enemy list")

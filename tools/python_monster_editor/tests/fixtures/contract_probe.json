@@ -1,6 +1,426 @@
 {
   "content_errors": [],
   "enemies": {
+    "cave_spider": {
+      "actor_scene_path": "res://gameplay/actors/enemies/cave_spider.tscn",
+      "agent_constants": {
+        "GRAVITY": 1100.0,
+        "TARGET_KEEP_RANGE_SCALE": 1.35
+      },
+      "agent_properties": {
+        "animation_profile_path": "res://presentation/enemy/profiles/cave_spider_animation_profile.tres"
+      },
+      "agent_script": "res://gameplay/actors/enemies/enemy_agent.gd",
+      "animation_profile_path": "res://presentation/enemy/profiles/cave_spider_animation_profile.tres",
+      "attack_damage": 8.0,
+      "attack_range": 68.0,
+      "body": [
+        {
+          "class": "RectangleShape2D",
+          "disabled": false,
+          "position": [
+            0.0,
+            0.0
+          ],
+          "size": [
+            34.0,
+            22.0
+          ]
+        }
+      ],
+      "chase_range": 138.0,
+      "collision_layer": 1,
+      "collision_mask": 1,
+      "components": {
+        "health": true,
+        "hurtbox": true,
+        "network_enemy": true,
+        "states": true
+      },
+      "definition_errors": [],
+      "definition_path": "res://data/content/enemies/cave_spider.tres",
+      "display_name": "Cave Spider",
+      "faction": "hostile",
+      "hurtbox": {
+        "collision_layer": 2,
+        "collision_mask": 4,
+        "shapes": [
+          {
+            "class": "RectangleShape2D",
+            "disabled": false,
+            "position": [
+              0.0,
+              0.0
+            ],
+            "size": [
+              40.0,
+              28.0
+            ]
+          }
+        ]
+      },
+      "invulnerability_seconds": 0.35,
+      "loot": {
+        "apply_difficulty_multiplier": true,
+        "item_ids": [
+          "moss_fiber",
+          "rusty_scrap"
+        ],
+        "max_amounts": [
+          2,
+          1
+        ],
+        "min_amounts": [
+          1,
+          1
+        ],
+        "path": "res://data/content/loot/cave_spider_loot.tres",
+        "weights": [
+          4.0,
+          1.0
+        ]
+      },
+      "loot_table_id": "cave_spider_loot",
+      "max_health": 20.0,
+      "move_speed": 86.0,
+      "profile": {
+        "airborne_speed": 30.0,
+        "animations": {
+          "attack": {
+            "fps": 5.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1536.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/attack.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 1.0
+          },
+          "death": {
+            "fps": 12.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/death.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/death.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/death.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/death.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1536.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/death.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.416666666666667
+          },
+          "hurt": {
+            "fps": 12.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/hurt.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/hurt.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/hurt.png"
+              }
+            ],
+            "loop": false,
+            "seconds": 0.25
+          },
+          "idle": {
+            "fps": 5.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/idle.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/idle.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/idle.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/idle.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 0.8
+          },
+          "move": {
+            "fps": 12.0,
+            "frames": [
+              {
+                "duration": 1.0,
+                "region": [
+                  0.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/move.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  384.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/move.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/move.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/cave_spider/move.png"
+              }
+            ],
+            "loop": true,
+            "seconds": 0.333333333333333
+          }
+        },
+        "attack_hit_frame": 2,
+        "attack_hit_seconds": 0.4,
+        "errors": [],
+        "faces_right_by_default": true,
+        "move_speed_threshold": 8.0,
+        "roles": {
+          "attack": "attack",
+          "death": "death",
+          "fall": "",
+          "hurt": "hurt",
+          "idle": "idle",
+          "jump": "",
+          "jump_start": "",
+          "land": "",
+          "move": "move"
+        },
+        "sprite_frames_path": "res://assets/characters/enemies/cave_spider/sprite_frames.tres",
+        "texture_filter": 2,
+        "visual_offset": [
+          0.0,
+          -47.0
+        ],
+        "visual_scale": [
+          0.349999994039536,
+          0.349999994039536
+        ]
+      },
+      "run": {
+        "instantiated": true,
+        "max_health": 20.0,
+        "presenter_in_presentation_mode": true,
+        "presenter_in_server_mode": false,
+        "states_seen": [
+          "idle",
+          "patrol"
+        ]
+      },
+      "states": [
+        {
+          "constants": {},
+          "id": "idle",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/idle_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "patrol",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/patrol_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "chase",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/chase_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "attack",
+          "properties": {
+            "bite_reach": 42.0,
+            "duration_seconds": 1.0,
+            "lunge_seconds": 0.15,
+            "recovery_seconds": 0.6
+          },
+          "script": "res://gameplay/actors/enemies/cave_spider_attack.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "hurt",
+          "properties": {},
+          "script": "res://gameplay/actors/enemies/hurt_state.gd",
+          "snapshot_state": -1
+        },
+        {
+          "constants": {},
+          "id": "dead",
+          "properties": {
+            "removal_seconds": 0.45
+          },
+          "script": "res://gameplay/actors/enemies/dead_state.gd",
+          "snapshot_state": -1
+        }
+      ]
+    },
     "frog": {
       "actor_scene_path": "res://gameplay/actors/enemies/frog.tscn",
       "agent_constants": {
@@ -638,58 +1058,8 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  48.0
-                ],
-                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
-              },
-              {
-                "duration": 1.0,
-                "region": [
-                  64.0,
-                  0.0,
-                  64.0,
-                  48.0
-                ],
-                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
-              },
-              {
-                "duration": 1.0,
-                "region": [
-                  128.0,
-                  0.0,
-                  64.0,
-                  48.0
-                ],
-                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
-              },
-              {
-                "duration": 1.0,
-                "region": [
-                  192.0,
-                  0.0,
-                  64.0,
-                  48.0
-                ],
-                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
-              },
-              {
-                "duration": 1.0,
-                "region": [
-                  256.0,
-                  0.0,
-                  64.0,
-                  48.0
-                ],
-                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
-              },
-              {
-                "duration": 1.0,
-                "region": [
-                  320.0,
-                  0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
               },
@@ -698,8 +1068,58 @@
                 "region": [
                   384.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  768.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1152.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1536.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  1920.0,
+                  0.0,
+                  384.0,
+                  256.0
+                ],
+                "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
+              },
+              {
+                "duration": 1.0,
+                "region": [
+                  2304.0,
+                  0.0,
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/attack.png"
               }
@@ -715,48 +1135,48 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/death.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/death.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  128.0,
+                  768.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/death.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  192.0,
+                  1152.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/death.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  256.0,
+                  1536.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/death.png"
               }
@@ -772,28 +1192,28 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/hurt.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/hurt.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  128.0,
+                  768.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/hurt.png"
               }
@@ -809,38 +1229,38 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/idle.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/idle.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  128.0,
+                  768.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/idle.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  192.0,
+                  1152.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/idle.png"
               }
@@ -856,58 +1276,58 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/move.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/move.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  128.0,
+                  768.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/move.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  192.0,
+                  1152.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/move.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  256.0,
+                  1536.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/move.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  320.0,
+                  1920.0,
                   0.0,
-                  64.0,
-                  48.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/sewer_beetle/move.png"
               }
@@ -933,14 +1353,14 @@
           "move": "move"
         },
         "sprite_frames_path": "res://assets/characters/enemies/sewer_beetle/sprite_frames.tres",
-        "texture_filter": 1,
+        "texture_filter": 2,
         "visual_offset": [
           0.0,
-          -13.0
+          -47.0
         ],
         "visual_scale": [
-          1.0,
-          1.0
+          0.349999994039536,
+          0.349999994039536
         ]
       },
       "run": {
@@ -2642,8 +3062,10 @@
   "gravity": 1100.0,
   "items": [
     "acorn_necklace",
+    "arrow",
     "berry",
     "clean_pebble",
+    "fork_spear",
     "health_potion",
     "leaf_hat",
     "leaf_vest",
@@ -2652,14 +3074,17 @@
     "mushroom_stew",
     "return_seed",
     "rusty_scrap",
+    "safety_pin_bow",
     "seed_ring",
     "stamina_potion",
     "tree_bark",
+    "twig_spear",
     "twig_sword",
-    "water_drop"
+    "water_drop",
+    "wooden_bow"
   ],
   "melee_depth": 34.0,
-  "network_protocol_version": 36,
+  "network_protocol_version": 42,
   "physics_ticks_per_second": 60,
   "protocol": 1,
   "snapshot_states": [

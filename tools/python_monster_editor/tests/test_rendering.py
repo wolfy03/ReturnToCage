@@ -279,7 +279,8 @@ def test_the_preview_image_is_the_workspace_canvas_without_guides(app, beetle):
     corners = rendering.expected_corners(beetle, clip, 0, 1, SIZE, ZOOM)
     assert corners[0][0] <= box[0] and box[2] <= corners[1][0] and corners[0][1] <= box[1] and box[3] <= corners[2][1]
     mirrored = render_compare.bounding_box(left)
-    assert mirrored[0] == SIZE[0] - box[2] and mirrored[2] == SIZE[0] - box[0]                # mirrored about the origin
+    # At fractional scale Qt can round a mirrored alpha edge to the adjacent pixel.
+    assert (mirrored[0], mirrored[2]) == pytest.approx((SIZE[0] - box[2], SIZE[0] - box[0]), abs=1)
     with_shapes, _state = render_compare.preview_image(PROJECT, beetle, clip, 0, 1, SIZE, ZOOM, shapes=True)
     assert render_compare.compare_images(right, with_shapes)["identical"] is False
     shapes = render_compare.slots_as_shapes(beetle, clip, 0)

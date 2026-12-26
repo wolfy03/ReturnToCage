@@ -30,7 +30,7 @@ class IdField(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.edit = QLineEdit()
-        self.edit.setPlaceholderText("snake_case (예: cave_spider)")
+        self.edit.setPlaceholderText("snake_case (예: moss_spider)")
         self.status = QLabel()
         layout.addWidget(self.edit)
         layout.addWidget(self.status)

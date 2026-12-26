@@ -50,37 +50,37 @@
       {
         "id": "idle_strip",
         "path": "assets/characters/enemies/sewer_beetle/idle.png",
-        "width": 256,
-        "height": 48,
-        "sha256": "96bd8b6f711dee05338103c336a050f49389f6b78ccbdeb4c4ae60b0ba3421aa"
+        "width": 1536,
+        "height": 256,
+        "sha256": "155dc51acc7efa25438d0a369f8fd4b6ddba859049ccb1dee5837422cbe9df0a"
       },
       {
         "id": "move_strip",
         "path": "assets/characters/enemies/sewer_beetle/move.png",
-        "width": 384,
-        "height": 48,
-        "sha256": "23e761bc3fc21c19e8abf3e2a2e883b92982f7469469e6c62ae7ffc69ce93a69"
+        "width": 2304,
+        "height": 256,
+        "sha256": "fc0c6b253e6c2d94b78425f6380556d4ac14292338ce358bb41f2bd4b037cdb6"
       },
       {
         "id": "attack_strip",
         "path": "assets/characters/enemies/sewer_beetle/attack.png",
-        "width": 448,
-        "height": 48,
-        "sha256": "670655b284b52214c0bad2640348431e0204fe2e0112570e5fb1def8d667521c"
+        "width": 2688,
+        "height": 256,
+        "sha256": "fbab3a6457ca48b528b97a3e25405447e5f2f6ee2ef1d8ae90842d19139b172f"
       },
       {
         "id": "hurt_strip",
         "path": "assets/characters/enemies/sewer_beetle/hurt.png",
-        "width": 192,
-        "height": 48,
-        "sha256": "56fa505a0cf6bdc00c6d0b125927967845a33efc072d69b7057b8eb4c2fbc7f5"
+        "width": 1152,
+        "height": 256,
+        "sha256": "471103617a661d16d0266e5071c0fe3b1e4d66d5854bf1602ad6d873d95b053d"
       },
       {
         "id": "death_strip",
         "path": "assets/characters/enemies/sewer_beetle/death.png",
-        "width": 320,
-        "height": 48,
-        "sha256": "dd36341a85c2835953607da23fb88f8a944eaaed83150bbf14bbee88a71e1f82"
+        "width": 1920,
+        "height": 256,
+        "sha256": "cb6798ae1626c7b7b5f36d078f595ebffe06b73ac793b541fb508092c4b62509"
       }
     ]
   },
@@ -96,25 +96,25 @@
         "frames": [
           {
             "image": "idle_strip",
-            "rect": [0, 0, 64, 48],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "idle_strip",
-            "rect": [64, 0, 64, 48],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "idle_strip",
-            "rect": [128, 0, 64, 48],
+            "rect": [768, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "idle_strip",
-            "rect": [192, 0, 64, 48],
+            "rect": [1152, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -130,37 +130,37 @@
         "frames": [
           {
             "image": "move_strip",
-            "rect": [0, 0, 64, 48],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "move_strip",
-            "rect": [64, 0, 64, 48],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "move_strip",
-            "rect": [128, 0, 64, 48],
+            "rect": [768, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "move_strip",
-            "rect": [192, 0, 64, 48],
+            "rect": [1152, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "move_strip",
-            "rect": [256, 0, 64, 48],
+            "rect": [1536, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "move_strip",
-            "rect": [320, 0, 64, 48],
+            "rect": [1920, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -176,43 +176,43 @@
         "frames": [
           {
             "image": "attack_strip",
-            "rect": [0, 0, 64, 48],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [64, 0, 64, 48],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [128, 0, 64, 48],
+            "rect": [768, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [192, 0, 64, 48],
+            "rect": [1152, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [256, 0, 64, 48],
+            "rect": [1536, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [320, 0, 64, 48],
+            "rect": [1920, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [384, 0, 64, 48],
+            "rect": [2304, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -228,19 +228,19 @@
         "frames": [
           {
             "image": "hurt_strip",
-            "rect": [0, 0, 64, 48],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "hurt_strip",
-            "rect": [64, 0, 64, 48],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "hurt_strip",
-            "rect": [128, 0, 64, 48],
+            "rect": [768, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -256,31 +256,31 @@
         "frames": [
           {
             "image": "death_strip",
-            "rect": [0, 0, 64, 48],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "death_strip",
-            "rect": [64, 0, 64, 48],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "death_strip",
-            "rect": [128, 0, 64, 48],
+            "rect": [768, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "death_strip",
-            "rect": [192, 0, 64, 48],
+            "rect": [1152, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "death_strip",
-            "rect": [256, 0, 64, 48],
+            "rect": [1536, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -290,8 +290,8 @@
   },
   "presentation": {
     "faces_right_by_default": true,
-    "visual_scale": [1, 1],
-    "visual_offset": [0, -13],
+    "visual_scale": [0.349999994039536, 0.349999994039536],
+    "visual_offset": [0, -47],
     "airborne_speed": 30,
     "move_speed_threshold": 8,
     "attack_hit_frame": 2,
@@ -622,7 +622,7 @@
     "files": [
       {
         "path": "assets/characters/enemies/sewer_beetle/sprite_frames.tres",
-        "sha256": "b2c01bb9cfa4195d5083dc77fc4f4fff71e4d7511d751d8357b72c05e96987b8"
+        "sha256": "fc40a002fbbd56ff3d197c5db997a79c7db5a4af12ac2646c750ef6f5c43cd15"
       },
       {
         "path": "core/models/network/enemy_runtime_snapshot.gd",
@@ -678,7 +678,7 @@
       },
       {
         "path": "gameplay/components/ground_space.gd",
-        "sha256": "c5eadc022f50e1e923531c568697680ca79620ed1a70ff1346c79ab1723cb354"
+        "sha256": "123d59ac262974758074439a5d9db8dd396f5e08e3383dc097bf042e3eb3b41e"
       },
       {
         "path": "gameplay/components/network_enemy_component.gd",
@@ -690,11 +690,11 @@
       },
       {
         "path": "presentation/enemy/enemy_animation_presenter.gd",
-        "sha256": "9653103b374f5bf26d26371c153a47a2f739da32714115ae9c15dd2b7713c5a3"
+        "sha256": "7ff7f8f2b2d66c5bbe56cea62fadcc8f1ac21b20b5f2d85bae275b3f2b3af270"
       },
       {
         "path": "presentation/enemy/profiles/sewer_beetle_animation_profile.tres",
-        "sha256": "37165815cab88f820f6203a853afcd879ca297b53d016843dfc62b4fc006ecfe"
+        "sha256": "b1fc652d7b4ed2b0f2cc93a1a8cd0f9dbc66a8214172c4c7b72ee7c6de793e1f"
       }
     ],
     "editability": {

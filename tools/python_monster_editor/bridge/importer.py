@@ -125,6 +125,14 @@ def _ground_melee(monster):
     }
 
 
+def _lunge_bite(monster):
+    built = _ground_melee(monster)
+    pattern = built["attack_patterns"][0]
+    pattern["damage"]["knockback"] = [120, -35]
+    pattern["events"][0].update(reach=_state(monster, "attack")["properties"]["bite_reach"], slack=0)
+    return built
+
+
 def _hopper(monster):
     agent, constants = monster["agent_properties"], monster["agent_constants"]
     attack = _state(monster, "attack")["properties"]
@@ -223,6 +231,20 @@ IMPORT_PROFILES = {
 }
 
 
+_LUNGE_SCRIPT = _ENEMIES + "cave_spider_attack.gd"
+_LUNGE_PROFILE = LegacyImportProfile(
+    "lunge_bite", {**IMPORT_PROFILES[_ENEMIES + "enemy_agent.gd"].states, "attack": _LUNGE_SCRIPT},
+    _lunge_bite, unsupported=(
+        {"path": "attack_patterns[bite]", "reason": "RangeStrike shows the bite radius and timing only. "
+         "It cannot simulate the committed rush, locked victim, facing or narrower depth limit."},))
+
+
+def _profile_for(agent_script, attack_script):
+    if agent_script == _ENEMIES + "enemy_agent.gd" and attack_script == _LUNGE_SCRIPT:
+        return _LUNGE_PROFILE
+    return IMPORT_PROFILES.get(agent_script)
+
+
 def register_import_profile(agent_script, profile):
     """Add a profile for another legacy actor script. Existing profiles are never replaced silently."""
     if agent_script in IMPORT_PROFILES:
@@ -234,7 +256,7 @@ def import_support(agent_script, attack_script=""):
     """``complete`` / ``partial`` (a profile exists but lists unsupported parts) / ``unsupported``."""
     if isinstance(attack_script, str) and attack_script in RAT_ATTACKS:
         return PARTIAL
-    profile = IMPORT_PROFILES.get(agent_script)
+    profile = _profile_for(agent_script, attack_script)
     if profile is None:
         return UNSUPPORTED
     return PARTIAL if profile.unsupported else COMPLETE
@@ -335,7 +357,10 @@ def build_document(monster_id, monster, environment, project):
         raise ImportError_("no_actor", "the monster has no actor scene whose root is an EnemyAgent")
     notes = []
     data, sources = _common(monster_id, monster, environment, project, notes)
-    profile = IMPORT_PROFILES.get(monster["agent_script"])
+    attack = next((s["script"] for s in monster.get("states", []) if s["id"] == "attack"), "")
+    profile = _profile_for(monster["agent_script"], attack)
+    if profile is _LUNGE_PROFILE:
+        sources.extend(res(_ENEMIES + path) for path in ("sewer_beetle.tscn", "attack_state.gd"))
     binding = data["source_binding"]
     used = ""
     if profile is not None:
@@ -366,7 +391,6 @@ def build_document(monster_id, monster, environment, project):
         sources += list(BASE_SOURCES)
     else:
         # No behaviour was converted. The placeholder states only keep the document well-formed.
-        attack = next((s["script"] for s in monster.get("states", []) if s["id"] == "attack"), "")
         if attack in RAT_ATTACKS:
             used = "rat_distance"
             binding["passthrough"]["attack_script"] = attack

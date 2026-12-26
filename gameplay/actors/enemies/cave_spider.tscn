@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://gameplay/actors/enemies/sewer_beetle.tscn" id="1"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/cave_spider_attack.gd" id="2"]
+
+[node name="CaveSpider" instance=ExtResource("1")]
+animation_profile_path = "res://presentation/enemy/profiles/cave_spider_animation_profile.tres"
+
+[node name="Visual" parent="." index="0"]
+color = Color(0.12, 0.25, 0.28, 1)
+
+[node name="Attack" parent="States" index="3"]
+script = ExtResource("2")
+duration_seconds = 1.0
+recovery_seconds = 0.6
+lunge_seconds = 0.15
+bite_reach = 42.0

@@ -97,7 +97,7 @@ def run_smoke(app, args):
         dialog = NewMonsterDialog(window, lambda monster_id: window.id_check(monster_id, False), drafts)
         dialog.show()
         QTest.qWaitForWindowExposed(dialog)
-        QTest.keyClicks(dialog.monster_id.edit, "cave_spider")
+        QTest.keyClicks(dialog.monster_id.edit, "moss_spider")
         QTest.keyClicks(dialog.display_name, "Cave Spider")
         dialog.description.setPlainText("스모크 테스트용 초안")
         check("the new-monster dialog accepts a free ID",
@@ -109,7 +109,7 @@ def run_smoke(app, args):
         prompts.expect("new_monster", values)
         timed("new_document", window.new_monster)
         check("a new monster is created and saved as a draft",
-              window.session is not None and window.session.path == drafts / "cave_spider.rtcmonster"
+              window.session is not None and window.session.path == drafts / "moss_spider.rtcmonster"
               and window.session.path.is_file() and not window.session.dirty, prompts.last_error())
         shot(window, "02_new_monster_in_catalog")
 
@@ -153,7 +153,7 @@ def run_smoke(app, args):
         timed("multi_field_edit", lambda: window.apply_edits(
             [set_value(("loot", "entries", 1, "weight"), 3),
              set_value(("loot", "entries", 1, "max_amount"), 2),
-             set_value(("loot", "loot_table_id"), "cave_spider_loot")], "전리품 일괄 수정"))
+             set_value(("loot", "loot_table_id"), "moss_spider_loot")], "전리품 일괄 수정"))
         shot(window, "06_loot_edit")
 
         # ---- validation: make an error, see it, jump to its field
@@ -181,16 +181,16 @@ def run_smoke(app, args):
               and read_document(saved_path)[0].fingerprint == saved_fingerprint, prompts.last_error())
 
         # ---- clone
-        prompts.expect("clone", {"monster_id": "cave_spider_elder", "display_name": "Cave Spider Elder"})
+        prompts.expect("clone", {"monster_id": "moss_spider_elder", "display_name": "Cave Spider Elder"})
         window.clone_monster()
         check("a clone is a new unsaved draft with its own ID and loot table",
-              window.session.document.monster_id == "cave_spider_elder" and window.session.path is None
-              and window.session.document.data["loot"]["loot_table_id"] == "cave_spider_elder_loot"
+              window.session.document.monster_id == "moss_spider_elder" and window.session.path is None
+              and window.session.document.data["loot"]["loot_table_id"] == "moss_spider_elder_loot"
               and window.session.binding is None)
-        prompts.expect("save_path", drafts / "cave_spider_elder.rtcmonster")
+        prompts.expect("save_path", drafts / "moss_spider_elder.rtcmonster")
         window.save()
         check("the clone is saved next to the original and the original is unchanged",
-              (drafts / "cave_spider_elder.rtcmonster").is_file()
+              (drafts / "moss_spider_elder.rtcmonster").is_file()
               and read_document(saved_path)[0].fingerprint == saved_fingerprint)
 
         # ---- Godot: registry and imports through the real bridge
@@ -256,7 +256,7 @@ def run_smoke(app, args):
         timings["inspector_build"] = round((time.perf_counter() - start) * 1000, 2)
         shot(second, "08_saved_and_reopened")
         drafts_listed = {entry.monster_id for entry in second.catalog_panel.entries_shown() if entry.source == "draft"}
-        check("the catalog lists the saved drafts", {"cave_spider", "cave_spider_elder"} <= drafts_listed,
+        check("the catalog lists the saved drafts", {"moss_spider", "moss_spider_elder"} <= drafts_listed,
               drafts_listed)
 
         # ---- animation and collision workspace, with the project's own art when a project is connected

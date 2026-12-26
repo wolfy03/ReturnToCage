@@ -9,7 +9,7 @@ from rtcmonster import MonsterDocument, read_document
 
 TOOL = Path(__file__).resolve().parents[1]
 PROJECT = TOOL.parents[1]
-GAME_IDS = frozenset(("frog", "sewer_beetle", "sewer_rat", "sewer_rat_bow", "sewer_rat_shield", "sewer_rat_spear"))
+GAME_IDS = frozenset(("cave_spider", "frog", "sewer_beetle", "sewer_rat", "sewer_rat_bow", "sewer_rat_shield", "sewer_rat_spear"))
 EXAMPLES = TOOL / "examples"
 EXAMPLE_IDS = ("sewer_beetle", "frog", "sewer_rat_prototype")
 

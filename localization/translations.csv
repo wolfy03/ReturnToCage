@@ -586,6 +586,7 @@ SKILL_SKILL_HEAL_DESC,,Instantly restore up to 35 of your own HP.,자신의 체�
 SKILL_SKILL_HEAL_NAME,,Heal,힐
 SKILL_SKILL_SPRINT_DESC,,Increase movement speed by 45 for 4 seconds.,4초 동안 이동 속도가 45 증가합니다.
 SKILL_SKILL_SPRINT_NAME,,Sprint,질주
+ENEMY_CAVE_SPIDER_NAME,,Cave Spider,동굴거미
 ENEMY_FROG_NAME,,Trail Frog,숲길 개구리
 ENEMY_SEWER_BEETLE_NAME,,Sewer Beetle,하수도 딱정벌레
 ENEMY_SEWER_RAT_NAME,,Sewer Rat,시궁쥐
@@ -668,7 +669,7 @@ QUEST_SEWER_SUPPLIES_TITLE,,A Bench Worth Using,쓸 만한 작업대
 REGION_FOREST_REGION_DESC,,Follow five woodland trails east to the field mice's village. Return from the first overlook or the village cart.,오른쪽으로 숲길 다섯 곳을 지나면 시골쥐 마을이 나옵니다. 첫 숲 전망대나 마을 수레에서 정착지로 돌아갈 수 있습니다.
 REGION_FOREST_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_FOREST_REGION_NAME,,Forest Trail,숲길
-REGION_SEWER_REGION_DESC,,"A damp first expedition with scrap, beetles, rats, and two escape routes.","고철과 딱정벌레, 시궁쥐, 두 갈래 탈출로가 있는 축축한 첫 원정지."
+REGION_SEWER_REGION_DESC,,"A damp first expedition with scrap, beetles, cave spiders, rats, and two escape routes.","고철과 딱정벌레, 동굴거미, 시궁쥐, 두 갈래 탈출로가 있는 축축한 첫 원정지."
 REGION_SEWER_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_SEWER_REGION_NAME,,Old Drainage Route,오래된 배수로
 REGION_TEST_REGION_NAME,,test!,테스트!

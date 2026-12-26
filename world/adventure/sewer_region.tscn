@@ -267,6 +267,13 @@ depth = 94.0
 spawn_id = &"sewer_rat_flanker"
 enemy_id = &"sewer_rat"
 
+[node name="CaveSpider" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(760, 328)
+script = ExtResource("11")
+depth = -4.0
+spawn_id = &"sewer_spider_mid"
+enemy_id = &"cave_spider"
+
 [node name="GatherPoints" type="Node2D" parent="."]
 script = ExtResource("gather_art")
 scenes_by_item = Dictionary[StringName, String]({
@@ -287,7 +294,7 @@ amount = 2
 position = Vector2(760, 305)
 script = ExtResource("12")
 custom_depth = true
-depth = -8.0
+depth = -44.0
 interaction_id = &"scrap_cache_b"
 item_id = &"rusty_scrap"
 amount = 2

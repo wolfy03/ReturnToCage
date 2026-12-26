@@ -19,7 +19,7 @@ func _run() -> void:
 	var presentation := packed.instantiate()
 	presentation.configure(context)
 	add_child(presentation)
-	var valid: bool = presentation.get_node("EnemySpawnManager")._enemies.size() == 7
+	var valid: bool = presentation.get_node("EnemySpawnManager")._enemies.size() == 8
 	valid = valid and presentation._gather_targets.has(&"rusty_scrap_gather_1")
 	var decorations := presentation.get_node("Decorations")
 	valid = valid and decorations.get_child_count() >= 6
@@ -31,7 +31,7 @@ func _run() -> void:
 	var authority := packed.instantiate()
 	authority.configure_server_runtime(&"adventure:sewer_region", &"sewer_region")
 	add_child(authority)
-	valid = valid and authority.get_node("EnemySpawnManager")._enemies.size() == 7
+	valid = valid and authority.get_node("EnemySpawnManager")._enemies.size() == 8
 	valid = valid and authority._gather_targets.has(&"rusty_scrap_gather_1")
 	var rectangle: FieldPlatform
 	for platform in authority.get_node("Terrain").get_children():

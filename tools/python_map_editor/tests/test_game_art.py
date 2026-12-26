@@ -29,7 +29,8 @@ def app():
 @pytest.mark.parametrize("enemy, path, size, scale, offset", [
     (None, "player_hamster/source/hamster_idle.png", (256, 256), 0.35, (0, -25.2)),
     ("frog", "enemies/frog/idle.png", (64, 64), 1, (4, -19)),
-    ("sewer_beetle", "enemies/sewer_beetle/idle.png", (64, 48), 1, (0, -13)),
+    ("sewer_beetle", "enemies/sewer_beetle/idle.png", (384, 256), 0.35, (0, -16.45)),
+    ("cave_spider", "enemies/cave_spider/idle.png", (384, 256), 0.35, (0, -16.45)),
 ])
 def test_idle_frame_matches_original_atlas_and_game_offset(app, enemy, path, size, scale, offset):
     textures = TextureCache()

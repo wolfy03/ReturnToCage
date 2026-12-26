@@ -549,17 +549,17 @@ def test_fix27_the_sheet_is_inside_the_cache_budget_not_on_top_of_it(app):
     pytest.importorskip("PySide6")
     from gui import frame_cache
     from gui.frame_cache import FrameCache, load_frame, pixel_bytes
-    frame, sheet = pixel_bytes(64, 48), pixel_bytes(384, 48)        # six frames in one sheet
+    frame, sheet = pixel_bytes(384, 256), pixel_bytes(2304, 256)        # six frames in one sheet
     cache = FrameCache(max_bytes=sheet + 2 * frame + 100)
     for index in range(6):
-        pixmap, state = load_frame(PROJECT, f"{BEETLE}/move.png", [64 * index, 0, 64, 48], cache)
+        pixmap, state = load_frame(PROJECT, f"{BEETLE}/move.png", [384 * index, 0, 384, 256], cache)
         assert state == "ok" and pixmap is not None
         assert cache.total_bytes == cache.bytes + cache.sheet_bytes <= cache.max_bytes, index
     assert len(cache) == 2 and cache.evictions == 4 and cache.sheet_bytes == sheet
     assert cache.stats()["total_bytes"] == cache.total_bytes
     # A sheet that would not leave room for one of its own frames is not kept at all.
     tight = FrameCache(max_bytes=sheet + frame - 1)
-    load_frame(PROJECT, f"{BEETLE}/move.png", [0, 0, 64, 48], tight)
+    load_frame(PROJECT, f"{BEETLE}/move.png", [0, 0, 384, 256], tight)
     assert tight.sheet is None and tight.total_bytes == frame <= tight.max_bytes
     assert frame_cache.DEFAULT_BUDGET == frame_cache.FRAME_BUDGET + frame_cache.SHEET_LIMIT
     assert frame_cache.FRAMES.max_bytes == frame_cache.DEFAULT_BUDGET

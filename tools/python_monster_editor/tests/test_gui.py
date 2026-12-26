@@ -56,12 +56,12 @@ def window(app, tmp_path, drafts):
     app.processEvents()
 
 
-def new_values(monster_id="cave_spider", name="Cave Spider", folder="", **extra):
+def new_values(monster_id="moss_spider", name="Cave Spider", folder="", **extra):
     return {"monster_id": monster_id, "display_name": name, "rank": "normal", "category": "", "description": "",
             "folder": str(folder), "id_state": "unknown", **extra}
 
 
-def create(window, drafts=None, monster_id="cave_spider"):
+def create(window, drafts=None, monster_id="moss_spider"):
     window.prompts.expect("new_monster", new_values(monster_id, folder=drafts or ""))
     assert window.new_monster()
     return window.session
@@ -151,11 +151,11 @@ def test_input_the_new_monster_dialog_validates_the_id_as_it_is_typed(app, windo
     assert dialog.monster_id.state == "conflict" and not ok.isEnabled()
     assert str(drafts / "taken.rtcmonster") in dialog.monster_id.status.text()
     dialog.monster_id.edit.clear()
-    QTest.keyClicks(dialog.monster_id.edit, "cave_spider")
+    QTest.keyClicks(dialog.monster_id.edit, "moss_spider")
     # No project is connected: the ID cannot be confirmed free, which is said but does not block a draft.
     assert dialog.monster_id.state == "unknown" and ok.isEnabled()
     assert strings.ID_STATUS["unknown"] in dialog.monster_id.status.text()
-    assert dialog.values()["monster_id"] == "cave_spider" and dialog.values()["folder"] == str(drafts)
+    assert dialog.values()["monster_id"] == "moss_spider" and dialog.values()["folder"] == str(drafts)
     dialog.close()
 
 
@@ -164,14 +164,14 @@ def test_creating_a_monster_saves_a_draft_and_lists_it(window, drafts):
                                                     description="여덟 다리"))
     assert window.new_monster()
     session = window.session
-    assert session.path == drafts / "cave_spider.rtcmonster" and not session.dirty
+    assert session.path == drafts / "moss_spider.rtcmonster" and not session.dirty
     data = read_document(session.path)[0].data
     assert (data["metadata"]["rank"], data["metadata"]["category"], data["metadata"]["description"]) == (
         "elite", "arachnid", "여덟 다리")
-    assert "Cave Spider [cave_spider]" in window.windowTitle() and not window.windowTitle().startswith("*")
+    assert "Cave Spider [moss_spider]" in window.windowTitle() and not window.windowTitle().startswith("*")
     shown = window.catalog_panel.entries_shown()
     assert [(entry.source, entry.monster_id, entry.registration) for entry in shown] == [
-        ("draft", "cave_spider", "draft")]
+        ("draft", "moss_spider", "draft")]
     assert "확인하지 못했습니다" in window._last_message      # uniqueness could not be confirmed, and it says so
     assert str(session.path) in window.settings.get("recent_documents")
 
@@ -181,7 +181,7 @@ def test_a_conflicting_id_is_refused_even_if_the_dialog_was_bypassed(window, dra
     window.prompts.expect("new_monster", new_values(folder=drafts))
     assert not window.new_monster()
     assert "이미 사용 중" in window.prompts.last_error()[1]
-    assert window.session.document.monster_id == "cave_spider"
+    assert window.session.document.monster_id == "moss_spider"
 
 
 @pytest.mark.parametrize("name, payload", [
@@ -234,7 +234,7 @@ def test_input_typing_a_stat_commits_once_on_enter(window, drafts):
     QApplication.sendEvent(name.edit, commit)
     QTest.keyClick(name.edit, Qt.Key.Key_Tab)
     assert session.document.data["metadata"]["display_name"] == "동굴 거미" and len(session.history) == 3
-    assert "동굴 거미 [cave_spider]" in window.windowTitle()
+    assert "동굴 거미 [moss_spider]" in window.windowTitle()
 
 
 def test_input_choice_checkbox_tags_and_nullable_fields(window, drafts):
@@ -347,8 +347,8 @@ def test_save_as_asks_before_replacing_and_checks_the_file_again(window, drafts)
     assert "바뀌어 저장하지 않았습니다" in window.prompts.last_error()[1]
     assert read_document(other)[0].data["metadata"]["display_name"] == "Changed while the question was open"
     window.prompts.expect("save_path", other).expect("confirm", True)
-    assert window.save_as() and session.path == other and read_document(other)[0].monster_id == "cave_spider"
-    assert (drafts / "cave_spider.rtcmonster").is_file()
+    assert window.save_as() and session.path == other and read_document(other)[0].monster_id == "moss_spider"
+    assert (drafts / "moss_spider.rtcmonster").is_file()
 
 
 @pytest.mark.parametrize("answer", [dialogs.RELOAD, dialogs.OVERWRITE, dialogs.SAVE_AS, dialogs.CANCEL])
@@ -356,7 +356,7 @@ def test_an_external_change_offers_four_ways_out_and_none_of_them_is_a_blind_wri
     session = create(window, drafts)
     path = session.path
     window.apply_edits([set_value(("stats", "max_health"), 33)], "mine")
-    theirs = encode(new_document("cave_spider", "Edited elsewhere"))
+    theirs = encode(new_document("moss_spider", "Edited elsewhere"))
     path.write_bytes(theirs)
     window.prompts.expect("conflict", answer)
     if answer == dialogs.OVERWRITE:
@@ -414,24 +414,24 @@ def test_unsaved_changes_are_protected(window, drafts, answer, closes, saved):
 def test_cloning_needs_a_new_id_and_never_touches_the_original(window, drafts):
     source = create(window, drafts)
     window.apply_edits([set_value(("loot", "entries"), [{"item_id": "moss_fiber", "weight": 1}]),
-                        set_value(("loot", "loot_table_id"), "cave_spider_loot")], "loot")
+                        set_value(("loot", "loot_table_id"), "moss_spider_loot")], "loot")
     window.save()
     original = source.path.read_bytes()
     dialog = dialogs.CloneDialog(window, source.document, window.id_check)
     ok = dialog.buttons.button(QDialogButtonBox.StandardButton.Ok)
-    assert dialog.monster_id.text() == "cave_spider_copy" and ok.isEnabled()
-    dialog.monster_id.edit.setText("cave_spider")
+    assert dialog.monster_id.text() == "moss_spider_copy" and ok.isEnabled()
+    dialog.monster_id.edit.setText("moss_spider")
     assert dialog.monster_id.state == "conflict" and not ok.isEnabled()
     dialog.close()
-    window.prompts.expect("clone", {"monster_id": "cave_spider", "display_name": "Same"})
+    window.prompts.expect("clone", {"monster_id": "moss_spider", "display_name": "Same"})
     assert not window.clone_monster() and window.session is source
-    window.prompts.expect("clone", {"monster_id": "cave_spider_elder", "display_name": "Cave Spider Elder"})
+    window.prompts.expect("clone", {"monster_id": "moss_spider_elder", "display_name": "Cave Spider Elder"})
     assert window.clone_monster()
     clone = window.session
     assert clone is not source and clone.path is None and clone.dirty and clone.binding is None
     data = clone.document.data
-    assert (data["monster_id"], data["metadata"]["display_name"]) == ("cave_spider_elder", "Cave Spider Elder")
-    assert data["loot"]["loot_table_id"] == "cave_spider_elder_loot" and len(data["loot"]["entries"]) == 1
+    assert (data["monster_id"], data["metadata"]["display_name"]) == ("moss_spider_elder", "Cave Spider Elder")
+    assert data["loot"]["loot_table_id"] == "moss_spider_elder_loot" and len(data["loot"]["entries"]) == 1
     window.apply_edits([set_value(("stats", "max_health"), 500)], "edit the clone")
     assert source.path.read_bytes() == original
 
@@ -452,18 +452,18 @@ def test_a_clone_of_an_imported_monster_is_fully_editable_and_gets_a_free_loot_t
 def test_only_draft_files_can_be_deleted_and_only_after_confirmation(window, drafts):
     create(window, drafts)
     path = window.session.path
-    window.catalog_panel.select("draft", "cave_spider")
+    window.catalog_panel.select("draft", "moss_spider")
     assert window.actions_by_name["delete"].isEnabled()
     window.prompts.expect("confirm", False)
     assert not window.delete_selected_draft() and path.is_file()
     title, text = window.prompts.asked("confirm")[-1]
-    assert str(path) in text and "cave_spider" in text and "게임 콘텐츠는 삭제되지 않습니다" in text
-    path.write_bytes(encode(new_document("cave_spider", "Edited elsewhere")))      # changed since it was listed
+    assert str(path) in text and "moss_spider" in text and "게임 콘텐츠는 삭제되지 않습니다" in text
+    path.write_bytes(encode(new_document("moss_spider", "Edited elsewhere")))      # changed since it was listed
     window.prompts.expect("confirm", True)
     assert not window.delete_selected_draft() and path.is_file()
     assert "changed on disk" in window.prompts.last_error()[1]
     window.refresh_catalog()
-    window.catalog_panel.select("draft", "cave_spider")
+    window.catalog_panel.select("draft", "moss_spider")
     window.prompts.expect("confirm", True)
     assert window.delete_selected_draft() and not path.exists()
     assert window.session is None and window.catalog_panel.entries_shown() == []
@@ -566,7 +566,7 @@ def test_loot_reference_errors_and_shared_tables_are_shown(window, drafts):
     session = create(window, drafts)
     window.apply_project_settings({"project_root": str(PROJECT), "godot_path": "", "drafts_folder": str(drafts)})
     window.apply_edits([set_value(("loot", "entries"), [{"item_id": "gold_bar", "weight": 1}]),
-                        set_value(("loot", "loot_table_id"), "cave_spider_loot")], "loot")
+                        set_value(("loot", "loot_table_id"), "moss_spider_loot")], "loot")
     assert "프로젝트에 없는" in window.loot_editor.table.cellWidget(0, 0).toolTip()
     finding, = window.validate_now().select(FAIL, "references", "unknown_item")
     assert window.navigate_to(finding)
@@ -694,7 +694,7 @@ def test_remembered_paths_that_stopped_working_do_not_block_startup(app, tmp_pat
 
 def test_input_the_catalog_groups_filters_searches_and_keeps_the_selection(window, drafts, beetle):
     window.apply_project_settings({"project_root": str(PROJECT), "godot_path": "", "drafts_folder": str(drafts)})
-    write_document(drafts / "a.rtcmonster", new_document("cave_spider", "Cave Spider").apply(
+    write_document(drafts / "a.rtcmonster", new_document("moss_spider", "Cave Spider").apply(
         set_value(("metadata", "tags"), ["web"]), set_value(("metadata", "rank"), "elite")))
     write_document(drafts / "b.rtcmonster", new_document("bog_wasp", "Bog Wasp").replace(
         ("metadata", "category"), "insect"))
@@ -709,24 +709,24 @@ def test_input_the_catalog_groups_filters_searches_and_keeps_the_selection(windo
     assert sorted(problems.child(index).text(0).split("  ")[0] for index in range(3)) == sorted([
         strings.PROBLEMS["draft_duplicate_id"], strings.PROBLEMS["draft_duplicate_id"],
         strings.PROBLEMS["draft_unreadable"]])
-    assert panel.select("draft", "cave_spider")
+    assert panel.select("draft", "moss_spider")
     QTest.keyClicks(panel.search, "wasp")
     assert {entry.monster_id for entry in panel.entries_shown()} == {"bog_wasp"}
     panel.search.clear()
-    for text, expected in (("web", {"cave_spider"}), ("elite", {"cave_spider"}), ("insect", {"bog_wasp"}),
+    for text, expected in (("web", {"moss_spider"}), ("elite", {"moss_spider"}), ("insect", {"bog_wasp"}),
                            ("Sewer", {name for name in GAME_IDS if name.startswith("sewer_")}), ("zzz", set())):
         panel.search.setText(text)
         assert {entry.monster_id for entry in panel.entries_shown()} == expected, text
     panel.search.clear()
-    assert panel.selected_entry().monster_id == "cave_spider"            # survived every rebuild
-    for key, expected in (("game", GAME_IDS), ("draft", {"cave_spider", "bog_wasp", "sewer_beetle"}),
-                          ("problem", {"bog_wasp"}), ("all", GAME_IDS | {"cave_spider", "bog_wasp"})):
+    assert panel.selected_entry().monster_id == "moss_spider"            # survived every rebuild
+    for key, expected in (("game", GAME_IDS), ("draft", {"moss_spider", "bog_wasp", "sewer_beetle"}),
+                          ("problem", {"bog_wasp"}), ("all", GAME_IDS | {"moss_spider", "bog_wasp"})):
         panel.filter.setCurrentIndex(panel.filter.findData(key))
         assert {entry.monster_id for entry in panel.entries_shown()} == expected, key
     bound = [entry for entry in panel.entries_shown() if entry.source == "draft" and entry.bound_to]
     assert len(bound) == 1 and bound[0].monster_id == "sewer_beetle"
     window.refresh_catalog()                                             # F5 keeps the open document alone
-    assert window.session is None and panel.selected_entry().monster_id == "cave_spider"
+    assert window.session is None and panel.selected_entry().monster_id == "moss_spider"
 
 
 def test_refreshing_the_catalog_never_replaces_the_open_document(window, drafts):
@@ -735,7 +735,7 @@ def test_refreshing_the_catalog_never_replaces_the_open_document(window, drafts)
     write_document(drafts / "other.rtcmonster", new_document("other_one", "Other"))
     window.refresh_catalog()
     assert window.session is session and session.dirty and session.document.data["stats"]["max_health"] == 33
-    assert {entry.monster_id for entry in window.catalog_panel.entries_shown()} == {"cave_spider", "other_one"}
+    assert {entry.monster_id for entry in window.catalog_panel.entries_shown()} == {"moss_spider", "other_one"}
 
 
 def test_input_activating_a_draft_opens_it(window, drafts):
@@ -870,7 +870,7 @@ def test_a_failed_import_keeps_the_open_document(window, game, drafts, tmp_path)
         window.import_monster("frog")
         assert window.wait_for_jobs(60000)
         assert code in window.prompts.last_error()[1], mode
-        assert window.session is session and session.document.monster_id == "cave_spider"
+        assert window.session is session and session.document.monster_id == "moss_spider"
     kept = sorted(path.name for path in logs.iterdir())             # failures that produced engine output keep it
     assert kept and all(name.startswith("godot-") and name.endswith(".log") for name in kept)
     set_mode("ok", version="4.9.0.stable.official.abc")

@@ -120,7 +120,7 @@ FAILURES = [
     ("sewer_beetle", lambda d: d["animations"]["clips"][0]["frames"][0].update(duration=-1), "animation",
      "out_of_range"),
     ("sewer_beetle", lambda d: d["animations"]["clips"][0].update(frames=[]), "animation", "clip_without_frames"),
-    ("sewer_beetle", lambda d: d["animations"]["clips"][0]["frames"][3].update(rect=[224, 0, 64, 48]), "animation",
+    ("sewer_beetle", lambda d: d["animations"]["clips"][0]["frames"][3].update(rect=[1344, 0, 384, 256]), "animation",
      "source_rect_outside_image"),
     ("sewer_beetle", lambda d: d["animations"]["clips"][0]["frames"][0].update(rect=[0, 0, 0, 48]), "animation",
      "source_rect_empty"),

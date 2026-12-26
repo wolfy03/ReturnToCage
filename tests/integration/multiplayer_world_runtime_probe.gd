@@ -398,7 +398,9 @@ func _run_host_scenario() -> void:
 		var before := {}
 		for peer in [b_peer, c_peer]:
 			before[peer] = session.get_player_adventure(peer).unsecured_loot.count(&"rusty_scrap")
-			runtime.player_manager().get_actor(peer).global_position = second.global_position
+			# Leave the guarded cache between the two players, within reach of both.
+			var side := -1.0 if peer == b_peer else 1.0
+			runtime.player_manager().get_actor(peer).global_position = second.global_position + Vector2(side * 48.0, 0.0)
 		GameSession.subscribe_gameplay_events(capture)
 		for peer in [b_peer, c_peer]:
 			_send_command(peer, "GATHER_B", 0)
@@ -412,6 +414,9 @@ func _run_host_scenario() -> void:
 				_fail("contested gather did not produce one owner and one original result")
 				return
 		print("WORLD RUNTIME CONTESTED GATHER OK")
+		# Run the input buffer and dodge checks on clear ground away from the spider.
+		b_actor.global_position = Vector2(200, 517)
+		b_actor.velocity = Vector2.ZERO
 	# A remote attack intent that cannot run yet is scheduled by the host, not
 	# dropped and not executed early. Hit-stun is used as the lock because the
 	# host can end it on demand, which keeps the check deterministic instead of
@@ -1041,9 +1046,9 @@ func _command(command: String, value: int) -> void:
 					for id in manager._enemies:
 						survivors.append(manager.get_enemy(id).definition.id)
 					survivors.sort()
-					return survivors == ["sewer_rat", "sewer_rat", "sewer_rat_bow", "sewer_rat_shield", "sewer_rat_spear"]
+					return survivors == ["cave_spider", "sewer_rat", "sewer_rat", "sewer_rat_bow", "sewer_rat_shield", "sewer_rat_spear"]
 				):
-					_fail("late entrant should see all five surviving sewer rats")
+					_fail("late entrant should see the cave spider and all five surviving sewer rats")
 					return
 			_confirm.rpc_id(1, command, {"absent": true})
 

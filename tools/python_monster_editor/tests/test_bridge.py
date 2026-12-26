@@ -177,7 +177,7 @@ def test_an_import_reproduces_the_verified_example(probe, monster_id, status, pr
                 "loot_table_path", "files", "editability", "unsupported"):
         assert mine[key] == theirs[key], key
     assert mine["passthrough"].get("folded_states") == theirs["passthrough"].get("folded_states")
-    assert mine["passthrough"]["profile_texture_filter"] == 1          # kept, though Schema V1 has no field for it
+    assert mine["passthrough"]["profile_texture_filter"] == (2 if monster_id == "sewer_beetle" else 1)          # kept, though Schema V1 has no field for it
     assert result.document.data["metadata"]["display_name"] == example.data["metadata"]["display_name"]
     report = validate(result.document, PROJECT)
     assert not [item for item in report.select(FAIL) if item.domain != "publish"]
@@ -192,6 +192,18 @@ def test_a_second_monster_on_a_known_actor_needs_no_new_code(probe):
     assert result.document.monster_id == "cave_gnat" and result.document.data["stats"]["max_health"] == 9
     assert [state["id"] for state in result.document.data["behavior"]["states"]] == [
         "idle", "patrol", "chase", "attack", "hurt", "dead"]
+
+
+def test_spider_reports_the_committed_movement_as_partial(probe):
+    monster = probe["enemies"]["cave_spider"]
+    attack = next(s for s in monster["states"] if s["id"] == "attack")
+    assert importer.import_support(monster["agent_script"], attack["script"]) == importer.PARTIAL
+    result = importer.build_document("cave_spider", monster, environment(probe), PROJECT)
+    assert result.status == importer.PARTIAL and result.profile == "lunge_bite"
+    bite = result.document.data["attack_patterns"][0]
+    assert bite["events"][0]["time"] == 0.4 and bite["events"][0]["reach"] == 42
+    assert "locked victim" in result.notes[0]
+    assert not [item for item in validate(result.document, PROJECT).select(FAIL) if item.domain != "publish"]
 
 
 def test_an_unknown_actor_is_imported_partially_and_says_so(probe):

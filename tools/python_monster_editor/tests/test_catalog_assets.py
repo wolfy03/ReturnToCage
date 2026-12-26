@@ -286,7 +286,7 @@ def test_fixing_the_file_invalidates_the_old_result(project):
 def test_every_shipped_enemy_strip_passes_the_integrity_level():
     strips = sorted((PROJECT / "assets/characters/enemies").glob("*/*.png"))
     assert {path.parent.name for path in strips} == GAME_IDS
-    assert len(strips) == 21
+    assert len(strips) == 26
     for path in strips:
         payload = path.read_bytes()
         png.verify(payload, png.read_header(payload, MAX_IMAGE_EXTENT))
