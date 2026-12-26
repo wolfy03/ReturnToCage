@@ -5,6 +5,8 @@ uniform sampler2D foliage : source_color, filter_nearest;
 varying float sunlight;
 
 void vertex() {
+	// Keep loose bark visible when both sprites share the gather marker's depth.
+	VERTEX.z -= 0.005;
 	float phase = MODEL_MATRIX[3].x * 0.7;
 	float wind = sin(TIME * 1.52 - phase) + 0.38 * sin(2.43 * TIME - phase * 1.7);
 	VERTEX.x += (1.0 - UV.y) * wind * 0.0115;

@@ -376,11 +376,12 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 
 | 지역 | X 범위(px) | 이동 |
 |---|---|---|
-| 오솔길 1 · 단풍 굽이 · `forest_path_1` | 0–1440 | 산딸기 숲과 버들개울 사이 |
-| 오솔길 2 · 버들개울 · `forest_path_2` | 0–1520 | 통나무 다리와 얕은 물길 |
-| 오솔길 3 · 거대한 참나무 · `forest_path_3` | 0–1080 | 바닥 Y=535에서 Y=-817까지 52px 간격으로 26개 발판을 오른다. `EastPassage`는 마지막 발판 위에 둔다. |
+| 오솔길 1 · 단풍 굽이 · `forest_path_1` | 0–1440 | 딱정벌레가 지키는 길과 높은 가지의 열매 |
+| 오솔길 2 · 버들개울 · `forest_path_2` | 0–1520 | 개구리가 있는 개울의 조약돌과 통나무 위 이끼 |
+| 오솔길 3 · 거대한 참나무 · `forest_path_3` | 0–1080 | 바닥 Y=535에서 Y=-817까지 52px 간격으로 26개 발판을 오른다. 네 칸마다 넓은 발판에서 [이끼와 열매](forest_gathering.md)를 채집한다. `EastPassage`는 마지막 발판 위에 둔다. |
 | 나무꼭대기 · `forest_treetop` | 0–1080 | 서쪽 출구로 나가면 참나무의 가장 높은 발판으로 복귀 |
 
+- 단풍 굽이와 버들개울은 위험도 1이다. 기존 숲과 같이 지상 몬스터는 `SpawnPoints`로, 밤에 추가되는 황혼박쥐는 `AdventureRegion.BAT_ROOSTS`로 배치한다.
 - 플레이어 점프 높이는 약 69px(-390 / 1100)이다. 위쪽 경로는 one-way 발판으로 구성한다.
   지형은 맵 편집기에서 관리하도록 각 `world/adventure/<지역 ID>.tscn`의 Terrain에 두고, 마을 배치는
   `world/adventure/mouse_village.tscn`에서 편집한다. `TrailLandmark`의 위치·깊이·바닥 면적은

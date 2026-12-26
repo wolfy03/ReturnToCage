@@ -3,27 +3,39 @@ extends "res://tests/editor/field_runtime_probe.gd"
 
 func _run() -> void:
 	LocalizationManager.set_language("ko", false)
-	var region := ContentRegistry.get_definition(&"forest_region") as RegionDefinition
+	var ok := true
+	for id: StringName in [&"forest_region", &"forest_path_1", &"forest_path_2", &"forest_path_3"]:
+		if not await _check_region(id):
+			ok = false
+	GameSession.start_new_game()
+	await _settle(2)
+	print("FOREST GATHER ", "PASS" if ok else "FAIL")
+	get_tree().quit(0 if ok else 1)
+
+func _check_region(region_id: StringName) -> bool:
+	var region := ContentRegistry.get_definition(region_id) as RegionDefinition
 	var context := _create_context(region)
 	var layer := Node2D.new()
 	add_child(layer)
 	SceneRouter.register_world_layer(layer)
 	if context == null or not SceneRouter.go_to_adventure(context):
-		_finish(false)
-		return
+		SceneRouter.register_world_layer(null)
+		layer.queue_free()
+		return false
 	await _settle(12)
 	var world := layer.get_child(0)
 	var peer := GameSession.get_local_peer_id()
 	var actor := (world.get_node("PlayerSpawnManager") as PlayerSpawnManager).get_actor(peer)
 	if actor == null:
-		_finish(false)
-		return
+		SceneRouter.register_world_layer(null)
+		layer.queue_free()
+		return false
 	actor.health.god_mode = true
 	var bag := GameSession.adventure_session_for_peer(peer).get_player_adventure(peer).unsecured_loot
 	var ok := true
 	var labels := {&"tree_bark": "나무껍질", &"clean_pebble": "조약돌", &"berry": "야생 베리", &"moss_fiber": "이끼 섬유"}
 	var counts := {&"tree_bark": 0, &"clean_pebble": 0, &"berry": 0, &"moss_fiber": 0}
-	await _capture("trail")
+	await _capture("trail" if region_id == &"forest_region" else String(region_id))
 	for child in world.get_node("GatherPoints").get_children():
 		var point := child as FieldGatherPoint
 		if point == null or not point.enabled or not counts.has(point.item_id):
@@ -60,15 +72,37 @@ func _run() -> void:
 		print("GATHER ", id, " ", valid, " bag=", bag.count(point.item_id))
 		if counts[point.item_id] == 1:
 			await _capture(String(id) + "_after")
-	ok = ok and counts[&"berry"] >= 2 and counts[&"moss_fiber"] >= 1
-	ok = ok and counts[&"tree_bark"] >= 4 and counts[&"clean_pebble"] >= 4
+	match region_id:
+		&"forest_region":
+			ok = ok and counts[&"berry"] >= 2 and counts[&"moss_fiber"] >= 1
+			ok = ok and counts[&"tree_bark"] >= 4 and counts[&"clean_pebble"] >= 4
+		&"forest_path_1":
+			ok = ok and counts[&"berry"] == 1 and counts[&"moss_fiber"] == 1 and counts[&"tree_bark"] == 1
+		&"forest_path_2":
+			ok = ok and counts[&"berry"] == 1 and counts[&"moss_fiber"] == 1 and counts[&"clean_pebble"] == 1
+		&"forest_path_3":
+			ok = ok and counts[&"berry"] == 3 and counts[&"moss_fiber"] == 3
+	if region_id in ForestRoute.SIDE_PATH:
+		var monsters := _enemy_ids(world)
+		ok = ok and monsters == region.enemy_ids
+		GameSession.play_time_seconds = 240.0
+		await _settle(5)
+		if region_id != &"forest_path_3":
+			monsters.append(&"bat")
+		print("NIGHT ", region_id, " ", _enemy_ids(world))
+		ok = ok and _enemy_ids(world) == monsters
 	SceneRouter.clear_presented_world()
 	SceneRouter.register_world_layer(null)
 	layer.queue_free()
-	GameSession.start_new_game()
 	await _settle(2)
-	print("FOREST GATHER ", "PASS" if ok else "FAIL")
-	get_tree().quit(0 if ok else 1)
+	return ok
+
+func _enemy_ids(world: Node) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for actor in world.get_children():
+		if actor is EnemyAgent:
+			ids.append(actor.definition.id)
+	return ids
 
 func _settle(frames: int) -> void:
 	for frame in frames:

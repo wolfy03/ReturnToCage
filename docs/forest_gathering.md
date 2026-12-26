@@ -2,12 +2,27 @@
 
 숲길에서 반짝이는 껍질, 조약돌, 열매 덤불, 이끼 옆에 서서 E를 누른다. 모험 중 획득한 다른 자원과 마찬가지로 귀환 전까지는 미확보 전리품이다. 채집한 자리는 해당 모험에서 다시 채집할 수 없다. 껍질을 벗겨도 참나무는 남는다.
 
+### 마을로 가는 숲길
+
 | 아이템 ID | 수량 | 지점 이름 |
 | --- | --- | --- |
 | `berry` | 2개, 4곳 × 1개 | BerryBush, OverlookBerries, CanopyBerry, OrchardBerry, HedgerowBerry |
 | `moss_fiber` | 2개, 2곳 × 1개 | MossPatch, FernMoss, BrookMoss |
 | `tree_bark` | 4곳 × 2개, 2곳 × 1개 | TrailOak, HollowOak, RootOak, EastOak, FernOak, CanopyOak |
 | `clean_pebble` | 4곳 × 2개, 1개 | WestPebbles, BankPebbles, LogPebbles, EastPebbles, BrookStones |
+
+### 산딸기 숲에서 갈라지는 오솔길
+
+오솔길에는 채집 지점이 12곳 있다. 모두 한 번에 한 개씩 얻는다.
+
+| 지역 | 채집 위치 | 몬스터 |
+|---|---|---|
+| 단풍 굽이 | 서쪽 참나무의 나무껍질, 가운데 높은 발판의 야생 베리, 동쪽 길가의 이끼 섬유 | 딱정벌레, 밤에는 황혼박쥐 추가 |
+| 버들개울 | 개울의 조약돌, 통나무 위의 이끼 섬유, 동쪽 둑의 야생 베리 | 개구리, 밤에는 황혼박쥐 추가 |
+| 거대한 참나무 | 4·12·20번째 발판의 이끼 섬유, 8·16·24번째 발판의 야생 베리 | 없음 |
+
+참나무의 넓은 발판은 깊이 20px, 채집 지점은 깊이 -10px이다. 기본 깊이에서 착지하면 앞뒤로 움직이지 않고 **E**로 채집할 수 있다.
+위치를 옮길 때는 해당 지점이 발판의 X 범위와 `FieldPlatform.supports_depth()` 범위 안에 있는지 확인한다.
 
 ## 배치와 확장
 
@@ -19,7 +34,7 @@
 
 ## 검증
 
-테스트 전용 APPDATA로 `godot --headless --path . res://tests/editor/forest_gather_probe.tscn`을 실행한다. 테스트는 햄스터를 각 지점 옆에 놓고 E키를 입력해 한국어 안내, 소진, 수량과 중복 방지를 검사한다. 렌더링 창에서 실행할 때 `-- --screenshots <기존 폴더>`를 붙이면 채집 전후 화면을 저장한다. 콘텐츠 수나 배치량을 바꾸면 전체 테스트에서 검사하는 고정 수량도 함께 확인한다.
+테스트 전용 APPDATA로 `godot --headless --path . res://tests/editor/forest_gather_probe.tscn`을 실행한다. 테스트는 첫 숲과 오솔길 세 곳에서 햄스터를 각 지점 옆에 놓고 E키를 입력해 한국어 안내, 소진, 수량과 중복 방지를 검사한다. 렌더링 창에서 실행할 때 `-- --screenshots <기존 폴더>`를 붙이면 채집 전후 화면을 저장한다. 콘텐츠 수나 배치량을 바꾸면 전체 테스트에서 검사하는 고정 수량도 함께 확인한다.
 
 ## 임시 스프라이트
 

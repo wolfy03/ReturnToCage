@@ -7,6 +7,9 @@
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_manager.gd" id="5"]
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_point.gd" id="6"]
 [ext_resource type="Script" path="res://world/region_point.gd" id="7"]
+[ext_resource type="Script" path="res://world/adventure/field_enemy_spawn_point.gd" id="8"]
+[ext_resource type="Script" path="res://world/adventure/field_gather_point.gd" id="9"]
+[ext_resource type="Script" path="res://world/adventure/gather/gather_visuals.gd" id="gather_art"]
 [ext_resource type="Script" path="res://world/adventure/field_decoration.gd" id="10"]
 [ext_resource type="PackedScene" path="res://world/adventure/field_platform.tscn" id="11"]
 [ext_resource type="Texture2D" path="res://assets/terrain/forest_grass_dirt.png" id="t_G"]
@@ -110,13 +113,6 @@ scale = Vector2(1.22, 1.22)
 depth = -153.0
 asset_path = "res://assets/decorations/forest/gather/oak_4.png"
 
-[node name="Maple1" type="Marker2D" parent="Decorations"]
-position = Vector2(286, 447)
-script = ExtResource("10")
-scale = Vector2(0.94, 0.94)
-depth = -153.0
-asset_path = "res://assets/decorations/forest/gather/oak_3.png"
-
 [node name="Maple2" type="Marker2D" parent="Decorations"]
 position = Vector2(575, 390)
 script = ExtResource("10")
@@ -200,7 +196,44 @@ asset_path = "res://assets/decorations/forest/mushroom_4.png"
 
 [node name="SpawnPoints" type="Node2D" parent="."]
 
+[node name="MapleBeetle" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(665, 525)
+script = ExtResource("8")
+depth = 32.0
+spawn_id = &"forest_path_1_sewer_beetle"
+enemy_id = &"sewer_beetle"
+
 [node name="GatherPoints" type="Node2D" parent="."]
+script = ExtResource("gather_art")
+scenes_by_item = Dictionary[StringName, String]({
+&"tree_bark": "res://world/adventure/gather/tree_bark.tscn",
+&"berry": "res://world/adventure/gather/berry.tscn",
+&"moss_fiber": "res://world/adventure/gather/moss_fiber.tscn"
+})
+
+[node name="MapleOak" type="Marker2D" parent="GatherPoints"]
+position = Vector2(260, 505)
+script = ExtResource("9")
+custom_depth = true
+depth = -100.0
+interaction_id = &"forest_path_1_maple_oak"
+item_id = &"tree_bark"
+
+[node name="MapleBerries" type="Marker2D" parent="GatherPoints"]
+position = Vector2(722, 362)
+script = ExtResource("9")
+custom_depth = true
+depth = -10.0
+interaction_id = &"forest_path_1_maple_berries"
+item_id = &"berry"
+
+[node name="MapleMoss" type="Marker2D" parent="GatherPoints"]
+position = Vector2(955, 505)
+script = ExtResource("9")
+custom_depth = true
+depth = 48.0
+interaction_id = &"forest_path_1_maple_moss"
+item_id = &"moss_fiber"
 
 [node name="RegionPoints" type="Node2D" parent="."]
 

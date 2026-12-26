@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_manager.gd" id="5"]
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_point.gd" id="6"]
 [ext_resource type="Script" path="res://world/region_point.gd" id="7"]
+[ext_resource type="Script" path="res://world/adventure/field_gather_point.gd" id="9"]
+[ext_resource type="Script" path="res://world/adventure/gather/gather_visuals.gd" id="gather_art"]
 [ext_resource type="Script" path="res://world/adventure/field_decoration.gd" id="10"]
 [ext_resource type="PackedScene" path="res://world/adventure/field_platform.tscn" id="11"]
 [ext_resource type="Texture2D" path="res://assets/terrain/forest_grass_dirt.png" id="t_G"]
@@ -341,6 +343,59 @@ asset_path = "res://assets/decorations/forest/bush.png"
 [node name="SpawnPoints" type="Node2D" parent="."]
 
 [node name="GatherPoints" type="Node2D" parent="."]
+script = ExtResource("gather_art")
+scenes_by_item = Dictionary[StringName, String]({
+&"moss_fiber": "res://world/adventure/gather/moss_fiber.tscn",
+&"berry": "res://world/adventure/gather/berry.tscn"
+})
+
+[node name="Branch04Moss" type="Marker2D" parent="GatherPoints"]
+position = Vector2(756, 297)
+script = ExtResource("9")
+custom_depth = true
+depth = -10.0
+interaction_id = &"forest_path_3_branch04_moss"
+item_id = &"moss_fiber"
+
+[node name="Branch08Berries" type="Marker2D" parent="GatherPoints"]
+position = Vector2(242, 89)
+script = ExtResource("9")
+custom_depth = true
+depth = -10.0
+interaction_id = &"forest_path_3_branch08_berries"
+item_id = &"berry"
+
+[node name="Branch12Moss" type="Marker2D" parent="GatherPoints"]
+position = Vector2(774, -119)
+script = ExtResource("9")
+custom_depth = true
+depth = -10.0
+interaction_id = &"forest_path_3_branch12_moss"
+item_id = &"moss_fiber"
+
+[node name="Branch16Berries" type="Marker2D" parent="GatherPoints"]
+position = Vector2(254, -327)
+script = ExtResource("9")
+custom_depth = true
+depth = -10.0
+interaction_id = &"forest_path_3_branch16_berries"
+item_id = &"berry"
+
+[node name="Branch20Moss" type="Marker2D" parent="GatherPoints"]
+position = Vector2(782, -535)
+script = ExtResource("9")
+custom_depth = true
+depth = -10.0
+interaction_id = &"forest_path_3_branch20_moss"
+item_id = &"moss_fiber"
+
+[node name="Branch24Berries" type="Marker2D" parent="GatherPoints"]
+position = Vector2(254, -743)
+script = ExtResource("9")
+custom_depth = true
+depth = -10.0
+interaction_id = &"forest_path_3_branch24_berries"
+item_id = &"berry"
 
 [node name="RegionPoints" type="Node2D" parent="."]
 

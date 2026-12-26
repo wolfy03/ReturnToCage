@@ -8,5 +8,6 @@ description = "Jump from branch to branch to reach the treetop."
 scene_path = "res://world/adventure/forest_path_3.tscn"
 danger_level = 0
 entry_point_ids = Array[StringName]([&"trail_west", &"trail_east"])
+major_resource_ids = Array[StringName]([&"moss_fiber", &"berry"])
 environment_path = "res://world/environment/presets/forest_environment.tres"
 environment_loading_color = Color(0.5882353, 0.8039216, 0.88235295, 1)

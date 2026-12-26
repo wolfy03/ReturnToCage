@@ -7,6 +7,9 @@
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_manager.gd" id="5"]
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_point.gd" id="6"]
 [ext_resource type="Script" path="res://world/region_point.gd" id="7"]
+[ext_resource type="Script" path="res://world/adventure/field_enemy_spawn_point.gd" id="8"]
+[ext_resource type="Script" path="res://world/adventure/field_gather_point.gd" id="9"]
+[ext_resource type="Script" path="res://world/adventure/gather/gather_visuals.gd" id="gather_art"]
 [ext_resource type="Script" path="res://world/adventure/field_decoration.gd" id="10"]
 [ext_resource type="PackedScene" path="res://world/adventure/field_platform.tscn" id="11"]
 [ext_resource type="Texture2D" path="res://assets/terrain/forest_grass_dirt.png" id="t_G"]
@@ -190,7 +193,44 @@ asset_path = "res://assets/decorations/forest/mushroom_2.png"
 
 [node name="SpawnPoints" type="Node2D" parent="."]
 
+[node name="CreekFrog" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(805, 561)
+script = ExtResource("8")
+depth = 72.0
+spawn_id = &"forest_path_2_frog"
+enemy_id = &"frog"
+
 [node name="GatherPoints" type="Node2D" parent="."]
+script = ExtResource("gather_art")
+scenes_by_item = Dictionary[StringName, String]({
+&"clean_pebble": "res://world/adventure/gather/clean_pebble.tscn",
+&"moss_fiber": "res://world/adventure/gather/moss_fiber.tscn",
+&"berry": "res://world/adventure/gather/berry.tscn"
+})
+
+[node name="CreekStones" type="Marker2D" parent="GatherPoints"]
+position = Vector2(605, 551)
+script = ExtResource("9")
+custom_depth = true
+depth = 50.0
+interaction_id = &"forest_path_2_creek_stones"
+item_id = &"clean_pebble"
+
+[node name="BridgeMoss" type="Marker2D" parent="GatherPoints"]
+position = Vector2(864, 446)
+script = ExtResource("9")
+custom_depth = true
+depth = -10.0
+interaction_id = &"forest_path_2_bridge_moss"
+item_id = &"moss_fiber"
+
+[node name="BankBerries" type="Marker2D" parent="GatherPoints"]
+position = Vector2(1190, 505)
+script = ExtResource("9")
+custom_depth = true
+depth = -50.0
+interaction_id = &"forest_path_2_bank_berries"
+item_id = &"berry"
 
 [node name="RegionPoints" type="Node2D" parent="."]
 

@@ -7,6 +7,8 @@ const BAT_ROOSTS := {
 	&"forest_brook": Vector2(4340, 364),
 	&"forest_ridge": Vector2(5750, 312),
 	&"forest_orchard": Vector2(7150, 343),
+	&"forest_path_1": Vector2(906, 275),
+	&"forest_path_2": Vector2(620, 324),
 }
 var _bat_id := 0
 var _bat_night := -1

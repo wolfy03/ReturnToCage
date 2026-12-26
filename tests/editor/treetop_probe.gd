@@ -45,12 +45,25 @@ func _follow_path() -> bool:
 			if not await _climb():
 				return false
 		elif id == &"forest_path_2":
-			await _walk_to(760)
+			# Take the upper logs over the frog in the creek.
+			await _walk_to(408)
+			_jump()
+			await _walk_to(513)
+			_jump()
+			await _walk_to(716)
 			await _shot(id)
-			await _walk_to(1015)
+			_jump()
+			await _walk_to(935)
 			_jump()
 		elif id == &"forest_path_1":
-			await _walk_to(700)
+			# The beetle can block a straight walk along the ground.
+			await _walk_to(334)
+			_jump()
+			await _walk_to(420)
+			_jump()
+			await _walk_to(587)
+			_jump()
+			await _walk_to(691)
 			await _shot(id)
 		await _walk_to(target.global_position.x)
 		await _shot(passage if passage == ForestRoute.FORK else StringName(id + "_exit"))
@@ -77,8 +90,28 @@ func _climb() -> bool:
 		count += 1
 		if count == 12:
 			await _shot("trunk")
+		if count % 4 == 0 and not await _harvest(branch):
+			return false
 	print("Branches climbed: ", count)
 	return count == 26
+
+func _harvest(branch: FieldPlatform) -> bool:
+	var target := _player.interaction.current_target
+	if target == null or not target.is_in_group(&"world_gather") or not target.has_node("Harvest"):
+		print("No harvest within reach on ", branch.name)
+		return false
+	var item: StringName = target.prompt_args.item
+	var peer := _player.peer_id
+	var loot := GameSession.adventure_session_for_peer(peer).get_player_adventure(peer).unsecured_loot
+	var before := loot.count(item)
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_E
+		key.pressed = pressed
+		Input.parse_input_event(key)
+		await _settle(3)
+	print("Harvest ", branch.name, " ", item)
+	return _player.is_on_floor() and not is_instance_valid(target) and loot.count(item) == before + 1
 
 func _walk_to(x: float) -> void:
 	var direction := signf(x - _player.position.x)
