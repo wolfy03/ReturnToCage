@@ -21,9 +21,19 @@ func _ready() -> void:
 		check(false, "bat spawns after sunset")
 		get_tree().quit(1)
 		return
+	var sound := bat.animation_presenter.get_node("BatAudio") as AudioStreamPlayer2D
+	check(sound.bus == &"Effects", "bat sounds follow the effects slider")
+	var beats := [preload("res://assets/audio/bat/wing_a.wav"), preload("res://assets/audio/bat/wing_b.wav")]
+	var first_beat := sound.stream
 	var start := bat.position
 	await frames(20)
 	check(bat.current_state_id == &"idle" and bat.global_position.distance_to(start) > 10.0, "aerial patrol moves")
+	check(first_beat in beats, "patrol downstroke plays a wingbeat")
+	for i in 32:
+		if sound.stream != first_beat:
+			break
+		await get_tree().physics_frame
+	check(sound.stream in beats and sound.stream != first_beat, "next wingbeat alternates samples")
 	await capture("bat_patrol")
 	player.position.x = 370
 	var before := health.current_health
@@ -31,12 +41,17 @@ func _ready() -> void:
 	await frames(8)
 	await capture("bat_windup")
 	var presenter := bat.animation_presenter
+	var heard_dive := false
 	for frame in 40:
+		if sound.playing and sound.stream == preload("res://assets/audio/bat/dive.wav"):
+			heard_dive = true
 		if presenter.sprite.animation == presenter.profile.attack_animation and presenter.sprite.frame == presenter.profile.attack_hit_frame:
 			break
 		await get_tree().process_frame
 	check(presenter.sprite.animation == presenter.profile.attack_animation and presenter.sprite.frame == presenter.profile.attack_hit_frame,
 			"claw marks appear on the attack frame")
+	check(heard_dive, "swoop starts before the strike")
+	check(sound.playing and sound.stream == preload("res://assets/audio/bat/slash.wav"), "slash plays on the claw frame")
 	await capture("bat_slash")
 	await frames(5)
 	check(health.current_health < before, "stationary player takes a claw hit")
@@ -53,6 +68,7 @@ func _ready() -> void:
 	GameSession.play_time_seconds = 410.0
 	await frames(3)
 	check(_bat() == null, "dawn retires bat")
+	check(not is_instance_valid(sound), "dawn removes the sound source")
 	GameSession.play_time_seconds = 720.0
 	await frames(5)
 	bat = _bat()
