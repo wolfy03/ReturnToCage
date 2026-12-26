@@ -11,6 +11,7 @@ const SEWER_SCENE := "res://world/adventure/sewer_region.tscn"
 const SEWER_WORLD: StringName = &"adventure:sewer_region"
 
 func run(t: Node) -> void:
+	_test_sound_variations(t)
 	_test_resources(t)
 	await _test_presenter_layers_and_layout(t)
 	await _test_aspect_ratio_layout(t)
@@ -24,6 +25,27 @@ func run(t: Node) -> void:
 	await _test_settlement_presentation_boundary(t)
 	await _test_adventure_presentation_boundary(t)
 	await _test_server_world_runtime_has_no_environment(t)
+
+func _test_sound_variations(t: Node) -> void:
+	const Variations := preload("res://presentation/sound_variations.gd")
+	for size in [1, 2, 4, 7]:
+		var bag := Variations.Bag.new(size)
+		var previous := -1
+		for cycle in 64:
+			var seen: Array[int] = []
+			for i in size:
+				var index := bag.draw()
+				t.assert_true(index >= 0 and index < size and not seen.has(index), "bag draws each sample once")
+				t.assert_true(size == 1 or previous != index, "bag boundary never repeats a sample")
+				seen.append(index)
+				previous = index
+	var variations := Variations.new()
+	var previous := Vector2.ZERO
+	for i in 64:
+		var tone := variations.next_tone()
+		t.assert_true(tone.x != previous.x and tone.y != previous.y, "pitch and volume change together")
+		t.assert_true(absf(tone.x - 1.0) <= 0.081 and absf(tone.y) <= 2.0, "variation stays near the original mix")
+		previous = tone
 
 func _texture(width: int, height: int) -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create_empty(width, height, false, Image.FORMAT_RGBA8))

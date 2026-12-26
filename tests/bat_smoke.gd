@@ -23,17 +23,24 @@ func _ready() -> void:
 		return
 	var sound := bat.animation_presenter.get_node("BatAudio") as AudioStreamPlayer2D
 	check(sound.bus == &"Effects", "bat sounds follow the effects slider")
-	var beats := [preload("res://assets/audio/bat/wing_a.wav"), preload("res://assets/audio/bat/wing_b.wav")]
-	var first_beat := sound.stream
+	var beats := preload("res://presentation/enemy/bat_audio.gd").WINGS
+	var seen: Array[AudioStream] = []
 	var start := bat.position
-	await frames(20)
-	check(bat.current_state_id == &"idle" and bat.global_position.distance_to(start) > 10.0, "aerial patrol moves")
-	check(first_beat in beats, "patrol downstroke plays a wingbeat")
-	for i in 32:
-		if sound.stream != first_beat:
-			break
+	var previous: AudioStream
+	var pitch := 0.0
+	for frame in 150:
+		if sound.stream != null and sound.stream != previous:
+			check(sound.stream in beats, "patrol uses wing samples")
+			check(sound.pitch_scale != pitch, "successive wingbeats change pitch")
+			if seen.size() == beats.size():
+				break
+			check(not seen.has(sound.stream), "patrol uses every sample before repeating")
+			seen.append(sound.stream)
+			previous = sound.stream
+			pitch = sound.pitch_scale
 		await get_tree().physics_frame
-	check(sound.stream in beats and sound.stream != first_beat, "next wingbeat alternates samples")
+	check(seen.size() == beats.size() and sound.stream != previous, "patrol starts a second bag")
+	check(bat.current_state_id == &"idle" and bat.global_position.distance_to(start) > 10.0, "aerial patrol moves")
 	await capture("bat_patrol")
 	player.position.x = 370
 	var before := health.current_health
@@ -50,6 +57,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	check(presenter.sprite.animation == presenter.profile.attack_animation and presenter.sprite.frame == presenter.profile.attack_hit_frame,
 			"claw marks appear on the attack frame")
+	check(is_equal_approx(sound.pitch_scale, 1.0), "attacks reset wingbeat pitch")
 	check(heard_dive, "swoop starts before the strike")
 	check(sound.playing and sound.stream == preload("res://assets/audio/bat/slash.wav"), "slash plays on the claw frame")
 	await capture("bat_slash")
