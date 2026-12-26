@@ -89,12 +89,19 @@ def edit_region(window, fixture, require):
     window.entry_target.setCurrentText(entry.point_id)
     window._add_connection()
     background = window.view.map_scene.environment
-    window.environment_path.setText("res://world/environment/presets/forest_environment.tres")
-    window._save_environment()
-    require(background.active and len(background.layers) == 3,
-            "offline forest preview loads all three game layers")
-    window.undo.undo()
-    require(not background.active, "undo clears the forest preview")
+    for suffix in ("", "_2", "_3", "_4"):
+        for kind in ("bush", "mushroom", "gather/oak"):
+            path = f"assets/decorations/forest/{kind}{suffix}.png"
+            require(not window.view.textures.lookup(path).isNull(), f"offline library loads {path}")
+        path = f"res://world/environment/presets/forest_environment{suffix}.tres"
+        index = window.environment_preset.findData(path)
+        require(index > 0, f"preset listed: {path}")
+        window.environment_preset.activated.emit(index)
+        window._save_environment()
+        require(background.active and len(background.layers) == 3 and window.draft.design.environment.path == path,
+                f"offline forest preview loads all three game layers for {path}")
+        window.undo.undo()
+        require(not background.active, "undo clears the forest preview")
     window.environment_path.setText("res://world/environment/presets/sewer_environment.tres")
     window.environment_color.setText("#113355")
     window._save_environment()

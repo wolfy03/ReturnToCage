@@ -54,7 +54,9 @@ def main():
         assert all(item.properties.terrain == themes[item.properties.terrain.theme_id] for item in platforms)
         assert sum(item.properties.one_way for item in platforms) == 6
         assert {item.properties.texture_path for item in decorations} == {
-            "assets/decorations/forest/bush.png", "assets/decorations/forest/mushroom.png"}
+            f"assets/decorations/forest/{name}{suffix}.png"
+            for name, suffixes in (("bush", ("", "_2", "_3")), ("mushroom", ("", "_2", "_3", "_4")))
+            for suffix in suffixes}
         points = {(item.kind, item.point_id) for item in draft.design.region_points}
         assert points == {("ENTRY", "forest_trail"), ("ESCAPE", "forest_trail"), ("ESCAPE", "forest_overlook"),
                           ("ENTRY", "trail_east")}

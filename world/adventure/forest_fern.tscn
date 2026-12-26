@@ -111,7 +111,7 @@ terrain_margins = Vector4i(16, 16, 16, 16)
 position = Vector2(2650, 513)
 script = ExtResource("10")
 depth = -110.0
-asset_path = "res://assets/decorations/forest/bush.png"
+asset_path = "res://assets/decorations/forest/bush_2.png"
 
 [node name="Bush2910" type="Marker2D" parent="Decorations"]
 position = Vector2(2910, 513)
@@ -123,13 +123,13 @@ asset_path = "res://assets/decorations/forest/bush.png"
 position = Vector2(3270, 513)
 script = ExtResource("10")
 depth = -132.0
-asset_path = "res://assets/decorations/forest/bush.png"
+asset_path = "res://assets/decorations/forest/bush_3.png"
 
 [node name="Bush3560" type="Marker2D" parent="Decorations"]
 position = Vector2(3560, 513)
 script = ExtResource("10")
 depth = 84.0
-asset_path = "res://assets/decorations/forest/bush.png"
+asset_path = "res://assets/decorations/forest/bush_2.png"
 
 [node name="SpawnPoints" type="Node2D" parent="."]
 

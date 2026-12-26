@@ -1,6 +1,22 @@
 """Korean UI text. Stable keys allow additional translations."""
 
 KO = {
+    "environment_preset": "배경 프리셋", "custom_environment": "직접 입력",
+    "preset_forest_region": "숲 · 햇살 숲", "preset_forest_brook": "숲 · 버드나무 폭포",
+    "preset_forest_ridge": "숲 · 산악 침엽수림", "preset_forest_orchard": "숲 · 노을 단풍숲",
+    "preset_sewer_region": "하수도",
+    "assets/decorations/forest/bush.png": "숲 · 덤불",
+    "assets/decorations/forest/bush_2.png": "숲 · 흰꽃 덤불",
+    "assets/decorations/forest/bush_3.png": "숲 · 보라꽃 덤불",
+    "assets/decorations/forest/bush_4.png": "숲 · 단풍 덤불",
+    "assets/decorations/forest/mushroom.png": "숲 · 붉은 버섯",
+    "assets/decorations/forest/mushroom_2.png": "숲 · 갈색 버섯",
+    "assets/decorations/forest/mushroom_3.png": "숲 · 황금 버섯",
+    "assets/decorations/forest/mushroom_4.png": "숲 · 보라 버섯",
+    "assets/decorations/forest/gather/oak.png": "숲 · 참나무",
+    "assets/decorations/forest/gather/oak_2.png": "숲 · 덩굴 참나무",
+    "assets/decorations/forest/gather/oak_3.png": "숲 · 버섯 참나무",
+    "assets/decorations/forest/gather/oak_4.png": "숲 · 단풍 참나무",
     "assets/decorations/forest/mossy_stump.png": "숲 · 이끼 그루터기",
     "assets/decorations/forest/fern.png": "숲 · 고사리",
     "assets/decorations/forest/acorns.png": "숲 · 도토리와 낙엽",

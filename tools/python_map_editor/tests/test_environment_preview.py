@@ -28,9 +28,10 @@ def render(preview, x, y, width=1280, height=720):
     return result
 
 
-def test_forest_scrolls_at_game_speed_and_repeats(app):
+@pytest.mark.parametrize("region", ["forest_region", "forest_brook", "forest_ridge", "forest_orchard"])
+def test_forest_scrolls_at_game_speed_and_repeats(app, region):
     preview = EnvironmentPreview()
-    preview.configure(None, PRESETS["forest_region"])
+    preview.configure(None, PRESETS[region])
     assert [layer.z for layer in preview.layers] == [-1000, -600, -200]
     assert [layer.scroll for layer in preview.layers] == [(0, 0), (0.25, 0.85), (0.55, 1)]
     # At camera origin (560, 80) Godot scrolls the mid layer by (140, 68)

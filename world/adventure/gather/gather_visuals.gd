@@ -29,6 +29,12 @@ func _attach_visuals() -> void:
 			push_warning("Gather visual missing Harvest: " + path)
 			scenery.free()
 			continue
+		if point.item_id == &"tree_bark" and scenery.has_node("Oak"):
+			# The editor uses the same 540 px bands. No gameplay RNG or save data.
+			var variant := posmod(floori(point.position.x / 540.0), 4)
+			if variant > 0:
+				var oak := scenery.get_node("Oak") as Sprite2D
+				oak.texture = load("res://assets/decorations/forest/gather/oak_%d.png" % (variant + 1))
 		point.add_child(scenery)
 		# The existing target is freed on local success or remote consumption.
 		if target == null:

@@ -59,6 +59,9 @@ def test_placed_decoration_uses_full_png_and_project_override(app, tmp_path):
 
 
 @pytest.mark.parametrize("folder, label, names", [
+    ("forest", "덤불", "bush bush_2 bush_3 bush_4"),
+    ("forest", "버섯", "mushroom mushroom_2 mushroom_3 mushroom_4"),
+    ("forest/gather", "참나무", "oak oak_2 oak_3 oak_4"),
     ("forest", "숲", "acorns bird_nest fern mossy_boulder mossy_stump wildflowers"),
     ("sewer", "하수도", "caged_lamp crushed_can drain_grate drain_pipe rusty_barrel valve_pipe"),
 ])

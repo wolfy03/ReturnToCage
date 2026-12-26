@@ -95,6 +95,10 @@ def make_sprites(model, textures, basis):
     result = []
     try:
         for name, (path, body) in sprites.items():
+            if name == "Oak" and path == "assets/decorations/forest/gather/oak.png":
+                variant = int(model.position[0] // 540) % 4
+                if variant:
+                    path = f"assets/decorations/forest/gather/oak_{variant + 1}.png"
             image = textures.lookup(path)
             if image.isNull():
                 return ()

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from actor_preview import actor_frame
+from environment_preview import PRESETS
 from gather_preview import GATHER_ICONS, gather_icon
 from ground_space import BACK, FRONT
 from objects import MAX_GEOMETRY, DocumentError
@@ -153,6 +154,13 @@ class RegionMixin:
         panel = QWidget()
         form = QFormLayout(panel)
         self.environment_path, self.environment_uid, self.environment_color = QLineEdit(), QLineEdit(), QLineEdit()
+        self.environment_preset = QComboBox()
+        self.environment_preset.addItem(tr("custom_environment"), "")
+        for region in ("forest_region", "forest_brook", "forest_ridge", "forest_orchard", "sewer_region"):
+            self.environment_preset.addItem(tr("preset_" + region), PRESETS[region])
+        self.environment_preset.activated.connect(self._choose_environment)
+        self.environment_path.textChanged.connect(self._sync_environment_preset)
+        form.addRow(tr("environment_preset"), self.environment_preset)
         for key, field in (("environment_path", self.environment_path), ("environment_uid", self.environment_uid),
                            ("environment_color", self.environment_color)):
             form.addRow(tr(key), field)
@@ -489,6 +497,18 @@ class RegionMixin:
                 combo.setCurrentIndex(-1)
                 combo.setEditText(wanted)
             combo.blockSignals(False)
+
+    def _sync_environment_preset(self, path):
+        self.environment_preset.setCurrentIndex(max(0, self.environment_preset.findData(path)))
+
+    def _choose_environment(self, index):
+        path = self.environment_preset.itemData(index)
+        if not path:
+            self.environment_path.setFocus()
+            self.environment_path.selectAll()
+        elif path != self.environment_path.text():
+            self.environment_uid.clear()
+            self.environment_path.setText(path)
 
     def _save_environment(self):
         try:

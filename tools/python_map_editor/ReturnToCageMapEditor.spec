@@ -15,7 +15,7 @@ preview_files = [(str(path), str(path.parent.relative_to(project)))
                  for pattern in ("assets/**/*.png", "assets/characters/**/*sprite_frames.tres",
                                  "data/content/enemies/*.tres", "gameplay/actors/enemies/*.tscn",
                                  "presentation/enemy/profiles/*.tres", "presentation/player/player_animation_profile.tres",
-                                 "world/environment/presets/forest_environment.tres",
+                                 "world/environment/presets/forest_environment*.tres",
                                  "world/environment/presets/sewer_environment.tres",
                                  "world/adventure/sewer_region.tscn", "world/adventure/gather/*.tscn")
                  for path in sorted(project.glob(pattern)) if "assets/terrain" not in path.as_posix()]

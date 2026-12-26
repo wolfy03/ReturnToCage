@@ -77,7 +77,9 @@ func _tree(parent: Node3D, unit: float, x: float, z: float, factor: float) -> vo
 	var tree := Sprite3D.new()
 	tree.name = "Woodland"
 	tree.pixel_size = unit * factor
-	tree.texture = load("res://assets/decorations/forest/gather/oak.png")
+	# Vary neighboring silhouettes without advancing the scenery random stream.
+	var suffix: String = ["", "_2", "_3", "_4"][posmod(floori(x / 137.0), 4)]
+	tree.texture = load("res://assets/decorations/forest/gather/oak%s.png" % suffix)
 	tree.material_override = Billboard.oak_material(tree.texture)
 	tree.offset.y = tree.texture.get_height() * 0.5 - 2
 	tree.modulate = Color("bdc28f")

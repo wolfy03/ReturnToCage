@@ -12,6 +12,13 @@ from terrain_atlas import BUILTIN_ROOT, project_file
 
 PRESETS = {f"{name}_region": f"res://world/environment/presets/{name}_environment.tres"
            for name in ("forest", "sewer")}
+PRESETS.update({
+    "forest_fern": PRESETS["forest_region"],
+    "forest_brook": "res://world/environment/presets/forest_environment_2.tres",
+    "forest_ridge": "res://world/environment/presets/forest_environment_3.tres",
+    "forest_orchard": "res://world/environment/presets/forest_environment_4.tres",
+    "mouse_village_region": PRESETS["forest_region"],
+})
 WIDTH, HEIGHT = 1280, 720
 
 

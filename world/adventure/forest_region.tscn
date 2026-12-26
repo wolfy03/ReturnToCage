@@ -169,13 +169,13 @@ asset_path = "res://assets/decorations/forest/bush.png"
 position = Vector2(1385, 513)
 script = ExtResource("10")
 depth = -88.0
-asset_path = "res://assets/decorations/forest/bush.png"
+asset_path = "res://assets/decorations/forest/bush_2.png"
 
 [node name="BushEast" type="Marker2D" parent="Decorations"]
 position = Vector2(2060, 513)
 script = ExtResource("10")
 depth = -138.0
-asset_path = "res://assets/decorations/forest/bush.png"
+asset_path = "res://assets/decorations/forest/bush_3.png"
 
 [node name="MushroomTrail" type="Marker2D" parent="Decorations"]
 position = Vector2(470, 523)
@@ -187,19 +187,19 @@ asset_path = "res://assets/decorations/forest/mushroom.png"
 position = Vector2(1000, 563)
 script = ExtResource("10")
 depth = -28.0
-asset_path = "res://assets/decorations/forest/mushroom.png"
+asset_path = "res://assets/decorations/forest/mushroom_2.png"
 
 [node name="MushroomHollowB" type="Marker2D" parent="Decorations"]
 position = Vector2(1215, 563)
 script = ExtResource("10")
 depth = 90.0
-asset_path = "res://assets/decorations/forest/mushroom.png"
+asset_path = "res://assets/decorations/forest/mushroom_3.png"
 
 [node name="MushroomEast" type="Marker2D" parent="Decorations"]
 position = Vector2(1960, 523)
 script = ExtResource("10")
 depth = 58.0
-asset_path = "res://assets/decorations/forest/mushroom.png"
+asset_path = "res://assets/decorations/forest/mushroom_4.png"
 
 [node name="MushroomOverlook" type="Marker2D" parent="Decorations"]
 position = Vector2(2150, 334)
