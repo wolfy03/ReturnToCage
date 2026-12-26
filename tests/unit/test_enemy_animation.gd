@@ -11,6 +11,7 @@ func run(t: Node) -> void:
 	await _check_enemy(t, &"sewer_rat_bow", false)
 	await _check_enemy(t, &"frog", true)
 	await _check_enemy(t, &"bat", false)
+	await _check_enemy(t, &"caterpillar", false)
 
 func _check_enemy(t: Node, enemy_id: StringName, expects_airborne: bool) -> void:
 	var label := String(enemy_id)

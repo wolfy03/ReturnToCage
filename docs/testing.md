@@ -1415,6 +1415,7 @@ GUI native mouse-enter 입력 수정 및 공식 바이너리의 최종 반복 �
 | 검사 | 위치 | 확인하는 것 |
 |---|---|---|
 | 숲과 오솔길 채집 | `godot --headless --path . --fixed-fps 60 res://tests/editor/forest_gather_probe.tscn` | 첫 숲과 오솔길 1–3에서 E키 채집, 수량, 중복 방지, 오솔길의 주간·야간 몬스터 구성을 검사한다. |
+| 참나무 애벌레와 낙하 피해 | `godot --headless --path . --fixed-fps 60 res://tests/test_runner.tscn -- --branch-hazards-only` | 네 마리의 순찰, 점프 회피, 다음 공격으로 인한 추락과 착지 피해, 104·208·416px 낙하 시 체력 변화를 확인한다. |
 | 오솔길과 나무꼭대기 | `godot --headless --path . --fixed-fps 60 res://tests/editor/treetop_probe.tscn` | 산딸기 숲에서 갈림길로 진입하고, 개울을 건너며, 이동과 점프 입력으로 26개 발판에 차례로 착지한다. 네 칸마다 E키로 채집해 전리품 증가를 확인한 뒤 나무꼭대기로 이동한다. 화면을 저장하려면 `--headless`를 빼고 `-- --screenshots <dir>`을 붙인다. `--village-only`는 E키 왕복과 잘못된 목적지 거절을, 숲 ENet 검사는 원격 참가자의 왕복을 검증한다. |
 | 숲길 횡단과 마을 | `godot --headless --path . --fixed-fps 60 res://tests/editor/village_probe.tscn` | 숲 관문 진입, 무적 상태에서 이동·점프 입력으로 5구간 횡단, 수레 앞 상호작용 대상과 귀환 검사. 화면 확인은 `--headless`를 빼고 끝에 `-- --screenshots <dir>`를 붙여 주요 지점으로 이동해 캡처한다. |
 | 마을 보상 재접속 | `tools/test_multiplayer_restart.py` | B만 보리에게서 조약돌을 받은 상태로 저장한다. 호스트 재시작과 재접속 후 B의 지급 기록과 조약돌 여섯 개, 다른 참가자에게 개인 기록이 노출되지 않는지 검사한다. 복원 호스트의 테스트 액터만 허기·갈증 자연 소모를 멈춰 두 번의 접속에서 같은 저장값을 비교한다. |

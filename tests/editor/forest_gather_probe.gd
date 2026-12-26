@@ -84,7 +84,10 @@ func _check_region(region_id: StringName) -> bool:
 			ok = ok and counts[&"berry"] == 3 and counts[&"moss_fiber"] == 3
 	if region_id in ForestRoute.SIDE_PATH:
 		var monsters := _enemy_ids(world)
-		ok = ok and monsters == region.enemy_ids
+		if region_id == &"forest_path_3":
+			ok = ok and region.enemy_ids == [&"caterpillar"] and monsters.size() == 4 and monsters.count(&"caterpillar") == 4
+		else:
+			ok = ok and monsters == region.enemy_ids
 		GameSession.play_time_seconds = 240.0
 		await _settle(5)
 		if region_id != &"forest_path_3":

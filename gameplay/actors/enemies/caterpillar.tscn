@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://gameplay/actors/enemies/sewer_beetle.tscn" id="1"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/caterpillar_crawl.gd" id="2"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/caterpillar_attack.gd" id="3"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/caterpillar.gd" id="4"]
+
+[node name="Caterpillar" instance=ExtResource("1")]
+script = ExtResource("4")
+animation_profile_path = "res://presentation/enemy/profiles/caterpillar_animation_profile.tres"
+
+[node name="Visual" parent="." index="0"]
+color = Color(0.52, 0.74, 0.12, 1)
+
+[node name="Patrol" parent="States" index="1"]
+script = ExtResource("2")
+
+[node name="Chase" parent="States" index="2"]
+script = ExtResource("2")
+
+[node name="Attack" parent="States" index="3"]
+script = ExtResource("3")
+duration_seconds = 1.1
+recovery_seconds = 0.6

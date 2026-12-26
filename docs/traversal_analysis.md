@@ -56,7 +56,7 @@ PlayerState로 PlayerActor를 구성하고 실제 적용된 속도도 기록한�
 | 가속/감속 | MovementComponent의 1300 / 1700. 공중에서도 같은 수평 제어. |
 | 점프 | 초기 Y 속도 -390. 실제 바닥 또는 허용된 등반 이탈에서만 request_jump 가능. |
 | 중력 | MovementComponent의 1100. 실제 physics_tick/move_and_slide를 그대로 실행. |
-| 낙하 제한 | 별도 최대 낙하 속도/낙하 피해 없음. |
+| 낙하 피해 | 최대 낙하 속도 제한은 없다. 착지 직전 하강 속도 v가 580px/s를 넘으면 플레이어가 ⌈(v² − 580²) / 24000⌉만큼 피해를 받는다. 방어력과 회피, 피격 직후 무적 시간은 낙하 피해를 줄이지 않는다. 착지 피해 자체는 경직을 일으키지 않는다. |
 | 입력 유지 | 점프 버튼 유지에 따른 높이 변화, coyote time, jump buffer 없음. 전투 입력 버퍼와 구분한다. |
 | 플레이어 충돌체 | CapsuleShape2D, 반경 14, 전체 높이 34. safe_margin와 floor_max_angle도 Scene에서 읽음. |
 | 등반 | 실제 Area overlap, alignment_tolerance, W/S, requires_interaction일 때 E. 속도는 move_speed × 해당 ClimbableDefinition.speed_multiplier. |

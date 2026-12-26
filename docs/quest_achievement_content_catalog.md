@@ -12,7 +12,7 @@
 |---|---|---|---|
 | `sewer_region` (`sewer_gate`) | `rusty_scrap` 2+2, `berry` 1 | `sewer_beetle` 1 | `sewer_entrance`, `sewer_ladder` |
 | 숲 1–5 및 시골쥐 마을 합계 (`forest_gate`) | `berry` 6, `moss_fiber` 4, `tree_bark` 10, `clean_pebble` 9 | `sewer_beetle` 4, `frog` 4 | `forest_trail`, `forest_overlook`, `mouse_village` |
-| 오솔길 1–3 합계 (산딸기 숲 갈림길) | `berry` 5, `moss_fiber` 5, `tree_bark` 1, `clean_pebble` 1 | `sewer_beetle` 1, `frog` 1 | 없음 |
+| 오솔길 1–3 합계 (산딸기 숲 갈림길) | `berry` 5, `moss_fiber` 5, `tree_bark` 1, `clean_pebble` 1 | `sewer_beetle` 1, `frog` 1, `caterpillar` 4 | 없음 |
 
 전리품: 딱정벌레는 `moss_fiber` 1~2 또는 `clean_pebble` 1(3:1), 개구리는 `moss_fiber` 1~2 또는 `water_drop` 1(2:1).
 `field_gate`는 잠긴 개발용 출구이고 `test_region`은 연결된 출구가 없다. 둘은 목표로 쓰지 않는다.

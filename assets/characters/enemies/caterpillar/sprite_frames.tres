@@ -1,0 +1,95 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/enemies/caterpillar/caterpillar_atlas.png" id="1"]
+
+[sub_resource type="AtlasTexture" id="Cell0"]
+atlas = ExtResource("1")
+region = Rect2(3, 29, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell1"]
+atlas = ExtResource("1")
+region = Rect2(394, 26, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell2"]
+atlas = ExtResource("1")
+region = Rect2(779, 26, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell3"]
+atlas = ExtResource("1")
+region = Rect2(1157, 26, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell4"]
+atlas = ExtResource("1")
+region = Rect2(2, 278, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell5"]
+atlas = ExtResource("1")
+region = Rect2(375, 278, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell6"]
+atlas = ExtResource("1")
+region = Rect2(748, 276, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell7"]
+atlas = ExtResource("1")
+region = Rect2(1151, 270, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell8"]
+atlas = ExtResource("1")
+region = Rect2(20, 513, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell9"]
+atlas = ExtResource("1")
+region = Rect2(399, 515, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell10"]
+atlas = ExtResource("1")
+region = Rect2(771, 516, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell11"]
+atlas = ExtResource("1")
+region = Rect2(1157, 516, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell12"]
+atlas = ExtResource("1")
+region = Rect2(1, 770, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell13"]
+atlas = ExtResource("1")
+region = Rect2(397, 774, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell14"]
+atlas = ExtResource("1")
+region = Rect2(765, 772, 368, 208)
+
+[sub_resource type="AtlasTexture" id="Cell15"]
+atlas = ExtResource("1")
+region = Rect2(1152, 770, 368, 208)
+
+[resource]
+animations = [{
+"frames": [{"duration": 1.0, "texture": SubResource("Cell0")}, {"duration": 1.0, "texture": SubResource("Cell4")}, {"duration": 1.0, "texture": SubResource("Cell9")}],
+"loop": true,
+"name": &"idle",
+"speed": 3.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("Cell0")}, {"duration": 1.0, "texture": SubResource("Cell1")}, {"duration": 1.0, "texture": SubResource("Cell2")}, {"duration": 1.0, "texture": SubResource("Cell3")}],
+"loop": true,
+"name": &"move",
+"speed": 8.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("Cell4")}, {"duration": 1.5, "texture": SubResource("Cell5")}, {"duration": 2.5, "texture": SubResource("Cell6")}, {"duration": 1.0, "texture": SubResource("Cell7")}, {"duration": 1.5, "texture": SubResource("Cell8")}, {"duration": 3.5, "texture": SubResource("Cell9")}],
+"loop": false,
+"name": &"attack",
+"speed": 10.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("Cell10")}, {"duration": 1.0, "texture": SubResource("Cell11")}],
+"loop": false,
+"name": &"hurt",
+"speed": 9.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("Cell12")}, {"duration": 1.0, "texture": SubResource("Cell13")}, {"duration": 1.0, "texture": SubResource("Cell14")}, {"duration": 1.0, "texture": SubResource("Cell15")}],
+"loop": false,
+"name": &"death",
+"speed": 10.0
+}]

@@ -36,13 +36,8 @@ func receive_damage(context: DamageContext) -> bool:
 	# timed effects opt out with can_be_evaded = false and still land.
 	if evasion_invulnerable and context != null and context.can_be_evaded:
 		return false
-	current_health = maxf(0.0, current_health - maxf(1.0, context.amount - defense))
 	invulnerable_remaining = invulnerability_seconds
-	damaged.emit(context)
-	health_changed.emit(current_health, max_health)
-	if current_health <= 0.0:
-		died.emit(context)
-	return true
+	return _apply_damage(context, maxf(1.0, context.amount - defense))
 
 func heal(amount: float) -> void:
 	current_health = minf(max_health, current_health + maxf(0.0, amount))
@@ -60,6 +55,19 @@ func receive_periodic_damage(amount: float) -> bool:
 	var context := DamageContext.new(amount, &"periodic", get_parent(), &"effect")
 	context.causes_hurt = false
 	context.can_be_evaded = false
+	return _apply_damage(context, amount)
+
+## A recent hit, dodge or armour cannot cancel a hard landing.
+func receive_fall_damage(amount: float) -> bool:
+	if god_mode or current_health <= 0.0 or amount <= 0.0:
+		return false
+	var context := DamageContext.new(amount, &"fall", get_parent(), &"environment")
+	# The player can jump, dodge or attack as soon as they regain footing.
+	context.causes_hurt = false
+	context.can_be_evaded = false
+	return _apply_damage(context, amount)
+
+func _apply_damage(context: DamageContext, amount: float) -> bool:
 	current_health = maxf(0.0, current_health - amount)
 	damaged.emit(context)
 	health_changed.emit(current_health, max_health)

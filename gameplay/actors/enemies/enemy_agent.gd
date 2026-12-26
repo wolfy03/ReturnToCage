@@ -207,7 +207,10 @@ func perform_attack(knockback := Vector2(100, -30)) -> void:
 	var target_health := player.get_node_or_null("Health") as HealthComponent
 	if target_health != null:
 		var damage: float = effect_stats.value(&"attack_power")
-		target_health.receive_damage(DamageContext.new(damage, &"physical", self, definition.faction, Vector2(signf(player.global_position.x - global_position.x) * knockback.x, knockback.y)))
+		var direction := signf(player.global_position.x - global_position.x)
+		if is_zero_approx(direction):
+			direction = facing
+		target_health.receive_damage(DamageContext.new(damage, &"physical", self, definition.faction, Vector2(direction * knockback.x, knockback.y)))
 
 func _on_damaged(context: DamageContext) -> void:
 	if not is_simulation_authority() or _death_resolved:

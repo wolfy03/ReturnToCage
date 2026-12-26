@@ -35,12 +35,20 @@ EnemyAgent.animation_profile_path (문자열 경로)
 | `sewer_rat_shield`, `sewer_rat_bow` | idle 4f / move 4f / attack 4f / hurt 2f / death 4f, 384×256 | 기존 시궁쥐 원화를 참고해 이미지 생성으로 제작 |
 | `sewer_rat_spear` | 같은 순서, 512×256 | 찌르는 창끝까지 포함한 넓은 시트 |
 | `sewer_beetle` | idle 4f / move 6f / attack 7f / hurt 3f / death 5f, 384×256 | 보라색 등껍질과 집게턱을 살린 손그림풍 시트 |
+| `caterpillar` | idle 3f / move 4f / attack 6f / hurt 2f / death 4f, 368×208 | 녹색 몸을 활처럼 말고 펴는 참나무 애벌레 |
 | `cave_spider` | idle 4f / move 4f / attack 5f / hurt 3f / death 5f, 384×256 | 청록색 등 무늬와 주황색 눈을 가진 손그림풍 시트 |
 | `frog` | idle 4f / jump_start 2f / jump 2f / fall 2f / land 2f / attack 6f / hurt 3f / death 5f, 384×256 | 올리브색 등 무늬와 금빛 눈, 분홍색 혀를 살린 손그림풍 시트 |
 
 딱정벌레와 동굴거미, 숲길 개구리는 시궁쥐의 선과 채색을 참고해 제작했다. 세 몬스터는
 발 기준선 206px, 표시 배율 0.35, 오프셋 (0, −47), 선형 필터를 사용한다.
 몸체와 피격 영역은 아래 표의 크기를 유지한다.
+
+## 참나무 애벌레 (`caterpillar`)
+
+오솔길 3의 좁은 가지에서 스폰 지점 좌우 22px를 왕복한다. 0.5초 주기로 속도가 변하고 이동 애니메이션은 초당 8프레임으로 네 장을 순환한다.
+공격은 시작할 때 표적과 방향을 정하고 0.5초 뒤 네 번째 프레임에서 몸을 편다. 이때 정면의 표적이 같은 높이 범위(중심 Y 차이 20px 이내)에 있으면
+가로 560px/s, 위로 115px/s의 충격을 가한 뒤 0.6초간 회복한다. 준비 중에 피격되면 동작이 취소된다.
+시트 16칸은 각 프레임의 발을 위에서 198px에 맞추고, 배율 0.18과 오프셋 (0, −6)을 적용한다.
 
 ## 동굴거미 (`cave_spider`)
 

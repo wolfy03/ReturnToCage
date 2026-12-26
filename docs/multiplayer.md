@@ -11,6 +11,10 @@ At Berry Grove, `forest_fork` uses the existing passage request. The host checks
 lane and the path behind it against the same target. Returning from the first path
 uses `trail_fork`. Returning from the village still uses `trail_east`.
 The treetop requires reaching the upper passage in `forest_path_3`.
+The host selects the caterpillar's target, checks its facing and reach at the strike,
+and applies the shove. For all regions, the host samples downward speed before
+landing and updates player health once on impact. Clients receive the existing enemy,
+movement and health snapshots. No additional input command is required.
 All participants need the same region content.
 Clients predating v39 cannot load these destinations.
 

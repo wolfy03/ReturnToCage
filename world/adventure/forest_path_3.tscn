@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_manager.gd" id="5"]
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_point.gd" id="6"]
 [ext_resource type="Script" path="res://world/region_point.gd" id="7"]
+[ext_resource type="Script" path="res://world/adventure/field_enemy_spawn_point.gd" id="8"]
 [ext_resource type="Script" path="res://world/adventure/field_gather_point.gd" id="9"]
 [ext_resource type="Script" path="res://world/adventure/gather/gather_visuals.gd" id="gather_art"]
 [ext_resource type="Script" path="res://world/adventure/field_decoration.gd" id="10"]
@@ -341,6 +342,34 @@ depth = -120.0
 asset_path = "res://assets/decorations/forest/bush.png"
 
 [node name="SpawnPoints" type="Node2D" parent="."]
+
+[node name="Caterpillar06" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(500, 211)
+script = ExtResource("8")
+depth = -25.0
+spawn_id = &"forest_path_3_caterpillar_06"
+enemy_id = &"caterpillar"
+
+[node name="Caterpillar11" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(641, -49)
+script = ExtResource("8")
+depth = -25.0
+spawn_id = &"forest_path_3_caterpillar_11"
+enemy_id = &"caterpillar"
+
+[node name="Caterpillar18" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(518, -413)
+script = ExtResource("8")
+depth = -25.0
+spawn_id = &"forest_path_3_caterpillar_18"
+enemy_id = &"caterpillar"
+
+[node name="Caterpillar23" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(386, -673)
+script = ExtResource("8")
+depth = -25.0
+spawn_id = &"forest_path_3_caterpillar_23"
+enemy_id = &"caterpillar"
 
 [node name="GatherPoints" type="Node2D" parent="."]
 script = ExtResource("gather_art")

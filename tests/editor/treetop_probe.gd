@@ -88,6 +88,8 @@ func _climb() -> bool:
 			print("Missed ", branch.name, " at ", _player.position)
 			return false
 		count += 1
+		if count == 6:
+			await _shot("caterpillar")
 		if count == 12:
 			await _shot("trunk")
 		if count % 4 == 0 and not await _harvest(branch):

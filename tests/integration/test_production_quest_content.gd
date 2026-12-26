@@ -57,7 +57,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 116, "the registry includes the three footpaths and treetop")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 117, "the registry includes the oak caterpillar")
 	var bat := ContentRegistry.get_definition(&"bat") as EnemyDefinition
 	_t.assert_true(bat != null and bat.loot_table_id == &"bat_loot"
 			and ContentRegistry.get_definition(bat.loot_table_id) is LootTableDefinition, "bat drops use the shipped loot table")
@@ -113,7 +113,7 @@ func _test_sources() -> void:
 	# What one visit holds; the balance section of the report reads these.
 	_t.assert_equal([found[T.COLLECT_ITEM], found[T.KILL_ENEMY]],
 		[{&"rusty_scrap": 4, &"berry": 12, &"moss_fiber": 9, &"tree_bark": 11, &"clean_pebble": 10},
-		{&"cave_spider": 1, &"sewer_beetle": 6, &"sewer_rat": 2, &"sewer_rat_shield": 1, &"sewer_rat_spear": 1, &"sewer_rat_bow": 1, &"frog": 5}], "one visit to each region holds these")
+		{&"cave_spider": 1, &"sewer_beetle": 6, &"sewer_rat": 2, &"sewer_rat_shield": 1, &"sewer_rat_spear": 1, &"sewer_rat_bow": 1, &"frog": 5, &"caterpillar": 4}], "one visit to each region holds these")
 
 func _add(counts: Dictionary, id: StringName, amount: int) -> void:
 	counts[id] = counts.get(id, 0) + amount
