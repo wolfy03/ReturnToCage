@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication
 
 from actor_preview import actor_frame
 from climb_preview import fixed_climbs
-from document import encode
+from document import decode, encode
 from graphics import TextureCache
 from region_design import EnemySpawn, GatherPoint, RegionEnvironment
 from region_wizard import create_region
@@ -55,6 +55,34 @@ def test_placed_decoration_uses_full_png_and_project_override(app, tmp_path):
     cache.root = tmp_path
     assert cache.lookup(path).toImage() == QPixmap(str(target)).toImage()
     assert cache.lookup("missing.png").isNull()
+
+
+@pytest.mark.parametrize("folder, label, names", [
+    ("forest", "숲", "acorns bird_nest fern mossy_boulder mossy_stump wildflowers"),
+    ("sewer", "하수도", "caged_lamp crushed_can drain_grate drain_pipe rusty_barrel valve_pipe"),
+])
+def test_field_decorations_round_trip(app, tmp_path, folder, label, names):
+    window = MainWindow(QSettings(str(tmp_path / "props.ini"), QSettings.Format.IniFormat))
+    try:
+        window._install_draft(create_region("trial", "Trial", 1200, 600, "flat", 2, RegionEnvironment()))
+        assets = {a.path: a for a in window.library.assets}
+        window.library.search.setText(label)
+        group = window.library.groups["decoration"]
+        visible = {group.child(i).text(0) for i in range(group.childCount()) if not group.child(i).isHidden()}
+        for i, name in enumerate(names.split()):
+            path = f"assets/decorations/{folder}/{name}.png"
+            asset = assets[path]
+            assert asset.type == "decoration" and asset.label in visible and label in asset.label
+            pixmap = window.view.textures.lookup(path)
+            assert not pixmap.isNull() and pixmap.hasAlphaChannel()
+            window._place(asset, [(100 + i * 140, 400)])
+            obj = window.draft.objects[-1]
+            assert obj.properties.texture_path == path and obj.size == pixmap.size().toTuple()
+        assert decode(encode(window.draft)) == window.draft
+    finally:
+        window.undo.setClean()
+        window.close()
+        app.processEvents()
 
 
 def test_actor_drag_over_gather_and_cleanup(app, tmp_path):

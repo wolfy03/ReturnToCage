@@ -1,6 +1,18 @@
 """Korean UI text. Stable keys allow additional translations."""
 
 KO = {
+    "assets/decorations/forest/mossy_stump.png": "숲 · 이끼 그루터기",
+    "assets/decorations/forest/fern.png": "숲 · 고사리",
+    "assets/decorations/forest/acorns.png": "숲 · 도토리와 낙엽",
+    "assets/decorations/forest/wildflowers.png": "숲 · 들꽃",
+    "assets/decorations/forest/mossy_boulder.png": "숲 · 이끼 바위",
+    "assets/decorations/forest/bird_nest.png": "숲 · 새 둥지",
+    "assets/decorations/sewer/drain_pipe.png": "하수도 · 녹슨 배수관",
+    "assets/decorations/sewer/rusty_barrel.png": "하수도 · 드럼통",
+    "assets/decorations/sewer/valve_pipe.png": "하수도 · 밸브 배관",
+    "assets/decorations/sewer/drain_grate.png": "하수도 · 배수구 철창",
+    "assets/decorations/sewer/crushed_can.png": "하수도 · 찌그러진 캔",
+    "assets/decorations/sewer/caged_lamp.png": "하수도 · 작업등",
     "terrain_brush": "플랫폼 브러시 · 단색",
     "terrain_theme": "지형 표시 / 테마", "terrain_legacy": "기존 단색",
     "theme_sewer_concrete": "하수구 콘크리트", "theme_forest_ground": "숲 지형 · 테스트",

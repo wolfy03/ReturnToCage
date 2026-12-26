@@ -31,7 +31,7 @@ class Asset:
 
     @property
     def label(self):
-        return Path(self.path).stem if self.path else tr(self.type)
+        return tr(self.path, Path(self.path).stem) if self.path else tr(self.type)
 
 
 class LibraryTree(QTreeWidget):
