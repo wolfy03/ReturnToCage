@@ -106,7 +106,7 @@ func _ready() -> void:
 				continue
 			var entity := enemy_manager.spawn_enemy(marker.enemy_id, marker.global_position, true, marker.depth)
 			var enemy := enemy_manager.get_enemy(entity)
-			if enemy != null and context.region_id in ForestRoute.REGIONS:
+			if enemy != null and context.region_id in ForestRoute.ALL_REGIONS:
 				enemy.finished.connect(_remember_defeat.bind(marker.spawn_id))
 	var points: Array[RegionPoint] = []
 	RegionPoint.collect(self, points)
@@ -117,7 +117,7 @@ func _ready() -> void:
 	if entry == null:
 		push_error("Missing region entry marker: %s" % context.entry_point_id)
 		return
-	if not NetworkManager.is_multiplayer_active() and context.entry_point_id == &"trail_east":
+	if not NetworkManager.is_multiplayer_active() and context.entry_point_id in [&"trail_east", &"trail_fork"]:
 		var offset: Vector2 = entry.global_position - $PlayerSpawnPoint0.global_position
 		for child in get_children():
 			if child is PlayerSpawnPoint:
@@ -195,19 +195,22 @@ func _talk_to_resident(actor: Node, target: InteractionTarget) -> void:
 		interface.open_resident(target, actor)
 
 func _create_passages() -> void:
-	for passage: StringName in [ForestRoute.WEST, ForestRoute.EAST]:
+	for passage: StringName in ForestRoute.PASSAGE_MARKERS:
 		var destination := ForestRoute.destination(context.region_id, passage)
 		if destination.is_empty():
 			continue
-		var east := passage == ForestRoute.EAST
-		var marker := get_node("RegionPoints/EastPassage" if east else "RegionPoints/WestPassage") as Marker2D
+		var marker := get_node(ForestRoute.PASSAGE_MARKERS[passage]) as Marker2D
 		var target := WorldHelpers.add_interaction(self, passage, ForestRoute.sign_key(destination),
 			to_local(marker.global_position), Vector2(80, 64), Color.TRANSPARENT, 2)
+		if passage == ForestRoute.FORK:
+			# The path runs from the lane at Z=0 to the back edge of the grove.
+			target.gather_depth = GroundSpace.BACK * 0.5
+			target.depth_half_extent = absf(target.gather_depth)
 		if not server_runtime_mode:
-			_add_passage_arrow(target, east)
+			_add_passage_arrow(target, marker.rotation + (PI if passage == ForestRoute.WEST else 0.0))
 			target.activated.connect(_travel.bind(passage, destination))
 
-func _add_passage_arrow(target: InteractionTarget, east: bool) -> void:
+func _add_passage_arrow(target: InteractionTarget, angle: float) -> void:
 	# Outline the arrow against both the sunlit ground and the trees.
 	for width in [10.0, 5.0]:
 		var arrow := Line2D.new()
@@ -215,7 +218,7 @@ func _add_passage_arrow(target: InteractionTarget, east: bool) -> void:
 		arrow.width = width
 		arrow.default_color = Color("412b20") if width > 5 else Color("ffedb8")
 		arrow.position = Vector2(0, -59)
-		arrow.scale.x = 1 if east else -1
+		arrow.rotation = angle
 		target.add_child(arrow)
 
 func _travel(actor: Node, passage: StringName, destination: StringName) -> void:

@@ -3,6 +3,7 @@ render_mode specular_disabled;
 
 uniform bool path;
 uniform vec2 brook_span;
+uniform float fork_x = -1.0;
 uniform bool stone;
 uniform int forest_tile = -1;
 uniform sampler2D forest_atlas : filter_nearest, repeat_disable;
@@ -90,6 +91,12 @@ void fragment() {
 			float winding = sin(p.x * 0.016) * 11.0 + (broad - 0.5) * 62.0;
 			float rim = abs(p.y + winding) + (fleck - 0.5) * 46.0;
 			float verge = path ? smoothstep(68.0, 112.0, rim) : 1.0;
+			if (fork_x >= 0.0 && p.y < 0.0) {
+				// A second dirt track widens towards the opening in the hedge.
+				float bend = sin(p.y * 0.033) * 9.0;
+				float side = abs(p.x - fork_x + bend) + (fleck - 0.5) * 35.0;
+				verge = min(verge, smoothstep(34.0, 71.0, side + p.y * 0.11));
+			}
 			rgb = mix(soil, grass, verge);
 			if (fleck > 0.78 && grain > 0.33) rgb *= 1.08;
 			if (path) {

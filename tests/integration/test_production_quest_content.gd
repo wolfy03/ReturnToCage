@@ -57,7 +57,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 112, "the registry includes the bat and its loot table")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 116, "the registry includes the three footpaths and treetop")
 	var bat := ContentRegistry.get_definition(&"bat") as EnemyDefinition
 	_t.assert_true(bat != null and bat.loot_table_id == &"bat_loot"
 			and ContentRegistry.get_definition(bat.loot_table_id) is LootTableDefinition, "bat drops use the shipped loot table")
@@ -91,7 +91,7 @@ func _test_sources() -> void:
 	var found := {T.COLLECT_ITEM: {}, T.KILL_ENEMY: {}, T.DISCOVER_POINT: {}}
 	var reachable := start.unlocked_regions.duplicate()
 	if reachable.has(&"forest_region"):
-		reachable.append_array(ForestRoute.REGIONS.slice(1))
+		reachable.append_array(ForestRoute.ALL_REGIONS.slice(1))
 	for region_id in reachable:
 		var region := ContentRegistry.get_definition(region_id) as RegionDefinition
 		var scene := (load(region.scene_path) as PackedScene).instantiate()

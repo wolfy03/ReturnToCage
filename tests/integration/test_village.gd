@@ -29,6 +29,8 @@ func run(t: Node) -> void:
 	if entered.success and _actor != null:
 		t.assert_true(not NetworkManager.request_enter_region(ForestRoute.EAST, &"forest_fern").success, "cannot travel from spawn")
 		for i in range(1, ForestRoute.REGIONS.size()):
+			if ForestRoute.REGIONS[i] == &"mouse_village_region" and not await _visit_treetop():
+				break
 			if not await _cross(ForestRoute.EAST, ForestRoute.REGIONS[i]):
 				break
 		if GameSession.get_local_player_world().region_id == &"mouse_village_region":
@@ -280,6 +282,11 @@ func _cross(passage: StringName, destination: StringName) -> bool:
 	_actor.global_position = target.global_position
 	_actor.velocity = Vector2.ZERO
 	_actor.movement.depth = 0.0
+	if passage == ForestRoute.FORK:
+		_t.assert_true(target.is_in_range(_actor), "fork reaches the main lane")
+		_actor.movement.depth = GroundSpace.FRONT
+		_t.assert_true(not target.is_in_range(_actor), "fork stops short of the foreground")
+		_actor.movement.depth = GroundSpace.BACK
 	for frame in 5:
 		await _t.get_tree().physics_frame
 	_t.assert_equal(_actor.interaction.current_target, target, "passage in reach")
@@ -291,6 +298,29 @@ func _cross(passage: StringName, destination: StringName) -> bool:
 	var arrived := _actor != null and SceneRouter.current_world_id() == PlayerWorldState.adventure_world_id(destination)
 	_t.assert_true(arrived, "interact to enter " + destination)
 	return arrived
+
+func _visit_treetop() -> bool:
+	var session := GameSession.adventure.active_session
+	_t.assert_true(not NetworkManager.request_enter_region(ForestRoute.FORK, &"forest_path_1").success,
+		"cannot enter the side path from the west edge of the orchard")
+	for id: StringName in [&"forest_path_1", &"forest_path_2", &"forest_path_3", &"forest_treetop"]:
+		if id == &"forest_treetop":
+			_t.assert_true(not NetworkManager.request_enter_region(ForestRoute.EAST, id).success,
+				"cannot enter the treetop from the roots")
+		if not await _cross(ForestRoute.FORK if id == &"forest_path_1" else ForestRoute.EAST, id):
+			return false
+	for id: StringName in [&"forest_path_3", &"forest_path_2", &"forest_path_1", &"forest_orchard"]:
+		if not await _cross(ForestRoute.WEST, id):
+			return false
+		if id == &"forest_path_3":
+			var landing := _actor.get_parent().get_node("Terrain/Branch26") as FieldPlatform
+			_t.assert_true(absf(_actor.position.x - landing.position.x) <= landing.size.x / 2.0
+				and absf(_actor.position.y + 17.0 - (landing.position.y - landing.size.y / 2.0)) < 2.0,
+				"return from the treetop lands on the highest branch")
+	var fork := _actor.get_parent().get_node(NodePath(ForestRoute.FORK)) as InteractionTarget
+	_t.assert_true(fork.is_in_range(_actor), "return to the orchard at the fork, away from the village passage")
+	_t.assert_equal(GameSession.adventure.active_session, session, "the whole detour shares one expedition")
+	return true
 
 func _visit() -> void:
 	var bag := GameSession.get_local_player().inventory

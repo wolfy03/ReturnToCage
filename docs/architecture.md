@@ -2,6 +2,11 @@
 
 `core/boot.tscn`은 유지되는 UI와 교체되는 WorldLayer를 소유한다. SceneRouter는 검증된 AdventureContext를 지역에 전달하고 이전 월드를 즉시 트리에서 분리한다. 새 autoload는 추가하지 않았다.
 
+## 숲길과 오솔길
+
+`ForestRoute`는 출발 지역과 통로에서 목적지와 도착 입구를 결정한다. 기존 마을길 순서인 `REGIONS`는 과거 사망 전리품 좌표를 해석할 때도 사용한다.
+오솔길과 나무꼭대기는 `SIDE_PATH`에 두고, 원정 공유와 종료 처리는 양쪽을 합친 `ALL_REGIONS`를 사용한다.
+
 ## 시골쥐 마을
 
 `AdventureRegion`은 가판대와 게시판에 `InteractionTarget`을 만든다. `QuestInterface`는 승인된 대화에 맞춰

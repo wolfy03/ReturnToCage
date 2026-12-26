@@ -1,5 +1,8 @@
 # 다국어(Localization)
 
+오솔길과 나무꼭대기의 표지판과 이동 안내는 목적지의 `REGION_FOREST_PATH_1_NAME`부터
+`REGION_FOREST_PATH_3_NAME`까지와 `REGION_FOREST_TREETOP_NAME`을 사용한다.
+
 마을의 상점과 의뢰 대화는 `DIALOGUE_*`, 가격과 잔액은 해당 키의 숫자 치환을 쓴다.
 전리품 판매와 주운 조약돌 이동은 `DIALOGUE_LOOT_*`로 구분한다.
 수량 창은 `DIALOGUE_QUANTITY_*`로 단가와 최대 수량(`{price}`, `{limit}`), 선택 수량과 총액(`{count}`, `{total}`),

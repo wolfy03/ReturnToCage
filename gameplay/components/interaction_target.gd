@@ -13,6 +13,8 @@ var prompt_args: Dictionary = {}
 @export var interaction_id: StringName
 @export var enabled: bool = true
 var gather_depth := NAN
+## Half the target's own Z span, in addition to the player's reach.
+var depth_half_extent := 0.0
 
 ## The caption in the current language.
 func display_prompt() -> String:
@@ -36,7 +38,7 @@ func interaction_depth() -> float:
 	return gather_depth if is_finite(gather_depth) else GroundSpace.target_z(interaction_id)
 
 func within_depth(actor: PlayerActor) -> bool:
-	return absf(actor.movement.depth - interaction_depth()) <= 58.0
+	return absf(actor.movement.depth - interaction_depth()) <= 58.0 + depth_half_extent
 
 ## Reuse the authored interaction shapes, independent of broadphase timing.
 ## Both transforms come from the server world, never from an intent payload.

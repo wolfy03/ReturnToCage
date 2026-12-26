@@ -10,6 +10,7 @@ var tops: Array[AABB] = []
 func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 	var bounds := Rect2()
 	var park := region.get_node_or_null("ParkVisuals")
+	var fork := region.get_node_or_null("RegionPoints/ForkPassage") as Marker2D
 	var bodies := region.find_children("*", "StaticBody2D", true, false)
 	for body: StaticBody2D in bodies:
 		if not body is FieldPlatform and (park == null or body.get_parent() != region):
@@ -53,6 +54,8 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		material.shader = Surface
 		material.set_shader_parameter("path", floor_tile)
 		material.set_shader_parameter("stone", sewer)
+		if floor_tile and fork != null:
+			material.set_shader_parameter("fork_x", fork.global_position.x)
 		if body.name == &"BrookBed":
 			material.set_shader_parameter("brook_span", Vector2(rect.get_center().x, size.x))
 		var tile := FOREST_TILES.find(theme)

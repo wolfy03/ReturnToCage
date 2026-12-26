@@ -753,3 +753,11 @@ REGION_FOREST_ORCHARD_DESC,,Gather berries for the field mice. Their village is 
 REGION_FOREST_ORCHARD_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_MOUSE_VILLAGE_REGION_NAME,,Field Mouse Village,시골쥐 마을
 REGION_MOUSE_VILLAGE_REGION_DESC,,Trade with Podo or help Bori with errands. Take the cart east of the mill to return home.,포도와 거래하거나 보리의 의뢰를 받아 보세요. 풍차 오른쪽 수레에서 정착지로 돌아갈 수 있습니다.
+REGION_FOREST_PATH_1_NAME,,Footpath 1 · Maple Bend,오솔길 1 · 단풍 굽이
+REGION_FOREST_PATH_1_DESC,,Follow the maple trees east to the stream.,단풍나무를 따라 동쪽으로 가면 개울이 나옵니다.
+REGION_FOREST_PATH_2_NAME,,Footpath 2 · Willow Creek,오솔길 2 · 버들개울
+REGION_FOREST_PATH_2_DESC,,Cross the stream on fallen logs to reach the great oak.,쓰러진 통나무를 딛고 개울을 건너면 커다란 참나무가 나옵니다.
+REGION_FOREST_PATH_3_NAME,,Footpath 3 · Great Oak,오솔길 3 · 거대한 참나무
+REGION_FOREST_PATH_3_DESC,,Jump from branch to branch to reach the treetop.,나무를 따라 발판을 하나씩 뛰어올라 나무꼭대기로 가세요.
+REGION_FOREST_TREETOP_NAME,,Treetop,나무꼭대기
+REGION_FOREST_TREETOP_DESC,,Look out over the mountains. The western branch leads back down.,산 너머를 바라보세요. 왼쪽 가지에서 큰 나무로 내려갈 수 있습니다.

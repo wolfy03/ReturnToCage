@@ -34,13 +34,14 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 		for polygon in world.get_node("save_post").find_children("*", "Polygon2D", false, false):
 			polygon.visibility_layer = 0
 	else:
+		var fork := world.get_node_or_null("RegionPoints/ForkPassage") as Marker2D
 		for body in world.find_children("*", "StaticBody2D", true, false):
 			if body is FieldPlatform and body.terrain_theme == "forest_grass_dirt" and body.size.y >= 64:
 				var start: Vector2 = body.global_position - body.size * 0.5
 				_origin.y = -start.y * rise / unit
 				if body.name != &"BrookBed":
 					_verge(start.x, start.x + body.size.x)
-				_trail_verge(body)
+				_trail_verge(body, fork)
 				for x in range(int(start.x) + 48, int(start.x + body.size.x), 137):
 					var factor := _rng.randf_range(0.43, 1.17)
 					if body.name == &"CanopyRidge":
@@ -161,7 +162,7 @@ func _build_landmark(marker: TrailLandmark, parent: Node3D, unit: float, rise: f
 			_fence(left + limits.x, left + limits.y, 160, 23)
 		_fence(left - 120, left + 1680, -186, 38)
 
-func _trail_verge(body: FieldPlatform) -> void:
+func _trail_verge(body: FieldPlatform, fork: Marker2D) -> void:
 	var left := body.global_position.x - body.size.x / 2
 	match body.name:
 		&"FernBank":
@@ -190,9 +191,15 @@ func _trail_verge(body: FieldPlatform) -> void:
 					var x: float = body.global_position.x + side * (158 + sin(i) * 25)
 					_box(Vector3(x, 1, z), Vector3(14, 5, 10), Color("8e8c72"), 0.3, 0.2)
 		&"Orchard":
-			_fence(left + 670, left + body.size.x, -173, 32)
+			if fork != null:
+				_fence(left + 670, fork.global_position.x - 90, -173, 32)
+				_fence(fork.global_position.x + 90, left + body.size.x, -173, 32)
+			else:
+				_fence(left + 670, left + body.size.x, -173, 32)
 			for i in 9:
 				var x := left + 730 + i * 73
+				if fork != null and absf(x - fork.global_position.x) < 110.0:
+					continue
 				_box(Vector3(x, 28, -153), Vector3(62, 34, 27), Color("456d29"), 0.2, 0.1)
 				for j in 8:
 					_box(Vector3(x + j * 7 - 24, 31 + sin(i + j * 4) * 12, -137), Vector3(6, 7, 6), Color("de4153"), 0, 0.3)

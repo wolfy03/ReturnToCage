@@ -6,7 +6,12 @@ This is an experimental 2-4 player cooperative host game foundation. It is inten
 
 Each trail and the village has a separate world ID. The host checks the current
 world revision, nearby passage and adjacent destination before moving a player.
-The six maps share one expedition until the player returns to the settlement.
+The six main maps, three side paths and treetop share one expedition until the player returns to the settlement.
+At Berry Grove, `forest_fork` uses the existing passage request. The host checks the
+lane and the path behind it against the same target. Returning from the first path
+uses `trail_fork`. Returning from the village still uses `trail_east`.
+The treetop requires reaching the upper passage in `forest_path_3`.
+All participants need the same region content.
 Clients predating v39 cannot load these destinations.
 
 ## Village trade (protocol v42)

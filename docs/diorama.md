@@ -20,6 +20,13 @@ Godot 4.8에서 이 브랜치의 `project.godot`을 열고 F5를 누른다. 새 
 - 풀밭 바닥은 풀과 흙을 섞어 길을 그린다. 맵 편집기는 테마별 48×48 PNG를 사용하므로 앞면을 교체할 때 각 PNG도 업데이트한다. 기존 문서 호환을 위해 네 방향 여백은 16픽셀로 유지한다.
 - `billboard.gd`는 기존 애니메이션의 현재 텍스처, 방향, 크기, 색을 Y축 고정 빌보드로 전달한다. 신규 캐릭터도 기존 애니메이션 프레젠터를 사용하면 같은 경로로 표시된다. 배경과 캐릭터, 나무는 저장소의 기존 리소스를 사용한다.
 
+### 산딸기 숲 갈림길과 큰 나무
+
+`RegionPoints/ForkPassage`의 X 좌표를 기준으로 `scenery.gd`가 울타리를 열고 `ground.gdshader`가 흙길을 잇는다.
+입구를 옮길 때는 `Decorations/WoodlandPath`와 `RegionPoints/ForkEntry`도 함께 옮긴다.
+`woodland_path.png`와 `great_oak.png`는 OpenAI 이미지 생성 도구로 제작했다. 참나무는 세 번째 오솔길에서
+뿌리부터 수관까지 보이며 나무꼭대기 맵에서는 같은 그림의 윗부분이 보이도록 배치했다.
+
 ### 시골쥐 마을의 하루
 
 숲길 끝이 화면에 들어오면 `Diorama/Stage/Set/VillageLife`가 40초 주기로 주민 다섯 마리의 동선을 재생한다.
