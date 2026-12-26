@@ -197,12 +197,15 @@ func get_layer_node(layer_name: StringName) -> Parallax2D:
 func fallback_color() -> Color:
 	return _fallback_color
 
+static func night_weight(time: float) -> float:
+	return smoothstep(5.8, 8.0, absf(time * 24.0 - 12.0))
+
 func set_time_normalized(value: float) -> void:
 	if not is_finite(value):
 		return
 	time_normalized = clampf(value, 0.0, 1.0)
 	var hours_from_noon := absf(time_normalized * 24.0 - 12.0)
-	var next_night := smoothstep(5.8, 8.0, hours_from_noon)
+	var next_night := night_weight(time_normalized)
 	if night != next_night:
 		night = next_night
 		var park := get_layer_node(&"roadside")

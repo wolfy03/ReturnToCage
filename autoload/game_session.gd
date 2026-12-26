@@ -57,6 +57,8 @@ const LOCAL_EVENT_ACTOR: StringName = &"__local_player__"
 
 var session_id: String = ""
 var play_time_seconds: float = 0.0
+const DAY_SECONDS := 480.0
+const START_HOUR := 10.0
 var _client_visual_seconds := 0.0
 # This process's own HUD status line. Writing it is a local message only.
 # Authoritative code acting for a peer routes text through
@@ -113,8 +115,10 @@ func _ready() -> void:
 	if start != null:
 		_reset_states(start)
 
-func visual_time_seconds() -> float:
-	return play_time_seconds if NetworkManager.is_authoritative_simulation() else _client_visual_seconds
+## Continuous time shared by outdoor lighting and the HUD, with midnight at zero.
+func time_of_day() -> float:
+	var elapsed := play_time_seconds if NetworkManager.is_authoritative_simulation() else _client_visual_seconds
+	return fposmod(START_HOUR / 24.0 + elapsed / DAY_SECONDS, 1.0)
 
 func _process(delta: float) -> void:
 	if not NetworkManager.is_authoritative_simulation():

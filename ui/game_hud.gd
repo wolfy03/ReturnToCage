@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 var _hud_root: Control
+var clock := preload("res://ui/hud/world_clock.gd").new()
 var _hud_row := HBoxContainer.new()
 var top := VBoxContainer.new()
 var status_menu: StatusMenu
@@ -109,6 +110,8 @@ func _fit_hud() -> void:
 
 func _build_ui() -> void:
 	_hud_root = UiScale.wrap(self)
+	_hud_root.add_child(clock)
+	clock.network = get_node_or_null("%MultiplayerPanel")
 	_hud_root.add_child(top)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -685,6 +688,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_message_time = maxf(0.0, _message_time - delta)
+	clock.visible = not status_menu.visible and top.visible
 	prompt_label.visible = LocalSettings.show_prompts and not status_menu.visible
 	message_label.visible = not status_menu.visible and (_message_time > 0.0 or get_tree().paused)
 	_refresh_remaining -= delta

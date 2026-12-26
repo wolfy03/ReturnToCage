@@ -9,8 +9,6 @@ const PITCH := GroundSpace.PITCH
 const UNIT := 0.01
 const RISE := UNIT / cos(PITCH)
 const ZOOM := 1.55
-const DAY_SECONDS := 480.0
-const START_HOUR := 10.0
 
 @onready var sun: DirectionalLight3D = $Stage/Sun
 var _outdoors: EnvironmentPresenter
@@ -61,8 +59,7 @@ func _ready() -> void:
 func _update_lighting() -> void:
 	if _outdoors == null:
 		return
-	var time := fposmod(START_HOUR / 24.0 + GameSession.visual_time_seconds() / DAY_SECONDS, 1.0)
-	_outdoors.set_time_normalized(time)
+	_outdoors.set_time_normalized(GameSession.time_of_day())
 	var night := _outdoors.night
 	var twilight := _outdoors.twilight
 	if _previous_light == Vector2(night, twilight):
