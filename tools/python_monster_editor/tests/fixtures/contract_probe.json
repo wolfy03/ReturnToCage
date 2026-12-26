@@ -533,58 +533,58 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/attack.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/attack.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  128.0,
+                  768.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/attack.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  192.0,
+                  1152.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/attack.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  256.0,
+                  1536.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/attack.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  320.0,
+                  1920.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/attack.png"
               }
@@ -600,48 +600,48 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/death.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/death.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  128.0,
+                  768.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/death.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  192.0,
+                  1152.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/death.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  256.0,
+                  1536.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/death.png"
               }
@@ -657,18 +657,18 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/fall.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/fall.png"
               }
@@ -684,28 +684,28 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/hurt.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/hurt.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  128.0,
+                  768.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/hurt.png"
               }
@@ -721,38 +721,38 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/idle.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/idle.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  128.0,
+                  768.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/idle.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  192.0,
+                  1152.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/idle.png"
               }
@@ -768,18 +768,18 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/jump.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/jump.png"
               }
@@ -795,18 +795,18 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/jump_start.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/jump_start.png"
               }
@@ -822,18 +822,18 @@
                 "region": [
                   0.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/land.png"
               },
               {
                 "duration": 1.0,
                 "region": [
-                  64.0,
+                  384.0,
                   0.0,
-                  64.0,
-                  64.0
+                  384.0,
+                  256.0
                 ],
                 "texture_path": "res://assets/characters/enemies/frog/land.png"
               }
@@ -859,14 +859,14 @@
           "move": "idle"
         },
         "sprite_frames_path": "res://assets/characters/enemies/frog/sprite_frames.tres",
-        "texture_filter": 1,
+        "texture_filter": 2,
         "visual_offset": [
-          4.0,
-          -19.0
+          0.0,
+          -47.0
         ],
         "visual_scale": [
-          1.0,
-          1.0
+          0.349999994039536,
+          0.349999994039536
         ]
       },
       "run": {

@@ -36,11 +36,11 @@ EnemyAgent.animation_profile_path (문자열 경로)
 | `sewer_rat_spear` | 같은 순서, 512×256 | 찌르는 창끝까지 포함한 넓은 시트 |
 | `sewer_beetle` | idle 4f / move 6f / attack 7f / hurt 3f / death 5f, 384×256 | 보라색 등껍질과 집게턱을 살린 손그림풍 시트 |
 | `cave_spider` | idle 4f / move 4f / attack 5f / hurt 3f / death 5f, 384×256 | 청록색 등 무늬와 주황색 눈을 가진 손그림풍 시트 |
-| `frog` | idle 4f / jump_start 2f / jump 2f / fall 2f / land 2f / attack 6f / hurt 3f / death 5f, 64×64 | **임시 프로그래머 아트** |
+| `frog` | idle 4f / jump_start 2f / jump 2f / fall 2f / land 2f / attack 6f / hurt 3f / death 5f, 384×256 | 올리브색 등 무늬와 금빛 눈, 분홍색 혀를 살린 손그림풍 시트 |
 
-개구리만 저해상도 임시 시트를 사용한다. 딱정벌레와 동굴거미는 시궁쥐를 참고해 생성한 원화를
-동작별로 분리했다. 두 몬스터의 발 기준선은 프레임 위에서 206px이며, 몸체 34×22와
-피격 영역 40×28은 그림을 반전해도 그대로다. 딱정벌레의 기존 공격 판정과 타이밍도 유지한다.
+딱정벌레와 동굴거미, 숲길 개구리는 시궁쥐의 선과 채색을 참고해 제작했다. 세 몬스터는
+발 기준선 206px, 표시 배율 0.35, 오프셋 (0, −47), 선형 필터를 사용한다.
+몸체와 피격 영역은 아래 표의 크기를 유지한다.
 
 ## 동굴거미 (`cave_spider`)
 
@@ -111,7 +111,8 @@ EnemyAgent.animation_profile_path (문자열 경로)
 ## 개구리 (`frog`) AI
 
 `FrogAgent`(`EnemyAgent` 상속)와 `gameplay/actors/enemies/frog/`의 상태 노드로 구성한다.
-개구리는 **hop으로만 이동한다.**
+개구리는 **hop으로만 이동한다.** 도약할 때 뒷다리를 펴고 내려올 때 앞발을 내밀며 착지하면 몸을 낮춘다.
+공격의 세 번째 프레임에서 혀를 내밀며 도약한다. 혀는 시각 효과이며 피해 판정은 기존 도약 중 접촉 검사를 사용한다.
 
 ```
 idle ─▶ patrol ─▶ (prepare ─▶ hop ─▶ patrol …) ─▶ idle
@@ -179,7 +180,7 @@ ReturnToCage의 정식 아트는 픽셀 아트가 아니라 **손그림 기반 2
 - `visual_offset.x`는 0. 그림의 좌우 중심이 frame 중심에 있어야 좌우 반전에서 몸이 튀지 않는다.
 - **Texture filter:** 손그림을 0.35로 줄여 그리므로 profile의 `texture_filter`를
   `TEXTURE_FILTER_LINEAR`(주인공과 동일)로 둔다. 축소에서 선이 깨지면 import의 mipmap을 켜고
-  `LINEAR_WITH_MIPMAPS`를 쓴다. `NEAREST`는 지금의 저해상도 임시 sheet 전용이며 profile 기본값이다.
+  `LINEAR_WITH_MIPMAPS`를 쓴다. `NEAREST`는 저해상도 시트용이며 profile 기본값이다.
 
 ### clip과 타이밍
 

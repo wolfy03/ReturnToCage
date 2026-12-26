@@ -11,107 +11,107 @@
 
 [sub_resource type="AtlasTexture" id="idle_0"]
 atlas = ExtResource("1_idle")
-region = Rect2(0, 0, 64, 64)
+region = Rect2(0, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="idle_1"]
 atlas = ExtResource("1_idle")
-region = Rect2(64, 0, 64, 64)
+region = Rect2(384, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="idle_2"]
 atlas = ExtResource("1_idle")
-region = Rect2(128, 0, 64, 64)
+region = Rect2(768, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="idle_3"]
 atlas = ExtResource("1_idle")
-region = Rect2(192, 0, 64, 64)
+region = Rect2(1152, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="jump_start_0"]
 atlas = ExtResource("2_jump_start")
-region = Rect2(0, 0, 64, 64)
+region = Rect2(0, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="jump_start_1"]
 atlas = ExtResource("2_jump_start")
-region = Rect2(64, 0, 64, 64)
+region = Rect2(384, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="jump_0"]
 atlas = ExtResource("3_jump")
-region = Rect2(0, 0, 64, 64)
+region = Rect2(0, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="jump_1"]
 atlas = ExtResource("3_jump")
-region = Rect2(64, 0, 64, 64)
+region = Rect2(384, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="fall_0"]
 atlas = ExtResource("4_fall")
-region = Rect2(0, 0, 64, 64)
+region = Rect2(0, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="fall_1"]
 atlas = ExtResource("4_fall")
-region = Rect2(64, 0, 64, 64)
+region = Rect2(384, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="land_0"]
 atlas = ExtResource("5_land")
-region = Rect2(0, 0, 64, 64)
+region = Rect2(0, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="land_1"]
 atlas = ExtResource("5_land")
-region = Rect2(64, 0, 64, 64)
+region = Rect2(384, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="attack_0"]
 atlas = ExtResource("6_attack")
-region = Rect2(0, 0, 64, 64)
+region = Rect2(0, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="attack_1"]
 atlas = ExtResource("6_attack")
-region = Rect2(64, 0, 64, 64)
+region = Rect2(384, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="attack_2"]
 atlas = ExtResource("6_attack")
-region = Rect2(128, 0, 64, 64)
+region = Rect2(768, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="attack_3"]
 atlas = ExtResource("6_attack")
-region = Rect2(192, 0, 64, 64)
+region = Rect2(1152, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="attack_4"]
 atlas = ExtResource("6_attack")
-region = Rect2(256, 0, 64, 64)
+region = Rect2(1536, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="attack_5"]
 atlas = ExtResource("6_attack")
-region = Rect2(320, 0, 64, 64)
+region = Rect2(1920, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="hurt_0"]
 atlas = ExtResource("7_hurt")
-region = Rect2(0, 0, 64, 64)
+region = Rect2(0, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="hurt_1"]
 atlas = ExtResource("7_hurt")
-region = Rect2(64, 0, 64, 64)
+region = Rect2(384, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="hurt_2"]
 atlas = ExtResource("7_hurt")
-region = Rect2(128, 0, 64, 64)
+region = Rect2(768, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="death_0"]
 atlas = ExtResource("8_death")
-region = Rect2(0, 0, 64, 64)
+region = Rect2(0, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="death_1"]
 atlas = ExtResource("8_death")
-region = Rect2(64, 0, 64, 64)
+region = Rect2(384, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="death_2"]
 atlas = ExtResource("8_death")
-region = Rect2(128, 0, 64, 64)
+region = Rect2(768, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="death_3"]
 atlas = ExtResource("8_death")
-region = Rect2(192, 0, 64, 64)
+region = Rect2(1152, 0, 384, 256)
 
 [sub_resource type="AtlasTexture" id="death_4"]
 atlas = ExtResource("8_death")
-region = Rect2(256, 0, 64, 64)
+region = Rect2(1536, 0, 384, 256)
 
 [resource]
 animations = [{

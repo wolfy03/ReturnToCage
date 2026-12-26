@@ -29,7 +29,7 @@ idle ──1.0초──▶ patrol ──탐지──▶ chase ──사거리─
 | 피격 | 넉백 impulse + hurt 0.25초 → chase. 피격 후 0.35초 무적 | `_on_damaged`, `hurt_state.gd`, `HealthComponent` | `HurtReaction {seconds: 0.25}`, `stats.hit_invulnerability_seconds` |
 | 사망 | 속도 0, 충돌 레이어 제거, 0.45초 뒤 제거 | `dead_state.gd` (export) | `Death {removal_seconds: 0.45}` |
 | 전리품 | `sewer_beetle_loot`: moss_fiber(가중 3, 1~2), clean_pebble(가중 1, 1). 난이도 배율 적용 | `.tres` | `loot.entries` |
-| 애니메이션 | idle 4f@5 / move 6f@12 / attack 7f@10 / hurt 3f@12 / death 5f@12, 64×48. offset (0, −13). hit frame 2 | profile, `sprite_frames.tres` | `animations`, `presentation` |
+| 애니메이션 | idle 4f@5 / move 6f@12 / attack 7f@10 / hurt 3f@12 / death 5f@12, 384×256. scale 0.35, offset (0, −47). hit frame 2 | profile, `sprite_frames.tres` | `animations`, `presentation` |
 | 복제 상태 | idle → IDLE, patrol·chase → MOVING, attack → ATTACKING, hurt → HURT, dead → DEAD | `NetworkEnemyComponent._state_value` | 모듈의 replicated state와 일치 |
 
 **서버와 클라이언트.** 서버(권위)는 위 전부를 실행하고 presenter를 만들지 않는다. 클라이언트는 physics를 끄고
@@ -69,7 +69,7 @@ idle ─▶ patrol ─▶ (prepare ─▶ hop ─▶ patrol …) ─▶ idle
 | 공중 공격·피격 | 공중에서도 맞는다(hurtbox 고정). 피격되면 hurt로 끊기고 쿨다운은 남는다 | interrupt + 쿨다운 계약 |
 | 지상 미끄러짐 | hop·공격 외 지상 속도는 1400 px/s²로 감속. 접지는 0.06초 유예 | `movement.ground_brake`, `ground_grace_seconds` |
 | 복제 상태 | idle·patrol·alert·chase·return → IDLE, prepare·hop → MOVING | `Hop`의 dynamic 상태: 대기 IDLE, 웅크림·비행 MOVING |
-| 애니메이션 | idle 4f@5, jump_start 2f@12, jump/fall 2f@8, land 2f@12, attack 6f@10, hurt 3f@12, death 5f@12, 64×64. offset (4, −19). move 역할 = idle clip | `animations`, `presentation.roles` |
+| 애니메이션 | idle 4f@5, jump_start 2f@12, jump/fall 2f@8, land 2f@12, attack 6f@10, hurt 3f@12, death 5f@12, 384×256. scale 0.35, offset (0, −47). move 역할 = idle clip | `animations`, `presentation.roles` |
 
 legacy의 `prepare`와 `hop` 상태는 `Hop` 모듈 안으로 접었다(`source_binding.passthrough.folded_states`). 그래서 문서의
 상태는 8개다.
@@ -211,22 +211,12 @@ check가 ContentRegistry에 없음을 확인한다.
 
 ## Schema 밖의 표현 속성: `texture_filter`
 
-MONSTER-STEP 1 이후 `EnemyAnimationProfile`에 `texture_filter`(`CanvasItem.TextureFilter`, 기본
-`TEXTURE_FILTER_NEAREST`)가 추가됐고 `EnemyAnimationPresenter`가 sprite에 그 값을 적용한다. 두 shipped profile
-(`sewer_beetle`, `frog`)은 값을 쓰지 않으므로 기본값이며 화면 결과는 추가 전과 같다. presenter는 표현 전용이라
-서버 런타임 actor에는 영향이 없다.
+`EnemyAnimationProfile`의 기본값은 `TEXTURE_FILTER_NEAREST`다. 게임의 딱정벌레와 개구리
+프로필은 모두 `TEXTURE_FILTER_LINEAR`(2)를 지정한다. `EnemyAnimationPresenter`는 이 값을
+화면에 표시할 때만 적용한다.
 
-- `.rtcmonster` Schema V1에는 이 속성을 담는 필드가 **없다.** 지금은 손실이 없다 — 두 예제가 기본값이고
-  Step 1에는 Import·Export 명령이 없다.
-- 두 예제의 `source_binding`은 두 스크립트의 새 해시로 갱신돼 있다. contract check의 나머지 비교가 그대로인
-  것을 확인한 뒤 `--refresh-bindings`로 갱신한 것이며, 해시 갱신이 값 비교를 대신하지는 않는다.
-- **현재 상태 (STEP 3 안정화).** Import는 값을 `source_binding.passthrough.profile_texture_filter`에 보존한다.
-  Staging은 그 값을 profile에 넘기고, profile 재읽기와 carrier의 실제 sprite 양쪽에서 문서의 값과 비교한다
-  (`CanvasItem.TextureFilter` 숫자 그대로 — inherit(0)은 nearest(1)와 같지 않다). 실제 렌더링 검사도 sprite의 값을
-  확인한다. passthrough가 없는 문서(새 초안, 그리고 `source_binding`을 지우는 **복제본**)는 profile 기본값
-  nearest로 staging된다 — 복제하면 원본의 필터 설정은 따라오지 않는다. 초안에서 필터를 고르려면 Schema V2의
-  `presentation.texture_filter`가 필요하다.
-- **후속 단계에서 지켜야 할 것.** Import(STEP 2)는 profile의 `texture_filter`가 기본값이 아니면 그 값을
-  `unsupported`로 보고해야 한다(조용히 버리면 정식 아트의 `LINEAR` 설정이 Export에서 사라진다). Animation
-  Editor(STEP 3)가 profile을 쓰게 되면 schema에 필드를 추가하고 probe가 이 값을 읽도록 한다. 정식 아트의 권장
-  값은 `docs/enemy_animation.md`에 있다.
+- `.rtcmonster` Schema V1에는 필터 전용 필드가 없다. Godot에서 가져오면
+  `source_binding.passthrough.profile_texture_filter`에 보존한다.
+- Staging은 이 값을 프로필에 전달한 뒤 저장된 프로필과 실제 스프라이트 양쪽에서 확인한다.
+  이 값이 없는 예제 파일이나 새 초안, `source_binding`이 제거된 복제본은 기본값을 사용한다.
+  게임과 같은 필터로 확인하려면 Godot에서 현재 몬스터를 가져온다.

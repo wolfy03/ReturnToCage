@@ -177,7 +177,7 @@ def test_an_import_reproduces_the_verified_example(probe, monster_id, status, pr
                 "loot_table_path", "files", "editability", "unsupported"):
         assert mine[key] == theirs[key], key
     assert mine["passthrough"].get("folded_states") == theirs["passthrough"].get("folded_states")
-    assert mine["passthrough"]["profile_texture_filter"] == (2 if monster_id == "sewer_beetle" else 1)          # kept, though Schema V1 has no field for it
+    assert mine["passthrough"]["profile_texture_filter"] == 2  # kept, though Schema V1 has no field for it
     assert result.document.data["metadata"]["display_name"] == example.data["metadata"]["display_name"]
     report = validate(result.document, PROJECT)
     assert not [item for item in report.select(FAIL) if item.domain != "publish"]

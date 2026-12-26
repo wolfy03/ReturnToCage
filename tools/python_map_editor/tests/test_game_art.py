@@ -28,7 +28,7 @@ def app():
 
 @pytest.mark.parametrize("enemy, path, size, scale, offset", [
     (None, "player_hamster/source/hamster_idle.png", (256, 256), 0.35, (0, -25.2)),
-    ("frog", "enemies/frog/idle.png", (64, 64), 1, (4, -19)),
+    ("frog", "enemies/frog/idle.png", (384, 256), 0.35, (0, -16.45)),
     ("sewer_beetle", "enemies/sewer_beetle/idle.png", (384, 256), 0.35, (0, -16.45)),
     ("cave_spider", "enemies/cave_spider/idle.png", (384, 256), 0.35, (0, -16.45)),
 ])
@@ -121,7 +121,7 @@ def test_actor_drag_over_gather_and_cleanup(app, tmp_path):
         window._replace_marker("bug", enemy_id="frog", enabled=False)
         assert sprite.scene() is None
         frog, = view.markers["bug"].sprites
-        assert frog.opacity() < 1 and frog.pixmap().height() == 64
+        assert frog.opacity() < 1 and frog.pixmap().height() == 256
         window.undo.undo()
         assert encode(window.draft) == encode(doc)
         window._install_draft(base)

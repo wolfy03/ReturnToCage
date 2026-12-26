@@ -79,18 +79,17 @@ def test_shapes_mirror_only_their_centre_x():
 
 
 def test_sprite_and_actor_space_convert_both_ways(frog):
-    presentation = frog.data["presentation"]            # visual_offset [4, -19], 64x64 frames
-    size = (64, 64)
-    assert sprite_to_actor((32, 32), size, presentation) == [4, -19]
-    assert sprite_to_actor((32, 32), size, presentation, facing=-1) == [-4, -19]   # the offset mirrors too
-    assert sprite_to_actor((0, 64), size, presentation) == [-28, 13]
+    presentation = frog.data["presentation"]
+    size = clip(frog, "idle")["frames"][0]["rect"][2:]
+    assert sprite_to_actor((192, 128), size, presentation) == pytest.approx([0, -16.45])
     for facing in (1, -1):
-        for point in ((0, 0), (10, 50), (64, 64)):
+        assert sprite_to_actor((192, 206), size, presentation, facing) == pytest.approx([0, 10.85])
+        for point in ((0, 0), (10, 50), size):
             back = actor_to_sprite(sprite_to_actor(point, size, presentation, facing), size, presentation, facing)
             assert back == pytest.approx(point)
-    scaled = {**presentation, "visual_scale": [2, 0.5], "faces_right_by_default": False}
-    assert sprite_to_actor((40, 32), size, scaled) == [-24, -9.5]
-    assert actor_to_sprite([-24, -9.5], size, scaled) == pytest.approx([40, 32])
+    scaled = {**presentation, "visual_scale": [2, 0.5], "visual_offset": [4, -19], "faces_right_by_default": False}
+    assert sprite_to_actor((200, 128), size, scaled) == [-24, -9.5]
+    assert actor_to_sprite([-24, -9.5], size, scaled) == pytest.approx([200, 128])
 
 
 def test_visual_scale_never_reaches_collision(beetle):
@@ -99,12 +98,14 @@ def test_visual_scale_never_reaches_collision(beetle):
     assert "visual_scale" not in str(beetle.data["collision"])
 
 
-def test_bottom_centre_preset_reproduces_the_beetle_offset(beetle, frog):
-    body = beetle.data["collision"]["body"]["shape"]
-    assert bottom_center_offset((384, 256), (0.35, 0.35), body, foot_margin=50) == pytest.approx(
-        beetle.data["presentation"]["visual_offset"], abs=0.5)
-    # The frog's art leaves two empty rows under the feet and is nudged 4 px by hand.
-    assert bottom_center_offset((64, 64), (1, 1), frog.data["collision"]["body"]["shape"], foot_margin=2) == [0, -19]
+@pytest.mark.parametrize("enemy", ["sewer_beetle", "frog"])
+def test_bottom_centre_preset_matches_the_grounded_pose(enemy):
+    document = load(enemy)
+    body = document.data["collision"]["body"]["shape"]
+    presentation = document.data["presentation"]
+    size = clip(document, "idle")["frames"][0]["rect"][2:]
+    assert bottom_center_offset(size, presentation["visual_scale"], body, foot_margin=50) == pytest.approx(
+        presentation["visual_offset"], abs=0.5)
 
 
 def test_grid_slicing_is_row_major_and_matches_the_shipped_strips(beetle):

@@ -54,11 +54,11 @@ def edit_region(window, fixture, require):
             "offline player slots use the hamster idle frame at game scale")
     require(not window.view.textures.lookup("assets/decorations/forest/bush.png").isNull(),
             "offline forest decoration uses the bundled PNG")
-    for kind, height in (("frog", 64), ("sewer_beetle", 48)):
+    for kind in ("frog", "sewer_beetle"):
         window.enemy_palette.setCurrentText(kind)
         window._add_marker("place_enemy", (375, 320))
         actor = window.view.markers[window.view.marker_id]
-        require(actor.sprites[0].pixmap().size().toTuple() == (64, height),
+        require(actor.sprites[0].pixmap().size().toTuple() == (384, 256),
                 f"offline {kind} spawn shows one game frame")
         window.undo.undo()
     window.tool_actions["place_gather"].trigger()

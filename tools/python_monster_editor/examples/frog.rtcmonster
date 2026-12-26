@@ -49,58 +49,58 @@
       {
         "id": "idle_strip",
         "path": "assets/characters/enemies/frog/idle.png",
-        "width": 256,
-        "height": 64,
-        "sha256": "6f8135ba762db8a22440030bf7dd88de86d07c8d6a0c1751079a3349ff0ae522"
+        "width": 1536,
+        "height": 256,
+        "sha256": "c5ee727500e32f91bd48b83a3c47cbf58139d6c25adaee1bdcd0b2cf8ab81334"
       },
       {
         "id": "jump_start_strip",
         "path": "assets/characters/enemies/frog/jump_start.png",
-        "width": 128,
-        "height": 64,
-        "sha256": "e8e33271aebe6154a69b66294b91e421c9d0a1081df348a389fa50b98c87402c"
+        "width": 768,
+        "height": 256,
+        "sha256": "cbe8092eb00d716797297dad67e0ddc7aced7d7d0952aeb355d89cfe384949a2"
       },
       {
         "id": "jump_strip",
         "path": "assets/characters/enemies/frog/jump.png",
-        "width": 128,
-        "height": 64,
-        "sha256": "1813b530e41cdf3a3b004fc28d4932584f028485a1b57b0d4bf6c8f17dcd005d"
+        "width": 768,
+        "height": 256,
+        "sha256": "6770507d932d2294d2944f015656a1cf0cf757a9df55289a424446083d34e101"
       },
       {
         "id": "fall_strip",
         "path": "assets/characters/enemies/frog/fall.png",
-        "width": 128,
-        "height": 64,
-        "sha256": "465fa9b0b1966013a9d1cff446cd3d56b5d015eb79d9acc2ba11175ffaa01538"
+        "width": 768,
+        "height": 256,
+        "sha256": "685a97a1d0891a7ecbb346be311b0cd87967898403604883ffd6393c13d1fa0f"
       },
       {
         "id": "land_strip",
         "path": "assets/characters/enemies/frog/land.png",
-        "width": 128,
-        "height": 64,
-        "sha256": "129c2f467bf63f97eaf4aec6c85ddc994bf1132a44cc3b82b1041757057d210b"
+        "width": 768,
+        "height": 256,
+        "sha256": "489ac80ee5e284cf3a3dd53d9ffb41d2d415da5e19096370485ea617b82a8d53"
       },
       {
         "id": "attack_strip",
         "path": "assets/characters/enemies/frog/attack.png",
-        "width": 384,
-        "height": 64,
-        "sha256": "0d6b5dd721a87b03ab3dea9ed9f3cdaee0e3e6c4bc1b0a6f8bd75ed7d8b8cb7a"
+        "width": 2304,
+        "height": 256,
+        "sha256": "50b720497966cd82018aa2200e2a8ce6034b7210f54e74142508ca4d854d173f"
       },
       {
         "id": "hurt_strip",
         "path": "assets/characters/enemies/frog/hurt.png",
-        "width": 192,
-        "height": 64,
-        "sha256": "ab6c9c7135b3fc507790df73e780b62fc2fb895928578f19a89abdbce8be92d5"
+        "width": 1152,
+        "height": 256,
+        "sha256": "7a84fe262a91d31048479c874b2bc5dbc8bc6bd389c6328789607a3b9bf36e54"
       },
       {
         "id": "death_strip",
         "path": "assets/characters/enemies/frog/death.png",
-        "width": 320,
-        "height": 64,
-        "sha256": "1a625a2b0dcb82c0b3756498fa4e79ef53bbe82d6e183086fc9e95d0c2814a06"
+        "width": 1920,
+        "height": 256,
+        "sha256": "0af9da0e4b00f8d0e264ca5c3ba740f8774239b6903d00186b4fbc01a432fd80"
       }
     ]
   },
@@ -116,25 +116,25 @@
         "frames": [
           {
             "image": "idle_strip",
-            "rect": [0, 0, 64, 64],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "idle_strip",
-            "rect": [64, 0, 64, 64],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "idle_strip",
-            "rect": [128, 0, 64, 64],
+            "rect": [768, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "idle_strip",
-            "rect": [192, 0, 64, 64],
+            "rect": [1152, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -150,13 +150,13 @@
         "frames": [
           {
             "image": "jump_start_strip",
-            "rect": [0, 0, 64, 64],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "jump_start_strip",
-            "rect": [64, 0, 64, 64],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -172,13 +172,13 @@
         "frames": [
           {
             "image": "jump_strip",
-            "rect": [0, 0, 64, 64],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "jump_strip",
-            "rect": [64, 0, 64, 64],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -194,13 +194,13 @@
         "frames": [
           {
             "image": "fall_strip",
-            "rect": [0, 0, 64, 64],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "fall_strip",
-            "rect": [64, 0, 64, 64],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -216,13 +216,13 @@
         "frames": [
           {
             "image": "land_strip",
-            "rect": [0, 0, 64, 64],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "land_strip",
-            "rect": [64, 0, 64, 64],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -238,37 +238,37 @@
         "frames": [
           {
             "image": "attack_strip",
-            "rect": [0, 0, 64, 64],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [64, 0, 64, 64],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [128, 0, 64, 64],
+            "rect": [768, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [192, 0, 64, 64],
+            "rect": [1152, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [256, 0, 64, 64],
+            "rect": [1536, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "attack_strip",
-            "rect": [320, 0, 64, 64],
+            "rect": [1920, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -284,19 +284,19 @@
         "frames": [
           {
             "image": "hurt_strip",
-            "rect": [0, 0, 64, 64],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "hurt_strip",
-            "rect": [64, 0, 64, 64],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "hurt_strip",
-            "rect": [128, 0, 64, 64],
+            "rect": [768, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -312,31 +312,31 @@
         "frames": [
           {
             "image": "death_strip",
-            "rect": [0, 0, 64, 64],
+            "rect": [0, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "death_strip",
-            "rect": [64, 0, 64, 64],
+            "rect": [384, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "death_strip",
-            "rect": [128, 0, 64, 64],
+            "rect": [768, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "death_strip",
-            "rect": [192, 0, 64, 64],
+            "rect": [1152, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           },
           {
             "image": "death_strip",
-            "rect": [256, 0, 64, 64],
+            "rect": [1536, 0, 384, 256],
             "duration": 1,
             "offset": [0, 0]
           }
@@ -346,8 +346,8 @@
   },
   "presentation": {
     "faces_right_by_default": true,
-    "visual_scale": [1, 1],
-    "visual_offset": [4, -19],
+    "visual_scale": [0.349999994039536, 0.349999994039536],
+    "visual_offset": [0, -47],
     "airborne_speed": 30,
     "move_speed_threshold": 8,
     "attack_hit_frame": 2,
@@ -865,7 +865,7 @@
     "files": [
       {
         "path": "assets/characters/enemies/frog/sprite_frames.tres",
-        "sha256": "87d7ff0f1b82f05dbe77e72832ac63d5738c47f5eeca36ac5bfc3857ee7945f7"
+        "sha256": "47ce42da25c7c7ae63314cbcc755649559cb137166e7c1966b7515a83282e8ae"
       },
       {
         "path": "core/models/network/enemy_runtime_snapshot.gd",
@@ -957,7 +957,7 @@
       },
       {
         "path": "presentation/enemy/profiles/frog_animation_profile.tres",
-        "sha256": "fe9227aa4ac81a15f254420c2999ee0ca4faac149e4014d78cef4f42074ec079"
+        "sha256": "5352483d6f47ffe5cb6574fdb669ad99a4c77476cf53647df013920a61cc9160"
       }
     ],
     "editability": {

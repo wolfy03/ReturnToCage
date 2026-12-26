@@ -784,9 +784,9 @@ def test_thumbnails_separate_structure_decode_and_godot(window, tmp_path, beetle
     text = window.overview.values["image"].text()
     assert "sewer_beetle/idle.png" in text and strings.IMAGE_STATE["ok"] in text
     assert "Godot import: " + strings.IMAGE_STATE["unchecked"] in text          # never claimed
-    pixmap, state = panels.load_thumbnail(PROJECT, "assets/characters/enemies/frog/idle.png", [0, 0, 64, 64])
-    assert state == "ok" and (pixmap.width(), pixmap.height()) == (64, 64)
-    again, _ = panels.load_thumbnail(PROJECT, "assets/characters/enemies/frog/idle.png", [0, 0, 64, 64])
+    pixmap, state = panels.load_thumbnail(PROJECT, "assets/characters/enemies/frog/idle.png", [0, 0, 384, 256])
+    assert state == "ok" and pixmap.width() == panels.THUMBNAIL_EDGE and abs(pixmap.height() - pixmap.width() * 2 / 3) < 1
+    again, _ = panels.load_thumbnail(PROJECT, "assets/characters/enemies/frog/idle.png", [0, 0, 384, 256])
     assert again is pixmap                                                       # cached by file content
     assert panels.load_thumbnail(PROJECT, "", None) == (None, "none")
     assert panels.load_thumbnail(None, "a.png", None) == (None, "unchecked")
