@@ -1,5 +1,6 @@
 extends Node2D
 ## One local instance on the non-repeating sky, behind all playable terrain.
+const Variations := preload("res://presentation/sound_variations.gd")
 const LEAF_COLORS := [Color("a7c952"), Color("e5c55e"), Color("71ab4e")]
 
 @onready var _breeze: AudioStreamPlayer = $Breeze
@@ -10,7 +11,9 @@ var _leaf := PackedVector2Array([Vector2(-7, 0), Vector2(-2, -3), Vector2(3, -2)
 		Vector2(7, 0), Vector2(1, 3), Vector2(-4, 2)])
 var _rng := RandomNumberGenerator.new()
 var _pollen := PackedVector2Array()
-var _bird_index := 0
+@onready var _calls := Variations.Bag.new(_birds.size())
+@onready var _gust_sound := Variations.new(_rustle.volume_db)
+var _bird_sounds: Array[Variations] = []
 var _bird_wait := 0.0
 var _gust_wait := 0.0
 var _time := 0.0
@@ -20,7 +23,8 @@ func _ready() -> void:
 	for i in 64:
 		_pollen.append(Vector2(_rng.randf_range(0.0, 1300.0), _rng.randf_range(55.0, 565.0)))
 	_time = _rng.randf_range(0.0, 60.0)
-	_bird_index = _rng.randi_range(0, 1)
+	for bird in _birds:
+		_bird_sounds.append(Variations.new(bird.volume_db))
 	_bird_wait = _rng.randf_range(1.6, 3.0)
 	_gust_wait = _rng.randf_range(3.8, 5.4)
 	var level := _breeze.volume_linear
@@ -32,14 +36,11 @@ func _process(delta: float) -> void:
 	_bird_wait -= delta
 	_gust_wait -= delta
 	if _bird_wait <= 0.0:
-		var bird := _birds[_bird_index]
-		bird.pitch_scale = _rng.randf_range(0.89, 1.09)
-		bird.play()
-		_bird_index = 1 - _bird_index
+		var index := _calls.draw()
+		_bird_sounds[index].play(_birds[index])
 		_bird_wait = _rng.randf_range(5.5, 11.0)
 	if _gust_wait <= 0.0:
-		_rustle.pitch_scale = _rng.randf_range(0.91, 1.08)
-		_rustle.play()
+		_gust_sound.play(_rustle)
 		_gust_wait = _rng.randf_range(8.0, 14.0)
 	var gust := 0.0
 	if _rustle.playing:
