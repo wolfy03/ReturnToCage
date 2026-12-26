@@ -116,6 +116,7 @@ func _ready() -> void:
 		_finish_tests()
 		return
 	if arguments.has("--village-only"):
+		preload("res://tests/unit/test_forest_region.gd").new().run(self)
 		LocalizationManager.set_language("ko", false)
 		await preload("res://tests/integration/test_village.gd").new().run(self)
 		_finish_tests()

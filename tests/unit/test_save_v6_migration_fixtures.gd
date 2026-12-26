@@ -35,7 +35,7 @@ func run(t: Node) -> void:
 	for tag in REQUIRED_COVERAGE:
 		t.assert_true(covered.has(tag), "a migration fixture covers %s" % tag)
 	# STEP 4 moved production saves to v6; STEP 5-3 moved the wire to v21.
-	t.assert_equal([SaveManager.CURRENT_VERSION, NetworkProtocol.VERSION], [8, 38], "production writes Save v8 over protocol v38")
+	t.assert_equal([SaveManager.CURRENT_VERSION, NetworkProtocol.VERSION], [8, 39], "production writes Save v8 over protocol v39")
 
 ## N-1: every quest a v5 build shipped is in the table, with its index order,
 ## event type, target, amount and the stable id the current definition uses.

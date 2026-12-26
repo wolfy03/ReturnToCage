@@ -19,8 +19,6 @@ func _attach_visuals() -> void:
 		if not point is FieldGatherPoint or not point.enabled or not scenes_by_item.has(point.item_id):
 			continue
 		var target := targets.get(point.interaction_id) as InteractionTarget
-		if target == null:
-			continue
 		var path := scenes_by_item[point.item_id]
 		var packed := load(path) as PackedScene
 		if packed == null:
@@ -33,6 +31,10 @@ func _attach_visuals() -> void:
 			continue
 		point.add_child(scenery)
 		# The existing target is freed on local success or remote consumption.
+		if target == null:
+			# Returning to a harvested tree keeps its trunk and collision aligned.
+			harvest.free()
+			continue
 		harvest.reparent(target)
 		for visual in target.get_children():
 			if visual is Polygon2D:

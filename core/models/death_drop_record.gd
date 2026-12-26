@@ -33,6 +33,9 @@ func restore(data: Dictionary, registry: Node, instances: Dictionary[String, Str
 		errors.append("invalid death drop owner player id: %s" % owner_player_id)
 		owner_player_id = &""
 	position = SaveData.position(data, "position", Vector2.ZERO, errors)
+	# Legacy forest saves used one continuous coordinate system for all six maps.
+	if region_id == &"forest_region":
+		region_id = ForestRoute.legacy_region(position.x)
 	if not registry.get_definition(region_id) is RegionDefinition:
 		errors.append("death drop retained for unavailable region: %s" % region_id)
 	items.clear()

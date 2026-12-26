@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RegionDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/region_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"forest_fern"
+display_name = "Forest 2 · Fern Bank"
+description = "Climb the roots and logs for moss. Follow the eastern path to the crossing."
+scene_path = "res://world/adventure/forest_fern.tscn"
+danger_level = 1
+entry_point_ids = Array[StringName]([&"trail_west", &"trail_east"])
+escape_point_ids = Array[StringName]([])
+major_resource_ids = Array[StringName]([&"moss_fiber", &"tree_bark"])
+enemy_ids = Array[StringName]([&"sewer_beetle"])
+recommended_gear = "Sharpened Twig, berries, clean water"
+environment_path = "res://world/environment/presets/forest_environment.tres"
+environment_loading_color = Color(0.5882353, 0.8039216, 0.88235295, 1)

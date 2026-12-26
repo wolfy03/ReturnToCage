@@ -11,7 +11,7 @@
 
 ## 배치와 확장
 
-1. Godot에서 `world/adventure/forest_region.tscn`을 열고 `GatherPoints`의 자식 마커를 복제한다. 나무껍질, 열매, 이끼 섬유는 지면에서 30px, 조약돌은 20px 위에 마커 중심을 둔다. 배경의 패럴랙스와 별개로 마커가 이동하면 나무와 채집 위치가 함께 이동한다.
+1. Godot에서 해당 숲의 `world/adventure/<지역 ID>.tscn`을 열고 `GatherPoints`의 자식 마커를 복제한다. 나무껍질, 열매, 이끼 섬유는 지면에서 30px, 조약돌은 20px 위에 마커 중심을 둔다. 배경의 패럴랙스와 별개로 마커가 이동하면 나무와 채집 위치가 함께 이동한다.
 2. 기존 채집 지점 및 탈출구와 겹치지 않는 `interaction_id`를 정하고 `item_id`, `amount`를 지정한다. 반전은 마커의 X 스케일 부호로 조절한다. 실행 중에만 그림을 붙이므로 Godot 편집 화면에서는 마커로 위치를 확인한다. Python 맵 에디터에서는 같은 PNG에 마커의 배율과 반전, 반짝임을 적용한 모습을 확인할 수 있다.
 3. 새 자원은 `data/content/items`에 ItemDefinition을 추가하고 `localization/translations.csv`에 이름과 설명을 등록한다. 지역의 주요 자원이라면 `major_resource_ids`도 갱신한다.
 4. `world/adventure/gather/tree_bark.tscn`을 예로 삼아 그림 전용 장면을 만든다. 루트 바로 아래 `Harvest` Sprite2D와 그 자식은 채집 시 사라진다. 나무처럼 계속 보여야 하는 요소는 `Harvest`의 형제로 둔다. 별도 충돌체나 보상 스크립트는 필요 없다.

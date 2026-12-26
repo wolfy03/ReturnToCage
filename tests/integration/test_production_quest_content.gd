@@ -57,7 +57,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 103, "the registry includes both village errands")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 108, "the registry includes the forest maps and village errands")
 	_t.assert_true(ContentRegistry.validate_all().is_empty(), "the shipped set validates, graph included")
 	var shipped: Array[StringName] = []
 	for definition in ContentRegistry.all_definitions():
@@ -86,7 +86,10 @@ func _test_contract() -> void:
 func _test_sources() -> void:
 	var start := GameSession.get_start_definition()
 	var found := {T.COLLECT_ITEM: {}, T.KILL_ENEMY: {}, T.DISCOVER_POINT: {}}
-	for region_id in start.unlocked_regions:
+	var reachable := start.unlocked_regions.duplicate()
+	if reachable.has(&"forest_region"):
+		reachable.append_array(ForestRoute.REGIONS.slice(1))
+	for region_id in reachable:
 		var region := ContentRegistry.get_definition(region_id) as RegionDefinition
 		var scene := (load(region.scene_path) as PackedScene).instantiate()
 		for marker in scene.find_children("*", "Marker2D", true, false):

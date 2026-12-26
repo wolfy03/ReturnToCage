@@ -54,7 +54,8 @@ extends RefCounted
 # v36 sends an authoritative XYZ heading for each released player arrow.
 # v37 adds BUY and SELL to the resident conversation protocol.
 # v38 separates expedition sales and includes private loot counts in shop replies.
-const VERSION := 38
+# v39 assigns separate forest and village worlds that older peers cannot load.
+const VERSION := 39
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

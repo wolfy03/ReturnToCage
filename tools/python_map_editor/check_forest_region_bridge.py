@@ -14,9 +14,7 @@ from terrain_atlas import discover_themes
 FOREST = "data/content/regions/forest_region.tres"
 THEMES = {"forest_grass_dirt", "forest_soil", "forest_tree_root", "forest_fallen_log"}
 ENEMY_SPAWNS = {"SpawnPoints/LedgeBeetle": "sewer_beetle", "SpawnPoints/HollowFrog": "frog",
-                "SpawnPoints/TrailBeetle": "sewer_beetle", "SpawnPoints/EastFrog": "frog",
-                "SpawnPoints/FernBeetle": "sewer_beetle", "SpawnPoints/BrookFrog": "frog",
-                "SpawnPoints/RidgeBeetle": "sewer_beetle", "SpawnPoints/OrchardFrog": "frog"}
+                "SpawnPoints/TrailBeetle": "sewer_beetle", "SpawnPoints/EastFrog": "frog"}
 
 
 def enemy_spawns(receipt):
@@ -45,23 +43,21 @@ def main():
         authored = {row.spawn_id: row for row in draft.design.enemy_spawns}
         assert {key: (row.enemy_id, row.enabled) for key, row in authored.items()} == {
             "forest_beetle_ledge": ("sewer_beetle", True), "forest_frog_hollow": ("frog", True),
-            "forest_beetle_trail": ("sewer_beetle", True), "forest_frog_east": ("frog", True),
-            "forest_fern": ("sewer_beetle", True), "forest_brook": ("frog", True),
-            "forest_ridge": ("sewer_beetle", True), "forest_orchard": ("frog", True)}
+            "forest_beetle_trail": ("sewer_beetle", True), "forest_frog_east": ("frog", True)}
         assert authored["forest_frog_hollow"].position == (1100, 565)
         assert all(row.depth != 0 for row in authored.values())
         assert all(row.depth is not None for row in draft.design.gather_points)
         platforms = [item for item in draft.objects if item.type == "platform"]
         decorations = [item for item in draft.objects if item.type == "decoration"]
-        assert len(platforms) == 33 and len(decorations) == 25, (len(platforms), len(decorations))
+        assert len(platforms) == 12 and len(decorations) == 8, (len(platforms), len(decorations))
         assert {item.properties.terrain.theme_id for item in platforms} == THEMES
         assert all(item.properties.terrain == themes[item.properties.terrain.theme_id] for item in platforms)
-        assert sum(item.properties.one_way for item in platforms) == 18
+        assert sum(item.properties.one_way for item in platforms) == 6
         assert {item.properties.texture_path for item in decorations} == {
             "assets/decorations/forest/bush.png", "assets/decorations/forest/mushroom.png"}
         points = {(item.kind, item.point_id) for item in draft.design.region_points}
         assert points == {("ENTRY", "forest_trail"), ("ESCAPE", "forest_trail"), ("ESCAPE", "forest_overlook"),
-                          ("ESCAPE", "mouse_village")}
+                          ("ENTRY", "trail_east")}
         assert sorted(item.spawn_index for item in draft.design.spawn_points) == [0, 1, 2, 3]
         assert draft.design.environment.path == "res://world/environment/presets/forest_environment.tres"
         before = enemy_spawns(original)
@@ -75,7 +71,7 @@ def main():
         # Omitting managed groups must preserve their authored depths. Decorations
         # still carry Z, so even a terrain-only edit now uses V8.
         gather_ids = {row.id for row in draft.design.gather_points}
-        assert len(gather_ids) == 19
+        assert len(gather_ids) == 11
         source = replace(draft.source, bindings=tuple(b for b in draft.source.bindings if b.id not in gather_ids))
         without_gathers = replace(draft, source=source, design=replace(draft.design, gather_points=None))
         _, receipt = session.stage_design(without_gathers)
@@ -139,15 +135,13 @@ def main():
                 raise AssertionError(f"bridge accepted an invalid enemy spawn list: {code}")
         added = EnemySpawn("enemy_python_added", "forest_beetle_west", "sewer_beetle", (480, 525))
         wanted = (replace(hollow, position=(1160, 565)), replace(ledge, enemy_id="frog", spawn_id="forest_frog_ledge"),
-                  replace(trail, enabled=False), added, *(authored[key] for key in
-                  ("forest_fern", "forest_brook", "forest_ridge", "forest_orchard")))
+                  replace(trail, enabled=False), added)
         spawned, receipt = session.stage_design(replace(draft, design=replace(draft.design, enemy_spawns=wanted)))
         assert receipt["runtime"]["overall"] in ("PASS", "PASS_WITH_WARNINGS"), receipt["runtime"]
         assert {row.id: row for row in spawned.design.enemy_spawns} == {row.id: row for row in wanted}
         nodes = set(enemy_spawns(receipt))
         assert nodes == {"SpawnPoints/HollowFrog", "SpawnPoints/LedgeBeetle", "SpawnPoints/TrailBeetle",
-                         "SpawnPoints/RTC_enemy_python_added", "SpawnPoints/FernBeetle", "SpawnPoints/BrookFrog",
-                         "SpawnPoints/RidgeBeetle", "SpawnPoints/OrchardFrog"}, sorted(nodes)
+                         "SpawnPoints/RTC_enemy_python_added"}, sorted(nodes)
         assert receipt["node_count"] == original["node_count"]
         assert receipt["scene_uid"] == draft.source.scene_uid and receipt["region_uid"] == draft.source.region_uid
         assert spawned.objects == draft.objects and spawned.design.region_points == draft.design.region_points

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RegionDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/region_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"forest_brook"
+display_name = "Forest 3 · Fallen Log Crossing"
+description = "Wade across the brook or jump along the fallen logs to reach Treetop Ridge."
+scene_path = "res://world/adventure/forest_brook.tscn"
+danger_level = 1
+entry_point_ids = Array[StringName]([&"trail_west", &"trail_east"])
+escape_point_ids = Array[StringName]([])
+major_resource_ids = Array[StringName]([&"clean_pebble", &"moss_fiber"])
+enemy_ids = Array[StringName]([&"frog"])
+recommended_gear = "Sharpened Twig, berries, clean water"
+environment_path = "res://world/environment/presets/forest_environment.tres"
+environment_loading_color = Color(0.5882353, 0.8039216, 0.88235295, 1)

@@ -716,3 +716,17 @@ UI_CAGE_DISH,,Food bowl,먹이 그릇
 UI_CAGE_RUG,,Rug,러그
 UI_CAGE_FENCE,,Fence,울타리
 UI_CAGE_WATERER,,Bottle,급수기
+REGION_FOREST_FERN_NAME,,Forest 2 · Fern Bank,숲 2 · 고사리 둔덕
+REGION_FOREST_FERN_DESC,,Climb the roots and logs for moss. Follow the eastern path to the crossing.,뿌리와 통나무를 타고 올라가면 이끼를 채집할 수 있습니다. 동쪽 길은 통나무 여울로 이어집니다.
+REGION_FOREST_FERN_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
+REGION_FOREST_BROOK_NAME,,Forest 3 · Fallen Log Crossing,숲 3 · 통나무 여울
+REGION_FOREST_BROOK_DESC,,Wade across the brook or jump along the fallen logs to reach Treetop Ridge.,여울을 걸어서 건너거나 통나무 위를 뛰어 나무꼭대기 고개로 가세요.
+REGION_FOREST_BROOK_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
+REGION_FOREST_RIDGE_NAME,,Forest 4 · Treetop Ridge,숲 4 · 나무꼭대기 고개
+REGION_FOREST_RIDGE_DESC,,Look for berries on the high branches before descending to Berry Grove.,높은 가지에서 열매를 찾고 동쪽으로 내려가면 산딸기 숲이 나옵니다.
+REGION_FOREST_RIDGE_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
+REGION_FOREST_ORCHARD_NAME,,Forest 5 · Berry Grove,숲 5 · 산딸기 숲
+REGION_FOREST_ORCHARD_DESC,,Gather berries for the field mice. Their village is just east of the grove.,시골쥐를 위해 열매를 모아 보세요. 숲 동쪽에 시골쥐 마을이 있습니다.
+REGION_FOREST_ORCHARD_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
+REGION_MOUSE_VILLAGE_REGION_NAME,,Field Mouse Village,시골쥐 마을
+REGION_MOUSE_VILLAGE_REGION_DESC,,Trade with Podo or help Bori with errands. Take the cart east of the mill to return home.,포도와 거래하거나 보리의 의뢰를 받아 보세요. 풍차 오른쪽 수레에서 정착지로 돌아갈 수 있습니다.

@@ -430,13 +430,13 @@ func detach_player(peer_id: int) -> void:
 		# unsecured loot and reconnect creates an empty adventure state.
 		adventure.active_session.discard_player_adventure(peer_id)
 	if world_state != null and world_state.world_kind == PlayerWorldState.WorldKind.ADVENTURE:
-		var session: AdventureSession = _adventure_sessions_by_world.get(world_state.world_id)
+		var session: AdventureSession = _adventure_sessions_by_world.get(ForestRoute.expedition_world(world_state.world_id))
 		if session != null:
 			session.discard_player_adventure(peer_id)
 			if peer_id == get_local_peer_id() and adventure.active_session == session:
 				adventure.active_session = null
 			if session.player_adventures.is_empty():
-				_adventure_sessions_by_world.erase(world_state.world_id)
+				_adventure_sessions_by_world.erase(ForestRoute.expedition_world(world_state.world_id))
 		_player_world_states[player_id] = PlayerWorldState.settlement(player_id, world_state.revision + 1)
 		player_world_changed.emit(player_id, (_player_world_states[player_id] as PlayerWorldState).copy())
 	player_unregistered.emit(peer_id)
@@ -670,7 +670,7 @@ func current_difficulty() -> DifficultyDefinition:
 	return difficulty.effective(ContentRegistry)
 
 func adventure_session_for_world(world_id: StringName) -> AdventureSession:
-	var session: AdventureSession = _adventure_sessions_by_world.get(world_id)
+	var session: AdventureSession = _adventure_sessions_by_world.get(ForestRoute.expedition_world(world_id))
 	# Offline scene transitions still use the local Adventure compatibility path.
 	if session == null and not NetworkManager.is_multiplayer_active() and adventure.active_session != null \
 			and world_id == PlayerWorldState.adventure_world_id(adventure.active_session.context.region_id):
@@ -970,7 +970,7 @@ func report_npc_conversation(player_id: StringName, npc_id: StringName) -> Comma
 	return CommandResult.make(true, "Talking to %s" % npc_id)
 
 func village_loot_for_peer(peer_id: int) -> InventoryModel:
-	if not can_mutate_authoritative_state() or get_peer_world_id(peer_id) != PlayerWorldState.adventure_world_id(&"forest_region"):
+	if not can_mutate_authoritative_state() or get_peer_world_id(peer_id) != PlayerWorldState.adventure_world_id(&"mouse_village_region"):
 		return null
 	var session := adventure_session_for_peer(peer_id)
 	var personal := session.get_player_adventure(peer_id) if session != null and session.result == AdventureSession.Result.ACTIVE else null
@@ -982,7 +982,7 @@ func trade_village_item(peer_id: int, item_id: StringName, action: QuestIntentCo
 	if not gate.success:
 		return gate
 	var player := get_player(peer_id)
-	if player == null or get_peer_world_id(peer_id) != PlayerWorldState.adventure_world_id(&"forest_region"):
+	if player == null or get_peer_world_id(peer_id) != PlayerWorldState.adventure_world_id(&"mouse_village_region"):
 		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"stale_world")
 	if not can_replace_gameplay_state():
 		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"actor_busy")
@@ -1294,6 +1294,8 @@ func finish_adventure(result: AdventureSession.Result, consume_return_item: bool
 		return last_message
 	adventure.active_session.result = result
 	var finished_region := adventure.active_session.context.region_id if adventure.active_session.context != null else &""
+	if finished_region in ForestRoute.REGIONS:
+		finished_region = &"forest_region"
 	var finisher := get_local_player_id()
 	var survival_seconds := _take_survival_seconds(finisher, true)
 	var secured: CommandResult = settlement.secure_loot(loot)
@@ -1366,7 +1368,7 @@ func handle_player_death(peer_id: int, death_position: Vector2, life_id: int = -
 	# in the world where it was spent.
 	_flush_survival(dead_player_id, true)
 	state.begin_item_update()
-	runtime.death_result = DeathResolutionService.resolve(state, settlement, adventure, rules, death_position, start.respawn_policy, start.survival_config, session_id, Callable(ContentRegistry, "get_item"), not individual_multiplayer_death, personal_adventure, peer_id, dead_player_id, peer_adventure_session)
+	runtime.death_result = DeathResolutionService.resolve(state, settlement, adventure, rules, death_position, start.respawn_policy, start.survival_config, session_id, Callable(ContentRegistry, "get_item"), not individual_multiplayer_death, personal_adventure, peer_id, dead_player_id, peer_adventure_session, get_peer_world(peer_id).region_id)
 	# Only this first resolution of this life reports the death; a repeated
 	# callback returns the cached result above without reaching here.
 	report_gameplay_event(GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.PLAYER_DEATH, dead_player_id,
@@ -1536,7 +1538,7 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 		return CommandResult.make(false, "Player is not in an adventure")
 	if result != AdventureSession.Result.NORMAL_ESCAPE and result != AdventureSession.Result.RETURN_ITEM_ESCAPE:
 		return CommandResult.make(false, "An expedition must end through an escape")
-	var session: AdventureSession = _adventure_sessions_by_world.get(world_state.world_id)
+	var session: AdventureSession = _adventure_sessions_by_world.get(ForestRoute.expedition_world(world_state.world_id))
 	var personal := session.get_player_adventure(peer_id) if session != null else null
 	if personal == null:
 		return CommandResult.make(false, "Adventure participation is unavailable")
@@ -1570,7 +1572,7 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 	if peer_id == get_local_peer_id() and adventure.active_session == session:
 		adventure.active_session = null
 	if session.player_adventures.is_empty():
-		_adventure_sessions_by_world.erase(world_state.world_id)
+		_adventure_sessions_by_world.erase(ForestRoute.expedition_world(world_state.world_id))
 	if return_position.is_finite():
 		state.last_safe_position = return_position
 	# Runtime and spawn listeners still receive the world assignment here. Save

@@ -57,6 +57,9 @@ func _ready() -> void:
 		if signs != null:
 			signs.hide()
 	_gather_session = GameSession.adventure_session_for_world(PlayerWorldState.adventure_world_id(context.region_id))
+	if _gather_session != null and (server_runtime_mode or not NetworkManager.is_multiplayer_active()):
+		_consumed_gather.assign(_gather_session.gathered_by_world.get(context.region_id, {}))
+	_create_passages()
 	_create_escape_points()
 	_create_village_counters()
 	_create_death_drops()
@@ -64,10 +67,15 @@ func _ready() -> void:
 			and (server_runtime_mode or not NetworkManager.is_multiplayer_active()))
 	var enemy_manager := get_node("EnemySpawnManager") as EnemySpawnManager
 	for marker in find_children("*", "Marker2D", true, false):
-		if marker is FieldGatherPoint and marker.enabled:
+		if marker is FieldGatherPoint and marker.enabled and not _consumed_gather.has(marker.interaction_id):
 			_create_gather(marker)
 		elif spawn_enemies and marker is FieldEnemySpawnPoint and marker.enabled:
-			enemy_manager.spawn_enemy(marker.enemy_id, marker.global_position, true, marker.depth)
+			if _gather_session != null and _gather_session.defeated_spawns.has(marker.spawn_id):
+				continue
+			var entity := enemy_manager.spawn_enemy(marker.enemy_id, marker.global_position, true, marker.depth)
+			var enemy := enemy_manager.get_enemy(entity)
+			if enemy != null and context.region_id in ForestRoute.REGIONS:
+				enemy.finished.connect(_remember_defeat.bind(marker.spawn_id))
 	var points: Array[RegionPoint] = []
 	RegionPoint.collect(self, points)
 	var entry: RegionPoint
@@ -77,9 +85,19 @@ func _ready() -> void:
 	if entry == null:
 		push_error("Missing region entry marker: %s" % context.entry_point_id)
 		return
+	if not NetworkManager.is_multiplayer_active() and context.entry_point_id == &"trail_east":
+		var offset: Vector2 = entry.global_position - $PlayerSpawnPoint0.global_position
+		for child in get_children():
+			if child is PlayerSpawnPoint:
+				child.position += offset
 	(get_node("PlayerSpawnManager") as PlayerSpawnManager).initialize_spawns()
 	if not server_runtime_mode:
 		add_child((load("res://presentation/diorama/diorama.tscn") as PackedScene).instantiate())
+
+func _remember_defeat(_enemy: EnemyAgent, spawn_id: StringName) -> void:
+	var session := GameSession.adventure_session_for_world(PlayerWorldState.adventure_world_id(context.region_id))
+	if session != null:
+		session.defeated_spawns[spawn_id] = true
 
 func _exit_tree() -> void:
 	if NetworkManager.gather_consumed_received.is_connected(_on_gather_consumed_received):
@@ -143,6 +161,36 @@ func _talk_to_resident(actor: Node, target: InteractionTarget) -> void:
 	var interface := get_tree().get_first_node_in_group(&"quest_interface") as QuestInterface
 	if interface != null and actor is PlayerActor and actor.peer_id == GameSession.get_local_peer_id():
 		interface.open_resident(target, actor)
+
+func _create_passages() -> void:
+	for passage: StringName in [ForestRoute.WEST, ForestRoute.EAST]:
+		var destination := ForestRoute.destination(context.region_id, passage)
+		if destination.is_empty():
+			continue
+		var east := passage == ForestRoute.EAST
+		var marker := get_node("RegionPoints/EastPassage" if east else "RegionPoints/WestPassage") as Marker2D
+		var target := WorldHelpers.add_interaction(self, passage, ForestRoute.sign_key(destination),
+			to_local(marker.global_position), Vector2(80, 64), Color.TRANSPARENT, 2)
+		if not server_runtime_mode:
+			_add_passage_arrow(target, east)
+			target.activated.connect(_travel.bind(passage, destination))
+
+func _add_passage_arrow(target: InteractionTarget, east: bool) -> void:
+	# Outline the arrow against both the sunlit ground and the trees.
+	for width in [10.0, 5.0]:
+		var arrow := Line2D.new()
+		arrow.points = PackedVector2Array([Vector2(-6, -10), Vector2(5, 0), Vector2(-6, 10)])
+		arrow.width = width
+		arrow.default_color = Color("412b20") if width > 5 else Color("ffedb8")
+		arrow.position = Vector2(0, -59)
+		arrow.scale.x = 1 if east else -1
+		target.add_child(arrow)
+
+func _travel(actor: Node, passage: StringName, destination: StringName) -> void:
+	if actor is PlayerActor and actor.peer_id == GameSession.get_local_peer_id():
+		var result := NetworkManager.request_enter_region(passage, destination)
+		if not result.success:
+			GameSession.last_message = result.message
 
 func _create_escape_points() -> void:
 	var points: Array[RegionPoint] = []
@@ -246,6 +294,7 @@ func _try_gather(peer_id: int, interaction_id: StringName) -> bool:
 		target.enabled = true
 		return false
 	_consumed_gather[interaction_id] = true
+	_gather_session.gathered_by_world[context.region_id] = _consumed_gather
 	GameSession.notifications.notify_peer(peer_id, "Unsecured loot: %s x%d" % [point.item_id, result.changed])
 	_gather_targets.erase(interaction_id)
 	target.queue_free()

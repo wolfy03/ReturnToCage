@@ -25,7 +25,12 @@ func run(t: Node) -> void:
 	await InputProbe._frames(t)
 	_actor = NetworkManager.authoritative_actor(GameSession.get_local_peer_id())
 	if entered.success and _actor != null:
-		await _visit()
+		t.assert_true(not NetworkManager.request_enter_region(ForestRoute.EAST, &"forest_fern").success, "cannot travel from spawn")
+		for i in range(1, ForestRoute.REGIONS.size()):
+			if not await _cross(ForestRoute.EAST, ForestRoute.REGIONS[i]):
+				break
+		if GameSession.get_local_player_world().region_id == &"mouse_village_region":
+			await _visit()
 	else:
 		t.assert_true(false, "village visitor spawned")
 	boot.queue_free()
@@ -96,6 +101,23 @@ func _press(id: String) -> void:
 		await InputProbe._frames(_t)
 		await InputProbe.click(_t, button)
 
+func _cross(passage: StringName, destination: StringName) -> bool:
+	var target := _actor.get_parent().get_node(NodePath(passage)) as InteractionTarget
+	_actor.global_position = target.global_position
+	_actor.velocity = Vector2.ZERO
+	_actor.movement.depth = 0.0
+	for frame in 5:
+		await _t.get_tree().physics_frame
+	_t.assert_equal(_actor.interaction.current_target, target, "passage in reach")
+	_t.assert_true(not NetworkManager.request_enter_region(passage, &"sewer_region").success, "cannot skip maps")
+	var key := InputMap.action_get_events(&"interact")[0] as InputEventKey
+	await InputProbe.key(_t, key.physical_keycode)
+	await InputProbe._frames(_t)
+	_actor = NetworkManager.authoritative_actor(GameSession.get_local_peer_id())
+	var arrived := _actor != null and SceneRouter.current_world_id() == PlayerWorldState.adventure_world_id(destination)
+	_t.assert_true(arrived, "interact to enter " + destination)
+	return arrived
+
 func _visit() -> void:
 	var bag := GameSession.get_local_player().inventory
 	await _talk(&"bori")
@@ -124,6 +146,8 @@ func _visit() -> void:
 	_service.request_trade(A.SELL, &"berry")
 	_t.assert_equal(bag.count(&"berry"), 2, "leaving the merchant stops trade before the modal even closes")
 	_ui.close()
+	if not await _cross(ForestRoute.WEST, &"forest_orchard"):
+		return
 	for bush: String in ["forest_hedgerow_berry", "forest_orchard_berry"]:
 		var target := _actor.get_parent().get_node(NodePath(bush)) as InteractionTarget
 		_actor.global_position = target.global_position
@@ -133,6 +157,14 @@ func _visit() -> void:
 	for id: StringName in [&"moss_fiber", STONE]:
 		var entity := manager.spawn_loot(ItemStack.new(id, 1), _actor.global_position, Callable(), Vector2.INF, _actor.movement.depth)
 		_t.assert_true(manager.server_try_pickup(_actor.peer_id, entity).success, "pick up dropped " + id)
+	if not await _cross(ForestRoute.EAST, &"mouse_village_region"):
+		return
+	if not await _cross(ForestRoute.WEST, &"forest_orchard"):
+		return
+	_t.assert_true(not _actor.get_parent().has_node("forest_hedgerow_berry") and
+		not _actor.get_parent().has_node("forest_orchard_berry"), "harvested bushes stay depleted on return")
+	if not await _cross(ForestRoute.EAST, &"mouse_village_region"):
+		return
 	var loot := GameSession.village_loot_for_peer(_actor.peer_id)
 	await _talk(&"podo")
 	await _capture("expedition")

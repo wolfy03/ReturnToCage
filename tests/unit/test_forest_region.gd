@@ -47,27 +47,43 @@ func run(t: Node) -> void:
 		"both ends of the beetle patrol stay on the west ledge")
 	var supports := {"BerryBush": "WestLedge", "MossPatch": "RootStepHigh", "OverlookBerries": "Overlook",
 		"FernMoss": "FernCrown", "BrookMoss": "BrookLogMid", "CanopyBerry": "CanopyNest", "OrchardBerry": "OrchardLog"}
-	for marker_name in supports:
-		var gather := scene.get_node("GatherPoints/" + marker_name) as FieldGatherPoint
-		var support := scene.get_node("Terrain/" + supports[marker_name]) as FieldPlatform
-		t.assert_true(gather.custom_depth and support.supports_depth(gather.depth), "forest gather stands on " + support.name)
-	var village := scene.get_node("MouseVillage") as Node2D
-	var posts := scene.get_node("TrailPosts").get_children()
-	t.assert_equal(posts.size(), 5, "five trail signs lead east to the village")
-	var previous := 0.0
-	for post: TrailLandmark in posts:
-		t.assert_true(previous < post.global_position.x and post.global_position.x < village.position.x, "trail sign order")
-		previous = post.global_position.x
-	for spawn: FieldEnemySpawnPoint in scene.get_node("SpawnPoints").get_children():
-		t.assert_true(spawn.global_position.x < village.position.x, "enemies stay out of the village at spawn")
-	var cart := scene.get_node("RegionPoints/VillageEscape") as RegionPoint
+	var old_drop := DeathDropRecord.new()
+	old_drop.region_id = &"forest_region"
+	old_drop.id = "legacy"
+	for i in ForestRoute.REGIONS.size():
+		old_drop.position = Vector2([150, 3100, 4470, 5920, 7300, 8900][i], 517)
+		var restored := DeathDropRecord.new()
+		t.assert_true(restored.restore(old_drop.to_dict(), ContentRegistry).is_empty(), "legacy forest drop loads")
+		t.assert_equal(restored.region_id, ForestRoute.REGIONS[i], "legacy forest drop belongs to its map")
+	var paths := {}
+	for id in ForestRoute.REGIONS:
+		var region := ContentRegistry.get_definition(id) as RegionDefinition
+		t.assert_true(region.validate_definition(ContentRegistry).is_empty() and not paths.has(region.scene_path), "unique valid map " + id)
+		paths[region.scene_path] = true
+		var map := (load(region.scene_path) as PackedScene).instantiate()
+		var town := id == &"mouse_village_region"
+		t.assert_equal(map.has_node("MouseVillage"), town, "residents only in village")
+		t.assert_equal(map.get_node("TrailPosts").get_child_count(), 0 if town else 1, "one trail per forest map")
+		t.assert_equal(map.get_node("SpawnPoints").get_child_count() == 0, town, "only village is safe")
+		for marker in map.get_node("GatherPoints").get_children():
+			if supports.has(String(marker.name)):
+				var support := map.get_node("Terrain/" + supports[String(marker.name)]) as FieldPlatform
+				t.assert_true(marker.custom_depth and support.supports_depth(marker.depth), "forest gather stands on " + support.name)
+				supports.erase(String(marker.name))
+		map.free()
+	t.assert_true(supports.is_empty(), "all elevated gather spots retained")
+	var town_region := ContentRegistry.get_definition(&"mouse_village_region") as RegionDefinition
+	var town_scene := (load(town_region.scene_path) as PackedScene).instantiate()
+	var village := town_scene.get_node("MouseVillage") as Node2D
+	var cart := town_scene.get_node("RegionPoints/VillageEscape") as RegionPoint
 	t.assert_true(cart.kind == RegionPoint.Kind.ESCAPE and cart.global_position.x > village.position.x and
-		definition.escape_point_ids.has(cart.point_id), "the village has a return point beyond the five trails")
+		town_region.escape_point_ids.has(cart.point_id), "the village has a return point beyond the five trails")
 	for child in village.get_children():
 		if child is TrailLandmark:
 			t.assert_true(child.obstacle().end.y < 0.0, "the road past %s remains open" % child.name)
 	for resident in ["Merchant", "QuestGiver"]:
 		t.assert_true(village.get_node("Residents/" + resident) is FieldDecoration, "reserved resident " + resident)
+	town_scene.free()
 	scene.free()
 	var gate := ContentRegistry.get_definition(&"forest_gate") as SettlementExitDefinition
 	t.assert_true(gate != null and not gate.development_locked and gate.connected_region_ids == [&"forest_region"] \

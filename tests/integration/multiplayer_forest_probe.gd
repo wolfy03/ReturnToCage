@@ -5,7 +5,7 @@ extends Node
 
 const SETTLEMENT: StringName = &"settlement"
 const FOREST: StringName = &"adventure:forest_region"
-const FOREST_ENEMIES := 8
+const FOREST_ENEMIES := 4
 const GATE := Vector2(1010, 510)
 
 var role := ""
@@ -94,8 +94,8 @@ func _run_host_scenario() -> void:
 			frog = enemy
 		elif not enemy is FrogAgent and beetle == null:
 			beetle = enemy
-	if enemies.size() != FOREST_ENEMIES or kinds.get(&"frog", 0) != 4 or kinds.get(&"sewer_beetle", 0) != 4:
-		_fail("Forest did not spawn four frogs and four beetles on the server: %s" % kinds)
+	if enemies.size() != FOREST_ENEMIES or kinds.get(&"frog", 0) != 2 or kinds.get(&"sewer_beetle", 0) != 2:
+		_fail("Forest did not spawn two frogs and two beetles on the server: %s" % kinds)
 		return
 	var b_roster := _confirmation("ENTER", b_peer).get("enemies", {}) as Dictionary
 	if not _roster_matches(b_roster, enemies):
@@ -255,9 +255,36 @@ func _run_host_scenario() -> void:
 			return
 	if not await _check_village(runtime, b_peer):
 		return
+	if not await _follow_trail(b_peer, ForestRoute.WEST):
+		return
+	if not await _follow_trail(1, ForestRoute.EAST):
+		return
 	if not await _check_cross_world_kills(runtime, b_peer):
 		return
 	_finish_success()
+
+func _follow_trail(peer: int, passage: StringName) -> bool:
+	for i in 5:
+		var region := GameSession.get_peer_world(peer).region_id
+		var destination := ForestRoute.destination(region, passage)
+		var actor := NetworkManager.authoritative_actor(peer)
+		var target := _server_root.runtime(GameSession.get_peer_world_id(peer)).interaction_target(passage)
+		actor.global_position = target.global_position
+		actor.movement.depth = 0.0
+		actor.velocity = Vector2.ZERO
+		if peer == 1:
+			var result := NetworkManager.request_enter_region(passage, destination)
+			if not result.success:
+				_fail("host passage: " + result.message)
+				return false
+		else:
+			_send_command(peer, "TRAVEL", {"passage": passage, "destination": destination})
+		if not await _wait_until(func() -> bool:
+			return GameSession.get_peer_world(peer).region_id == destination and NetworkManager.is_peer_world_ready(peer)
+		, 8.0):
+			_fail("passage to " + destination)
+			return false
+	return true
 
 func _check_village(forest: ServerWorldRuntime, peer: int) -> bool:
 	var visitor := NetworkManager.authoritative_actor(peer)
@@ -274,8 +301,12 @@ func _check_village(forest: ServerWorldRuntime, peer: int) -> bool:
 	if not drops.server_try_pickup(peer, drop.network_entity_id).success:
 		_fail("B could not pick up enemy loot")
 		return false
+	if not await _follow_trail(peer, ForestRoute.EAST):
+		return false
+	var village := _server_root.runtime(GameSession.get_peer_world_id(peer))
+	visitor = NetworkManager.authoritative_actor(peer)
 	for step: String in ["ACCEPT", "TRADE", "CLAIM"]:
-		var counter := forest.interaction_target(&"podo" if step == "TRADE" else &"bori")
+		var counter := village.interaction_target(&"podo" if step == "TRADE" else &"bori")
 		if counter == null:
 			_fail("missing server counter for " + step)
 			return false
@@ -337,7 +368,7 @@ func _village_step(step: String) -> bool:
 
 func _check_cross_world_kills(forest: ServerWorldRuntime, b_peer: int) -> bool:
 	var host := NetworkManager.authoritative_actor(1)
-	var cart := forest.interaction_target(&"mouse_village")
+	var cart := _server_root.runtime(GameSession.get_peer_world_id(1)).interaction_target(&"mouse_village")
 	if cart == null or NetworkManager.request_escape_at_point(&"mouse_village").success:
 		_fail("village escape missing or accessible from the trailhead")
 		return false
@@ -469,6 +500,8 @@ func _local_roster() -> Dictionary:
 @rpc("authority", "call_remote", "reliable")
 func _command(command: String, data: Dictionary) -> void:
 	match command:
+		"TRAVEL":
+			NetworkManager.request_enter_region(data.passage, data.destination)
 		"ACCEPT", "TRADE", "CLAIM":
 			if await _village_step(command):
 				_confirm.rpc_id(1, command, {})

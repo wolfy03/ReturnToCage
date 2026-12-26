@@ -2,6 +2,13 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
+## Forest maps (protocol v39)
+
+Each trail and the village has a separate world ID. The host checks the current
+world revision, nearby passage and adjacent destination before moving a player.
+The six maps share one expedition until the player returns to the settlement.
+Both peers need v39 because older clients cannot load the new destinations.
+
 ## Village trade (protocol v38)
 
 The resident intent channel adds BUY and SELL. The target is an item ID, the run is zero,
@@ -13,7 +20,7 @@ In v38, SELL_LOOT spends one unit from the sender's current expedition. A found 
 moves into the bag at face value. An empty stack never falls back to a bag sale.
 The result envelope requires a `loot` object. Only successful TALK to Podo and SELL_LOOT
 include nonempty counts, sent privately to the requester. The client matches the pending
-sequence, session and world revision before displaying them. Both peers must run v38.
+sequence, session and world revision before displaying them.
 
 ## Player bows (protocol v36)
 

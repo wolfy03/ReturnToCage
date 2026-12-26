@@ -45,7 +45,7 @@ func recover_drop(id: String, peer_id: int = 1, player_id: StringName = &"") -> 
 	if session == null:
 		return CommandResult.make(false, "Death drops can only be recovered during an expedition")
 	for record in death_drops:
-		if record.id != id or record.region_id != session.context.region_id or record.recovered:
+		if record.id != id or record.region_id != (GameSession.get_peer_world(peer_id).region_id if NetworkManager.is_multiplayer_active() else session.context.region_id) or record.recovered:
 			continue
 		if not record.owner_player_id.is_empty() and record.owner_player_id != player_id:
 			return CommandResult.make(false, "Death drop belongs to another player")

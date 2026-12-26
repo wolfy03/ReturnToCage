@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RegionDefinition" load_steps=2 format=3]
+[ext_resource path="res://data/definitions/region_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"mouse_village_region"
+display_name = "Field Mouse Village"
+description = "Trade with Podo or help Bori with errands. Take the cart east of the mill to return home."
+scene_path = "res://world/adventure/mouse_village_region.tscn"
+danger_level = 0
+entry_point_ids = Array[StringName]([&"trail_west"])
+escape_point_ids = Array[StringName]([&"mouse_village"])
+major_resource_ids = Array[StringName]([])
+enemy_ids = Array[StringName]([])
+recommended_gear = ""
+environment_path = "res://world/environment/presets/forest_environment.tres"
+environment_loading_color = Color(0.5882353, 0.8039216, 0.88235295, 1)

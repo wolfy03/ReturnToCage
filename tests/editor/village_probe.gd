@@ -1,5 +1,5 @@
 extends "res://tests/editor/field_runtime_probe.gd"
-## Exercise the five connected fields with normal movement, or render selected views.
+## Exercise the six separate maps with normal movement, or render selected views.
 
 const VillageLife := preload("res://presentation/diorama/village_life.gd")
 
@@ -13,10 +13,37 @@ func _run() -> void:
 		_finish(false)
 		return
 	await _settle(24)
+	var args := OS.get_cmdline_user_args()
+	var capture := args.size() == 2 and args[0] in ["--screenshots", "--residents"]
+	for i in 5:
+		var current := layer.get_child(0)
+		var visitor := (current.get_node("PlayerSpawnManager") as PlayerSpawnManager).get_actor(GameSession.get_local_peer_id())
+		visitor.health.god_mode = true
+		var passage := current.get_node("forest_east") as InteractionTarget
+		if capture:
+			if args[0] == "--screenshots":
+				DirAccess.make_dir_recursive_absolute(args[1])
+				var x: int = [900, 2530, 4450, 5900, 7060][i]
+				visitor.global_position = Vector2(x, 470)
+				await _settle(45)
+				get_viewport().get_camera_2d().reset_smoothing()
+				await _settle(3)
+				await RenderingServer.frame_post_draw
+				if get_viewport().get_texture().get_image().save_png(args[1].path_join("trail_%d.png" % x)) != OK:
+					_finish(false)
+					return
+			visitor.global_position = passage.global_position
+			visitor.movement.depth = 0.0
+		elif not await _walk(visitor, passage.global_position.x, ForestRoute.EAST):
+			_finish(false)
+			return
+		if not passage.interact(visitor):
+			_finish(false)
+			return
+		await _settle(24)
 	var world := layer.get_child(0)
 	var player := (world.get_node("PlayerSpawnManager") as PlayerSpawnManager).get_actor(GameSession.get_local_peer_id())
 	player.health.god_mode = true
-	var args := OS.get_cmdline_user_args()
 	var valid := world.has_node("Diorama/Stage/Set/Mill/Sails")
 	var life := world.get_node("Diorama/Stage/Set/VillageLife") as VillageLife
 	valid = _check_residents(life) and valid
@@ -35,7 +62,7 @@ func _run() -> void:
 			valid = get_viewport().get_texture().get_image().save_png(file) == OK and valid
 	elif args.size() == 2 and args[0] == "--screenshots":
 		DirAccess.make_dir_recursive_absolute(args[1])
-		for x: int in [8370, 8730, 9360, 2530, 4450, 5900, 7060]:
+		for x: int in [8370, 8730, 9360]:
 			player.global_position = Vector2(x, 470)
 			player.velocity = Vector2.ZERO
 			await _settle(45)
@@ -45,7 +72,11 @@ func _run() -> void:
 			var file := args[1].path_join("trail_%d.png" % x)
 			valid = get_viewport().get_texture().get_image().save_png(file) == OK and valid
 	else:
-		valid = await _walk(player) and valid
+		valid = await _walk(player, 9630, &"mouse_village") and valid
+		if valid:
+			player.interaction.try_interact(player)
+			await _settle(12)
+			valid = not GameSession.is_peer_in_adventure(GameSession.get_local_peer_id())
 	SceneRouter.clear_presented_world()
 	SceneRouter.register_world_layer(null)
 	layer.queue_free()
@@ -88,15 +119,15 @@ func _check_residents(life: VillageLife) -> bool:
 	print("VILLAGE ACTIVITIES ", "PASS" if valid else "FAIL")
 	return valid
 
-func _walk(player: PlayerActor) -> bool:
+func _walk(player: PlayerActor, end: float, expected: StringName) -> bool:
 	Input.action_press(&"move_down")
 	await _settle(55)
 	Input.action_release(&"move_down")
 	Input.action_press(&"move_right")
-	var steps := [1300, 4740, 5640]
+	var steps := [1300, 4740, 5640].filter(func(x: int) -> bool: return x > player.global_position.x)
 	for i in 6000:
 		var x := player.global_position.x
-		if x >= 9615:
+		if x >= end - 15:
 			break
 		if not steps.is_empty() and x > steps.front() - 57 and player.is_on_floor():
 			for pressed in [true, false]:
@@ -111,13 +142,9 @@ func _walk(player: PlayerActor) -> bool:
 	await _settle(40)
 	Input.action_release(&"move_up")
 	await _settle(10)
-	var target := player.interaction.current_target as EscapePoint2D
-	print("Village arrival ", player.global_position, " Z=", player.movement.depth)
-	if target == null or target.interaction_id != &"mouse_village" or not target.can_interact(player):
-		return false
-	target.activated.emit(player)
-	await _settle(12)
-	return not GameSession.is_peer_in_adventure(GameSession.get_local_peer_id())
+	var target := player.interaction.current_target
+	print("Arrival ", expected, " ", player.global_position, " Z=", player.movement.depth)
+	return target != null and target.interaction_id == expected and target.can_interact(player)
 
 func _settle(count: int) -> void:
 	for i in count:

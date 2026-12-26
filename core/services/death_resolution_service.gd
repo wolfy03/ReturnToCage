@@ -1,7 +1,7 @@
 class_name DeathResolutionService
 extends RefCounted
 
-static func resolve(player: PlayerState, settlement: SettlementState, adventure: AdventureState, rules: DifficultyDefinition, death_position: Vector2, policy: RespawnPolicy, survival_config: SurvivalConfig, session_id: String, resolver: Callable, finish_adventure: bool = true, player_adventure: PlayerAdventureState = null, owner_peer_id: int = 0, owner_player_id: StringName = &"", world_session: AdventureSession = null) -> RespawnResult:
+static func resolve(player: PlayerState, settlement: SettlementState, adventure: AdventureState, rules: DifficultyDefinition, death_position: Vector2, policy: RespawnPolicy, survival_config: SurvivalConfig, session_id: String, resolver: Callable, finish_adventure: bool = true, player_adventure: PlayerAdventureState = null, owner_peer_id: int = 0, owner_player_id: StringName = &"", world_session: AdventureSession = null, death_region: StringName = &"") -> RespawnResult:
 	var result := RespawnResult.new()
 	# Multiplayer callers must pass the dead player's resolved world session.
 	# A null world session means Settlement, even while the host explores.
@@ -41,7 +41,7 @@ static func resolve(player: PlayerState, settlement: SettlementState, adventure:
 				var record := DeathDropRecord.new()
 				record.id = "%s-%s-%s" % [session_id, Time.get_ticks_usec(), randi()]
 				record.session_id = session_id
-				record.region_id = active_session.context.region_id
+				record.region_id = active_session.context.region_id if death_region.is_empty() else death_region
 				record.position = death_position
 				record.owner_peer_id = owner_peer_id
 				record.owner_player_id = owner_player_id

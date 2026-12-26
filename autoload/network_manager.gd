@@ -1165,8 +1165,39 @@ func _accept_current_world_packet(world_id: StringName, revision: int) -> bool:
 	var local_world := GameSession.get_local_player_world()
 	return local_world != null and local_world.world_id == world_id and local_world.revision == revision
 
+func _near_passage(actor: PlayerActor, passage: StringName) -> bool:
+	if actor == null or actor.is_death_handled() or actor.hurt.is_active() or actor.dodge.is_active():
+		return false
+	var target := actor.get_parent().get_node_or_null(NodePath(passage)) as InteractionTarget
+	return target != null and target.can_interact(actor) and target.is_in_range(actor)
+
+func _travel_offline(passage: StringName, region_id: StringName) -> CommandResult:
+	var peer := local_peer_id()
+	var world := GameSession.get_local_player_world()
+	var session := GameSession.adventure.active_session
+	if session == null or world == null or region_id.is_empty() \
+			or ForestRoute.destination(world.region_id, passage) != region_id \
+			or not _near_passage(authoritative_actor(peer), passage):
+		return CommandResult.make(false, "Forest passage unavailable")
+	var entry := ForestRoute.arrival(passage)
+	var previous := session.context
+	var context := AdventureContext.new(region_id, previous.settlement_exit_id, entry, previous.difficulty_id, previous.game_session_id)
+	context.prepared_inventory = previous.prepared_inventory
+	var moved := GameSession.move_player_to_world(peer, PlayerWorldState.WorldKind.ADVENTURE,
+		PlayerWorldState.adventure_world_id(region_id), region_id, entry)
+	if not moved.success:
+		return moved
+	session.context = context
+	if not SceneRouter.go_to_adventure(context):
+		session.context = previous
+		GameSession.move_player_to_world(peer, world.world_kind, world.world_id, world.region_id, world.entry_point_id)
+		return CommandResult.make(false, "Cannot load forest map")
+	return moved
+
 func request_enter_region(exit_id: StringName, region_id: StringName) -> CommandResult:
 	if not is_multiplayer_active():
+		if exit_id in [ForestRoute.EAST, ForestRoute.WEST]:
+			return _travel_offline(exit_id, region_id)
 		var context := GameSession.request_adventure_from_exit(exit_id, region_id)
 		if context == null:
 			return CommandResult.make(false, GameSession.last_message)
@@ -1309,23 +1340,32 @@ func _begin_player_world_transition(
 		return interaction_check
 	if _pending_world_transitions.has(peer_id):
 		return CommandResult.make(false, "A world transition is already pending")
-	var exit := ContentRegistry.get_definition(exit_id) as SettlementExitDefinition
-	var region := ContentRegistry.get_definition(region_id) as RegionDefinition
-	var check := GameSession.can_peer_use_exit(peer_id, exit_id, region_id)
-	if not check.success or exit == null or region == null:
-		return check if not check.success else CommandResult.make(false, "Unknown world destination")
-	var source_runtime := server_world_runtime(PlayerWorldState.SETTLEMENT_WORLD_ID)
-	var target := source_runtime.interaction_target(exit_id) if source_runtime != null else null
 	var actor := authoritative_actor(peer_id)
-	if target == null or actor == null or not target.can_interact(actor) or not target.is_in_range(actor):
-		return CommandResult.make(false, "Settlement exit unavailable or outside interaction range")
+	var entry_id: StringName
+	var passage := exit_id in [ForestRoute.EAST, ForestRoute.WEST]
+	if passage:
+		var world := GameSession.get_peer_world(peer_id)
+		if region_id.is_empty() or ForestRoute.destination(world.region_id, exit_id) != region_id \
+				or GameSession.adventure_session_for_peer(peer_id) == null or not _near_passage(actor, exit_id):
+			return CommandResult.make(false, "Forest passage unavailable")
+		entry_id = ForestRoute.arrival(exit_id)
+	else:
+		var exit := ContentRegistry.get_definition(exit_id) as SettlementExitDefinition
+		var check := GameSession.can_peer_use_exit(peer_id, exit_id, region_id)
+		if not check.success or exit == null:
+			return check if not check.success else CommandResult.make(false, "Unknown world destination")
+		var source_runtime := server_world_runtime(PlayerWorldState.SETTLEMENT_WORLD_ID)
+		var target := source_runtime.interaction_target(exit_id) if source_runtime != null else null
+		if target == null or actor == null or not target.can_interact(actor) or not target.is_in_range(actor):
+			return CommandResult.make(false, "Settlement exit unavailable or outside interaction range")
+		entry_id = exit.entry_point_id
 	var destination_world := PlayerWorldState.adventure_world_id(region_id)
 	var root := get_tree().get_first_node_in_group(&"server_world_root") as ServerWorldRoot
-	var destination := root.preflight(PlayerWorldState.adventure(player_id_for_peer(peer_id), region_id, exit.entry_point_id,
+	var destination := root.preflight(PlayerWorldState.adventure(player_id_for_peer(peer_id), region_id, entry_id,
 		GameSession.get_peer_world(peer_id).revision + 1)) if root != null else null
 	if destination == null:
 		return CommandResult.make(false, "Destination server runtime unavailable")
-	var spawn := destination.player_manager().transition_spawn(peer_id, exit.entry_point_id)
+	var spawn := destination.player_manager().transition_spawn(peer_id, entry_id)
 	if not spawn.error_message.is_empty():
 		root.release_preflight(destination_world)
 		return CommandResult.make(false, spawn.error_message)
@@ -1334,7 +1374,8 @@ func _begin_player_world_transition(
 	if not register_authoritative_spawn_assignment(peer_id, spawn):
 		root.release_preflight(destination_world)
 		return CommandResult.make(false, "Cannot prepare the destination spawn")
-	var moved := GameSession.begin_player_adventure(peer_id, exit_id, region_id)
+	var moved := GameSession.move_player_to_world(peer_id, PlayerWorldState.WorldKind.ADVENTURE,
+		destination_world, region_id, entry_id) if passage else GameSession.begin_player_adventure(peer_id, exit_id, region_id)
 	if not moved.success:
 		_restore_spawn_assignment(peer_id, previous_spawn)
 		root.release_preflight(destination_world)
@@ -1431,7 +1472,7 @@ func _recover_death_drop(peer_id: int, drop_id: String) -> CommandResult:
 	if target == null or not target.can_interact(actor) or not target.is_in_range(actor):
 		return CommandResult.make(false, "Death drop unavailable or outside interaction range")
 	for record in GameSession.adventure.death_drops:
-		if record.id != drop_id or record.recovered or record.region_id != session.context.region_id:
+		if record.id != drop_id or record.recovered or record.region_id != GameSession.get_peer_world(peer_id).region_id:
 			continue
 		if not record.owner_player_id.is_empty() and record.owner_player_id != GameSession.get_player_id(peer_id):
 			return CommandResult.make(false, "Death drop belongs to another player")
