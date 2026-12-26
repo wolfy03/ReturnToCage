@@ -76,6 +76,7 @@ func _run() -> void:
 	_boot.queue_free()
 	await _frames(2)
 	SceneRouter.register_world_layer(null)
+	await _settle_audio()
 	print("PRODUCTION PLAYTHROUGH %s" % ("FAIL" if _failed else "PASS"))
 	get_tree().quit(1 if _failed else 0)
 
@@ -677,6 +678,14 @@ func _tap(code: int) -> void:
 
 func _press(code: Key) -> void:
 	await InputProbe.key(self, code)
+
+## The freed world's playbacks leave the AudioServer on the audio thread's next
+## mix, and quit() does not wait for it (docs/testing.md). --fixed-fps outruns
+## real time, so this waits on the wall clock instead of a SceneTree timer.
+func _settle_audio() -> void:
+	var deadline := Time.get_ticks_msec() + 150
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
 
 func _frames(count: int) -> void:
 	for frame in count:

@@ -50,6 +50,7 @@ func _run() -> void:
 	NetworkManager.leave_game()
 	_boot.queue_free()
 	await _frames(2)
+	await _settle_audio()
 	if _finished:
 		print("QUEST GUI ENET PASS role=", _index)
 	get_tree().quit(0 if _finished else 1)

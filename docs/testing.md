@@ -986,6 +986,21 @@ release build(`tools/build_windows_demo.py`)는 검증 전후로 `git status`가
 
 러너는 실패 시 1을 반환한다. tools/check_project.py는 각 실행을 120초로 제한하고 종료 코드 외에도 SCRIPT ERROR, ERROR/WARNING, orphan/leak 경고와 성공 마커를 검사한다. GitHub Actions는 공식 Godot 4.8 Linux 바이너리로 같은 project check, 2-player valid/invalid 및 3-player valid process-restart E2E, 2/3-player individual-world E2E, 2/3-player world-runtime E2E를 실행한다. CI 원격 실행 결과는 실제 push 이후 별도로 확인해야 한다.
 
+환경음이 있는 월드(하수도·숲길)에서 프로세스를 끝내는 probe는 `get_tree().quit()` 전에
+`SceneRouter.clear_presented_world()`를 부르고 기존 종료 대기(0.15~0.35초)를 둔다. Godot 4.8은 정지된
+playback을 오디오 스레드의 다음 mix에서만 `AudioServer` 목록에서 지우는데, `quit()`은 트리를 해제한 뒤 그 mix를
+기다리지 않고 드라이버를 닫는다. 그래서 재생 중에 끝난 프로세스는 노드를 전부 해제했어도
+`ObjectDB instances were leaked` / `resources still in use`(`--verbose`에서 `AudioStreamPlaybackOggVorbis`,
+`sewer_flow.ogg` 등)를 출력하고, E2E 도구는 이를 실패로 본다. 빈 `AudioStreamPlayer` 하나로도 재현되는 엔진 종료
+순서 문제라 프로젝트 쪽 소유권으로는 없앨 수 없고, 메시지를 필터링하지 않고 종료 전에 재생을 끝내는 것으로 피한다.
+`multiplayer_skill_probe`, `multiplayer_forest_probe`, `multiplayer_world_probe`,
+`multiplayer_world_runtime_probe`(상속하는 `multiplayer_authority_probe` 포함), `multiplayer_traffic_probe`가 이
+순서를 따른다. 종료 전에 월드를 이미 해제하는 probe(`multiplayer_probe`, `multiplayer_disconnect_probe`,
+`quest_gui_enet_probe`, `quest_gui_host_change_probe`, `production_playthrough_probe`,
+`production_quest_enet_probe`)는 해제 뒤 0.15초 대기만 둔다. `--fixed-fps`로 도는 production probe는 시뮬레이션
+시간이 실제 시간보다 빨라 SceneTree timer가 mix 주기를 보장하지 못하므로 `_settle_audio()`가 실제 시계로 기다린다.
+새 probe가 환경음 월드에서 끝나면 같은 순서를 쓴다.
+
 ## 시스템 설정 검증
 
 `tests/integration/test_status_menu.gd`는 다섯 탭의 전환과 화면 배치, HUD 표시, 음소거와 환경음 버스,
