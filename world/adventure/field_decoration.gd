@@ -4,6 +4,9 @@ extends Marker2D
 
 @export_range(GroundSpace.BACK, GroundSpace.FRONT, 1, "suffix:px") var depth := -36.0
 
+## Painted scenery with baked daylight should follow the distant sky's tint.
+@export var use_background_tint := false
+
 ## A path keeps textures and scenes out of the authoritative world's dependencies.
 @export_file var asset_path: String = "":
 	set(value):

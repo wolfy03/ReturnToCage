@@ -114,6 +114,8 @@ func _project(source: Node2D) -> void:
 		_life.bind_mouse(source, marker)
 		return
 	var card := Billboard.new()
+	if marker != null and marker.use_background_tint:
+		card.background = _outdoors
 	set_root.add_child(card)
 	card.bind(source, UNIT, RISE, _tops)
 
