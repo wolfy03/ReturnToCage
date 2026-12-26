@@ -30,8 +30,15 @@ func _ready() -> void:
 	await _wait_for_dive(bat)
 	await frames(8)
 	await capture("bat_windup")
-	await frames(29)
+	var presenter := bat.animation_presenter
+	for frame in 40:
+		if presenter.sprite.animation == presenter.profile.attack_animation and presenter.sprite.frame == presenter.profile.attack_hit_frame:
+			break
+		await get_tree().process_frame
+	check(presenter.sprite.animation == presenter.profile.attack_animation and presenter.sprite.frame == presenter.profile.attack_hit_frame,
+			"claw marks appear on the attack frame")
 	await capture("bat_slash")
+	await frames(5)
 	check(health.current_health < before, "stationary player takes a claw hit")
 	var after := health.current_health
 	await frames(20)
