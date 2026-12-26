@@ -29,6 +29,16 @@ func _ready() -> void:
 	if card == null:
 		get_tree().quit(1)
 		return
+	var footprint := card.get_node("ContactShadow") as MeshInstance3D
+	check(footprint.is_visible_in_tree(), "player has a contact shadow")
+	var floor_height := footprint.global_position.y
+	var width := footprint.scale.x
+	var npc_count := 0
+	for item in stage.get_node("Set").get_children():
+		if item is Billboard and (item.source.name == &"MiloVisual" or item.source.get_parent() is ResidentAgent):
+			check(item.shadow != null and item.shadow.is_visible_in_tree(), "settlement NPC shadow")
+			npc_count += 1
+	check(npc_count >= 2, "Milo and walking resident projected")
 	await _check_free_walk(player, card)
 	var start := player.global_position
 	Input.action_press(&"move_right")
@@ -50,9 +60,13 @@ func _ready() -> void:
 		await frames(2)
 	await frames(9)
 	check(player.global_position.y < start.y - 20, "jump")
+	check(is_equal_approx(footprint.global_position.y, floor_height) and footprint.scale.x < width,
+			"jump shadow stays on ground and shrinks")
+	await capture("jump_shadow")
 	await _check_alignment(stage, card, sprite)
 	await frames(48)
 	check(player.is_on_floor(), "landing")
+	check(is_equal_approx(footprint.scale.x, width), "shadow returns to full size on landing")
 	player.position.x = 998
 	await frames(80)
 	await capture("gates")
@@ -70,6 +84,7 @@ func _ready() -> void:
 	var enemy_count := 0
 	for item in stage.get_node("Set").find_children("*", "Sprite3D", false, false):
 		if item is Billboard and item.source.get_parent() is EnemyAnimationPresenter:
+			check(item.shadow != null and item.shadow.is_visible_in_tree(), "enemy contact shadow")
 			enemy_count += 1
 	check(enemy_count == region.get_node("SpawnPoints").get_child_count(), "all forest enemies projected")
 	await capture("forest_hud")

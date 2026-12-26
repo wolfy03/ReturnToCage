@@ -50,3 +50,9 @@ func _sync() -> void:
 	flip_h = direction < 0
 	rotation.z = -direction * _tilt
 	position = Vector3(ground.x, _lift * _rise, ground.y) + basis.y.normalized() * body_height * 0.5 * _rise
+
+func _sync_shadow() -> void:
+	var village := get_parent() as Node3D
+	var unit := village.global_basis.x.length()
+	shadow.place(village.to_global(Vector3(ground.x, 0, ground.y)),
+			body_height * unit, _lift * unit, modulate.a)

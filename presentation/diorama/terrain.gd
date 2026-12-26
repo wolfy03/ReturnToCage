@@ -5,6 +5,7 @@ const Surface := preload("res://presentation/diorama/ground.gdshader")
 const ForestSurfaces := preload("res://assets/terrain/forest_surfaces.png")
 const FOREST_TILES := ["forest_grass_dirt", "forest_soil", "forest_fallen_log", "forest_tree_root"]
 var underground := false
+var tops: Array[AABB] = []
 
 func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 	var bounds := Rect2()
@@ -40,6 +41,8 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		elif body is FieldPlatform:
 			front += body.depth
 			back += body.depth
+		if not wall:
+			tops.append(AABB(Vector3(rect.position.x, rect.position.y, back), Vector3(size.x, 0, front - back)))
 		var box := BoxMesh.new()
 		box.size = Vector3(size.x * unit, size.y * rise, (front - back) * unit)
 		var block := MeshInstance3D.new()

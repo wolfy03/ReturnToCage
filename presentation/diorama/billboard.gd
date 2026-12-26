@@ -2,6 +2,10 @@ extends Sprite3D
 ## Mirror the displayed frame, not a second animation clock. This also
 ## follows network interpolation, profile scaling, hurt flashes and facing.
 const OakWind := preload("res://presentation/diorama/oak.gdshader")
+const ContactShadow := preload("res://presentation/diorama/contact_shadow.gd")
+var shadow: ContactShadow
+var _tops: Array[AABB]
+var _foot_offset := NAN
 var source: Node2D
 var _unit: float
 var _rise: float
@@ -12,7 +16,7 @@ var _silhouette: ShaderMaterial
 var _archery: ShaderMaterial
 var _targeted := false
 
-func bind(item: Node2D, unit: float, rise: float) -> void:
+func bind(item: Node2D, unit: float, rise: float, tops: Array[AABB] = []) -> void:
 	source = item
 	_unit = unit
 	_rise = rise
@@ -65,8 +69,16 @@ func bind(item: Node2D, unit: float, rise: float) -> void:
 	else:
 		item.visibility_layer = 0
 	item.tree_exiting.connect(queue_free, CONNECT_ONE_SHOT)
+	if item is AnimatedSprite2D and (_player != null or _enemy != null
+			or owner_node is ResidentAgent or item.name == &"MiloVisual"):
+		enable_shadow(tops)
 	process_priority = 100
 	_sync()
+
+func enable_shadow(tops: Array[AABB]) -> void:
+	_tops = tops
+	shadow = ContactShadow.new()
+	add_child(shadow)
 
 func _enable_silhouette(tint: Color) -> void:
 	_silhouette = ShaderMaterial.new()
@@ -159,6 +171,30 @@ func _sync() -> void:
 		tint *= parent.modulate
 		parent = parent.get_parent()
 	modulate = tint
+	if shadow != null:
+		_sync_shadow()
+
+func _sync_shadow() -> void:
+	var body := source.get_parent() as Node2D
+	var width := 39.0
+	if _player != null:
+		body = _player.actor
+		width = 48.0
+	elif _enemy != null:
+		if not is_instance_valid(_enemy.agent):
+			shadow.hide()
+			return
+		body = _enemy.agent
+		width = 53.0
+	if is_nan(_foot_offset):
+		_foot_offset = 10.0 # Milo's interaction marker sits just above the path.
+		if body is CharacterBody2D:
+			for collider: CollisionShape2D in body.find_children("*", "CollisionShape2D", false, false):
+				if collider.shape != null:
+					_foot_offset = collider.position.y + collider.shape.get_rect().end.y
+					break
+	shadow.project(_tops, body.global_position + Vector2.DOWN * _foot_offset, _depth,
+			width, _unit, _rise, modulate.a)
 
 # Unmirrored rear paw centers for draw, release and recovery.
 const DRAW_PAW := [Vector2.ZERO, Vector2(139,187), Vector2(114,187), Vector2(108,173),

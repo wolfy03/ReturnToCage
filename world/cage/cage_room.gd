@@ -11,6 +11,7 @@ var candidate := {}
 var moving := -1
 var cursor := Vector2i(8,4)
 var _preview: Node3D
+var _shadow := preload("res://presentation/diorama/contact_shadow.gd").new()
 var _pad := MeshInstance3D.new()
 var _grid: Node3D
 var _models: Array[Node3D] = []
@@ -70,6 +71,7 @@ func _ready() -> void:
 	stage.add_child(_marker)
 	_build_grid()
 	_refresh_models()
+	avatar.add_child(_shadow)
 	avatar.position = Vector3(feet.x,0.02,feet.y)
 	# Keep the hamster readable when walking behind a wheel or a tall shelf.
 	var outline := ShaderMaterial.new()
@@ -198,6 +200,10 @@ func _camera_step(delta: float) -> void:
 	_walls.visible = cos(_yaw)>0.35
 	_dim = lerpf(_dim,1.0 if close and _activity.kind=="bed" else 0.0,blend)
 	view.modulate = Color.WHITE.lerp(Color("96aceb"),_dim)
+
+func _process(_delta: float) -> void:
+	var point := avatar.global_position
+	_shadow.place(Vector3(point.x, 0, point.z), 1.14, maxf(0, point.y - 0.09), avatar.modulate.a)
 
 func _physics_process(delta: float) -> void:
 	if editing or _closing:

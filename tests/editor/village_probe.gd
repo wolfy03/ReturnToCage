@@ -90,6 +90,9 @@ func _run() -> void:
 func _check_residents(life: VillageLife) -> bool:
 	if life == null or life.residents.size() != 5:
 		return false
+	for mouse in life.residents.values():
+		if mouse.shadow == null or not mouse.shadow.is_visible_in_tree():
+			return false
 	var bubble := life.village.get_node("Chatter") as Label
 	var farmer := life.residents[&"Greeter"]
 	life.present(1.25, 0)

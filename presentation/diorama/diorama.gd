@@ -17,12 +17,14 @@ const ZOOM := 1.55
 var _life: VillageLife
 var _view: Camera2D
 var _bounds := Rect2()
+var _tops: Array[AABB]
 
 func _ready() -> void:
 	texture = stage.get_texture()
 	camera.rotation.x = -PITCH
 	var terrain := Terrain.new()
 	_bounds = terrain.build(region, set_root, UNIT, RISE)
+	_tops = terrain.tops
 	Scenery.new().build(region, set_root, UNIT, RISE)
 	if terrain.underground:
 		$Stage/Sun.light_color = Color("ffebc8")
@@ -72,7 +74,7 @@ func _project(source: Node2D) -> void:
 		return
 	var card := Billboard.new()
 	set_root.add_child(card)
-	card.bind(source, UNIT, RISE)
+	card.bind(source, UNIT, RISE, _tops)
 
 func _sync_camera() -> void:
 	var viewport := get_viewport()

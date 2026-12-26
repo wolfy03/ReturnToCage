@@ -54,6 +54,7 @@ func bind_mouse(sprite: AnimatedSprite2D, marker: FieldDecoration) -> void:
 	var mouse := Mouse.new()
 	add_child(mouse)
 	mouse.bind(sprite, 1.0, 1.0 / cos(PITCH))
+	mouse.enable_shadow([])
 	mouse.name = marker.name
 	residents[marker.name] = mouse
 	var home := Vector2(marker.position.x, marker.depth)

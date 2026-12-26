@@ -80,6 +80,7 @@ func _exercise() -> void:
 	if room==null or not room.get_script() or room.get("layout")==null:
 		return
 	await frames(8)
+	check(room.avatar.get_node("ContactShadow").is_visible_in_tree(), "indoor contact shadow")
 	await _shot("interior")
 	var origin := actor.global_position
 	Input.action_press(&"move_down")
