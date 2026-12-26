@@ -10,6 +10,7 @@ func run(t: Node) -> void:
 	await _check_enemy(t, &"sewer_rat_spear", false)
 	await _check_enemy(t, &"sewer_rat_bow", false)
 	await _check_enemy(t, &"frog", true)
+	await _check_enemy(t, &"bat", false)
 
 func _check_enemy(t: Node, enemy_id: StringName, expects_airborne: bool) -> void:
 	var label := String(enemy_id)
@@ -63,6 +64,7 @@ func _check_enemy(t: Node, enemy_id: StringName, expects_airborne: bool) -> void
 
 	enemy.change_state(&"idle")
 	enemy.velocity = Vector2.ZERO
+	enemy.depth_speed = 0.0
 	_tick(presenter, 4)
 	t.assert_equal(presenter.current_animation, profile.idle_animation, label + " idles when still")
 	if not expects_airborne:

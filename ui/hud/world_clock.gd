@@ -53,6 +53,6 @@ func _refresh() -> void:
 	if minute != _minute:
 		_minute = minute
 		readout.text = "%02d:%02d" % [floori(minute / 60.0), minute % 60]
-	var texture := MOON if EnvironmentPresenter.night_weight(time) >= 0.5 else SUN
+	var texture := MOON if GameSession.is_night() else SUN
 	if icon.texture != texture:
 		icon.texture = texture

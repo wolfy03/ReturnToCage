@@ -1,0 +1,111 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/enemies/bat/dusk_bat.svg" id="1"]
+
+[sub_resource type="AtlasTexture" id="Cell0"]
+atlas = ExtResource("1")
+region = Rect2(0, 0, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell1"]
+atlas = ExtResource("1")
+region = Rect2(256, 0, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell2"]
+atlas = ExtResource("1")
+region = Rect2(512, 0, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell3"]
+atlas = ExtResource("1")
+region = Rect2(768, 0, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell4"]
+atlas = ExtResource("1")
+region = Rect2(0, 192, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell5"]
+atlas = ExtResource("1")
+region = Rect2(256, 192, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell6"]
+atlas = ExtResource("1")
+region = Rect2(512, 192, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell7"]
+atlas = ExtResource("1")
+region = Rect2(768, 192, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell8"]
+atlas = ExtResource("1")
+region = Rect2(0, 384, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell9"]
+atlas = ExtResource("1")
+region = Rect2(256, 384, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell10"]
+atlas = ExtResource("1")
+region = Rect2(512, 384, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell11"]
+atlas = ExtResource("1")
+region = Rect2(768, 384, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell12"]
+atlas = ExtResource("1")
+region = Rect2(0, 576, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell13"]
+atlas = ExtResource("1")
+region = Rect2(256, 576, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell14"]
+atlas = ExtResource("1")
+region = Rect2(512, 576, 256, 192)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="Cell15"]
+atlas = ExtResource("1")
+region = Rect2(768, 576, 256, 192)
+filter_clip = true
+
+[resource]
+animations = [{
+"frames": [{"duration": 1.0, "texture": SubResource("Cell0")}, {"duration": 1.0, "texture": SubResource("Cell1")}, {"duration": 1.0, "texture": SubResource("Cell2")}, {"duration": 1.0, "texture": SubResource("Cell3")}, {"duration": 1.0, "texture": SubResource("Cell4")}, {"duration": 1.0, "texture": SubResource("Cell5")}],
+"loop": true,
+"name": &"idle",
+"speed": 13.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("Cell0")}, {"duration": 1.0, "texture": SubResource("Cell1")}, {"duration": 1.0, "texture": SubResource("Cell2")}, {"duration": 1.0, "texture": SubResource("Cell3")}, {"duration": 1.0, "texture": SubResource("Cell4")}, {"duration": 1.0, "texture": SubResource("Cell5")}],
+"loop": true,
+"name": &"move",
+"speed": 19.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("Cell6")}, {"duration": 1.0, "texture": SubResource("Cell7")}, {"duration": 1.0, "texture": SubResource("Cell8")}, {"duration": 1.0, "texture": SubResource("Cell9")}, {"duration": 1.0, "texture": SubResource("Cell10")}, {"duration": 1.0, "texture": SubResource("Cell11")}],
+"loop": false,
+"name": &"attack",
+"speed": 8.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("Cell12")}, {"duration": 1.0, "texture": SubResource("Cell3")}],
+"loop": false,
+"name": &"hurt",
+"speed": 10.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("Cell12")}, {"duration": 1.0, "texture": SubResource("Cell13")}, {"duration": 1.0, "texture": SubResource("Cell14")}, {"duration": 1.0, "texture": SubResource("Cell15")}],
+"loop": false,
+"name": &"death",
+"speed": 10.0
+}]

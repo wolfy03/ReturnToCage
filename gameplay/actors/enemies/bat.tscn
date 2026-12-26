@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://gameplay/actors/enemies/bat_agent.gd" id="1"]
+[ext_resource type="Script" path="res://gameplay/components/health_component.gd" id="2"]
+[ext_resource type="Script" path="res://gameplay/components/hurtbox_component.gd" id="3"]
+[ext_resource type="Script" path="res://gameplay/components/network_enemy_component.gd" id="4"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/enemy_state.gd" id="5"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/bat_attack.gd" id="6"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/hurt_state.gd" id="7"]
+[ext_resource type="Script" path="res://gameplay/actors/enemies/dead_state.gd" id="8"]
+
+[sub_resource type="RectangleShape2D" id="BodyShape"]
+size = Vector2(30, 22)
+
+[sub_resource type="RectangleShape2D" id="HurtShape"]
+size = Vector2(36, 28)
+
+[node name="Bat" type="CharacterBody2D"]
+collision_layer = 0
+collision_mask = 0
+script = ExtResource("1")
+animation_profile_path = "res://presentation/enemy/profiles/bat_animation_profile.tres"
+
+[node name="Visual" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-15, 11, -17, 0, -8, -11, 8, -11, 17, -2, 15, 11)
+color = Color(0.55, 0.33, 0.78, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("BodyShape")
+
+[node name="Health" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+max_health = 16.0
+
+[node name="NetworkEnemy" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("4")
+
+[node name="Hurtbox" type="Area2D" parent="."]
+unique_name_in_owner = true
+collision_layer = 2
+collision_mask = 4
+script = ExtResource("3")
+faction = &"hostile"
+health_path = NodePath("../Health")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+shape = SubResource("HurtShape")
+
+[node name="States" type="Node" parent="."]
+unique_name_in_owner = true
+
+[node name="Idle" type="Node" parent="States"]
+script = ExtResource("5")
+
+[node name="Chase" type="Node" parent="States"]
+script = ExtResource("5")
+
+[node name="Attack" type="Node" parent="States"]
+script = ExtResource("6")
+duration_seconds = 0.8
+recovery_seconds = 0.3
+
+[node name="Hurt" type="Node" parent="States"]
+script = ExtResource("7")
+
+[node name="Dead" type="Node" parent="States"]
+script = ExtResource("8")

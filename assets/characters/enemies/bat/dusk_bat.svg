@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="768" viewBox="0 0 512 384">
+<defs>
+<g id="wing" stroke-linejoin="round">
+<path fill="#251932" stroke="#d0a7ff" stroke-width="1.6" d="M6 1Q28-34 58-17Q47-11 48 7Q34-1 30 13Q19 7 9 18Z"/>
+<path fill="#ac528b" d="M11 1Q31-25 53-17Q44-8 46 2Q34-4 29 9Q20 4 11 14Z"/>
+<path fill="#663963" d="M10 2Q30-16 47-14L44-6Q32-8 29 8Q20 4 12 14Z"/>
+<path fill="none" stroke="#392445" stroke-width="3" d="M8 3Q30-25 55-17M30 11Q30-9 40-17M18 11L33-14"/>
+<path fill="none" stroke="#b79bdf" stroke-width="2" d="M10 0Q30-27 55-17"/>
+<path fill="#ffebc2" d="M28-15L30-23L34-16Z"/>
+</g>
+<g id="body" stroke="#201429" stroke-width="2" stroke-linejoin="round">
+<path fill="#594171" d="M-12 3Q-21-7-18-25Q-9-24-4-13L6-13Q12-25 19-24Q22-9 13 3L16 8L12 7Q9 17 0 19Q-12 17-13 9L-17 10Z"/>
+<path fill="#ed7695" stroke="none" d="M-14-19L-6-10L-13-4ZM16-19L14-4L8-10Z"/>
+<path fill="#9982bc" stroke="none" d="M-14-2L-8-11L-2-12L-4-16L5-12L9-13L15-2L6 3L0 1L-9 4Z"/>
+<path fill="#342440" d="M-12 1L-9-5L-1-2L9-6L13 1L10 8L0 12L-9 9Z"/>
+<path fill="#f8aa51" stroke="none" d="M-9-2L-2 1L-5 4L-9 3ZM4 1L11-3L10 3L7 4Z"/>
+<path fill="#fffad7" stroke="none" d="M-7 0H-5V3H-7ZM7 0H9V3H7ZM-5 7L-2 8L-4 13ZM4 8L8 7L6 13Z"/>
+<path fill="#ea849f" stroke="none" d="M-2 4H4L1 7Z"/>
+<path fill="#d5adff" stroke="none" d="M-16-22L-10-18L-14-19L-14-10ZM16-22L10-15L12-20Z"/>
+</g>
+</defs>
+<g transform="translate(64 48)">
+<use xlink:href="#wing" transform="scale(-0.88 0.792) rotate(-34)"/>
+<use xlink:href="#wing" transform="scale(0.88 0.792) rotate(-34)"/>
+<g transform="rotate(-6)"><use xlink:href="#body"/>
+</g>
+</g>
+<g transform="translate(192 48)">
+<use xlink:href="#wing" transform="scale(-1 0.9) rotate(-9)"/>
+<use xlink:href="#wing" transform="scale(1 0.9) rotate(-9)"/>
+<g transform="rotate(0)"><use xlink:href="#body"/>
+</g>
+</g>
+<g transform="translate(320 48)">
+<use xlink:href="#wing" transform="scale(-0.94 0.846) rotate(20)"/>
+<use xlink:href="#wing" transform="scale(0.94 0.846) rotate(20)"/>
+<g transform="rotate(4)"><use xlink:href="#body"/>
+</g>
+</g>
+<g transform="translate(448 48)">
+<use xlink:href="#wing" transform="scale(-0.77 0.6930000000000001) rotate(43)"/>
+<use xlink:href="#wing" transform="scale(0.77 0.6930000000000001) rotate(43)"/>
+<g transform="rotate(6)"><use xlink:href="#body"/>
+</g>
+</g>
+<g transform="translate(64 144)">
+<use xlink:href="#wing" transform="scale(-1 0.9) rotate(13)"/>
+<use xlink:href="#wing" transform="scale(1 0.9) rotate(13)"/>
+<g transform="rotate(3)"><use xlink:href="#body"/>
+</g>
+</g>
+<g transform="translate(192 144)">
+<use xlink:href="#wing" transform="scale(-0.95 0.855) rotate(-18)"/>
+<use xlink:href="#wing" transform="scale(0.95 0.855) rotate(-18)"/>
+<g transform="rotate(-3)"><use xlink:href="#body"/>
+</g>
+</g>
+<g transform="translate(320 144)">
+<use xlink:href="#wing" transform="scale(-0.69 0.621) rotate(-43)"/>
+<use xlink:href="#wing" transform="scale(0.69 0.621) rotate(-43)"/>
+<g transform="rotate(-9)"><use xlink:href="#body"/>
+<g transform="scale(-1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+<g transform="scale(1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+</g>
+</g>
+<g transform="translate(448 144)">
+<use xlink:href="#wing" transform="scale(-0.58 0.522) rotate(-55)"/>
+<use xlink:href="#wing" transform="scale(0.58 0.522) rotate(-55)"/>
+<g transform="rotate(-14)"><use xlink:href="#body"/>
+<g transform="scale(-1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+<g transform="scale(1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+</g>
+</g>
+<g transform="translate(64 240)">
+<use xlink:href="#wing" transform="scale(-0.59 0.531) rotate(-24)"/>
+<use xlink:href="#wing" transform="scale(0.59 0.531) rotate(-24)"/>
+<g transform="rotate(17)"><use xlink:href="#body"/>
+<g transform="scale(-1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+<g transform="scale(1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+</g>
+</g>
+<g transform="translate(192 240)">
+<use xlink:href="#wing" transform="scale(-0.55 0.49500000000000005) rotate(0)"/>
+<use xlink:href="#wing" transform="scale(0.55 0.49500000000000005) rotate(0)"/>
+<g transform="rotate(31)"><use xlink:href="#body"/>
+<g transform="scale(-1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+<g transform="scale(1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+</g>
+</g>
+<g transform="translate(320 240)">
+<use xlink:href="#wing" transform="scale(-1 0.9) rotate(12)"/>
+<use xlink:href="#wing" transform="scale(1 0.9) rotate(12)"/>
+<g transform="rotate(10)"><use xlink:href="#body"/>
+<g transform="scale(-1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+<g transform="scale(1 1)"><path fill="#ff4346" d="M2 0L23-5L11 3L5 4Z"/><path fill="#fff5a8" d="M3 1L14-2L9 3L6 3Z"/></g>
+</g>
+<path transform="translate(5 0)" fill="#fff4cf" stroke="#ff9863" stroke-width="1" opacity="1" d="M25-23Q25 13-22 27Q15 10 25-23Z"/>
+<path transform="translate(11 4)" fill="#fff4cf" stroke="#ff9863" stroke-width="1" opacity="1" d="M25-23Q25 13-22 27Q15 10 25-23Z"/>
+<path transform="translate(17 8)" fill="#fff4cf" stroke="#ff9863" stroke-width="1" opacity="1" d="M25-23Q25 13-22 27Q15 10 25-23Z"/>
+</g>
+<g transform="translate(448 240)">
+<use xlink:href="#wing" transform="scale(-0.96 0.864) rotate(30)"/>
+<use xlink:href="#wing" transform="scale(0.96 0.864) rotate(30)"/>
+<g transform="rotate(0)"><use xlink:href="#body"/>
+</g>
+<path transform="translate(10 0)" fill="#fff4cf" stroke="#ff9863" stroke-width="1" opacity="0.55" d="M25-23Q25 13-22 27Q15 10 25-23Z"/>
+<path transform="translate(16 4)" fill="#fff4cf" stroke="#ff9863" stroke-width="1" opacity="0.55" d="M25-23Q25 13-22 27Q15 10 25-23Z"/>
+<path transform="translate(22 8)" fill="#fff4cf" stroke="#ff9863" stroke-width="1" opacity="0.55" d="M25-23Q25 13-22 27Q15 10 25-23Z"/>
+</g>
+<g transform="translate(64 336)">
+<use xlink:href="#wing" transform="scale(-0.77 0.6930000000000001) rotate(12)"/>
+<use xlink:href="#wing" transform="scale(0.77 0.6930000000000001) rotate(12)"/>
+<g transform="rotate(-20)"><use xlink:href="#body"/>
+</g>
+</g>
+<g transform="translate(192 336)">
+<use xlink:href="#wing" transform="scale(-0.48 0.432) rotate(44)"/>
+<use xlink:href="#wing" transform="scale(0.48 0.432) rotate(44)"/>
+<g transform="rotate(55)"><use xlink:href="#body"/>
+</g>
+</g>
+<g transform="translate(320 336)">
+<use xlink:href="#wing" transform="scale(-0.37 0.333) rotate(36)"/>
+<use xlink:href="#wing" transform="scale(0.37 0.333) rotate(36)"/>
+<g transform="rotate(112)"><use xlink:href="#body"/>
+</g>
+</g>
+<g transform="translate(448 336)">
+<use xlink:href="#wing" transform="scale(-0.34 0.30600000000000005) rotate(19)"/>
+<use xlink:href="#wing" transform="scale(0.34 0.30600000000000005) rotate(19)"/>
+<g transform="rotate(176)"><use xlink:href="#body"/>
+</g>
+</g>
+</svg>

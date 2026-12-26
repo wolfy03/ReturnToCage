@@ -101,6 +101,18 @@ func _on_enemy_finished(actor: EnemyAgent, generation: int) -> void:
 	for stack in LootRollService.roll(table, Callable(ContentRegistry, "get_item"), GameSession.current_difficulty_for_world(world_id).loot_multiplier):
 		_loot_manager.spawn_loot(stack, actor.global_position, Callable(), Vector2.INF, actor.depth)
 	print("[ENEMY] Death %d" % actor.network_entity_id)
+	_remove_actor(actor)
+
+## A live nocturnal creature leaving at dawn is not a kill or a loot roll.
+func retire_enemy(entity_id: int) -> void:
+	var actor := get_enemy(entity_id)
+	if actor == null or not actor.is_simulation_authority() or actor.current_state_id == &"dead":
+		return
+	_enemies.erase(entity_id)
+	actor.set_physics_process(false)
+	_remove_actor(actor)
+
+func _remove_actor(actor: EnemyAgent) -> void:
 	var entity_id := actor.network_entity_id
 	_registry.unregister_entity(entity_id)
 	if is_instance_valid(actor):

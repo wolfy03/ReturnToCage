@@ -120,6 +120,16 @@ func time_of_day() -> float:
 	var elapsed := play_time_seconds if NetworkManager.is_authoritative_simulation() else _client_visual_seconds
 	return fposmod(START_HOUR / 24.0 + elapsed / DAY_SECONDS, 1.0)
 
+static func night_weight(time: float) -> float:
+	return smoothstep(5.8, 8.0, absf(time * 24.0 - 12.0))
+
+func is_night() -> bool:
+	return night_weight(time_of_day()) >= 0.5
+
+## Group the two halves of a night around midnight into one encounter.
+func night_index() -> int:
+	return floori(play_time_seconds / DAY_SECONDS + START_HOUR / 24.0 + 0.5)
+
 func _process(delta: float) -> void:
 	if not NetworkManager.is_authoritative_simulation():
 		_client_visual_seconds += delta

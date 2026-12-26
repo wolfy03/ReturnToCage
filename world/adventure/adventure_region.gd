@@ -1,5 +1,16 @@
 extends Node2D
 
+# Open stretches of sky in each forest map. Settlements and sewers have no roost.
+const BAT_ROOSTS := {
+	&"forest_region": Vector2(470, 343),
+	&"forest_fern": Vector2(2940, 350),
+	&"forest_brook": Vector2(4340, 364),
+	&"forest_ridge": Vector2(5750, 312),
+	&"forest_orchard": Vector2(7150, 343),
+}
+var _bat_id := 0
+var _bat_night := -1
+
 var context: AdventureContext
 var server_runtime_mode: bool = false
 var environment_presenter: EnvironmentPresenter
@@ -38,7 +49,27 @@ func configure_server_runtime(p_world_id: StringName, p_region_id: StringName) -
 		loot_manager.configure_world(p_world_id)
 	_remove_runtime_duplicate_services()
 
+func _physics_process(_delta: float) -> void:
+	var night := GameSession.night_index() if GameSession.is_night() else -1
+	if night == _bat_night:
+		return
+	var manager := get_node("EnemySpawnManager") as EnemySpawnManager
+	if _bat_id > 0:
+		manager.retire_enemy(_bat_id)
+		_bat_id = 0
+	_bat_night = night
+	if night < 0:
+		return
+	var key := StringName("bat_%s_%d" % [context.region_id, night])
+	if _gather_session != null and _gather_session.defeated_spawns.has(key):
+		return
+	_bat_id = manager.spawn_enemy(&"bat", to_global(BAT_ROOSTS[context.region_id]))
+	var bat := manager.get_enemy(_bat_id)
+	if bat != null:
+		bat.finished.connect(_remember_defeat.bind(key))
+
 func _ready() -> void:
+	set_physics_process(false)
 	if context == null:
 		push_error("AdventureRegion requires AdventureContext")
 		return
@@ -65,6 +96,7 @@ func _ready() -> void:
 	_create_death_drops()
 	var spawn_enemies := (NetworkManager.is_authoritative_simulation()
 			and (server_runtime_mode or not NetworkManager.is_multiplayer_active()))
+	set_physics_process(spawn_enemies and BAT_ROOSTS.has(context.region_id))
 	var enemy_manager := get_node("EnemySpawnManager") as EnemySpawnManager
 	for marker in find_children("*", "Marker2D", true, false):
 		if marker is FieldGatherPoint and marker.enabled and not _consumed_gather.has(marker.interaction_id):
