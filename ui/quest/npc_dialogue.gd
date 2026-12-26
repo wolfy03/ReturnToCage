@@ -1,6 +1,7 @@
 class_name NPCQuestDialogue
 extends ScrollContainer
 
+signal batch_requested
 signal action_requested(action: QuestIntentCommand.Action, id: StringName, run: int)
 
 var _body: VBoxContainer
@@ -72,6 +73,10 @@ func _shop(bag: InventoryModel, busy: bool, loot: Array[ItemStack]) -> void:
 	_body.add_child(header)
 	var intro := QuestUIWidgets.label(header, "DIALOGUE_TRADE_HINT")
 	intro.size_flags_horizontal = SIZE_EXPAND_FILL
+	var batch := QuestUIWidgets.button(header, "DIALOGUE_BATCH_TITLE", batch_requested.emit)
+	batch.name = "BatchSale"
+	batch.disabled = busy
+	batch.custom_minimum_size = Vector2(136, 40)
 	var purse := QuestUIWidgets.label(header, LocalizationManager.text("DIALOGUE_TRADE_BALANCE", {"count": balance}), true)
 	purse.autowrap_mode = TextServer.AUTOWRAP_OFF
 	header.add_theme_constant_override("separation", 18)

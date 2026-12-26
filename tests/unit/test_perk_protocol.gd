@@ -5,7 +5,7 @@ const OWNER: StringName = &"player_11111111111111111111111111111111"
 const OTHER: StringName = &"player_22222222222222222222222222222222"
 
 func run(t: Node) -> void:
-	t.assert_equal(NetworkProtocol.VERSION, 40, "perk messages travel unchanged in protocol v40")
+	t.assert_equal(NetworkProtocol.VERSION, 41, "perk messages travel unchanged in protocol v41")
 	_test_intent(t)
 	_test_result(t)
 	_test_state(t)

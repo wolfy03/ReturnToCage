@@ -1,5 +1,5 @@
 class_name TradeQuantityPanel
-extends ColorRect
+extends TradePopup
 ## A local quote only. The merchant commits the full quantity on confirmation.
 
 signal confirmed(action: QuestIntentCommand.Action, id: StringName, quantity: int)
@@ -22,24 +22,7 @@ var _balance: Label
 var _confirm: Button
 
 func _ready() -> void:
-	hide()
-	color = Color("100f0bbb")
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(center)
-	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var panel := PanelContainer.new()
-	panel.mouse_filter = MOUSE_FILTER_STOP
-	panel.custom_minimum_size.x = 440
-	var style := ItemUIStyle.box(Color("2d2a20"), ItemUIStyle.ACCENT, 2)
-	style.set_content_margin_all(22)
-	style.set_corner_radius_all(7)
-	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 14)
-	panel.add_child(body)
+	var body := _build_body(440)
 	var heading := _row(body)
 	_title = _label(heading, true)
 	_title.add_theme_font_size_override("font_size", 24)
@@ -49,15 +32,7 @@ func _ready() -> void:
 	_details = _label(body)
 	var controls := _row(body)
 	_minus = QuestUIWidgets.button(controls, "−", _step.bind(-1))
-	_field = LineEdit.new()
-	_field.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
-	_field.size_flags_horizontal = SIZE_EXPAND_FILL
-	_field.add_theme_font_size_override("font_size", 22)
-	_field.add_theme_color_override("font_color", ItemUIStyle.TEXT)
-	_field.add_theme_stylebox_override("normal", ItemUIStyle.box(Color("191a14"), ItemUIStyle.MUTED))
-	_field.add_theme_stylebox_override("focus", ItemUIStyle.box(Color.TRANSPARENT, ItemUIStyle.ACCENT, 2))
-	controls.add_child(_field)
+	_field = _number_field(controls)
 	_field.text_changed.connect(_update_quote.unbind(1))
 	_field.text_submitted.connect(_accept.unbind(1))
 	_plus = QuestUIWidgets.button(controls, "+", _step.bind(1))
@@ -73,18 +48,6 @@ func _ready() -> void:
 	cancel.custom_minimum_size = Vector2(128, 44)
 	_confirm = QuestUIWidgets.button(actions, "", _accept)
 	_confirm.size_flags_horizontal = SIZE_EXPAND_FILL
-
-func _row(body: Control) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	body.add_child(row)
-	return row
-
-func _label(parent: Control, heading := false) -> Label:
-	var label := QuestUIWidgets.label(parent, "", heading)
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.size_flags_horizontal = SIZE_EXPAND_FILL
-	return label
 
 func open(action: Action, item: StringName, loot_count: int) -> void:
 	_action = action
@@ -117,10 +80,7 @@ func refresh() -> void:
 	_update_quote()
 
 func _amount() -> int:
-	var value := _field.text
-	if value.length() > 7 or not value.is_valid_int() or value.begins_with("+"):
-		return 0
-	return maxi(0, value.to_int())
+	return _parse_amount(_field.text)
 
 func _step(delta: int) -> void:
 	_field.text = str(clampi(_amount() + delta, 1, maxi(1, _maximum)))
@@ -156,8 +116,3 @@ func _accept() -> void:
 	var quantity := _amount()
 	hide()
 	confirmed.emit(_action, _item, quantity)
-
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		accept_event()
-		hide()

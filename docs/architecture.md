@@ -10,6 +10,8 @@
 지불할 때 비워지는 칸까지 반영한다. 최대치보다 적게 거래하면 칸이 비지 않을 수도 있어 입력한 수량은 따로 검사한다.
 거래 품목과 단가는 `VillageTradeService`가 결정한다. 개인 가방 안에서의 거래에는 `InventoryModel.exchange`를,
 원정 전리품 판매에는 `transfer_to`를 사용한다. 두 가방 모두 수량과 공간 검사에 통과한 뒤에만 변경한다.
+여러 품목은 `TradeBatchPanel`이 출처별로 `VillageSale`에 담는다. `sell_batch`는 가방 판매분과 원정 판매분을 분리해
+가방에서 빠질 물품을 `transfer_to`의 `destination_inputs`로 넘긴다. 대금 수령 공간은 판매분을 모두 뺀 상태로 검사한다.
 
 ## 플레이어 활
 

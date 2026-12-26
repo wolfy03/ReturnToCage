@@ -24,7 +24,8 @@ func bind(source: QuestReplicationService) -> void:
 	service = source
 	service.command_completed.connect(_receive)
 
-func submit(action: QuestIntentCommand.Action, target: StringName, run: int = 0, quantity: int = 0) -> bool:
+func submit(action: QuestIntentCommand.Action, target: StringName, run: int = 0, quantity: int = 0,
+		sale: VillageSale = null) -> bool:
 	if busy or not is_instance_valid(service) or not service.supports_intent_results():
 		return false
 	var request := Request.new()
@@ -39,6 +40,8 @@ func submit(action: QuestIntentCommand.Action, target: StringName, run: int = 0,
 	match action:
 		QuestIntentCommand.Action.TALK:
 			request.sequence = service.request_talk(target)
+		QuestIntentCommand.Action.SELL_BATCH:
+			request.sequence = service.request_sale(sale)
 		QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL, QuestIntentCommand.Action.SELL_LOOT:
 			request.sequence = service.request_trade(action, target, quantity)
 		QuestIntentCommand.Action.CLAIM_ACHIEVEMENT:

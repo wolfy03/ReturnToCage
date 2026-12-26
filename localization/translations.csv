@@ -439,6 +439,13 @@ SIGN_BORI,,Bori · Quests,보리 · 의뢰소
 DIALOGUE_PODO_GREETING,,What do you need for the road?,길 떠날 준비는 다 됐어?
 DIALOGUE_TRADE_BALANCE,,Clean Pebbles ×{count},깨끗한 조약돌 ×{count}
 DIALOGUE_TRADE_HINT,,Prices are per item. Choose a quantity and check the total before confirming.,표시된 가격은 한 개 기준이야. 수량을 고르고 총액을 확인한 뒤 거래해.
+DIALOGUE_BATCH_TITLE,,Bulk sale,일괄 판매
+DIALOGUE_BATCH_ALL,,Select all,전체 선택
+DIALOGUE_BATCH_CLEAR,,Clear selection,선택 해제
+DIALOGUE_BATCH_CONFIRM,,Sell selected items,선택한 물건 판매
+DIALOGUE_BATCH_EMPTY,,You have no items to sell.,판매할 수 있는 물건이 없습니다.
+DIALOGUE_BATCH_UNIT,,Owned {limit} · {price} each,보유 {limit}개  ·  개당 {price}
+DIALOGUE_BATCH_TOTAL,,{rows} selected  ·  {count} items  ·  +{total} pebbles,{rows}항목 선택  ·  총 {count}개  ·  조약돌 +{total}개
 DIALOGUE_QUANTITY_MAX,,Max,최대
 DIALOGUE_QUANTITY_SHOP,,Shop,잡화점
 DIALOGUE_QUANTITY_UNIT,,{price} pebbles each   ·   Up to {limit},개당 조약돌 {price}개   ·   최대 {limit}개

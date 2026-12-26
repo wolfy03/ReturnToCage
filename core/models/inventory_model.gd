@@ -151,7 +151,9 @@ func exchange(inputs: Array[ItemStack], outputs: Array[ItemStack]) -> CommandRes
 	return result
 
 ## Both layouts are staged before either owner changes. No Save/wire round trip.
-func transfer_to(destination: InventoryModel, inputs: Array[ItemStack], outputs: Array[ItemStack]) -> CommandResult:
+## Destination inputs are removed before crediting the combined proceeds.
+func transfer_to(destination: InventoryModel, inputs: Array[ItemStack], outputs: Array[ItemStack],
+		destination_inputs: Array[ItemStack] = []) -> CommandResult:
 	if destination == null or destination == self or not _mutation_allowed() or not destination._mutation_allowed():
 		return CommandResult.make(false, "Inventory transfer unavailable")
 	var source_revision := _layout_revision
@@ -160,7 +162,7 @@ func transfer_to(destination: InventoryModel, inputs: Array[ItemStack], outputs:
 	var destination_stage := destination._copy_layout()
 	var result := source_stage._apply_exchange(inputs, [])
 	if result.success:
-		result = destination_stage._apply_exchange([], outputs)
+		result = destination_stage._apply_exchange(destination_inputs, outputs)
 	if not result.success:
 		return result
 	if not _mutation_allowed() or not destination._mutation_allowed() or source_revision != _layout_revision or destination_revision != destination._layout_revision:

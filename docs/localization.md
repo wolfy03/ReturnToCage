@@ -4,6 +4,7 @@
 전리품 판매와 주운 조약돌 이동은 `DIALOGUE_LOOT_*`로 구분한다.
 수량 창은 `DIALOGUE_QUANTITY_*`로 단가와 최대 수량(`{price}`, `{limit}`), 선택 수량과 총액(`{count}`, `{total}`),
 거래 전후 잔액(`{before}`, `{after}`)을 표시한다.
+일괄 판매 창의 `DIALOGUE_BATCH_*`는 항목별 보유 수량과 단가, 선택 항목 수(`{rows}`), 총수량(`{count}`), 대금(`{total}`)을 표시한다.
 `LocalizationAudit`은 퀘스트 수락·보고 주민과 `TALK_TO_NPC` 목표 주민의 이름 키를 모두 검사한다.
 
 화면에 보이는 글은 Godot 기본 Localization(CSV → `Translation`)으로 번역한다. 지원 언어는 **영어(`en`)와

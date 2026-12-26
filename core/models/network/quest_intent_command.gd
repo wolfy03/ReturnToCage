@@ -16,7 +16,7 @@ extends RefCounted
 ## consumes the sequence first and only then rejects the payload.
 
 ## v38 SELL_LOOT always draws from this expedition. SELL only draws from the bag.
-enum Action { TALK, ACCEPT, REPORT, CLAIM, CLAIM_ACHIEVEMENT, BUY, SELL, SELL_LOOT }
+enum Action { TALK, ACCEPT, REPORT, CLAIM, CLAIM_ACHIEVEMENT, BUY, SELL, SELL_LOOT, SELL_BATCH }
 
 const KEYS := ["action", "target_id", "expected_run", "quantity", "sequence", "world_id", "world_revision"]
 const MAX_ID_LENGTH := 64
@@ -27,6 +27,7 @@ var action: Action = Action.TALK
 var target_id: StringName = &""
 var expected_run: int = 0
 var quantity: int = 0
+var sale: VillageSale
 var sequence: int = -1
 var world_id: StringName = &""
 var world_revision: int = -1
@@ -51,13 +52,13 @@ static func needs_conversation(p_action: Action) -> bool:
 	return uses_run(p_action) or is_trade(p_action)
 
 static func is_trade(p_action: Action) -> bool:
-	return p_action in [Action.BUY, Action.SELL, Action.SELL_LOOT]
+	return p_action in [Action.BUY, Action.SELL, Action.SELL_LOOT, Action.SELL_BATCH]
 
 func returns_loot() -> bool:
-	return (action == Action.TALK and target_id == VillageTradeService.MERCHANT) or action == Action.SELL_LOOT
+	return (action == Action.TALK and target_id == VillageTradeService.MERCHANT) or action in [Action.SELL_LOOT, Action.SELL_BATCH]
 
 func to_payload() -> Dictionary:
-	return {
+	var data := {
 		"action": int(action),
 		"target_id": String(target_id),
 		"expected_run": expected_run,
@@ -66,6 +67,9 @@ func to_payload() -> Dictionary:
 		"world_id": String(world_id),
 		"world_revision": world_revision,
 	}
+	if sale != null:
+		data["sale"] = sale.to_payload()
+	return data
 
 ## Always returns a command. sequence is filled whenever the payload carries a
 ## usable one, even if another field is wrong; error_message names the first
@@ -86,12 +90,17 @@ static func from_payload(payload: Variant) -> QuestIntentCommand:
 	command.target_id = StringName(data.target_id)
 	command.expected_run = data.expected_run
 	command.quantity = data.quantity
+	if command.action == Action.SELL_BATCH:
+		command.sale = VillageSale.from_payload(data.sale)
+		if command.sale == null:
+			command.error_message = "Invalid sale selection"
 	command.world_id = StringName(data.world_id)
 	command.world_revision = data.world_revision
 	return command
 
 static func _payload_error(data: Dictionary) -> String:
-	if data.size() != KEYS.size():
+	var batch: bool = data.get("action") is int and data.action == Action.SELL_BATCH
+	if data.size() != KEYS.size() + int(batch) or (batch and not data.has("sale")):
 		return "Quest intent has unexpected fields"
 	for key in KEYS:
 		if not data.has(key):
@@ -104,13 +113,16 @@ static func _payload_error(data: Dictionary) -> String:
 			return "Quest intent %s must be a string" % key
 	if data.sequence <= 0 or data.sequence > MAX_SEQUENCE:
 		return "Quest intent sequence is out of range"
-	if data.action < Action.TALK or data.action > Action.SELL_LOOT:
+	if data.action < Action.TALK or data.action > Action.SELL_BATCH:
 		return "Unknown quest intent action"
 	if not _valid_id(data.target_id, false) or not _valid_id(data.world_id, true):
 		return "Quest intent IDs are malformed"
 	if data.world_revision < 0:
 		return "Quest intent world revision is negative"
-	if is_trade(data.action as Action):
+	if batch:
+		if data.target_id != String(VillageTradeService.MERCHANT) or data.quantity != 0:
+			return "Batch sale requires the merchant and per-item quantities"
+	elif is_trade(data.action as Action):
 		if data.quantity < 1 or data.quantity > VillageTradeService.MAX_QUANTITY:
 			return "Trade quantity is out of range"
 	elif data.quantity != 0:

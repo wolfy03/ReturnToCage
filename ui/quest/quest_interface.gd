@@ -25,6 +25,7 @@ var _quests: QuestJournalPanel
 var _achievements: QuestJournalPanel
 var _dialogue: NPCQuestDialogue
 var _quantity: TradeQuantityPanel
+var _batch: TradeBatchPanel
 var _target: InteractionTarget
 var _actor: PlayerActor
 var _npc: StringName
@@ -139,6 +140,10 @@ func _build() -> void:
 	_quantity = TradeQuantityPanel.new()
 	_modal.add_child(_quantity)
 	_quantity.confirmed.connect(_confirm_trade)
+	_batch = TradeBatchPanel.new()
+	_modal.add_child(_batch)
+	_dialogue.batch_requested.connect(_open_batch)
+	_batch.confirmed.connect(_confirm_batch)
 
 func apply_ui_scale() -> void:
 	UiScale.fit(_root)
@@ -184,7 +189,9 @@ func _input(event: InputEvent) -> void:
 	# Run before item windows or the HUD's offline pause can consume Escape.
 	if event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
-		if _quantity.visible:
+		if _batch.visible:
+			_batch.hide()
+		elif _quantity.visible:
 			_quantity.hide()
 		else:
 			close()
@@ -256,6 +263,7 @@ func _leave_page() -> void:
 	set_process(false)
 	_commands.cancel()
 	if was_dialogue:
+		_batch.hide()
 		_quantity.hide()
 		if is_instance_valid(_service):
 			_service.clear_conversation_view()
@@ -265,7 +273,10 @@ func _leave_page() -> void:
 ## Keyboard focus that reaches a control below it (Tab past the modal's last
 ## control does) moves into the modal instead. A higher layer keeps its focus.
 func _focus_changed(control: Control) -> void:
-	if _page == Page.CLOSED or (_quantity if _quantity.visible else _modal).is_ancestor_of(control):
+	if _page == Page.CLOSED:
+		return
+	var active := _batch if _batch.visible else (_quantity if _quantity.visible else _modal)
+	if active.is_ancestor_of(control):
 		return
 	var below := control.get_canvas_layer_node()
 	if below == null or below.layer < layer or below == self:
@@ -275,7 +286,9 @@ func _focus_changed(control: Control) -> void:
 ## Only for the screen that asked: the next one opens without a chosen button.
 func _focus_modal(page: Page) -> void:
 	if _page == page and _page != Page.CLOSED:
-		if _quantity.visible:
+		if _batch.visible:
+			_batch.focus_first()
+		elif _quantity.visible:
 			_quantity.focus_quantity()
 		else:
 			_close_button.grab_focus()
@@ -316,16 +329,24 @@ func _track(id: StringName) -> void:
 func _claim_achievement(id: StringName) -> void:
 	_submit(QuestIntentCommand.Action.CLAIM_ACHIEVEMENT, id, 0)
 
+func _open_batch() -> void:
+	if _approved and _npc == VillageTradeService.MERCHANT and not _commands.busy and not _quantity.visible:
+		_batch.open(_shop_loot)
+
+func _confirm_batch(sale: VillageSale) -> void:
+	_submit(QuestIntentCommand.Action.SELL_BATCH, VillageTradeService.MERCHANT, 0, 0, sale)
+
 func _confirm_trade(action: QuestIntentCommand.Action, id: StringName, quantity: int) -> void:
 	_submit(action, id, 0, quantity)
 
-func _submit(action: QuestIntentCommand.Action, id: StringName, run: int, quantity: int = 0) -> void:
-	if _commands.busy or _quantity.visible:
+func _submit(action: QuestIntentCommand.Action, id: StringName, run: int, quantity: int = 0,
+		sale: VillageSale = null) -> void:
+	if _commands.busy or _quantity.visible or _batch.visible:
 		return
 	if QuestIntentCommand.is_trade(action):
 		if not _approved or _npc != VillageTradeService.MERCHANT:
 			return
-		if quantity == 0:
+		if quantity == 0 and action != QuestIntentCommand.Action.SELL_BATCH:
 			var loot_count := 0
 			for stack in _shop_loot:
 				if stack.item_id == id:
@@ -333,7 +354,7 @@ func _submit(action: QuestIntentCommand.Action, id: StringName, run: int, quanti
 			_quantity.open(action, id, loot_count)
 			return
 	_notice = ""
-	if not _commands.submit(action, id, run, quantity) and _page != Page.CLOSED and _notice.is_empty():
+	if not _commands.submit(action, id, run, quantity, sale) and _page != Page.CLOSED and _notice.is_empty():
 		_notice = "QUEST_NOTICE_UNAVAILABLE"
 	_schedule_refresh()
 
@@ -347,7 +368,7 @@ func _command_completed(result: QuestIntentResult) -> void:
 	if result.action == QuestIntentCommand.Action.TALK:
 		_approved = result.success and result.target_id == _npc
 		_shop_loot = result.loot_items() if _approved else []
-	elif result.success and result.action == QuestIntentCommand.Action.SELL_LOOT:
+	elif result.success and result.action in [QuestIntentCommand.Action.SELL_LOOT, QuestIntentCommand.Action.SELL_BATCH]:
 		# Keep sold-out rows in place until closing so repeated clicks cannot
 		# sell the next item or a matching item in the bag.
 		var updated: Array[ItemStack] = []
@@ -420,6 +441,7 @@ func _refresh() -> void:
 			related = _rows(false)
 		_dialogue.display(_npc, _approved, _commands.busy, related, _shop_loot)
 		_quantity.refresh()
+		_batch.refresh()
 
 func _world_changed(owner: StringName, _world: PlayerWorldState) -> void:
 	if owner == GameSession.get_local_player_id():
