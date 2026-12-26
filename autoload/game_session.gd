@@ -1318,7 +1318,7 @@ func finish_adventure(result: AdventureSession.Result, consume_return_item: bool
 		return last_message
 	adventure.active_session.result = result
 	var finished_region := adventure.active_session.context.region_id if adventure.active_session.context != null else &""
-	if finished_region in ForestRoute.REGIONS:
+	if finished_region in ForestRoute.ALL_REGIONS:
 		finished_region = &"forest_region"
 	var finisher := get_local_player_id()
 	var survival_seconds := _take_survival_seconds(finisher, true)

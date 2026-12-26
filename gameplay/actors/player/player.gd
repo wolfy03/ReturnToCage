@@ -104,6 +104,7 @@ func _ready() -> void:
 		return
 	_life_id = GameSession.arm_player_life(peer_id) if is_simulation_authority() else -1
 	movement.configure(self, input, _bound_state.stats)
+	movement.landed.connect(_on_landed)
 	var runtime := GameSession.get_player_runtime(peer_id)
 	combat.configure(self, _bound_state.stats, runtime.combat if runtime != null else null, combat_action)
 	dodge.configure(self, combat_action, combat, movement, health)
@@ -404,6 +405,19 @@ func _sync_persistent_health() -> void:
 	health.health_changed.emit(health.current_health, health.max_health)
 	if health.current_health <= 0.0:
 		_on_died(DamageContext.new(0.0, &"periodic", self, &"effect"))
+
+## A normal jump and a two-branch drop are safe. Above that, damage
+## scales with excess kinetic energy at contact, independent of airtime.
+static func fall_damage(impact_speed: float) -> float:
+	const SAFE_SPEED := 580.0
+	const SPEED_SQUARED_PER_HP := 24000.0
+	if impact_speed <= SAFE_SPEED:
+		return 0.0
+	return ceilf((impact_speed * impact_speed - SAFE_SPEED * SAFE_SPEED) / SPEED_SQUARED_PER_HP)
+
+func _on_landed(impact_speed: float) -> void:
+	if is_simulation_authority() and has_current_life():
+		health.receive_fall_damage(fall_damage(impact_speed))
 
 func _on_damaged(context: DamageContext) -> void:
 	if not is_simulation_authority():

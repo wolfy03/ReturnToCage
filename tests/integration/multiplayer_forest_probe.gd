@@ -264,21 +264,32 @@ func _run_host_scenario() -> void:
 	_finish_success()
 
 func _follow_trail(peer: int, passage: StringName) -> bool:
-	for i in 5:
+	var steps: Array[StringName] = []
+	steps.resize(ForestRoute.REGIONS.size() - 1)
+	steps.fill(passage)
+	if peer != 1 and passage == ForestRoute.EAST:
+		# Detour before the village while the host remains in the first forest.
+		steps.pop_back()
+		steps.append_array([ForestRoute.FORK, ForestRoute.EAST, ForestRoute.EAST, ForestRoute.EAST,
+			ForestRoute.WEST, ForestRoute.WEST, ForestRoute.WEST, ForestRoute.WEST, ForestRoute.EAST])
+	for direction in steps:
 		var region := GameSession.get_peer_world(peer).region_id
-		var destination := ForestRoute.destination(region, passage)
+		var destination := ForestRoute.destination(region, direction)
 		var actor := NetworkManager.authoritative_actor(peer)
-		var target := _server_root.runtime(GameSession.get_peer_world_id(peer)).interaction_target(passage)
+		var target := _server_root.runtime(GameSession.get_peer_world_id(peer)).interaction_target(direction)
+		if target == null or destination.is_empty():
+			_fail("missing forest passage in " + region)
+			return false
 		actor.global_position = target.global_position
-		actor.movement.depth = 0.0
+		actor.movement.depth = GroundSpace.BACK if direction == ForestRoute.FORK else 0.0
 		actor.velocity = Vector2.ZERO
 		if peer == 1:
-			var result := NetworkManager.request_enter_region(passage, destination)
+			var result := NetworkManager.request_enter_region(direction, destination)
 			if not result.success:
 				_fail("host passage: " + result.message)
 				return false
 		else:
-			_send_command(peer, "TRAVEL", {"passage": passage, "destination": destination})
+			_send_command(peer, "TRAVEL", {"passage": direction, "destination": destination})
 		if not await _wait_until(func() -> bool:
 			return GameSession.get_peer_world(peer).region_id == destination and NetworkManager.is_peer_world_ready(peer)
 		, 8.0):

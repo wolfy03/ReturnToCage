@@ -110,8 +110,15 @@ script = ExtResource("10")
 depth = 88.0
 asset_path = "res://assets/decorations/forest/mushroom_3.png"
 
-[node name="Bush7470" type="Marker2D" parent="Decorations"]
-position = Vector2(7470, 513)
+[node name="WoodlandPath" type="Marker2D" parent="Decorations"]
+position = Vector2(7530, 433)
+scale = Vector2(0.222, 0.222)
+script = ExtResource("10")
+depth = -150.0
+asset_path = "res://assets/decorations/forest/woodland_path.png"
+
+[node name="Bush7380" type="Marker2D" parent="Decorations"]
+position = Vector2(7380, 513)
 script = ExtResource("10")
 depth = -128.0
 asset_path = "res://assets/decorations/forest/bush_3.png"
@@ -167,6 +174,15 @@ point_id = &"trail_west"
 position = Vector2(7700, 517)
 script = ExtResource("7")
 point_id = &"trail_east"
+
+[node name="ForkEntry" type="Marker2D" parent="RegionPoints"]
+position = Vector2(7460, 517)
+script = ExtResource("7")
+point_id = &"trail_fork"
+
+[node name="ForkPassage" type="Marker2D" parent="RegionPoints"]
+position = Vector2(7530, 510)
+rotation = -1.5707964
 
 [node name="WestPassage" type="Marker2D" parent="RegionPoints"]
 position = Vector2(6642, 510)

@@ -1,6 +1,7 @@
 class_name MovementComponent
 extends Node
 
+signal landed(impact_speed: float)
 signal mode_changed
 signal climb_hint_changed
 
@@ -120,7 +121,11 @@ func _walk(delta: float) -> void:
 		body.velocity.x = planar.x
 		depth_speed = planar.y
 	var old_depth := depth
+	# move_and_slide removes the vertical velocity on impact.
+	var impact_speed := body.velocity.y
 	depth = _ground.move_body(body, depth, depth_speed, delta)
+	if mode == Mode.AIR and body.is_on_floor() and impact_speed > 0.0:
+		landed.emit(impact_speed)
 	if is_equal_approx(depth, old_depth):
 		depth_speed = 0.0
 	if (absf(old_depth) <= GroundSpace.CLIMB_REACH) != (absf(depth) <= GroundSpace.CLIMB_REACH):
