@@ -55,7 +55,8 @@ extends RefCounted
 # v37 adds BUY and SELL to the resident conversation protocol.
 # v38 separates expedition sales and includes private loot counts in shop replies.
 # v39 assigns separate forest and village worlds that older peers cannot load.
-const VERSION := 39
+# v40 binds a whole trade quantity to the request and its reply.
+const VERSION := 40
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

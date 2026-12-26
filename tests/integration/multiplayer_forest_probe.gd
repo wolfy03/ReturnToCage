@@ -350,10 +350,9 @@ func _village_step(step: String) -> bool:
 				return replies.size() == 2 and replies[1].success and replies[1].loot_count(drop.item_id) == drop.quantity - 1 \
 					and bag.count(&"clean_pebble") == 1):
 				return false
-			for balance in [2, 3]:
-				quests.request_trade(QuestIntentCommand.Action.SELL, &"berry")
-				if not await _wait_until(func() -> bool: return bag.count(&"clean_pebble") == balance):
-					return false
+			quests.request_trade(QuestIntentCommand.Action.SELL, &"berry", 2)
+			if not await _wait_until(func() -> bool: return bag.count(&"clean_pebble") == 3):
+				return false
 			quests.request_trade(QuestIntentCommand.Action.BUY, &"water_drop")
 			return await _wait_until(func() -> bool:
 				return quests.quest_view(id).completed and bag.count(&"water_drop") == 2 and bag.count(&"clean_pebble") == 1)

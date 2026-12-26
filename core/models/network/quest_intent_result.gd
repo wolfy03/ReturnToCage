@@ -3,11 +3,12 @@ extends RefCounted
 ## One result of a quest intent. The machine code and request identity are
 ## independent of the message shown to the requester.
 
-const KEYS := ["sequence", "action", "target_id", "expected_run", "code", "message", "loot"]
+const KEYS := ["sequence", "action", "target_id", "expected_run", "quantity", "code", "message", "loot"]
 var sequence: int
 var action: QuestIntentCommand.Action
 var target_id: StringName
 var expected_run: int
+var quantity: int
 var success: bool
 var code: StringName
 var message: String
@@ -20,6 +21,7 @@ static func make(command: QuestIntentCommand, ok: bool, reason_code: StringName,
 	result.action = command.action
 	result.target_id = command.target_id
 	result.expected_run = command.expected_run
+	result.quantity = command.quantity
 	result.success = ok
 	result.code = &"ok" if ok else (&"rejected" if reason_code.is_empty() else reason_code)
 	result.message = text
@@ -36,7 +38,7 @@ func loot_items() -> Array[ItemStack]:
 
 func encode() -> String:
 	return JSON.stringify({"sequence": sequence, "action": int(action), "target_id": String(target_id),
-		"expected_run": expected_run, "code": String(code), "message": message, "loot": loot})
+		"expected_run": expected_run, "quantity": quantity, "code": String(code), "message": message, "loot": loot})
 
 ## v21 extension of an existing result RPC. Decode only the dedicated command
 ## type, never status/toast text. The caller must still match its pending intent.
@@ -46,7 +48,7 @@ static func decode(ok: bool, raw: Variant, command: QuestIntentCommand) -> Quest
 	for key in KEYS:
 		if not raw.has(key):
 			return null
-	for key in ["sequence", "action", "expected_run"]:
+	for key in ["sequence", "action", "expected_run", "quantity"]:
 		if not SaveData.is_integer(raw[key]) or int(raw[key]) != int(command.get(key)):
 			return null
 	if not raw.target_id is String or raw.target_id != String(command.target_id) \

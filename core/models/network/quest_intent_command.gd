@@ -18,7 +18,7 @@ extends RefCounted
 ## v38 SELL_LOOT always draws from this expedition. SELL only draws from the bag.
 enum Action { TALK, ACCEPT, REPORT, CLAIM, CLAIM_ACHIEVEMENT, BUY, SELL, SELL_LOOT }
 
-const KEYS := ["action", "target_id", "expected_run", "sequence", "world_id", "world_revision"]
+const KEYS := ["action", "target_id", "expected_run", "quantity", "sequence", "world_id", "world_revision"]
 const MAX_ID_LENGTH := 64
 const MAX_SEQUENCE := 0x7fffffff
 const MAX_RUN := 0x7fffffff
@@ -26,17 +26,19 @@ const MAX_RUN := 0x7fffffff
 var action: Action = Action.TALK
 var target_id: StringName = &""
 var expected_run: int = 0
+var quantity: int = 0
 var sequence: int = -1
 var world_id: StringName = &""
 var world_revision: int = -1
 var error_message: String = ""
 
 static func make(p_action: Action, p_target_id: StringName, p_expected_run: int, p_sequence: int,
-		p_world_id: StringName, p_world_revision: int) -> QuestIntentCommand:
+		p_world_id: StringName, p_world_revision: int, p_quantity: int = 0) -> QuestIntentCommand:
 	var command := QuestIntentCommand.new()
 	command.action = p_action
 	command.target_id = p_target_id
 	command.expected_run = p_expected_run
+	command.quantity = p_quantity
 	command.sequence = p_sequence
 	command.world_id = p_world_id
 	command.world_revision = p_world_revision
@@ -59,6 +61,7 @@ func to_payload() -> Dictionary:
 		"action": int(action),
 		"target_id": String(target_id),
 		"expected_run": expected_run,
+		"quantity": quantity,
 		"sequence": sequence,
 		"world_id": String(world_id),
 		"world_revision": world_revision,
@@ -82,6 +85,7 @@ static func from_payload(payload: Variant) -> QuestIntentCommand:
 	command.action = int(data.action) as Action
 	command.target_id = StringName(data.target_id)
 	command.expected_run = data.expected_run
+	command.quantity = data.quantity
 	command.world_id = StringName(data.world_id)
 	command.world_revision = data.world_revision
 	return command
@@ -92,7 +96,7 @@ static func _payload_error(data: Dictionary) -> String:
 	for key in KEYS:
 		if not data.has(key):
 			return "Quest intent is missing %s" % key
-	for key in ["action", "expected_run", "sequence", "world_revision"]:
+	for key in ["action", "expected_run", "quantity", "sequence", "world_revision"]:
 		if not data[key] is int:
 			return "Quest intent %s must be an integer" % key
 	for key in ["target_id", "world_id"]:
@@ -106,6 +110,11 @@ static func _payload_error(data: Dictionary) -> String:
 		return "Quest intent IDs are malformed"
 	if data.world_revision < 0:
 		return "Quest intent world revision is negative"
+	if is_trade(data.action as Action):
+		if data.quantity < 1 or data.quantity > VillageTradeService.MAX_QUANTITY:
+			return "Trade quantity is out of range"
+	elif data.quantity != 0:
+		return "Only trades may specify a quantity"
 	if uses_run(data.action as Action):
 		if data.expected_run < 0 or data.expected_run > MAX_RUN:
 			return "Quest intent run is out of range"

@@ -47,9 +47,20 @@ func _boundaries() -> void:
 	_t.assert_true(not VillageTradeService.exchange(bag, &"berry", true).success, "cannot buy without stones")
 	_t.assert_true(not VillageTradeService.exchange(bag, &"berry", false).success, "sale needs room for change")
 	_t.assert_equal(bag.to_slot_dict(), before, "failed trades preserve every slot")
-	bag.remove_item(&"berry", 1)
-	_t.assert_true(VillageTradeService.exchange(bag, &"berry", false).success and bag.count(STONE) == 1,
+	_t.assert_equal(VillageTradeService.maximum(bag, &"berry", false), 2, "selling all frees the only slot")
+	_t.assert_true(not VillageTradeService.fits(bag, &"berry", false, false, 1), "a smaller sale may not fit")
+	_t.assert_true(VillageTradeService.exchange(bag, &"berry", false, 2).success and bag.count(STONE) == 2,
 		"a sale may reuse the emptied slot")
+	bag.add_item(STONE, 28)
+	_t.assert_equal(VillageTradeService.maximum(bag, &"berry", true), 0, "payment slot cannot hold 15 berries")
+	_t.assert_true(not VillageTradeService.exchange(bag, &"berry", true, 15).success and bag.count(STONE) == 30,
+		"no partial purchase or charge")
+	var large := InventoryModel.new(4, Callable(ContentRegistry, "get_item"))
+	large.add_item(STONE, 24)
+	var changes := []
+	large.changed.connect(func() -> void: changes.append(true))
+	_t.assert_true(VillageTradeService.exchange(large, &"berry", true, 12).success, "multi-stack purchase")
+	_t.assert_equal([large.count(&"berry"), large.count(STONE), changes.size()], [12, 0, 1], "single commit")
 	var loot := InventoryModel.new(2, Callable(ContentRegistry, "get_item"))
 	loot.add_item(&"berry", 2)
 	bag.clear()
@@ -57,25 +68,32 @@ func _boundaries() -> void:
 	_t.assert_true(not VillageTradeService.sell_loot(loot, bag, &"berry").success, "no room for loot payment")
 	_t.assert_true(not VillageTradeService.sell_loot(loot, bag, &"return_seed").success, "protected loot cannot be sold")
 	_t.assert_equal([bag.count(&"berry"), loot.count(&"berry")], [2, 2], "both sources survive failed transfers")
-	var command := QuestIntentCommand.make(A.SELL_LOOT, &"berry", 0, 8, &"adventure:forest_region", 1)
+	var command := QuestIntentCommand.make(A.SELL_LOOT, &"berry", 0, 8, &"adventure:forest_region", 1, 2)
 	var reply := QuestIntentResult.make(command, true, &"ok", "")
 	reply.loot[&"berry"] = 1
 	var raw: Dictionary = JSON.parse_string(reply.encode())
 	var decoded := QuestIntentResult.decode(true, raw, command)
 	_t.assert_true(decoded != null and decoded.loot_count(&"berry") == 1, "private loot round trip")
-	var ordinary := QuestIntentCommand.make(A.SELL, &"berry", 0, 8, &"adventure:forest_region", 1)
+	var ordinary := QuestIntentCommand.make(A.SELL, &"berry", 0, 8, &"adventure:forest_region", 1, 2)
 	var unrelated := raw.duplicate(true)
 	unrelated.action = A.SELL
 	_t.assert_true(QuestIntentResult.decode(true, unrelated, ordinary) == null, "ordinary bag replies cannot carry loot")
 	var old := raw.duplicate(true)
-	old.erase("loot")
-	_t.assert_true(QuestIntentResult.decode(true, old, command) == null, "v37 reply fails the v38 contract")
+	old.erase("quantity")
+	_t.assert_true(QuestIntentResult.decode(true, old, command) == null, "v39 reply lacks quantity")
+	old.quantity = 1
+	_t.assert_true(QuestIntentResult.decode(true, old, command) == null, "reject a different quantity")
 	for invalid in [{"berry": -1}, {"berry": 1.2}, {"twig_sword": 1}, {"fake": 1}, []]:
 		raw.loot = invalid
 		_t.assert_true(QuestIntentResult.decode(true, raw, command) == null, "invalid shop data rejected")
-	var payload := QuestIntentCommand.make(A.BUY, &"berry", 1, 7, &"adventure:forest_region", 1).to_payload()
+	var payload := QuestIntentCommand.make(A.BUY, &"berry", 1, 7, &"adventure:forest_region", 1, 2).to_payload()
 	_t.assert_true(not QuestIntentCommand.from_payload(payload).error_message.is_empty(), "trades cannot carry a run")
 	payload.expected_run = 0
+	_t.assert_equal(QuestIntentCommand.from_payload(payload).quantity, 2, "batch request round trip")
+	for invalid in [0, -1, 2.5, "2", VillageTradeService.MAX_QUANTITY + 1]:
+		payload.quantity = invalid
+		_t.assert_true(not QuestIntentCommand.from_payload(payload).error_message.is_empty(), "invalid quantity")
+	payload.quantity = 2
 	payload.price = 0
 	_t.assert_true(not QuestIntentCommand.from_payload(payload).error_message.is_empty(), "clients cannot set prices")
 
@@ -93,13 +111,37 @@ func _talk(id: StringName) -> void:
 	await InputProbe.key(_t, key.physical_keycode)
 	_t.assert_true(_ui._approved and _ui._npc == id, "E opens approved dialogue at %s" % id)
 
-func _press(id: String) -> void:
+func _press(id: String, quantity: int = 1) -> void:
 	var button := _ui._dialogue.find_child(id, true, false) as Button
 	_t.assert_true(button != null and button.is_visible_in_tree() and not button.disabled, "can press " + id)
 	if button != null:
 		_ui._dialogue.ensure_control_visible(button)
 		await InputProbe._frames(_t)
 		await InputProbe.click(_t, button)
+		var panel := _ui._quantity
+		if panel.visible and quantity > 0:
+			if quantity > 1:
+				await InputProbe.key(_t, KEY_0 + quantity, 48 + quantity)
+			_t.assert_equal(panel._field.text, str(quantity), "type quantity for " + id)
+			_t.assert_true(not panel._confirm.disabled, "can confirm " + id)
+			await InputProbe.click(_t, panel._confirm)
+
+func _quote(bag: InventoryModel) -> void:
+	await _press("Buy_berry", 0)
+	var panel := _ui._quantity
+	_t.assert_true(panel.visible and panel._maximum == 3, "seven pebbles buy at most three berries")
+	await InputProbe.click(_t, panel._plus)
+	_t.assert_equal(panel._field.text, "2", "increase quantity")
+	await InputProbe.click(_t, panel._max_button)
+	_t.assert_true(panel._field.text == "3" and panel._total.text.contains("6"), "preview full price")
+	await _capture("quantity")
+	await InputProbe.click(_t, panel._minus)
+	_t.assert_equal(panel._field.text, "2", "decrease quantity")
+	panel.focus_quantity()
+	await InputProbe.key(_t, KEY_4, 52)
+	_t.assert_true(panel._confirm.disabled, "cannot confirm overspending")
+	await InputProbe.key(_t, KEY_ESCAPE)
+	_t.assert_true(not panel.visible and _ui._approved and bag.count(STONE) == 7, "cancel only the quote")
 
 func _cross(passage: StringName, destination: StringName) -> bool:
 	var target := _actor.get_parent().get_node(NodePath(passage)) as InteractionTarget
@@ -139,8 +181,11 @@ func _visit() -> void:
 	_t.assert_equal(bag.count(STONE), 7, "the six-stone reward cannot be collected twice")
 	await _talk(&"podo")
 	await _capture("shop")
-	await _press("Buy_berry")
-	_t.assert_equal([bag.count(&"berry"), bag.count(STONE)], [2, 5], "buy consumes the advertised price")
+	await _quote(bag)
+	await _press("Buy_berry", 3)
+	_t.assert_equal([bag.count(&"berry"), bag.count(STONE)], [4, 1], "buy consumes the advertised batch price")
+	await _press("Sell_berry", 2)
+	_t.assert_equal([bag.count(&"berry"), bag.count(STONE)], [2, 3], "sell a partial stack")
 	_t.assert_equal(_service.quest_view(PICK).objectives[0].progress, 0, "bought berries are not gathered berries")
 	_actor.global_position.x -= 300
 	_service.request_trade(A.SELL, &"berry")
@@ -155,7 +200,7 @@ func _visit() -> void:
 		_t.assert_true(target.interact(_actor) and not target.enabled, "pick one berry at " + bush)
 	var manager := _actor.get_parent().get_node("LootSpawnManager") as LootSpawnManager
 	for id: StringName in [&"moss_fiber", STONE]:
-		var entity := manager.spawn_loot(ItemStack.new(id, 1), _actor.global_position, Callable(), Vector2.INF, _actor.movement.depth)
+		var entity := manager.spawn_loot(ItemStack.new(id, 3), _actor.global_position, Callable(), Vector2.INF, _actor.movement.depth)
 		_t.assert_true(manager.server_try_pickup(_actor.peer_id, entity).success, "pick up dropped " + id)
 	if not await _cross(ForestRoute.EAST, &"mouse_village_region"):
 		return
@@ -169,18 +214,18 @@ func _visit() -> void:
 	await _talk(&"podo")
 	await _capture("expedition")
 	await _press("SellLoot_berry")
-	_t.assert_equal([loot.count(&"berry"), bag.count(&"berry"), bag.count(STONE)], [1, 2, 6],
+	_t.assert_equal([loot.count(&"berry"), bag.count(&"berry"), bag.count(STONE)], [1, 2, 4],
 		"sale only removes a gathered berry, even with an identical bag item")
-	await _press("SellLoot_moss_fiber")
+	await _press("SellLoot_moss_fiber", 3)
 	var sold := _ui._dialogue.find_child("SellLoot_moss_fiber", true, false) as Button
 	_t.assert_true(sold != null and sold.disabled, "depleted loot stays disabled in its original row")
-	await _press("SellLoot_clean_pebble")
-	_t.assert_equal([loot.count(&"moss_fiber"), loot.count(STONE), bag.count(STONE)], [0, 0, 8],
+	await _press("SellLoot_clean_pebble", 3)
+	_t.assert_equal([loot.count(&"moss_fiber"), loot.count(STONE), bag.count(STONE)], [0, 0, 10],
 		"drop payment and found currency reach bag")
 	_service.request_trade(A.SELL_LOOT, &"water_drop")
-	_t.assert_equal([bag.count(&"water_drop"), bag.count(STONE)], [1, 8], "no fallback to bag on empty loot")
-	await _press("Buy_water_drop")
-	_t.assert_equal([bag.count(&"water_drop"), bag.count(STONE)], [2, 6], "spend proceeds immediately")
+	_t.assert_equal([bag.count(&"water_drop"), bag.count(STONE)], [1, 10], "no fallback to bag on empty loot")
+	await _press("Buy_water_drop", 2)
+	_t.assert_equal([bag.count(&"water_drop"), bag.count(STONE)], [3, 6], "spend proceeds immediately")
 	_t.assert_true(_service.quest_view(PICK).completed, "sale preserves gathering credit")
 	await _talk(&"bori")
 	await _press("DIALOGUE_REPORT_village_berries")

@@ -977,7 +977,7 @@ func village_loot_for_peer(peer_id: int) -> InventoryModel:
 	return personal.unsecured_loot if personal != null else null
 
 ## Called after the host has checked the merchant, reach, world and actor.
-func trade_village_item(peer_id: int, item_id: StringName, action: QuestIntentCommand.Action) -> CommandResult:
+func trade_village_item(peer_id: int, item_id: StringName, action: QuestIntentCommand.Action, quantity: int) -> CommandResult:
 	var gate := _intent_gate()
 	if not gate.success:
 		return gate
@@ -988,9 +988,9 @@ func trade_village_item(peer_id: int, item_id: StringName, action: QuestIntentCo
 		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"actor_busy")
 	match action:
 		QuestIntentCommand.Action.SELL_LOOT:
-			return VillageTradeService.sell_loot(village_loot_for_peer(peer_id), player.inventory, item_id)
+			return VillageTradeService.sell_loot(village_loot_for_peer(peer_id), player.inventory, item_id, quantity)
 		QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL:
-			return VillageTradeService.exchange(player.inventory, item_id, action == QuestIntentCommand.Action.BUY)
+			return VillageTradeService.exchange(player.inventory, item_id, action == QuestIntentCommand.Action.BUY, quantity)
 	return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"invalid_action")
 
 func start_quest_command(quest_id: StringName, player_id: StringName, context: QuestInteractionContext,

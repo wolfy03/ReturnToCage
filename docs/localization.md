@@ -2,6 +2,8 @@
 
 마을의 상점과 의뢰 대화는 `DIALOGUE_*`, 가격과 잔액은 해당 키의 숫자 치환을 쓴다.
 전리품 판매와 주운 조약돌 이동은 `DIALOGUE_LOOT_*`로 구분한다.
+수량 창은 `DIALOGUE_QUANTITY_*`로 단가와 최대 수량(`{price}`, `{limit}`), 선택 수량과 총액(`{count}`, `{total}`),
+거래 전후 잔액(`{before}`, `{after}`)을 표시한다.
 `LocalizationAudit`은 퀘스트 수락·보고 주민과 `TALK_TO_NPC` 목표 주민의 이름 키를 모두 검사한다.
 
 화면에 보이는 글은 Godot 기본 Localization(CSV → `Translation`)으로 번역한다. 지원 언어는 **영어(`en`)와

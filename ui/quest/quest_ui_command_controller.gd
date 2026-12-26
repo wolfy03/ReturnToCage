@@ -14,6 +14,7 @@ class Request:
 	var action: QuestIntentCommand.Action
 	var target: StringName
 	var run: int
+	var quantity: int
 	var sequence := 0
 	var early: Dictionary[int, QuestIntentResult] = {}
 
@@ -23,13 +24,14 @@ func bind(source: QuestReplicationService) -> void:
 	service = source
 	service.command_completed.connect(_receive)
 
-func submit(action: QuestIntentCommand.Action, target: StringName, run: int = 0) -> bool:
+func submit(action: QuestIntentCommand.Action, target: StringName, run: int = 0, quantity: int = 0) -> bool:
 	if busy or not is_instance_valid(service) or not service.supports_intent_results():
 		return false
 	var request := Request.new()
 	request.action = action
 	request.target = target
 	request.run = run
+	request.quantity = quantity
 	_request = request
 	changed.emit()
 	if _request != request:
@@ -38,7 +40,7 @@ func submit(action: QuestIntentCommand.Action, target: StringName, run: int = 0)
 		QuestIntentCommand.Action.TALK:
 			request.sequence = service.request_talk(target)
 		QuestIntentCommand.Action.BUY, QuestIntentCommand.Action.SELL, QuestIntentCommand.Action.SELL_LOOT:
-			request.sequence = service.request_trade(action, target)
+			request.sequence = service.request_trade(action, target, quantity)
 		QuestIntentCommand.Action.CLAIM_ACHIEVEMENT:
 			request.sequence = service.request_achievement_reward(target)
 		_:
@@ -59,7 +61,8 @@ func submit(action: QuestIntentCommand.Action, target: StringName, run: int = 0)
 
 func _receive(result: QuestIntentResult) -> void:
 	var request := _request
-	if request == null or result.action != request.action or result.target_id != request.target or result.expected_run != request.run:
+	if request == null or result.action != request.action or result.target_id != request.target or result.expected_run != request.run \
+			or result.quantity != request.quantity:
 		return
 	if request.sequence == 0:
 		request.early[result.sequence] = result

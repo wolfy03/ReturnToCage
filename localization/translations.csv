@@ -438,12 +438,22 @@ SIGN_PODO,,Podo · Shop,포도 · 잡화점
 SIGN_BORI,,Bori · Quests,보리 · 의뢰소
 DIALOGUE_PODO_GREETING,,What do you need for the road?,길 떠날 준비는 다 됐어?
 DIALOGUE_TRADE_BALANCE,,Clean Pebbles ×{count},깨끗한 조약돌 ×{count}
-DIALOGUE_TRADE_HINT,,Trade one item at a time. Sell expedition loot here to spend the pebbles right away.,한 번에 하나씩 거래해. 원정 전리품을 팔면 받은 조약돌을 바로 쓸 수 있어.
+DIALOGUE_TRADE_HINT,,Prices are per item. Choose a quantity and check the total before confirming.,표시된 가격은 한 개 기준이야. 수량을 고르고 총액을 확인한 뒤 거래해.
+DIALOGUE_QUANTITY_MAX,,Max,최대
+DIALOGUE_QUANTITY_SHOP,,Shop,잡화점
+DIALOGUE_QUANTITY_UNIT,,{price} pebbles each   ·   Up to {limit},개당 조약돌 {price}개   ·   최대 {limit}개
+DIALOGUE_QUANTITY_BUY,,Confirm purchase,구매 확정
+DIALOGUE_QUANTITY_SELL,,Confirm sale,판매 확정
+DIALOGUE_QUANTITY_MOVE,,Move to bag,가방에 넣기
+DIALOGUE_QUANTITY_RANGE,,Enter a quantity within the limit.,거래 가능한 수량을 입력하세요.
+DIALOGUE_QUANTITY_COST,,Buy ×{count}   ·   −{total} pebbles,{count}개 구매   ·   조약돌 −{total}개
+DIALOGUE_QUANTITY_EARN,,Trade ×{count}   ·   +{total} pebbles,{count}개 정산   ·   조약돌 +{total}개
+DIALOGUE_QUANTITY_BALANCE,,Pebble balance   {before} → {after},조약돌 잔액   {before} → {after}
 DIALOGUE_LOOT_TITLE,,Expedition loot,원정 전리품
 DIALOGUE_TRADE_BAG,,Shop & personal bag,잡화점과 개인 가방
 DIALOGUE_LOOT_SELL,,Sell loot · +{price},전리품 판매 · +{price}
 DIALOGUE_LOOT_BANK,,Move to bag · +{price},가방에 넣기 · +{price}
-DIALOGUE_LOOT_MOVED,,Moved one clean pebble to your bag.,깨끗한 조약돌 한 개를 가방에 넣었습니다.
+DIALOGUE_LOOT_MOVED,,Moved clean pebbles to your bag.,깨끗한 조약돌을 가방에 넣었습니다.
 DIALOGUE_LOOT_MISSING,,You no longer have that expedition loot.,해당 원정 전리품이 없습니다.
 DIALOGUE_TRADE_OWNED,,Owned ×{count},보유 ×{count}
 DIALOGUE_TRADE_BUY,,Buy · −{price},구매 · −{price}

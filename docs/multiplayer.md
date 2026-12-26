@@ -7,20 +7,21 @@ This is an experimental 2-4 player cooperative host game foundation. It is inten
 Each trail and the village has a separate world ID. The host checks the current
 world revision, nearby passage and adjacent destination before moving a player.
 The six maps share one expedition until the player returns to the settlement.
-Both peers need v39 because older clients cannot load the new destinations.
+Clients predating v39 cannot load these destinations.
 
-## Village trade (protocol v38)
+## Village trade (protocol v40)
 
-The resident intent channel adds BUY and SELL. The target is an item ID, the run is zero,
-and one request trades one unit. The host consumes the sequence, checks the current world
-revision, actor, approved Podo conversation and counter reach, then looks up both prices.
+BUY, SELL and SELL_LOOT carry an item ID, a zero run and a positive integer `quantity`.
+Other intents carry zero quantity. The host consumes the sequence, checks the current world
+revision, actor, approved Podo conversation and counter reach, then calculates the total
+from the unit price. It commits the entire quantity in one operation or rejects the trade.
 The existing owner item snapshot carries the resulting bag. Bori accepts, reports and pays
 only village errands. Their progress uses the existing personal quest replication path.
-In v38, SELL_LOOT spends one unit from the sender's current expedition. A found pebble
-moves into the bag at face value. An empty stack never falls back to a bag sale.
+SELL_LOOT spends only the sender's current expedition loot. Found pebbles move into
+the bag at face value. Insufficient loot never triggers a sale from the bag.
 The result envelope requires a `loot` object. Only successful TALK to Podo and SELL_LOOT
 include nonempty counts, sent privately to the requester. The client matches the pending
-sequence, session and world revision before displaying them.
+sequence, quantity, session and world revision before displaying them. Both peers must run v40.
 
 ## Player bows (protocol v36)
 
