@@ -35,7 +35,14 @@ func _run_host_scenario() -> void:
 		_fail("clients did not reach sewer")
 		return
 	NetworkManager.authoritative_actor(1).position = Vector2(865, 510)
+	var approach := GameSession.adventure_session_for_peer(buyer).context.region_id
 	if not NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region").success or not await _wait_until(
+			func() -> bool: return approach in ExpeditionRoute.ROADS and GameSession.get_local_player_world().region_id == approach and _all_peers_ready(), 12.0):
+		_fail("host did not follow the same roadside as the clients")
+		return
+	var traveler := NetworkManager.authoritative_actor(1)
+	traveler.global_position = (traveler.get_parent().get_node("roadside_drain") as InteractionTarget).global_position
+	if not NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success or not await _wait_until(
 			func() -> bool: return SceneRouter.current_world_id() == SEWER and _all_peers_ready(), 12.0):
 		_fail("host did not reach sewer")
 		return

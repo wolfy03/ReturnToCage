@@ -328,8 +328,12 @@ func _command(command: String) -> void:
 			if not result.success:
 				_fail(result.message)
 				return
-			await _wait_until(func() -> bool: return SceneRouter.current_world_id() == SEWER and NetworkManager.is_local_world_ready() and _local_actor() != null, 15.0)
-			_confirm.rpc_id(1, command, {})
+		"DRAIN":
+			if not NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success:
+				_fail("drain request failed")
+				return
+			if await _wait_until(func() -> bool: return SceneRouter.current_world_id() == SEWER and NetworkManager.is_local_world_ready() and _local_actor() != null, 15.0):
+				_confirm.rpc_id(1, "ENTER", {})
 		"SYNCED":
 			if await _wait_until(func() -> bool: return service.can_request() and service.mirrored_slot(1) != null and _local_actor() != null \
 					and _perks().mirror != null and _perks().is_synchronised(), 10.0):
@@ -516,6 +520,14 @@ func _send_command(peer_id: int, command: String) -> void:
 			actor.position = Vector2(865, 510)
 			actor.velocity = Vector2.ZERO
 	_command.rpc_id(peer_id, command)
+	if command == "ENTER":
+		if not await _wait_until(func() -> bool:
+			return GameSession.get_peer_world(peer_id).region_id in ExpeditionRoute.ROADS and NetworkManager.is_peer_world_ready(peer_id), 10.0):
+			_fail("client failed to reach the roadside")
+			return
+		var traveler := NetworkManager.authoritative_actor(peer_id)
+		traveler.global_position = (traveler.get_parent().get_node("roadside_drain") as InteractionTarget).global_position
+		_command.rpc_id(peer_id, "DRAIN")
 
 # Shared -------------------------------------------------------------------------
 
