@@ -43,6 +43,11 @@ func bind(item: Node2D, unit: float, rise: float, tops: Array[AABB] = []) -> voi
 		_depth = -15.0
 	elif item.name == &"MiloVisual" or item.name == &"WorkbenchVisual":
 		_depth = GroundSpace.FACILITY_Z
+	elif owner_node is FieldDecoration and owner_node.name == &"WoodlandPath":
+		var trail := ShaderMaterial.new()
+		trail.shader = preload("res://presentation/diorama/woodland_path.gdshader")
+		trail.set_shader_parameter("painting", item.texture)
+		material_override = trail
 	elif item.name == &"Oak":
 		_depth = GroundSpace.OAK_Z
 		material_override = oak_material(item.texture)
