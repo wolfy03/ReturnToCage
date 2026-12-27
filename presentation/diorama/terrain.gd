@@ -76,9 +76,9 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		if tile >= 0:
 			material.set_shader_parameter("forest_tile", tile)
 			material.set_shader_parameter("forest_atlas", ForestSurfaces)
-			material.set_shader_parameter("block_size", box.size / unit)
+		material.set_shader_parameter("block_size", box.size / unit)
+		material.set_shader_parameter("ledge", not floor_tile and not wall)
 		material.set_shader_parameter("edge", front)
-		material.set_shader_parameter("height", -rect.position.y * rise)
 		block.material_override = material
 		stage.add_child(block)
 		body.visibility_layer = 0

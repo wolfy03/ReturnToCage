@@ -37,6 +37,7 @@ var resolution := OptionButton.new()
 var vsync := CheckButton.new()
 var limit := OptionButton.new()
 var ui_scale := OptionButton.new()
+var camera_angle := OptionButton.new()
 var bindings: Dictionary[StringName, Button] = {}
 var reset := Button.new()
 var _listening: StringName = &""
@@ -77,6 +78,7 @@ func _ready() -> void:
 	for i in LocalSettings.BUSES.size():
 		_volume(i)
 	_build_preview()
+	pages[Page.DISPLAY].add_theme_constant_override("separation", 7)
 	display_mode.add_item("SETTINGS_WINDOWED", LocalSettings.DisplayMode.WINDOWED)
 	display_mode.add_item("SETTINGS_FULLSCREEN", LocalSettings.DisplayMode.FULLSCREEN)
 	display_mode.add_item("SETTINGS_BORDERLESS", LocalSettings.DisplayMode.BORDERLESS)
@@ -93,6 +95,10 @@ func _ready() -> void:
 		ui_scale.add_item("SETTINGS_SCALE_DEFAULT" if percent == 100 else "%d%%" % percent, percent)
 	ui_scale.item_selected.connect(_select_ui_scale)
 	_row(Page.DISPLAY, "SETTINGS_UI_SCALE", ui_scale)
+	for degrees in range(GroundSpace.MIN_ANGLE, GroundSpace.MAX_ANGLE + 1):
+		camera_angle.add_item("%d°" % degrees, degrees)
+	camera_angle.item_selected.connect(_select_camera_angle)
+	_row(Page.DISPLAY, "SETTINGS_CAMERA_ANGLE", camera_angle)
 	_resolution_hint = _note(pages[Page.DISPLAY], "SETTINGS_WINDOW_HINT")
 	_build_keys()
 	_row(Page.LANGUAGE, "SETTINGS_LANGUAGE", language_option)
@@ -108,7 +114,7 @@ func _ready() -> void:
 
 func _row(page: Page, title: String, control: Control) -> void:
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.y = 44
+	row.custom_minimum_size.y = 37 if page == Page.DISPLAY else 44
 	pages[page].add_child(row)
 	var label := Label.new()
 	label.text = title
@@ -120,7 +126,7 @@ func _row(page: Page, title: String, control: Control) -> void:
 
 func _toggle(page: Page, title: String, button: CheckButton) -> void:
 	button.text = title
-	button.custom_minimum_size.y = 44
+	button.custom_minimum_size.y = 37 if page == Page.DISPLAY else 44
 	button.toggled.connect(_apply.unbind(1))
 	pages[page].add_child(button)
 
@@ -259,6 +265,7 @@ func refresh() -> void:
 	vsync.set_pressed_no_signal(LocalSettings.vsync)
 	limit.select(LocalSettings.FRAME_LIMITS.find(LocalSettings.fps_limit))
 	ui_scale.select(ui_scale.get_item_index(LocalSettings.ui_scale))
+	camera_angle.select(camera_angle.get_item_index(GroundSpace.camera_angle))
 	for button in _preview_buttons:
 		button.disabled = LocalSettings.muted
 	for i in sliders.size():
@@ -314,6 +321,10 @@ func _refresh_resolutions() -> void:
 
 func _format_size(size: Vector2i) -> String:
 	return "%d × %d" % [size.x, size.y]
+
+func _select_camera_angle(index: int) -> void:
+	GroundSpace.camera_angle = camera_angle.get_item_id(index)
+	_save()
 
 func _select_ui_scale(index: int) -> void:
 	LocalSettings.ui_scale = ui_scale.get_item_id(index)

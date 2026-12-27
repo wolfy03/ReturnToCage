@@ -155,10 +155,13 @@ func _sync() -> void:
 		_depth = _enemy.agent.depth - 1.0
 	var pose := source.global_transform
 	position = Vector3(pose.origin.x * _unit, -pose.origin.y * _rise, _depth * _unit)
+	if _player != null:
+		# Counteract the two-pixel sorting bias along the view axis.
+		position.y += 2.0 * sin(GroundSpace.PITCH) * _rise
 	# Put the weapon just in front of the player card along the camera axis.
 	# Compensating for pitch keeps the grip on the same screen pixel.
 	if _player != null and source is Sprite2D:
-		position += Vector3(0, tan(GroundSpace.PITCH), 1) * _unit
+		position += Vector3(0, sin(GroundSpace.PITCH) / cos(GroundSpace.BASE_PITCH), 1) * _unit
 		# Project both axes, including their rotation, before compensating
 		# for camera pitch. A steep aim is not a facing change.
 		flip_h = pose.determinant() < 0.0
@@ -206,7 +209,8 @@ func _sync_shadow() -> void:
 	var local := _player != null and _player.actor.is_local_player()
 	# The sprite's draw-order bias must not move the shadow past a ledge edge.
 	var depth := _player.actor.movement.depth if local else _depth
-	shadow.project(_tops, feet, depth, width, _unit, _rise, modulate.a, local)
+	var prediction := _player.actor.movement.predicted_landing(_tops, feet) if local else Vector3.INF
+	shadow.project(_tops, feet, depth, width, _unit, _unit / cos(GroundSpace.PITCH), modulate.a, local, prediction)
 
 # Unmirrored rear paw centers for draw, release and recovery.
 const DRAW_PAW := [Vector2.ZERO, Vector2(139,187), Vector2(114,187), Vector2(108,173),

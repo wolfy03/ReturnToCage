@@ -209,6 +209,15 @@ func _exercise_settings(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 				t.assert_true(music > 0 and is_equal_approx(AudioServer.get_bus_volume_linear(music), 0.62), "independent music level")
 			SettingsTabs.Page.DISPLAY:
 				t.assert_true(not settings._preview.playing, "audio preview stops when leaving the tab")
+				var original_angle := GroundSpace.camera_angle
+				for degrees: int in [27, 40, original_angle]:
+					var index := settings.camera_angle.get_item_index(degrees)
+					settings.camera_angle.select(index)
+					settings.camera_angle.item_selected.emit(index)
+					var saved := ConfigFile.new()
+					saved.load(LocalizationManager.settings_path)
+					t.assert_equal(saved.get_value("display", "camera_angle"), degrees, "angle saved from display page")
+					t.assert_equal(GroundSpace.camera_angle, degrees, "angle applies immediately")
 				settings.limit.select(3)
 				settings.limit.item_selected.emit(3)
 				t.assert_equal(Engine.max_fps, 90, "frame limit applies")

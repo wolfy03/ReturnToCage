@@ -39,6 +39,12 @@ func _ready() -> void:
 			check(item.shadow != null and item.shadow.is_visible_in_tree(), "settlement NPC shadow")
 			npc_count += 1
 	check(npc_count >= 2, "Milo and walking resident projected")
+	check(GroundSpace.camera_angle == 35, "default camera angle")
+	for degrees: int in [27, 40, 35]:
+		GroundSpace.camera_angle = degrees
+		await frames(4)
+		check(is_equal_approx(camera.rotation_degrees.x, -float(degrees)), "live camera angle")
+		await _check_alignment(stage, card, sprite)
 	await _check_free_walk(player, card)
 	var start := player.global_position
 	Input.action_press(&"move_right")
@@ -110,7 +116,7 @@ func _ready() -> void:
 func _check_alignment(stage: SubViewport, card: Sprite3D, sprite: AnimatedSprite2D) -> void:
 	await RenderingServer.frame_post_draw
 	check(stage.size == get_viewport().get_texture().get_image().get_size(), "stage matches output pixels")
-	var projected := stage.get_camera_3d().unproject_position(card.position)
+	var projected := stage.get_camera_3d().unproject_position(card.global_position)
 	var actual := (stage.get_parent() as Sprite2D).get_global_transform_with_canvas() * projected
 	var expected := sprite.get_global_transform_with_canvas().origin
 	check(actual.distance_to(expected) < 2.0, "camera alignment %s vs %s" % [actual, expected])
@@ -214,6 +220,48 @@ func _check_ledge(player: PlayerActor) -> void:
 	await frames(3)
 	check(shadow.material_override.get_shader_parameter("ring") > 0.9, "ring projects at actual depth")
 	await capture("ledge_ring")
+	for degrees: int in [27, 40, 35]:
+		GroundSpace.camera_angle = degrees
+		await frames(2)
+		check(is_equal_approx(shadow.global_position.y, -487.0 * 0.01 / cos(GroundSpace.PITCH) + 0.008),
+				"shadow remains on the ledge after a pitch change")
 	await frames(20)
 	check(player.is_on_floor() and shadow.material_override.get_shader_parameter("ring") == 0.0,
 			"ring fades after landing")
+	# While moving, the marker must lead the player and match the landing.
+	player.position.x = 560
+	_key(KEY_D, true)
+	player.movement.request_jump()
+	await frames(12)
+	var landing_x := shadow.global_position.x / 0.01
+	check(landing_x > player.position.x + 30, "shadow leads a running jump")
+	await capture("moving_landing")
+	for tick in 60:
+		if player.is_on_floor():
+			break
+		await get_tree().physics_frame
+	_key(KEY_D, false)
+	check(absf(player.position.x - landing_x) < 12, "predicted X agrees with landing")
+	await frames(16)
+	# A narrow Z miss is corrected only on descent. Walking off stays possible.
+	var motion := player.movement
+	for miss: float in [8, -8, 15]:
+		var edge := GroundSpace.LEDGE_FRONT if miss > 0 else GroundSpace.LEDGE_BACK
+		motion.depth = edge + miss
+		motion.depth_speed = 0
+		player.position = Vector2(640, 430)
+		player.velocity = Vector2.ZERO
+		await frames(4)
+		var near := absf(miss) <= GroundSpace.LANDING_MARGIN
+		var surface_y := 487.0 if near else 535.0
+		check(is_equal_approx(shadow.global_position.y, -surface_y * 0.01 / cos(GroundSpace.PITCH) + 0.008),
+				"predicted landing for Z offset %s" % miss)
+		await frames(32)
+		check(player.is_on_floor() and absf(player.position.y + 17 - surface_y) < 1,
+				"actual landing for Z offset %s" % miss)
+		if near:
+			_key(KEY_S if miss > 0 else KEY_W, true)
+			await frames(16)
+			_key(KEY_S if miss > 0 else KEY_W, false)
+			await frames(16)
+			check(player.position.y > 510, "intentional step off isn't pulled back")

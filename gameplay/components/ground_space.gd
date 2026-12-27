@@ -3,7 +3,16 @@ extends RefCounted
 ## X and Z span the ground in map pixels. The existing physics body still
 ## resolves X and elevation, including jumping, slopes and one-way landings.
 ## This geometry is available on the authority even with no rendered scene.
-const PITCH := deg_to_rad(27.0)
+const MIN_ANGLE := 27
+const MAX_ANGLE := 40
+const DEFAULT_ANGLE := 35
+const BASE_PITCH := deg_to_rad(DEFAULT_ANGLE)
+static var camera_angle := DEFAULT_ANGLE:
+	set(value):
+		camera_angle = clampi(value, MIN_ANGLE, MAX_ANGLE)
+static var PITCH: float:
+	get:
+		return deg_to_rad(camera_angle)
 const BACK := -164.0
 const FRONT := 128.0
 const MIN_GROUND_HEIGHT := 64.0
@@ -18,6 +27,7 @@ const OAK_Z := -95.0
 const HOUSE_X := 184.0
 const HOUSE_Z := -142.0
 const FOOT_RADIUS := 12.0
+const LANDING_MARGIN := 10.0
 
 var _min_x := INF
 var _max_x := -INF
@@ -114,10 +124,44 @@ static func _corner(rect: Rect2, start: Vector2, goal: Vector2) -> Vector2:
 				cost = length
 	return best
 
+## Correct only a near miss. An outward input always lets the player leave.
+static func landing_depth(z: float, offset: float, direction: float) -> float:
+	var edge := clampf(z, offset + LEDGE_BACK, offset + LEDGE_FRONT)
+	var gap := edge - z
+	if is_zero_approx(gap) or absf(gap) > LANDING_MARGIN or gap * direction < 0:
+		return z
+	return clampf(edge + signf(gap) * 2.0, BACK, FRONT)
+
+func _assist_landing(body: CharacterBody2D, z: float, speed_z: float, delta: float) -> float:
+	var collider := body.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if collider == null or collider.shape == null:
+		return z
+	var feet := collider.global_position.y + collider.shape.get_rect().end.y
+	var x := body.global_position.x + body.velocity.x * delta
+	var best_y := INF
+	var result := z
+	for ledge in _ledges:
+		if not is_instance_valid(ledge) or ledge.disabled:
+			continue
+		var rect := ledge.shape.get_rect()
+		var top := ledge.global_position.y + rect.position.y
+		if top < feet - 0.1 or top > feet + body.velocity.y * delta + 0.1 or top >= best_y:
+			continue
+		if absf(x - ledge.global_position.x) > rect.size.x * 0.5:
+			continue
+		var offset := ledge_depth(ledge)
+		var target := landing_depth(z, offset, speed_z)
+		if on_ledge(target - offset) and is_equal_approx(clip_z(body, z, target), target):
+			result = target
+			best_y = top
+	return result
+
 ## Apply the same terrain bounds and per-body exceptions to players and enemies.
-func move_body(body: CharacterBody2D, z: float, speed_z: float, delta: float) -> float:
+func move_body(body: CharacterBody2D, z: float, speed_z: float, delta: float, assist := false) -> float:
 	if not is_zero_approx(speed_z):
 		z = clip_z(body, z, z + speed_z * delta)
+	if assist and body.velocity.y > 0 and not body.is_on_floor():
+		z = _assist_landing(body, z, speed_z, delta)
 	sync_collisions(body, z)
 	var start := body.global_position.x
 	var end := start + body.velocity.x * delta

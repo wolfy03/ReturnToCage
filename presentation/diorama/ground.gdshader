@@ -10,13 +10,15 @@ uniform int forest_tile = -1;
 uniform sampler2D forest_atlas : filter_nearest, repeat_disable;
 uniform vec3 block_size;
 uniform float edge;
-uniform float height;
+uniform bool ledge;
+varying float below;
 varying vec3 pos;
 varying vec3 face;
 
 void vertex() {
 	pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	face = NORMAL;
+	below = block_size.y * 0.5 - VERTEX.y * 100.0;
 }
 
 float hash(vec2 p) {
@@ -39,7 +41,7 @@ vec3 forest_top(int tile, vec2 coords) {
 	return texelFetch(forest_atlas, cell * 256 + ivec2(fract(coords) * 256.0), 0).rgb;
 }
 
-vec3 forest_side(float x, float below) {
+vec3 forest_side(float x) {
 	// Keep the leafy lip near the surface even on very deep ground blocks.
 	float depth = below / min(100.0, block_size.y);
 	float row = clamp(depth, 0.0, 0.99);
@@ -56,7 +58,7 @@ vec3 forest_side(float x, float below) {
 
 void fragment() {
 	bool top = face.y > 0.5;
-	float below = (height - pos.y) * 100.0;
+
 	vec2 uv = top ? pos.xz * 100.0 : vec2((pos.x + pos.z) * 100.0, below);
 	vec2 p = floor(uv);
 	float grain = hash(p);
@@ -114,7 +116,7 @@ void fragment() {
 		else if (seams.y < 0.08) rgb *= 1.32;
 		if (!top && below < 3.0) rgb *= 1.36;
 	} else if (forest_tile >= 0 && !top) {
-		rgb = forest_side(uv.x, below);
+		rgb = forest_side(uv.x);
 	} else if (forest_tile > 0) {
 		rgb = forest_top(forest_tile, uv / vec2(192.0, 320.0) + 0.5) * vec3(0.66, 0.72, 0.76);
 	} else {
@@ -164,6 +166,16 @@ void fragment() {
 		float border = min(min(end, rim), (end + rim - 6.0) * 0.71);
 		if (border < 0.0) discard;
 		rgb *= 0.24 + 0.76 * smoothstep(0.6, 3.2, border);
+	}
+	if (ledge) {
+		if (top) {
+			// A narrow sunlit lip separates the walkable face from the drop.
+			rgb *= 1.07 + 0.21 * (1.0 - smoothstep(0.0, 3.0, edge - uv.y));
+		} else {
+			float shade = smoothstep(0.0, block_size.y, below);
+			rgb *= mix(vec3(0.83, 0.81, 0.80), vec3(0.47, 0.49, 0.55), shade);
+			rgb *= 0.74 + 0.26 * smoothstep(0.0, 4.0, below);
+		}
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? rgb : pow(rgb, vec3(2.2));
 	ROUGHNESS = 1.0;

@@ -267,7 +267,7 @@ func _trail_verge(body: FieldPlatform, fork: Marker2D) -> void:
 				var bridge := body.get_parent().get_node_or_null(log_name) as FieldPlatform
 				if bridge == null:
 					continue
-				var height := (body.position.y - body.size.y / 2 - bridge.position.y) / cos(GroundSpace.PITCH)
+				var height := (body.position.y - body.size.y / 2 - bridge.position.y) / cos(GroundSpace.BASE_PITCH)
 				for side in [-1, 1]:
 					var x: float = bridge.global_position.x + side * (bridge.size.x / 2 - 22)
 					_box(Vector3(x, height / 2, bridge.depth - 33), Vector3(15, height, 15), Color("6d422b"))

@@ -55,6 +55,8 @@ static func apply_config(file: ConfigFile) -> void:
 	vsync = _flag(file, "display", "vsync", true)
 	var percent: Variant = file.get_value("display", "ui_scale", 100)
 	ui_scale = percent if percent is int and percent in UI_SCALES else 100
+	var angle: Variant = file.get_value("display", "camera_angle", GroundSpace.DEFAULT_ANGLE)
+	GroundSpace.camera_angle = angle if angle is int else GroundSpace.DEFAULT_ANGLE
 	var limit: Variant = file.get_value("display", "fps_limit", 0)
 	fps_limit = limit if limit is int and limit in FRAME_LIMITS else 0
 	apply_display(true)
@@ -191,5 +193,6 @@ static func save() -> bool:
 	file.set_value("display", "vsync", vsync)
 	file.set_value("display", "fps_limit", fps_limit)
 	file.set_value("display", "ui_scale", ui_scale)
+	file.set_value("display", "camera_angle", GroundSpace.camera_angle)
 	KeyBindings.store_keys(file)
 	return file.save(LocalizationManager.settings_path) == OK

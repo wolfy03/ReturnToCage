@@ -123,13 +123,46 @@ func _walk(delta: float) -> void:
 	var old_depth := depth
 	# move_and_slide removes the vertical velocity on impact.
 	var impact_speed := body.velocity.y
-	depth = _ground.move_body(body, depth, depth_speed, delta)
+	depth = _ground.move_body(body, depth, depth_speed, delta, enabled and not controls_locked)
 	if mode == Mode.AIR and body.is_on_floor() and impact_speed > 0.0:
 		landed.emit(impact_speed)
 	if is_equal_approx(depth, old_depth):
 		depth_speed = 0.0
 	if (absf(old_depth) <= GroundSpace.CLIMB_REACH) != (absf(depth) <= GroundSpace.CLIMB_REACH):
 		climb_hint_changed.emit()
+
+# Intersect the descending arc with each platform plane. Use the same
+# acceleration and depth tolerance as walking, assuming input is held.
+func predicted_landing(tops: Array[AABB], feet: Vector2) -> Vector3:
+	if body.is_on_floor() or mode == Mode.CLIMB or gravity <= 0 or controls_locked:
+		return Vector3.INF
+	var velocity := Vector2(body.velocity.x, depth_speed)
+	var target := input.move_vector.limit_length() * speed if enabled else Vector2.ZERO
+	var rate := deceleration if target.is_zero_approx() else acceleration
+	var change := target - velocity
+	var ramp := change.length() / maxf(rate, 0.01)
+	var best := Vector3.INF
+	for top in tops:
+		if top.position.y >= best.y:
+			continue
+		var discriminant := body.velocity.y * body.velocity.y + 2.0 * gravity * (top.position.y - feet.y)
+		if discriminant < 0:
+			continue
+		var t := (sqrt(discriminant) - body.velocity.y) / gravity
+		if t <= 0:
+			continue
+		var dt := minf(t, ramp)
+		var travel := target * t - change * dt * (1.0 - 0.5 * dt / maxf(ramp, 0.0001))
+		var z := _ground.clip_z(body, depth, depth + travel.y)
+		var x := _ground.clip_x(feet.x, feet.x + travel.x, z)
+		if x < top.position.x or x > top.end.x:
+			continue
+		if top.size.z == GroundSpace.LEDGE_FRONT - GroundSpace.LEDGE_BACK:
+			var direction := velocity.move_toward(target, rate * t).y
+			z = GroundSpace.landing_depth(z, top.position.z - GroundSpace.LEDGE_BACK, direction)
+		if z >= top.position.z and z <= top.end.z:
+			best = Vector3(x, top.position.y, z)
+	return best
 
 func _climb_tick(delta: float) -> void:
 	var definition: ClimbableDefinition = climb_area.definition

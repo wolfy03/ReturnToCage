@@ -24,7 +24,13 @@ func place(point: Vector3, width: float, lift: float, opacity: float, local := f
 
 # Terrain tops are in map pixels, with Y increasing downwards.
 func project(tops: Array[AABB], feet: Vector2, depth: float, width: float,
-		unit: float, rise: float, opacity: float, local := false) -> void:
+		unit: float, rise: float, opacity: float, local := false, prediction := Vector3.INF) -> void:
+	var predicted := prediction.is_finite()
+	var lift := 0.0
+	if predicted:
+		lift = absf(prediction.y - feet.y)
+		feet = Vector2(prediction.x, prediction.y)
+		depth = prediction.z
 	var floor_y := INF
 	var surface: AABB
 	for top in tops:
@@ -40,6 +46,10 @@ func project(tops: Array[AABB], feet: Vector2, depth: float, width: float,
 			surface.end.x, surface.end.z) * unit)
 	var ledge := surface.size.z == GroundSpace.LEDGE_FRONT - GroundSpace.LEDGE_BACK
 	var ring := smoothstep(1.0, 8.0, floor_y - feet.y) if local and ledge else 0.0
+	if predicted:
+		ring = 1.0 if ledge else 0.62
+		# Keep the projected ellipse readable at the near lip of a ledge.
+		depth = clampf(depth, surface.position.z + 10.0, surface.end.z - 10.0)
 	_ink.set_shader_parameter("ring", opacity * ring)
 	place(Vector3(feet.x * unit, -floor_y * rise, depth * unit),
-			width * unit, maxf(0, floor_y - feet.y) * rise, opacity, local)
+			width * unit, maxf(lift, floor_y - feet.y) * rise, opacity, local)

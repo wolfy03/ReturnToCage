@@ -4,7 +4,7 @@ extends Node3D
 const Mouse := preload("res://presentation/diorama/village_mouse.gd")
 const Props := preload("res://presentation/diorama/village_props.gd")
 const PERIOD := 40.0
-const PITCH := GroundSpace.PITCH
+const PITCH := GroundSpace.BASE_PITCH
 
 class Stop:
 	var at: float
@@ -203,7 +203,7 @@ func _say(key: String, point: Vector2, mouse: Mouse, side: int) -> void:
 		_bubble.text = key
 		_bubble.reset_size()
 	# Keep the center lane clear when talking in front of the player.
-	var bottom := minf(-61, point.y * sin(PITCH) - mouse.body_height - 15)
+	var bottom := minf(-61, point.y * sin(GroundSpace.PITCH) - mouse.body_height - 15)
 	var x := point.x - _bubble.size.x / 2 - side * 15
 	_bubble.position = Vector2(x, bottom - _bubble.size.y).round()
 	_bubble.get_child(0).position = Vector2(point.x - _bubble.position.x, _bubble.size.y - 1)

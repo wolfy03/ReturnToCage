@@ -5,7 +5,7 @@ const VillageLife := preload("res://presentation/diorama/village_life.gd")
 const Scenery := preload("res://presentation/diorama/scenery.gd")
 const Terrain := preload("res://presentation/diorama/terrain.gd")
 const Billboard := preload("res://presentation/diorama/billboard.gd")
-const PITCH := GroundSpace.PITCH
+const PITCH := GroundSpace.BASE_PITCH
 const UNIT := 0.01
 const RISE := UNIT / cos(PITCH)
 const ZOOM := 1.55
@@ -25,12 +25,13 @@ var _view: Camera2D
 var _zoom := ZOOM
 var _camera_y := -42.0
 var _camera_distance := 12.0
+var _pitch := GroundSpace.PITCH
 var _bounds := Rect2()
 var _tops: Array[AABB]
 
 func _ready() -> void:
 	texture = stage.get_texture()
-	camera.rotation.x = -PITCH
+	_apply_pitch()
 	var terrain := Terrain.new()
 	_bounds = terrain.build(region, set_root, UNIT, RISE)
 	_tops = terrain.tops
@@ -65,7 +66,7 @@ func _ready() -> void:
 			_archive_light.light_color = Color("ffab49")
 			_archive_light.omni_range = 1.65
 			_archive_light.omni_attenuation = 1.1
-			stage.add_child(_archive_light)
+			set_root.add_child(_archive_light)
 		elif _outdoors != null:
 			var fireflies := preload("res://presentation/diorama/fireflies.gd").new()
 			fireflies.background = _outdoors
@@ -150,7 +151,34 @@ func _project(source: Node2D) -> void:
 func _process(_delta: float) -> void:
 	_update_lighting()
 
+# Scale the stage around its origin so an authored Y coordinate projects
+# to the same canvas pixel at every angle, including while settings are open.
+func _apply_pitch() -> void:
+	var previous := _pitch
+	_pitch = GroundSpace.PITCH
+	var factor := cos(PITCH) / cos(_pitch)
+	camera.rotation.x = -_pitch
+	set_root.scale.y = factor
+	if previous == _pitch:
+		return
+	# The glints and dropped items live on the 2D canvas, outside Set.
+	var shift := sin(_pitch) - sin(previous)
+	for node in region.get_children():
+		if node is LootActor:
+			var visual := node.get_node_or_null("Visual") as Sprite2D
+			if visual != null:
+				visual.position.y += node.depth * shift
+		elif node is InteractionTarget and node.is_in_group(&"world_gather") and is_finite(node.gather_depth):
+			for marker in node.find_children("*", "Polygon2D", true, false):
+				marker.global_position.y += node.gather_depth * shift
+	# Pause menus can change the view while gameplay processing is stopped.
+	for card in set_root.get_children():
+		if card is Billboard:
+			card._sync()
+
 func _sync_camera() -> void:
+	if _pitch != GroundSpace.PITCH:
+		_apply_pitch()
 	var viewport := get_viewport()
 	var view := viewport.get_camera_2d()
 	if view != _view and view != null and region.is_ancestor_of(view):
@@ -176,4 +204,4 @@ func _sync_camera() -> void:
 		stage.size = pixels
 	global_transform = inverse.scaled_local(screen / Vector2(pixels))
 	camera.size = screen.y * inverse.y.length() * UNIT
-	camera.position = Vector3(target.x * UNIT, -target.y * RISE, 0) + camera.basis.z * _camera_distance
+	camera.position = Vector3(target.x * UNIT, -target.y * RISE * set_root.scale.y, 0) + camera.basis.z * _camera_distance
