@@ -8,7 +8,7 @@ func enter() -> void:
 	super.enter()
 	_start = Vector3(agent.global_position.x, agent.global_position.y, agent.depth)
 	var target := agent.player
-	_aim = Vector3(target.global_position.x - agent.facing * 22.0,
+	_aim = Vector3(agent.bounded_x(target.global_position.x - agent.facing * 22.0),
 			target.global_position.y - 10.0, target.movement.depth)
 
 func physics_tick(delta: float) -> StringName:

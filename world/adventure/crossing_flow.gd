@@ -12,7 +12,7 @@ const HALF_WIDTH := 260.0 * CAR_SCALE
 const HALF_LENGTH := 536.0 * CAR_SCALE
 const DAMAGE := 30.0
 const PIGEON_DAMAGE := 15.0
-const PAVEMENT_MARGIN := 96.0
+const SIDEWALK_WIDTH := 334.0
 var _hit_masks: Dictionary[int, int] = {}
 var width: float
 
@@ -56,10 +56,12 @@ func resolve(seconds: float) -> void:
 				or bird.definition.id not in [&"pigeon_diver", &"pigeon_bruiser"]:
 			continue
 		if seconds < WARNING_START:
-			bird.refuge_x = NAN
+			bird.refuge_bounds = Vector2.ZERO
 			continue
-		var edge := lane_x(width, 0) - HALF_WIDTH - PAVEMENT_MARGIN
-		bird.refuge_x = minf(edge, bird.position.x) if bird.position.x < width * 0.5 else maxf(width - edge, bird.position.x)
+		# Keep the chosen side through the whole warning and red phase.
+		if bird.refuge_bounds == Vector2.ZERO:
+			var left := 0.0 if bird.position.x < width * 0.5 else width - SIDEWALK_WIDTH
+			bird.refuge_bounds = Vector2(left, left + SIDEWALK_WIDTH)
 		if red:
 			_check_contact(bird, bird.health, bird.depth, distance, PIGEON_DAMAGE)
 	if not red:

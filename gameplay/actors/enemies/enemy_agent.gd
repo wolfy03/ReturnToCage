@@ -38,8 +38,9 @@ var last_damage_player_id: StringName = &""
 var last_damage_attachment_id := 0
 var facing := 1.0
 var reaction := DamageContext.Reaction.NONE
-## A finite destination overrides ordinary AI until the hazard clears.
-var refuge_x := NAN
+## Local X interval shared by patrol, chase and attack during a hazard.
+const REFUGE_INSET := 26.0
+var refuge_bounds := Vector2.ZERO
 var stun_remaining := 0.0
 var _death_resolved: bool = false
 
@@ -126,12 +127,19 @@ func _physics_process(delta: float) -> void:
 		depth = _ground.move_body(self, depth, depth_speed, delta)
 		return
 	_select_target()
+	if refuge_bounds != Vector2.ZERO and current_state_id != &"hurt":
+		if player == null and current_state_id != &"patrol":
+			change_state(&"patrol")
+		elif player != null and current_state_id in [&"idle", &"patrol"]:
+			change_state(&"chase")
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
 	if current_state != null:
 		var next := current_state.physics_tick(delta)
 		if not next.is_empty():
 			change_state(next)
+	if refuge_bounds != Vector2.ZERO and current_state_id != &"hurt":
+		velocity.x = (bounded_x(global_position.x + velocity.x * delta) - global_position.x) / delta
 	var old_depth := depth
 	depth = _ground.move_body(self, depth, depth_speed, delta)
 	if is_equal_approx(depth, old_depth):
@@ -150,20 +158,24 @@ func _tick_refuge(delta: float, speed: float = 490.0) -> bool:
 			reaction = DamageContext.Reaction.NONE
 			change_state(&"idle")
 		return true
-	if not is_finite(refuge_x) or current_state_id == &"hurt":
+	var offset := bounded_x(global_position.x) - global_position.x
+	if absf(offset) < 0.01 or current_state_id == &"hurt":
 		if reaction == DamageContext.Reaction.SWEAT:
 			reaction = DamageContext.Reaction.NONE
 			set_ground_velocity(Vector2.ZERO)
 		return false
-	var offset := refuge_x - position.x
-	var running := absf(offset) > 2.0
-	reaction = DamageContext.Reaction.SWEAT if running else DamageContext.Reaction.NONE
+	reaction = DamageContext.Reaction.SWEAT
 	if current_state_id != &"idle":
 		change_state(&"idle")
-	if running:
-		facing = signf(offset)
-	set_ground_velocity(Vector2(clampf(offset / delta, -speed, speed) if running else 0.0, 0.0))
+	facing = signf(offset)
+	set_ground_velocity(Vector2(clampf(offset / delta, -speed, speed), 0.0))
 	return true
+
+func bounded_x(world_x: float) -> float:
+	if refuge_bounds == Vector2.ZERO:
+		return world_x
+	var origin := global_position.x - position.x
+	return clampf(world_x, origin + refuge_bounds.x + REFUGE_INSET, origin + refuge_bounds.y - REFUGE_INSET)
 
 ## The authority keeps its current target while that player is alive and still
 ## within chase distance. Once the target is lost or out of reach, the nearest
@@ -194,6 +206,8 @@ func _valid_target(candidate: Variant) -> bool:
 	if not player_candidate.is_simulation_authority() or player_candidate.world_id != world_id \
 			or player_candidate.get_parent() != get_parent():
 		return false
+	if refuge_bounds != Vector2.ZERO and (player_candidate.position.x < refuge_bounds.x or player_candidate.position.x > refuge_bounds.y):
+		return false
 	var runtime := GameSession.get_player_runtime(player_candidate.peer_id)
 	return runtime != null and runtime.life_phase == PlayerRuntimeState.LifePhase.ALIVE \
 			and not player_candidate.is_death_handled()
@@ -220,6 +234,8 @@ func set_ground_velocity(speed: Vector2) -> void:
 	depth_speed = speed.y
 
 func home_position() -> Vector2:
+	if refuge_bounds != Vector2.ZERO:
+		return Vector2(global_position.x - position.x + (refuge_bounds.x + refuge_bounds.y) * 0.5, patrol_depth)
 	return Vector2(patrol_origin.x, patrol_depth)
 
 func target_position() -> Vector2:

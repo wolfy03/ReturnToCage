@@ -82,11 +82,11 @@ func _traffic_reactions(flow: Traffic.Flow, actor: PlayerActor, diver: EnemyAgen
 	actor.movement.depth = -100
 	actor.velocity = Vector2.ZERO
 	diver.position = Vector2(1040, 383)
-	bruiser.position.x = 1180
+	bruiser.position.x = flow.width - 1180
 	bruiser.depth = 70
 	var birds: Array[EnemyAgent] = [diver, bruiser]
 	flow.resolve(Traffic.Flow.WARNING_START - 0.01)
-	check(not is_finite(diver.refuge_x) and not is_finite(bruiser.refuge_x), "no evacuation before blinking")
+	check(diver.refuge_bounds == Vector2.ZERO and bruiser.refuge_bounds == Vector2.ZERO, "no evacuation before blinking")
 	if DisplayServer.get_name() != "headless":
 		var traffic := flow.get_parent().get_node("Diorama/Stage/Set/CrossingTraffic") as Traffic
 		traffic.show_phase(Traffic.Flow.WARNING_START)
@@ -94,24 +94,50 @@ func _traffic_reactions(flow: Traffic.Flow, actor: PlayerActor, diver: EnemyAgen
 	flow.resolve(Traffic.Flow.WARNING_START)
 	await frames(15)
 	for bird in birds:
-		check(bird.velocity.x < 0 and bird.reaction == DamageContext.Reaction.SWEAT, "first blue blink interrupts combat for evacuation")
+		check(bird.velocity.x * (-1 if bird == diver else 1) > 0 and bird.reaction == DamageContext.Reaction.SWEAT, "first blue blink interrupts combat for evacuation")
 		var effect := bird.get_node("OverheadEffect") as AnimatedSprite2D
 		check(effect.visible and effect.animation == &"sweat", "sweat is a separate animation")
 	if DisplayServer.get_name() != "headless":
 		await capture("pigeon_escape")
 	flow.resolve(Traffic.Flow.WARNING_START + 0.75)
-	await frames(95)
-	for bird in birds:
-		check(bird.position.x < Traffic.Flow.lane_x(flow.width, 0) - Traffic.Flow.HALF_WIDTH and bird.velocity.x == 0.0, "wait on pavement")
-		check(bird.reaction == DamageContext.Reaction.NONE, "no sweat while waiting")
+	await frames(110)
 	flow.resolve(Traffic.Flow.WALK)
-	check(is_finite(diver.refuge_x) and is_finite(bruiser.refuge_x), "stay sheltered through red")
+	if DisplayServer.get_name() != "headless":
+		var traffic := flow.get_parent().get_node("Diorama/Stage/Set/CrossingTraffic") as Traffic
+		traffic.show_phase(Traffic.Flow.WALK)
+	for bird in birds:
+		check(bird.reaction == DamageContext.Reaction.NONE, "sweat stops on the sidewalk")
+		var start := bird.position.x
+		await frames(35)
+		check(absf(start - bird.position.x) > 4 and bird.player == null, "patrol without targeting the road")
+	for bird in birds:
+		var left := bird == diver
+		var curb := Traffic.Flow.SIDEWALK_WIDTH if left else flow.width - Traffic.Flow.SIDEWALK_WIDTH
+		var toward_road := 1.0 if left else -1.0
+		actor.position.x = curb - toward_road * 12.0
+		actor.movement.depth = bird.depth
+		var stayed_inside := true
+		for frame in 360:
+			stayed_inside = stayed_inside and (bird.position.x - curb) * toward_road <= 0.0
+			if bird.current_state_id == &"attack":
+				break
+			await get_tree().physics_frame
+		check(stayed_inside and bird.current_state_id == &"attack" and bird.player == actor, "attack on same sidewalk")
+		await frames(32)
+		check((bird.position.x - curb) * toward_road <= 0.0, "strike stays behind curb")
+		actor.position.x = curb + toward_road * 8.0
+		await frames(60)
+		check(bird.player == null and bird.current_state_id != &"attack", "stop when target steps into road")
+		check((bird.position.x - curb) * toward_road <= 0.0, "no pursuit onto asphalt")
+	actor.position.x = 1060
+	actor.movement.depth = -100
 	flow.resolve(0)
 	await frames(3)
-	check(not is_finite(diver.refuge_x) and not is_finite(bruiser.refuge_x), "blue releases both birds")
+	check(diver.refuge_bounds == Vector2.ZERO and bruiser.refuge_bounds == Vector2.ZERO, "blue releases both birds")
 	# Put both in the same passing car's path. A hit on one must not shield the other.
 	diver.position = Vector2(905, 383)
 	bruiser.position.x = 1100
+	bruiser.depth = 70
 	var before := [diver.health.current_health, bruiser.health.current_health]
 	flow.resolve(Traffic.Flow.WALK + 1.6)
 	await frames(18)

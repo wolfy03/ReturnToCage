@@ -6,6 +6,7 @@ uniform vec2 brook_span;
 uniform float fork_x = -1.0;
 uniform bool stone;
 uniform int road = 0;
+uniform float sidewalk_width;
 uniform int forest_tile = -1;
 uniform sampler2D forest_atlas : filter_nearest, repeat_disable;
 uniform vec3 block_size;
@@ -81,7 +82,7 @@ void fragment() {
 		rgb = mix(vec3(0.19,0.21,0.25), vec3(0.43,0.46,0.49), n);
 		rgb *= 0.86 + 0.28 * grain;
 		bool crossing = road == 1;
-		float curb = crossing ? min(p.x,3320.0-p.x)-334.0 : p.y + 235.0;
+		float curb = crossing ? min(p.x,3320.0-p.x)-sidewalk_width : p.y + 235.0;
 		float center = abs(p.x-1660.0);
 		bool paint = crossing ? (curb > 60.0 && abs(p.y) < 284.0 && mod(curb-60.0,266.0) < 151.0)
 			: (curb > 16.0 && curb < 44.0);
