@@ -23,6 +23,7 @@ var _previous_light := Vector2(-1, -1)
 var _life: VillageLife
 var _view: Camera2D
 var _zoom := ZOOM
+var _camera_y := -42.0
 var _bounds := Rect2()
 var _tops: Array[AABB]
 
@@ -34,6 +35,15 @@ func _ready() -> void:
 	_tops = terrain.tops
 	if terrain.wide_view:
 		_zoom = 1.18
+	if terrain.crossing:
+		_zoom = 0.96
+		_camera_y = -136.0
+		var traffic := preload("res://presentation/diorama/crossing_traffic.gd").new()
+		traffic.name = "CrossingTraffic"
+		traffic.position.y = -_bounds.position.y * RISE
+		traffic.scale = Vector3.ONE * UNIT
+		set_root.add_child(traffic)
+		traffic.build(_bounds.size.x)
 	var scenery := Scenery.new()
 	scenery.build(region, set_root, UNIT, RISE)
 	_trees = scenery.trees
@@ -142,7 +152,7 @@ func _sync_camera() -> void:
 	if view != _view and view != null and region.is_ancestor_of(view):
 		_view = view
 		view.zoom = Vector2.ONE * _zoom
-		view.position.y = -42
+		view.position.y = _camera_y
 		if _bounds.has_area():
 			view.limit_left = floori(_bounds.position.x)
 			view.limit_right = ceili(_bounds.end.x)

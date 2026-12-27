@@ -6,6 +6,7 @@ const ForestSurfaces := preload("res://assets/terrain/forest_surfaces.png")
 const FOREST_TILES := ["forest_grass_dirt", "forest_soil", "forest_fallen_log", "forest_tree_root"]
 var underground := false
 var wide_view := false
+var crossing := false
 var tops: Array[AABB] = []
 
 func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
@@ -43,7 +44,9 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 				front = 850.0
 				wide_view = true
 				if theme == "roadside_1":
-					back = -1000.0
+					crossing = true
+					back = -3800.0
+					front = 3800.0
 				elif theme == "roadside_2":
 					back = -235.0
 		elif wall:

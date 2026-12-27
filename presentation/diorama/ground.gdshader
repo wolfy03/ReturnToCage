@@ -85,6 +85,11 @@ void fragment() {
 		float center = abs(p.x-1660.0);
 		bool paint = crossing ? (curb > 60.0 && abs(p.y) < 284.0 && mod(curb-60.0,266.0) < 151.0)
 			: (curb > 16.0 && curb < 44.0);
+		// Stop lines for opposing lanes.
+		if (crossing && curb > 16.0 && center > 47.0) {
+			float stop = p.x < 1660.0 ? -395.0 : 530.0;
+			paint = paint || abs(p.y - stop) < 19.0;
+		}
 		bool yellow = crossing ? (center > 12.0 && center < 47.0 && abs(p.y) > 314.0)
 			: (curb > 78.0 && curb < 102.0);
 		if ((paint || yellow) && fleck + grain * 0.21 > 0.21)

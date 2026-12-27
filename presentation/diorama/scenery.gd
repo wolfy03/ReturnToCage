@@ -142,13 +142,6 @@ func _roadside(width: int, theme: String) -> void:
 				_box(Vector3(x, y, -380), Vector3(52, 32, 52), Color("f7b52c"))
 			_box(Vector3(x, 174, -342), Vector3(108, 134, 38), Color("262f39"))
 			_box(Vector3(x, 242, -328), Vector3(116, 9, 74), Color("404e57"))
-			# Walking light.
-			var green := Color("65ffb5")
-			_box(Vector3(x+6, 212, -321), Vector3(16, 16, 3), green)
-			_box(Vector3(x, 184, -321), Vector3(15, 34, 3), green, 0, -0.25)
-			for side in [-1,1]:
-				_box(Vector3(x+side*13, 151, -321), Vector3(12, 43, 3), green, 0, side*0.62)
-				_box(Vector3(x+side*17, 186, -321), Vector3(9, 32, 3), green, 0, side*0.96)
 		return
 	# A raised work site entirely behind the road edge.
 	_origin.z = 230.0

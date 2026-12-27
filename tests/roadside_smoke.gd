@@ -1,6 +1,8 @@
 extends "res://tests/visual_smoke.gd"
 ## Run with --fixed-fps 60. Exercise the actual gate, drain and escape triggers.
 
+const Traffic := preload("res://presentation/diorama/crossing_traffic.gd")
+
 func _ready() -> void:
 	var boot: Node = load("res://core/boot.tscn").instantiate()
 	add_child(boot)
@@ -144,10 +146,8 @@ func _cross(id: StringName) -> bool:
 	check(road.get_node("Terrain").get_child_count() == 1, "continuous clear floor")
 	for group in ["SpawnPoints", "Decorations", "GatherPoints"]:
 		check(road.get_node(group).get_child_count() == 0, "no obstacles or spawns on route")
-	if DisplayServer.get_name() != "headless" and id == &"roadside_1":
-		await wait_for_environment(road)
-		await frames(48)
-		await capture("crossing_start")
+	if id == &"roadside_1":
+		await _traffic(road)
 	await _walk(player, target.position.x * 0.5)
 	if DisplayServer.get_name() != "headless":
 		await wait_for_environment(road)
@@ -161,3 +161,27 @@ func _cross(id: StringName) -> bool:
 	await frames(24)
 	print("Crossed ", id)
 	return failures == 0
+
+func _traffic(road: Node) -> void:
+	var traffic := road.get_node("Diorama/Stage/Set/CrossingTraffic") as Traffic
+	traffic.set_process(false)
+	traffic.show_phase(0)
+	var first := traffic.cars[0]
+	var opposite := traffic.cars[traffic.COUNT]
+	var start := Vector2(first.position.z, opposite.position.z)
+	traffic.show_phase(traffic.GREEN - 0.01)
+	check(traffic.walk.visible and not traffic.wait.visible, "walking signal")
+	check(start == Vector2(first.position.z, opposite.position.z), "both lanes stopped throughout green")
+	if DisplayServer.get_name() != "headless":
+		await wait_for_environment(road)
+		await frames(360)
+		await capture("crossing_start")
+	traffic.show_phase(traffic.GREEN + 1.5)
+	check(not traffic.walk.visible and traffic.wait.visible, "red signal")
+	check(first.position.z > start.x and opposite.position.z < start.y, "opposing traffic on red")
+	if DisplayServer.get_name() != "headless":
+		await frames(4)
+		await capture("crossing_red")
+	traffic.show_phase(traffic.PERIOD - 0.001)
+	check(start.distance_to(Vector2(first.position.z, opposite.position.z)) < 0.1, "brake at stop lines")
+	traffic.set_process(true)
