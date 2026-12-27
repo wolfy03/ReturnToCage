@@ -244,6 +244,10 @@ func _check_ledge(player: PlayerActor) -> void:
 	check(absf(player.position.x - landing_x) < 12, "predicted X agrees with landing")
 	await frames(16)
 	# A narrow Z miss is corrected only on descent. Walking off stays possible.
+	# Keep wandering enemies from becoming a second landing surface.
+	for enemy in player.get_parent().find_children("*", "EnemyAgent", true, false):
+		enemy.set_physics_process(false)
+		enemy.collision_layer = 0
 	var motion := player.movement
 	for miss: float in [8, -8, 15]:
 		var edge := GroundSpace.LEDGE_FRONT if miss > 0 else GroundSpace.LEDGE_BACK
@@ -258,7 +262,7 @@ func _check_ledge(player: PlayerActor) -> void:
 				"predicted landing for Z offset %s" % miss)
 		await frames(32)
 		check(player.is_on_floor() and absf(player.position.y + 17 - surface_y) < 1,
-				"actual landing for Z offset %s" % miss)
+				"actual landing for Z offset %s at %s, depth %s" % [miss, player.position, motion.depth])
 		if near:
 			_key(KEY_S if miss > 0 else KEY_W, true)
 			await frames(16)
