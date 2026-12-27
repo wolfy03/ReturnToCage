@@ -226,22 +226,28 @@ func _check_ledge(player: PlayerActor) -> void:
 		check(is_equal_approx(shadow.global_position.y, -487.0 * 0.01 / cos(GroundSpace.PITCH) + 0.008),
 				"shadow remains on the ledge after a pitch change")
 	await frames(20)
-	check(player.is_on_floor() and shadow.material_override.get_shader_parameter("ring") == 0.0,
-			"ring fades after landing")
-	# While moving, the marker must lead the player and match the landing.
+	check(player.is_on_floor() and shadow.material_override.get_shader_parameter("ring") > 0.9,
+			"ring stays visible after landing")
+	var previous_time := GameSession.play_time_seconds
+	GameSession.play_time_seconds = GameSession.DAY_SECONDS * (1.0 - GameSession.START_HOUR / 24.0)
+	await frames(12)
+	check(GameSession.is_night(), "night visibility fixture")
+	await capture("night_standing")
+	# Horizontal motion must not advance the ring ahead of the actor.
 	player.position.x = 560
 	_key(KEY_D, true)
 	player.movement.request_jump()
 	await frames(12)
-	var landing_x := shadow.global_position.x / 0.01
-	check(landing_x > player.position.x + 30, "shadow leads a running jump")
-	await capture("moving_landing")
+	await RenderingServer.frame_post_draw
+	check(absf(shadow.global_position.x / 0.01 - player.position.x) < 1, "ring follows current X during jump")
+	check(absf(shadow.global_position.z / 0.01 - player.movement.depth) < 0.1, "ring follows actual Z at lip")
+	await capture("night_jump")
 	for tick in 60:
 		if player.is_on_floor():
 			break
 		await get_tree().physics_frame
 	_key(KEY_D, false)
-	check(absf(player.position.x - landing_x) < 12, "predicted X agrees with landing")
+	GameSession.play_time_seconds = previous_time
 	await frames(16)
 	# A narrow Z miss is corrected only on descent. Walking off stays possible.
 	# Keep wandering enemies from becoming a second landing surface.
@@ -258,8 +264,8 @@ func _check_ledge(player: PlayerActor) -> void:
 		await frames(4)
 		var near := absf(miss) <= GroundSpace.LANDING_MARGIN
 		var surface_y := 487.0 if near else 535.0
-		check(is_equal_approx(shadow.global_position.y, -surface_y * 0.01 / cos(GroundSpace.PITCH) + 0.008),
-				"predicted landing for Z offset %s" % miss)
+		check(is_equal_approx(shadow.global_position.y, -535.0 * 0.01 / cos(GroundSpace.PITCH) + 0.008),
+				"ring stays on floor before Z correction for %s" % miss)
 		await frames(32)
 		check(player.is_on_floor() and absf(player.position.y + 17 - surface_y) < 1,
 				"actual landing for Z offset %s at %s, depth %s" % [miss, player.position, motion.depth])

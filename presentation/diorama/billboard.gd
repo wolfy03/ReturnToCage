@@ -219,8 +219,7 @@ func _sync_shadow() -> void:
 	var local := _player != null and _player.actor.is_local_player()
 	# The sprite's draw-order bias must not move the shadow past a ledge edge.
 	var depth := _player.actor.movement.depth if local else _depth
-	var prediction := _player.actor.movement.predicted_landing(_tops, feet) if local else Vector3.INF
-	shadow.project(_tops, feet, depth, width, _unit, _unit / cos(GroundSpace.PITCH), modulate.a, local, prediction)
+	shadow.project(_tops, feet, depth, width, _unit, _unit / cos(GroundSpace.PITCH), modulate.a, local)
 
 # Unmirrored rear paw centers for draw, release and recovery.
 const DRAW_PAW := [Vector2.ZERO, Vector2(139,187), Vector2(114,187), Vector2(108,173),
