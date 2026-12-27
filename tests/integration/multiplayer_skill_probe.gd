@@ -328,11 +328,14 @@ func _command(command: String) -> void:
 			if not result.success:
 				_fail(result.message)
 				return
-		"DRAIN":
-			if not NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success:
-				_fail("drain request failed")
+		"CROSS":
+			var road := GameSession.get_local_player_world().region_id
+			var passage := ExpeditionRoute.forward_passage(road)
+			var destination := ExpeditionRoute.destination(road, passage)
+			if not NetworkManager.request_enter_region(passage, destination).success:
+				_fail("passage request failed from " + road)
 				return
-			if await _wait_until(func() -> bool: return SceneRouter.current_world_id() == SEWER and NetworkManager.is_local_world_ready() and _local_actor() != null, 15.0):
+			if destination == ExpeditionRoute.SEWER and await _wait_until(func() -> bool: return SceneRouter.current_world_id() == SEWER and NetworkManager.is_local_world_ready() and _local_actor() != null, 15.0):
 				_confirm.rpc_id(1, "ENTER", {})
 		"SYNCED":
 			if await _wait_until(func() -> bool: return service.can_request() and service.mirrored_slot(1) != null and _local_actor() != null \
@@ -521,13 +524,15 @@ func _send_command(peer_id: int, command: String) -> void:
 			actor.velocity = Vector2.ZERO
 	_command.rpc_id(peer_id, command)
 	if command == "ENTER":
-		if not await _wait_until(func() -> bool:
-			return GameSession.get_peer_world(peer_id).region_id in ExpeditionRoute.ROADS and NetworkManager.is_peer_world_ready(peer_id), 10.0):
-			_fail("client failed to reach the roadside")
-			return
-		var traveler := NetworkManager.authoritative_actor(peer_id)
-		traveler.global_position = (traveler.get_parent().get_node("roadside_drain") as InteractionTarget).global_position
-		_command.rpc_id(peer_id, "DRAIN")
+		for road in ExpeditionRoute.ROADS:
+			if not await _wait_until(func() -> bool:
+				return GameSession.get_peer_world(peer_id).region_id == road and NetworkManager.is_peer_world_ready(peer_id), 10.0):
+				_fail("client failed to reach " + road)
+				return
+			var traveler := NetworkManager.authoritative_actor(peer_id)
+			var passage := ExpeditionRoute.forward_passage(road)
+			traveler.global_position = (traveler.get_parent().get_node(NodePath(passage)) as InteractionTarget).global_position
+			_command.rpc_id(peer_id, "CROSS")
 
 # Shared -------------------------------------------------------------------------
 

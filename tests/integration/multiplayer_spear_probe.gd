@@ -40,12 +40,15 @@ func _run_host_scenario() -> void:
 			func() -> bool: return approach in ExpeditionRoute.ROADS and GameSession.get_local_player_world().region_id == approach and _all_peers_ready(), 12.0):
 		_fail("host did not follow the same roadside as the clients")
 		return
-	var traveler := NetworkManager.authoritative_actor(1)
-	traveler.global_position = (traveler.get_parent().get_node("roadside_drain") as InteractionTarget).global_position
-	if not NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success or not await _wait_until(
-			func() -> bool: return SceneRouter.current_world_id() == SEWER and _all_peers_ready(), 12.0):
-		_fail("host did not reach sewer")
-		return
+	for id in ExpeditionRoute.ROADS:
+		var traveler := NetworkManager.authoritative_actor(1)
+		var passage := ExpeditionRoute.forward_passage(id)
+		var destination := ExpeditionRoute.destination(id, passage)
+		traveler.global_position = (traveler.get_parent().get_node(NodePath(passage)) as InteractionTarget).global_position
+		if not NetworkManager.request_enter_region(passage, destination).success or not await _wait_until(func() -> bool:
+			return NetworkManager.is_local_world_ready() and GameSession.get_local_player_world().region_id == destination):
+			_fail("host could not cross " + id)
+			return
 	var manager := _server_root.runtime(SEWER).enemy_manager()
 	for enemy in manager._enemies.values():
 		enemy.set_physics_process(false)

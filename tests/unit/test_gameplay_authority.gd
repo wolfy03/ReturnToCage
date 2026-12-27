@@ -196,7 +196,7 @@ func _preflight_and_spawn_failures(t: Node) -> void:
 	await _setup(t)
 	var actor := root.runtime(&"settlement").player_manager().get_actor(42)
 	actor.position = Vector2(865, 510)
-	var road := GameSession.settlement_destination(&"sewer_gate", &"sewer_region")
+	var road := ExpeditionRoute.entrance(&"sewer_gate", &"sewer_region")
 	var definition := ContentRegistry.get_definition(road) as RegionDefinition
 	var broken := definition.duplicate() as RegionDefinition
 	broken.scene_path = "res://missing-destination.tscn"
