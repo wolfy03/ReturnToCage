@@ -10,6 +10,7 @@ var _tops: Array[AABB]
 var _foot_offset := NAN
 var source: Node2D
 var background: EnvironmentPresenter
+var tint_strength := 1.0
 var _unit: float
 var _rise: float
 var _depth := -8.0
@@ -174,8 +175,7 @@ func _sync() -> void:
 		tint *= parent.modulate
 		parent = parent.get_parent()
 	if background != null:
-		# The stage already supplies part of the night tint.
-		tint *= Color.WHITE.lerp(background.modulate, 0.82)
+		tint *= Color.WHITE.lerp(background.scenery_tint, tint_strength)
 	modulate = tint
 	if shadow != null:
 		_sync_shadow()

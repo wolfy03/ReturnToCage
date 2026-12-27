@@ -12,6 +12,7 @@ const ZOOM := 1.55
 
 @onready var sun: DirectionalLight3D = $Stage/Sun
 var _outdoors: EnvironmentPresenter
+var _trees: Array[Sprite3D]
 var _archive_light: OmniLight3D
 var _previous_light := Vector2(-1, -1)
 
@@ -30,7 +31,9 @@ func _ready() -> void:
 	var terrain := Terrain.new()
 	_bounds = terrain.build(region, set_root, UNIT, RISE)
 	_tops = terrain.tops
-	Scenery.new().build(region, set_root, UNIT, RISE)
+	var scenery := Scenery.new()
+	scenery.build(region, set_root, UNIT, RISE)
+	_trees = scenery.trees
 	if terrain.underground:
 		$Stage/Sun.light_color = Color("ffebc8")
 		$Stage/Sun.light_energy = 0.85
@@ -65,6 +68,8 @@ func _update_lighting() -> void:
 	if _previous_light == Vector2(night, twilight):
 		return
 	_previous_light = Vector2(night, twilight)
+	for tree in _trees:
+		tree.modulate = Scenery.TREE_COLOR * _outdoors.scenery_tint
 	if _archive_light != null:
 		_archive_light.light_energy = 1.65 * night
 	sun.light_color = Color(1, 0.9, 0.72).lerp(Color("ff9552"), twilight).lerp(Color("aacaff"), night)
@@ -114,13 +119,21 @@ func _project(source: Node2D) -> void:
 		_life.bind_mouse(source, marker)
 		return
 	var card := Billboard.new()
-	if marker != null and marker.use_background_tint:
-		card.background = _outdoors
+	if source is Sprite2D:
+		if source.name == &"Harvest" or String(source.name).ends_with("_gate"):
+			# Keep interactive props legible against the surrounding foliage.
+			card.background = _outdoors
+			card.tint_strength = 0.6
+		elif source.name == &"Oak" or (marker != null and marker.use_background_tint):
+			card.background = _outdoors
 	set_root.add_child(card)
 	card.bind(source, UNIT, RISE, _tops)
 
-func _sync_camera() -> void:
+# Update before billboards sample the sky at process priority 100.
+func _process(_delta: float) -> void:
 	_update_lighting()
+
+func _sync_camera() -> void:
 	var viewport := get_viewport()
 	var view := viewport.get_camera_2d()
 	if view != _view and view != null and region.is_ancestor_of(view):

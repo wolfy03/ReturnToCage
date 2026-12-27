@@ -34,7 +34,7 @@ Godot 4.8에서 이 브랜치의 `project.godot`을 열고 F5를 누른다. 새 
 ### 산딸기 숲 갈림길과 큰 나무
 
 `RegionPoints/ForkPassage`의 X 좌표를 기준으로 `scenery.gd`가 울타리를 열고 `ground.gdshader`가 흙길을 잇는다.
-입구 그림은 `FieldDecoration.use_background_tint`를 켜서 같은 스프라이트에 숲의 시간대별 색감을 적용한다. 이동 화살표는 별도로 그려져 밤에도 밝게 보인다.
+오솔길을 포함한 정적 장식과 배경 나무는 시간대에 따라 하늘의 색감을 받는다. 개별 장식은 `FieldDecoration.use_background_tint`를 꺼서 제외할 수 있다. 출입구와 채집물에는 보정 강도를 60%로 낮추고 이동 화살표와 채집 반짝임은 별도로 그린다.
 입구를 옮길 때는 `Decorations/WoodlandPath`와 `RegionPoints/ForkEntry`도 함께 옮긴다.
 `woodland_path.png`와 `great_oak.png`는 OpenAI 이미지 생성 도구로 제작했다. 참나무는 세 번째 오솔길에서
 뿌리부터 수관까지 보이며 나무꼭대기 맵에서는 같은 그림의 윗부분이 보이도록 배치했다.

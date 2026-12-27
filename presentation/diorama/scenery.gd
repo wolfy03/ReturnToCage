@@ -4,6 +4,8 @@ extends RefCounted
 const TrailModels := preload("res://presentation/diorama/trail_models.gd")
 const Timber := preload("res://presentation/diorama/timber.gdshader")
 const Billboard := preload("res://presentation/diorama/billboard.gd")
+const TREE_COLOR := Color("bdc28f")
+var trees: Array[Sprite3D] = []
 var _poses: Array[Transform3D] = []
 var _colors: Array[Color] = []
 var _rng := RandomNumberGenerator.new()
@@ -83,7 +85,8 @@ func _tree(parent: Node3D, unit: float, x: float, z: float, factor: float) -> vo
 	tree.texture = load("res://assets/decorations/forest/gather/oak%s.png" % suffix)
 	tree.material_override = Billboard.oak_material(tree.texture)
 	tree.offset.y = tree.texture.get_height() * 0.5 - 2
-	tree.modulate = Color("bdc28f")
+	tree.modulate = TREE_COLOR
+	trees.append(tree)
 	# Keep overlapping crowns off the same depth plane.
 	tree.position = Vector3(x, _origin.y, z + fposmod(x * 0.37, 14.0)) * unit
 	tree.flip_h = _rng.randf() < 0.5

@@ -115,7 +115,6 @@ position = Vector2(7530, 433)
 scale = Vector2(0.222, 0.222)
 script = ExtResource("10")
 depth = -150.0
-use_background_tint = true
 asset_path = "res://assets/decorations/forest/woodland_path.png"
 
 [node name="Bush7380" type="Marker2D" parent="Decorations"]

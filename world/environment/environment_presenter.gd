@@ -41,6 +41,7 @@ var last_warning: String = ""
 ## Midnight is 0, noon is 0.5. Unset for interiors.
 var night := 0.0
 var twilight := 0.0
+var scenery_tint := Color.WHITE
 var time_normalized: float = -1.0
 
 var _backdrop: Parallax2D
@@ -211,6 +212,8 @@ func set_time_normalized(value: float) -> void:
 	twilight = smoothstep(3.8, 6.0, hours_from_noon) * (1.0 - night)
 	# Inherited by the backdrop and any layers loaded asynchronously.
 	modulate = Color.WHITE.lerp(Color("ffac89"), twilight).lerp(Color("384e91"), night)
+	# The diorama stage already supplies part of the night tint.
+	scenery_tint = Color.WHITE.lerp(modulate, 0.82)
 
 ## Recomputes fit scale and sprite placement for the current viewport size.
 func relayout() -> void:

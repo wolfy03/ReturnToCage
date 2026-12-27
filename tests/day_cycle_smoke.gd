@@ -1,5 +1,7 @@
 extends "res://tests/visual_smoke.gd"
 
+const Billboard := preload("res://presentation/diorama/billboard.gd")
+
 func _ready() -> void:
 	var boot: Node = load("res://core/boot.tscn").instantiate()
 	add_child(boot)
@@ -16,8 +18,16 @@ func _ready() -> void:
 		await wait_for_environment(region)
 		var background := region.get_node("EnvironmentPresenter") as EnvironmentPresenter
 		var sun := region.get_node("Diorama/Stage/Sun") as DirectionalLight3D
+		var stage_set := region.get_node("Diorama/Stage/Set")
+		var tree := stage_set.get_node("Woodland") as Sprite3D
+		var decoration: Billboard
 		if area == "forest":
 			check(background.night == 1.0, "night survives the map transition")
+			for card in stage_set.get_children():
+				if card is Billboard and card.source.get_parent() is FieldDecoration and card.source is Sprite2D:
+					decoration = card
+					break
+			check(decoration != null, "forest has a painted decoration")
 		for hour in [12, 18, 22]:
 			GameSession.play_time_seconds = (hour - 10) * 20.0
 			await frames(5)
@@ -29,6 +39,10 @@ func _ready() -> void:
 				check(background.twilight > 0.9 and sun.light_color.g < 0.7, "sunset")
 			else:
 				check(background.night == 1.0 and sun.light_energy < 0.7, "moonlight")
+			var tint := Color.WHITE.lerp(background.modulate, 0.82)
+			check(tree.modulate.is_equal_approx(Color("bdc28f") * tint), "woodland follows the sky")
+			if decoration != null:
+				check(decoration.modulate.is_equal_approx(tint), "forest decoration follows the sky")
 			await capture("%s_%d" % [area, hour])
 	GameSession.play_time_seconds = 280.0
 	await frames(4)

@@ -17,5 +17,6 @@ void fragment() {
 	float veil = 1.0 - smoothstep(0.16, 0.83, depth);
 	float glow = 1.0 - smoothstep(25.0, 245.0, distance(point, vec2(980.0, 120.0)));
 	float light = 0.17 * glow + veil * (0.024 + 0.11 * shafts);
-	COLOR = vec4(1.0, 0.94, 0.63, strength * light);
+	// Inherit the sky color and fade the shafts as daylight recedes.
+	COLOR *= vec4(1.0, 0.94, 0.63, strength * light * COLOR.g);
 }
