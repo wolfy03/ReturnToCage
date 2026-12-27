@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled;
 uniform sampler2D foliage : source_color, filter_nearest;
 // Local tip displacement and the equivalent signed UV shift for mirrored plants.
 uniform vec2 meadow_sway = vec2(0.0);
+uniform float meadow_depth = 0.0;
 uniform bool meadow = false;
 varying float sunlight;
 
@@ -13,7 +14,7 @@ void vertex() {
 	float phase = MODEL_MATRIX[3].x * 0.7;
 	float wind = sin(TIME * 1.52 - phase) + 0.38 * sin(2.43 * TIME - phase * 1.7);
 	if (meadow) {
-		VERTEX.x += (0.965 - UV.y) * meadow_sway.x;
+		VERTEX.xz += (0.965 - UV.y) * vec2(meadow_sway.x, meadow_depth);
 	} else {
 		VERTEX.x += (1.0 - UV.y) * wind * 0.0115;
 	}

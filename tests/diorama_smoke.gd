@@ -144,6 +144,45 @@ func _check_meadow(stage: SubViewport) -> void:
 	await frames(82)
 	check(seed.position.x > start.x and seed.modulate.a > 0.0, "tufts drift downwind")
 	await capture("forest_breeze")
+	await _check_brush(wind, clock)
+
+func _check_brush(wind: Node, clock: Sprite3D) -> void:
+	var actor := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
+	actor.health.god_mode = true
+	var start := actor.global_position
+	var depth := actor.movement.depth
+	var center := clock.position.x / 0.01
+	actor.global_position.x = center - 45
+	actor.movement.depth = GroundSpace.BACK
+	_key(KEY_D, true)
+	await frames(19)
+	check(wind._touch.get(clock, Vector2.ZERO).x > 0.35, "brush right at the back verge")
+	await capture("brush_right")
+	await frames(15)
+	_key(KEY_D, false)
+	await frames(10)
+	_key(KEY_A, true)
+	await frames(25)
+	check(wind._touch.get(clock, Vector2.ZERO).x < -0.35, "brush left against the wind")
+	await capture("brush_left")
+	_key(KEY_A, false)
+	await frames(66)
+	check(not wind._touch.has(clock), "release restores the wind pose")
+	actor.global_position.x = center
+	_key(KEY_S, true)
+	await frames(10)
+	check(clock.material_override.get_shader_parameter("meadow_depth") > 0.02, "forward brush follows depth")
+	await frames(40)
+	_key(KEY_S, false)
+	await frames(65)
+	_key(KEY_D, true)
+	await frames(9)
+	check(not wind._touch.has(clock), "distant lane leaves plants alone")
+	_key(KEY_D, false)
+	await frames(10)
+	actor.global_position = start
+	actor.movement.depth = depth
+	await frames(3)
 
 func _check_alignment(stage: SubViewport, card: Sprite3D, sprite: AnimatedSprite2D) -> void:
 	await RenderingServer.frame_post_draw

@@ -4,7 +4,10 @@ const Billboard := preload("res://presentation/diorama/billboard.gd")
 const Scenery := preload("res://presentation/diorama/scenery.gd")
 const CLOCK := preload("res://assets/decorations/forest/seed_clock.png")
 const HEAD := Vector2(13, 38) # (69, 34) relative to the centred 112 x 144 sprite.
+const PLAYER_HALF_HEIGHT := 17.0 # Player capsule, in map pixels.
 var _plants: Array[Sprite3D] = []
+var _region: Node2D
+var _touch: Dictionary[Sprite3D, Vector2] = {}
 var _camera: Camera3D
 var _rng := RandomNumberGenerator.new()
 var _time := 0.0
@@ -12,7 +15,8 @@ var _next_release := 1.8
 var _unit: float
 var _texture: ImageTexture
 
-func setup(stage: Node3D, camera: Camera3D, unit: float) -> bool:
+func setup(stage: Node3D, camera: Camera3D, unit: float, region: Node2D) -> bool:
+	_region = region
 	_camera = camera
 	_unit = unit
 	_rng.randomize()
@@ -25,8 +29,43 @@ func setup(stage: Node3D, camera: Camera3D, unit: float) -> bool:
 		_plants.append(card)
 	return not _plants.is_empty()
 
+func _brush(plant: Sprite3D, players: Array[PlayerActor], delta: float) -> Vector2:
+	var size := plant.texture.get_size() * plant.pixel_size
+	var root_y := plant.position.y + (plant.offset.y * plant.pixel_size - size.y * 0.465) * plant.scale.y
+	var ground := -root_y * cos(GroundSpace.BASE_PITCH) / _unit
+	# The back row is drawn beyond the walkable edge. Its leaves reach the verge.
+	var depth := maxf(GroundSpace.BACK, plant.position.z / _unit)
+	var radius := 18.0 + size.x * plant.scale.x * 0.35 / _unit
+	var push := Vector2.ZERO
+	for actor in players:
+		var dx := (actor.global_position.x - plant.position.x / _unit) / radius
+		var dz := (actor.movement.depth - depth) / 48.0
+		var distance := Vector2(dx, dz).length()
+		if distance >= 1.0:
+			continue
+		var height := absf(ground - actor.global_position.y - PLAYER_HALF_HEIGHT)
+		var weight := (1.0 - smoothstep(0.2, 1.0, distance)) * (1.0 - smoothstep(12.0, 44.0, height))
+		var velocity := Vector2(actor.velocity.x, actor.movement.depth_speed)
+		push += (velocity / 145.0).limit_length() * weight
+	var previous: Vector2 = _touch.get(plant, Vector2.ZERO)
+	if push.is_zero_approx() and previous.is_zero_approx():
+		return Vector2.ZERO
+	# Respond quickly to contact and ease back into the moving wind pose.
+	var rate := 15.0 if push.length_squared() > previous.length_squared() else 5.5
+	var bend := previous.lerp(push.limit_length(), 1.0 - exp(-rate * delta))
+	# Discard the subpixel tail once less than one percent of the push remains.
+	if bend.length_squared() < 0.0001:
+		_touch.erase(plant)
+		return Vector2.ZERO
+	_touch[plant] = bend
+	return bend
+
 func _process(delta: float) -> void:
 	_time += delta
+	var players: Array[PlayerActor] = []
+	for actor in get_tree().get_nodes_in_group(&"player"):
+		if actor is PlayerActor and _region.is_ancestor_of(actor) and actor.is_visible_in_tree():
+			players.append(actor)
 	for plant in _plants:
 		if not is_instance_valid(plant) or not plant.visible:
 			continue
@@ -35,7 +74,11 @@ func _process(delta: float) -> void:
 		var gust := smoothstep(-0.45, 0.95, sin(wave * 1.27 - 1.6) + 0.3 * sin(wave * 0.73))
 		var flutter := sin(_time * 3.6 + x * 4.1) * 0.013
 		var lean := 0.016 + gust * 0.078 + sin(wave * 2.15) * 0.032 + flutter
+		var touch := _brush(plant, players, delta)
+		lean = lean * (1.0 - 0.75 * absf(touch.x)) + 0.16 * touch.x
 		var size := plant.texture.get_size()
+		var depth_bend := 0.15 * touch.y * size.y * plant.pixel_size * plant.scale.y
+		plant.material_override.set_shader_parameter("meadow_depth", depth_bend)
 		var bend := lean * size.y * plant.pixel_size
 		var sign_x := -1.0 if plant.flip_h else 1.0
 		plant.material_override.set_shader_parameter("meadow_sway", Vector2(bend, sign_x * lean * size.y / size.x))
@@ -45,6 +88,7 @@ func _process(delta: float) -> void:
 		var h := 0.965 - 34.0 / size.y
 		head.x += lean * size.y * h * (1.0 - 0.58 * (1.0 - h))
 		var origin := plant.transform * (Vector3(head.x, head.y, 0) * plant.pixel_size)
+		origin.z += h * depth_bend
 		if _camera.is_position_in_frustum(to_global(origin)):
 			_release(origin)
 			_next_release = _time + _rng.randf_range(6.0, 11.0)

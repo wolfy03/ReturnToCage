@@ -107,7 +107,7 @@ func _start_tracking() -> void:
 	_scan(region)
 	# Treetop platforms have hand-placed plants without a generated verge.
 	var breeze := preload("res://presentation/diorama/meadow_wind.gd").new()
-	if breeze.setup(set_root, camera, UNIT):
+	if breeze.setup(set_root, camera, UNIT, region):
 		breeze.name = "MeadowWind"
 		set_root.add_child(breeze)
 	else:
