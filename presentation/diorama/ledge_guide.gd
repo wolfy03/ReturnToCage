@@ -5,7 +5,6 @@ const RANGE := 150.0
 const LEDGE_DEPTH := GroundSpace.LEDGE_FRONT - GroundSpace.LEDGE_BACK
 
 var _ink := ShaderMaterial.new()
-var _arrow_side := 1.0
 
 func _init() -> void:
 	name = "LedgeGuide"
@@ -32,22 +31,11 @@ func project(tops: Array[AABB], feet: Vector2, actor: PlayerActor, unit: float, 
 		hide()
 		return
 	var center := target.get_center()
-	var direction := 0
-	if motion.depth > target.end.z:
-		direction = -1
-	elif motion.depth < target.position.z:
-		direction = 1
+	var aligned := motion.depth >= target.position.z and motion.depth <= target.end.z
 	global_position = Vector3(center.x * unit, -center.y * rise + 0.004, center.z * unit)
 	scale = Vector3(target.size.x * unit, 1, target.size.z * unit)
 	_ink.set_shader_parameter("span", Vector2(target.size.x, target.size.z * sin(GroundSpace.PITCH)))
-	_ink.set_shader_parameter("direction", direction)
-	# Follow the player without flipping sides every time they cross the center.
-	if direction != 0:
-		var margin := maxf(0.0, target.size.x * 0.5 - 22.0)
-		var offset := feet.x - center.x
-		if offset * _arrow_side > maxf(12.0, margin - 30.0):
-			_arrow_side *= -1.0
-		_ink.set_shader_parameter("arrow_x", clampf(offset + _arrow_side * 42.0, -margin, margin))
+	_ink.set_shader_parameter("aligned", aligned)
 	show()
 
 static func select_ledge(tops: Array[AABB], feet: Vector2, depth: float, grounded: bool, peak: float) -> AABB:

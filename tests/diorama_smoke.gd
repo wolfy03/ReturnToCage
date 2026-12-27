@@ -181,7 +181,7 @@ func _check_ledge(player: PlayerActor) -> void:
 	_key(KEY_D, false)
 	await frames(12)
 	check(player.global_position.x < 520, "the WestLedge blocks the central route")
-	check(guide.visible and ink.get_shader_parameter("direction") == 0, "aligned ledge")
+	check(guide.visible and ink.get_shader_parameter("aligned") == true, "aligned ledge")
 	await capture("ledge_aligned")
 	_key(KEY_S, true)
 	await frames(26)
@@ -191,8 +191,8 @@ func _check_ledge(player: PlayerActor) -> void:
 	_key(KEY_D, false)
 	await frames(12)
 	check(player.global_position.x > 580 and player.is_on_floor(), "walk around the ledge")
-	check(guide.visible and ink.get_shader_parameter("direction") == -1, "move away from camera")
-	await capture("ledge_up")
+	check(guide.visible and ink.get_shader_parameter("aligned") == false, "outside front edge")
+	await capture("in_front_of_ledge")
 	_key(KEY_W, true)
 	await frames(50)
 	_key(KEY_W, false)
@@ -207,14 +207,14 @@ func _check_ledge(player: PlayerActor) -> void:
 	_key(KEY_D, false)
 	await frames(12)
 	check(player.movement.depth < GroundSpace.LEDGE_BACK and player.global_position.x > 560, "walk behind the ledge")
-	check(guide.visible and ink.get_shader_parameter("direction") == 1, "move toward camera")
+	check(guide.visible and ink.get_shader_parameter("aligned") == false, "outside back edge")
 	await capture("behind_ledge")
 	var shadow := guide.get_parent().get_node("ContactShadow") as MeshInstance3D
 	player.movement.depth = GroundSpace.LEDGE_FRONT
 	player.position.y = 450
 	player.velocity = Vector2.ZERO
 	await frames(3)
-	check(guide.visible and ink.get_shader_parameter("direction") == 0, "front boundary is inclusive")
+	check(guide.visible and ink.get_shader_parameter("aligned") == true, "front boundary is inclusive")
 	check(shadow.material_override.get_shader_parameter("ring") > 0.9, "ring projects at actual depth")
 	await capture("ledge_ring")
 	await frames(20)
