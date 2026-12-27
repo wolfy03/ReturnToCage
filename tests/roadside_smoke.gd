@@ -36,6 +36,7 @@ func _ready() -> void:
 			check(GameSession.get_local_player_world().region_id == &"roadside_1", "back at crossing")
 			check(GameSession.adventure.active_session == session, "one roadside expedition")
 			player = _actor()
+			check(player.get_parent().get_node("EnemySpawnManager")._enemies.is_empty(), "pigeons stay defeated on return")
 			player.health.god_mode = true
 			await _walk(player, 65)
 			await _center(player)
@@ -145,10 +146,22 @@ func _cross(id: StringName) -> bool:
 	check(GameSession.collect_adventure_loot(&"rusty_scrap", 1).changed == 1, "roadside loot")
 	var target := road.get_node(NodePath(ExpeditionRoute.forward_passage(id))) as InteractionTarget
 	check(road.get_node("Terrain").get_child_count() == 1, "continuous clear floor")
-	for group in ["SpawnPoints", "Decorations", "GatherPoints"]:
-		check(road.get_node(group).get_child_count() == 0, "no obstacles or spawns on route")
+	for group in ["Decorations", "GatherPoints"]:
+		check(road.get_node(group).get_child_count() == 0, "no obstacles on route")
 	if id == &"roadside_1":
+		var kinds: Array[StringName] = []
+		for enemy: EnemyAgent in road.get_node("EnemySpawnManager")._enemies.values():
+			kinds.append(enemy.definition.id)
+		check(kinds.size() == 2 and &"pigeon_diver" in kinds and &"pigeon_bruiser" in kinds, "both crossing pigeons spawn")
 		await _traffic(road)
+		# Clear the crossing before the straight-line route check.
+		for enemy: EnemyAgent in road.get_node("EnemySpawnManager")._enemies.values():
+			enemy.health.receive_periodic_damage(9999.0)
+		await frames(60)
+		var defeated := GameSession.adventure.active_session.defeated_spawns
+		check(defeated.has(&"crossing_diver") and defeated.has(&"crossing_bruiser"), "remember both pigeon defeats")
+	else:
+		check(road.get_node("SpawnPoints").get_child_count() == 0, "other roads stay empty")
 	await _walk(player, target.position.x * 0.5)
 	if DisplayServer.get_name() != "headless":
 		await wait_for_environment(road)

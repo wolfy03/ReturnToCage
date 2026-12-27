@@ -1,0 +1,181 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/characters/enemies/pigeon_diver/pigeon.png" id="1"]
+
+[sub_resource type="AtlasTexture" id="idle0"]
+atlas = ExtResource("1")
+region = Rect2(0, 0, 100, 80)
+
+[sub_resource type="AtlasTexture" id="idle1"]
+atlas = ExtResource("1")
+region = Rect2(100, 0, 100, 80)
+
+[sub_resource type="AtlasTexture" id="idle2"]
+atlas = ExtResource("1")
+region = Rect2(200, 0, 100, 80)
+
+[sub_resource type="AtlasTexture" id="idle3"]
+atlas = ExtResource("1")
+region = Rect2(300, 0, 100, 80)
+
+[sub_resource type="AtlasTexture" id="idle4"]
+atlas = ExtResource("1")
+region = Rect2(400, 0, 100, 80)
+
+[sub_resource type="AtlasTexture" id="idle5"]
+atlas = ExtResource("1")
+region = Rect2(500, 0, 100, 80)
+
+[sub_resource type="AtlasTexture" id="idle6"]
+atlas = ExtResource("1")
+region = Rect2(600, 0, 100, 80)
+
+[sub_resource type="AtlasTexture" id="idle7"]
+atlas = ExtResource("1")
+region = Rect2(700, 0, 100, 80)
+
+[sub_resource type="AtlasTexture" id="move0"]
+atlas = ExtResource("1")
+region = Rect2(0, 80, 100, 80)
+
+[sub_resource type="AtlasTexture" id="move1"]
+atlas = ExtResource("1")
+region = Rect2(100, 80, 100, 80)
+
+[sub_resource type="AtlasTexture" id="move2"]
+atlas = ExtResource("1")
+region = Rect2(200, 80, 100, 80)
+
+[sub_resource type="AtlasTexture" id="move3"]
+atlas = ExtResource("1")
+region = Rect2(300, 80, 100, 80)
+
+[sub_resource type="AtlasTexture" id="move4"]
+atlas = ExtResource("1")
+region = Rect2(400, 80, 100, 80)
+
+[sub_resource type="AtlasTexture" id="move5"]
+atlas = ExtResource("1")
+region = Rect2(500, 80, 100, 80)
+
+[sub_resource type="AtlasTexture" id="move6"]
+atlas = ExtResource("1")
+region = Rect2(600, 80, 100, 80)
+
+[sub_resource type="AtlasTexture" id="move7"]
+atlas = ExtResource("1")
+region = Rect2(700, 80, 100, 80)
+
+[sub_resource type="AtlasTexture" id="attack0"]
+atlas = ExtResource("1")
+region = Rect2(0, 160, 100, 80)
+
+[sub_resource type="AtlasTexture" id="attack1"]
+atlas = ExtResource("1")
+region = Rect2(100, 160, 100, 80)
+
+[sub_resource type="AtlasTexture" id="attack2"]
+atlas = ExtResource("1")
+region = Rect2(200, 160, 100, 80)
+
+[sub_resource type="AtlasTexture" id="attack3"]
+atlas = ExtResource("1")
+region = Rect2(300, 160, 100, 80)
+
+[sub_resource type="AtlasTexture" id="attack4"]
+atlas = ExtResource("1")
+region = Rect2(400, 160, 100, 80)
+
+[sub_resource type="AtlasTexture" id="attack5"]
+atlas = ExtResource("1")
+region = Rect2(500, 160, 100, 80)
+
+[sub_resource type="AtlasTexture" id="attack6"]
+atlas = ExtResource("1")
+region = Rect2(600, 160, 100, 80)
+
+[sub_resource type="AtlasTexture" id="attack7"]
+atlas = ExtResource("1")
+region = Rect2(700, 160, 100, 80)
+
+[sub_resource type="AtlasTexture" id="hurt0"]
+atlas = ExtResource("1")
+region = Rect2(0, 240, 100, 80)
+
+[sub_resource type="AtlasTexture" id="hurt1"]
+atlas = ExtResource("1")
+region = Rect2(100, 240, 100, 80)
+
+[sub_resource type="AtlasTexture" id="hurt2"]
+atlas = ExtResource("1")
+region = Rect2(200, 240, 100, 80)
+
+[sub_resource type="AtlasTexture" id="death0"]
+atlas = ExtResource("1")
+region = Rect2(0, 320, 100, 80)
+
+[sub_resource type="AtlasTexture" id="death1"]
+atlas = ExtResource("1")
+region = Rect2(100, 320, 100, 80)
+
+[sub_resource type="AtlasTexture" id="death2"]
+atlas = ExtResource("1")
+region = Rect2(200, 320, 100, 80)
+
+[sub_resource type="AtlasTexture" id="death3"]
+atlas = ExtResource("1")
+region = Rect2(300, 320, 100, 80)
+
+[resource]
+animations = [{
+"frames": [{"duration": 1.0, "texture": SubResource("idle0")},
+{"duration": 1.0, "texture": SubResource("idle1")},
+{"duration": 1.0, "texture": SubResource("idle2")},
+{"duration": 1.0, "texture": SubResource("idle3")},
+{"duration": 1.0, "texture": SubResource("idle4")},
+{"duration": 1.0, "texture": SubResource("idle5")},
+{"duration": 1.0, "texture": SubResource("idle6")},
+{"duration": 1.0, "texture": SubResource("idle7")}],
+"loop": true,
+"name": &"idle",
+"speed": 14.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("move0")},
+{"duration": 1.0, "texture": SubResource("move1")},
+{"duration": 1.0, "texture": SubResource("move2")},
+{"duration": 1.0, "texture": SubResource("move3")},
+{"duration": 1.0, "texture": SubResource("move4")},
+{"duration": 1.0, "texture": SubResource("move5")},
+{"duration": 1.0, "texture": SubResource("move6")},
+{"duration": 1.0, "texture": SubResource("move7")}],
+"loop": true,
+"name": &"move",
+"speed": 20.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("attack0")},
+{"duration": 1.0, "texture": SubResource("attack1")},
+{"duration": 1.0, "texture": SubResource("attack2")},
+{"duration": 1.0, "texture": SubResource("attack3")},
+{"duration": 1.0, "texture": SubResource("attack4")},
+{"duration": 1.0, "texture": SubResource("attack5")},
+{"duration": 1.0, "texture": SubResource("attack6")},
+{"duration": 1.0, "texture": SubResource("attack7")}],
+"loop": false,
+"name": &"attack",
+"speed": 10.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("hurt0")},
+{"duration": 1.0, "texture": SubResource("hurt1")},
+{"duration": 1.0, "texture": SubResource("hurt2")}],
+"loop": false,
+"name": &"hurt",
+"speed": 14.0
+}, {
+"frames": [{"duration": 1.0, "texture": SubResource("death0")},
+{"duration": 1.0, "texture": SubResource("death1")},
+{"duration": 1.0, "texture": SubResource("death2")},
+{"duration": 1.0, "texture": SubResource("death3")}],
+"loop": false,
+"name": &"death",
+"speed": 10.0
+}]

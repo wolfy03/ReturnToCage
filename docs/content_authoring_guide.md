@@ -426,3 +426,7 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 장식에서 덤불(72×44), 버섯(24×24), 참나무(144×188)를 검색해 각 4종 중에서 고른다.
 원본 경로 `assets/decorations/forest/`의 `bush`, `mushroom`, `gather/oak`에 위와 같은 접미사가 붙는다.
 장식은 중앙 정렬이고 충돌이 없다. 채집용 참나무는 [숲 채집 지점](forest_gathering.md)을 참고한다.
+
+### 횡단보도 갱스터 비둘기
+
+`roadside_1`의 `SpawnPoints`에 두 종류를 배치한다. `pigeon_diver`는 박쥐와 `orbit_agent.gd`를 공유하며 `orbit_seconds`로 선회 시간을 조절한다. 조준 뒤에는 플레이어를 따라 방향을 바꾸지 않는다. `pigeon_bruiser`는 지상 순찰과 추적만 사용한다. 한 공격에서 0.3초에 쪼고 0.9초에 날개를 휘두른다. 타이밍 변경 시 `pigeon_combo.gd`와 10fps 공격 클립의 3번, 9번 프레임을 함께 확인한다.

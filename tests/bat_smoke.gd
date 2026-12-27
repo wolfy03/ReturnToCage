@@ -87,6 +87,9 @@ func _ready() -> void:
 		check(_bat() == null, "kill lasts through current night")
 		var drops := region.find_children("*", "LootActor", true, false)
 		check(not drops.is_empty() and drops[0].global_position.y >= 470.0, "airborne kill drops reachable loot")
+	for audio_player in boot.find_children("*", "AudioStreamPlayer", true, false):
+		audio_player.stop()
+	await frames(30)
 	print("BAT SMOKE failures: ", failures)
 	get_tree().quit(int(failures > 0))
 
