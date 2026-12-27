@@ -96,9 +96,23 @@ func _test_authoritative_hurt_world_transition_guard(t: Node) -> void:
 	actor.position = Vector2(865, 510)
 	var accepted_enter := NetworkManager._begin_player_world_transition(1, &"sewer_gate", &"sewer_region")
 	t.assert_true(accepted_enter.success, "enter-region is re-enabled immediately after HURT")
+	var approach := GameSession.get_peer_world(1)
+	t.assert_true(approach.region_id in ExpeditionRoute.ROADS and approach.revision == settlement_world.revision + 1,
+			"post-HURT enter-region commits one roadside revision")
+	NetworkManager.mark_peer_world_ready(1)
+	await t.get_tree().process_frame
+	var road := root.runtime(approach.world_id)
+	actor = road.player_manager().get_actor(1)
+	var expedition := GameSession.adventure_session_for_peer(1)
+	t.assert_true(not NetworkManager._begin_player_world_transition(1, ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success,
+			"cannot skip the roadside from spawn")
+	actor.position = road.interaction_target(ExpeditionRoute.DRAIN).position
+	t.assert_true(NetworkManager._begin_player_world_transition(1, ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success,
+			"the drain enters the sewer")
 	var adventure_world := GameSession.get_peer_world(1)
-	t.assert_true(adventure_world.world_id == SEWER \
-			and adventure_world.revision == settlement_world.revision + 1, "post-HURT enter-region commits one world revision")
+	t.assert_true(adventure_world.world_id == SEWER and adventure_world.revision == approach.revision + 1,
+			"the passage commits one world revision")
+	t.assert_true(GameSession.adventure_session_for_peer(1) == expedition, "same expedition across the drain")
 	NetworkManager.mark_peer_world_ready(1)
 	await t.get_tree().process_frame
 	var sewer := root.runtime(SEWER)

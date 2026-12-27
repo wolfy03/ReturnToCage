@@ -108,7 +108,7 @@ func _ready() -> void:
 				continue
 			var entity := enemy_manager.spawn_enemy(marker.enemy_id, marker.global_position, true, marker.depth)
 			var enemy := enemy_manager.get_enemy(entity)
-			if enemy != null and context.region_id in ForestRoute.ALL_REGIONS:
+			if enemy != null and (context.region_id in ForestRoute.ALL_REGIONS or context.region_id in ExpeditionRoute.ROADS):
 				enemy.finished.connect(_remember_defeat.bind(marker.spawn_id))
 	var points: Array[RegionPoint] = []
 	RegionPoint.collect(self, points)
@@ -197,12 +197,12 @@ func _talk_to_resident(actor: Node, target: InteractionTarget) -> void:
 		interface.open_resident(target, actor)
 
 func _create_passages() -> void:
-	for passage: StringName in ForestRoute.PASSAGE_MARKERS:
-		var destination := ForestRoute.destination(context.region_id, passage)
+	for passage: StringName in ExpeditionRoute.PASSAGE_MARKERS:
+		var destination := ExpeditionRoute.destination(context.region_id, passage)
 		if destination.is_empty():
 			continue
-		var marker := get_node(ForestRoute.PASSAGE_MARKERS[passage]) as Marker2D
-		var target := WorldHelpers.add_interaction(self, passage, ForestRoute.sign_key(destination),
+		var marker := get_node(ExpeditionRoute.PASSAGE_MARKERS[passage]) as Marker2D
+		var target := WorldHelpers.add_interaction(self, passage, ExpeditionRoute.sign_key(destination),
 			to_local(marker.global_position), Vector2(80, 64), Color.TRANSPARENT, 2)
 		if passage == ForestRoute.FORK:
 			# The path runs from the lane at Z=0 to the back edge of the grove.

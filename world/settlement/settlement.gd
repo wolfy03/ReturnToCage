@@ -203,13 +203,7 @@ func _refresh_workbench(target: InteractionTarget, definition: FacilityDefinitio
 	label.position.y = -85.0 if level > 0 else -60.0
 
 func _create_exits() -> void:
-	var sewer_data := ContentRegistry.get_definition(&"sewer_gate") as SettlementExitDefinition
-	var sewer := WorldHelpers.add_interaction(self, sewer_data.id, "PROMPT_EXIT", Vector2(865, 510), Vector2(96, 90), Color("264653"), 5)
-	sewer.prompt_args = _exit_prompt_args(sewer_data)
-	sewer.activated.connect(func(actor: Node) -> void:
-		var result := NetworkManager._begin_player_world_transition(actor.peer_id, sewer_data.id, &"sewer_region") if server_runtime_mode and actor is PlayerActor else NetworkManager.request_enter_region(sewer_data.id, &"sewer_region")
-		GameSession.last_message = result.message
-	)
+	_create_region_exit(&"sewer_gate", &"sewer_region", Vector2(865, 510), Color("264653"))
 	_create_region_exit(&"forest_gate", &"forest_region", Vector2(1010, 510), Color("3f6b3a"))
 	var field := WorldHelpers.add_interaction(self, &"field_gate", "PROMPT_FIELD_GATE_LOCKED", Vector2(1160, 510), Vector2(100, 90), Color("4b4b4b"), 1)
 	field.enabled = false

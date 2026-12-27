@@ -38,6 +38,9 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 	else:
 		var fork := world.get_node_or_null("RegionPoints/ForkPassage") as Marker2D
 		for body in world.find_children("*", "StaticBody2D", true, false):
+			if body is FieldPlatform and body.terrain_theme.begins_with("roadside_") and body.size.y >= 64:
+				_origin.y = -(body.global_position.y - body.size.y * 0.5) * rise / unit
+				_roadside(int(body.size.x), body.terrain_theme)
 			if body is FieldPlatform and body.terrain_theme == "forest_grass_dirt" and body.size.y >= 64:
 				var start: Vector2 = body.global_position - body.size * 0.5
 				_origin.y = -start.y * rise / unit
@@ -123,6 +126,30 @@ func _verge(left: float, right: float, park := false) -> void:
 			_box(Vector3(x, h, z), Vector3(5, 3, 4), petal, 0, 0.25)
 		if i % 3 == 0:
 			_box(Vector3(x, 0, z * 0.62), Vector3(h * 0.65, 2, 4), Color("977047"), 0.23, 0.08)
+
+func _roadside(width: int, theme: String) -> void:
+	# Keep props beyond the playable lanes. Only the curb slabs support jumps.
+	var rail := Color("828e99")
+	for x in range(20, width, 120):
+		_box(Vector3(x, 27, -190), Vector3(9, 54, 10), rail.darkened(0.38))
+		_box(Vector3(x, 52, -183), Vector3(8, 6, 4), Color("ffba42"))
+	for y in [30, 40]:
+		_box(Vector3(width / 2.0, y, -181), Vector3(width, 10, 5), rail if y == 40 else rail.darkened(0.18))
+	for x in range(110, width, 220):
+		var z := 162 if x % 440 == 110 else -153
+		_box(Vector3(x, 2, z), Vector3(32, 4, 30), Color("393c47"))
+		for i in 7:
+			var size := 22 - 2 * i
+			var color := Color("fff0d5") if i in [2, 5] else Color("ef6322")
+			_box(Vector3(x, 7 + i * 5, z), Vector3(size, 5, size), color)
+	if theme == "roadside_2":
+		for x in [350, 800, 1250]:
+			for dx in [-78, 78]:
+				_box(Vector3(x + dx, 43, -148), Vector3(10, 86, 10), rail)
+				_box(Vector3(x + dx, 90, -148), Vector3(14, 12, 14), Color("ffae26"))
+			_box(Vector3(x, 60, -141), Vector3(188, 32, 6), Color("fff1da"))
+			for dx in range(-75, 76, 30):
+				_box(Vector3(x + dx, 60, -136), Vector3(15, 31, 4), Color("ed5321"), 0, -0.47)
 
 func _archive() -> void:
 	_box(Vector3(0, 4, 0), Vector3(39, 8, 25), Color("51402e"))

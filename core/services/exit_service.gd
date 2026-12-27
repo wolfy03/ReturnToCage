@@ -10,9 +10,10 @@ static func check(exit_id: StringName, region_id: StringName, progression: Progr
 		return CommandResult.make(false, "Unknown exit or region")
 	if exit.development_locked:
 		return CommandResult.make(false, "Route under development")
-	if not progression.unlocked_exits.has(exit_id) or not progression.unlocked_regions.has(region_id):
+	var route := ExpeditionRoute.SEWER if region_id in ExpeditionRoute.ROADS else region_id
+	if not progression.unlocked_exits.has(exit_id) or not progression.unlocked_regions.has(route):
 		return CommandResult.make(false, "Route is locked")
-	if not exit.connected_region_ids.has(region_id):
+	if not exit.connected_region_ids.has(route):
 		return CommandResult.make(false, "Exit is not connected to this region")
 	for flag in exit.required_flags + region.unlock_flags:
 		if not progression.unlocked_flags.has(flag):

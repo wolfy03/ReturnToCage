@@ -400,6 +400,12 @@ func _check_cross_world_kills(forest: ServerWorldRuntime, b_peer: int) -> bool:
 	NetworkManager.authoritative_actor(1).position = Vector2(865, 510)
 	var sewer_id := PlayerWorldState.adventure_world_id(&"sewer_region")
 	if not NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region").success or not await _wait_until(func() -> bool:
+		return NetworkManager.is_local_world_ready() and GameSession.get_local_player_world().region_id in ExpeditionRoute.ROADS):
+		_fail("host could not enter Roadside alongside B's Forest")
+		return false
+	host = NetworkManager.authoritative_actor(1)
+	host.global_position = (host.get_parent().get_node("roadside_drain") as InteractionTarget).global_position
+	if not NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success or not await _wait_until(func() -> bool:
 		return NetworkManager.is_local_world_ready() and SceneRouter.current_world_id() == sewer_id):
 		_fail("host could not enter Sewer alongside B's Forest")
 		return false

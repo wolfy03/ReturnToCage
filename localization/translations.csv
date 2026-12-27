@@ -403,7 +403,8 @@ PROMPT_SAVE_GAME,,Save game,게임 저장
 SIGN_SETTLEMENT,,MOSS-HOLLOW SETTLEMENT,이끼골 정착지
 SIGN_MILO,,Milo - quest keeper,마일로 - 퀘스트 관리인
 SIGN_WORKBENCH,,Workbench,작업대
-SIGN_SEWER,,Sewer expedition,하수도 원정
+SIGN_SEWER,,Roadside,도로변
+SIGN_ENTER_SEWER,,Enter the sewer,하수도 진입
 SIGN_FOREST,,Forest Trail,숲길
 SIGN_FIELD_GATE,,Field gate (locked),들판 관문 (잠김)
 SIGN_ARCHIVE_POST,,Archive post,기록 기둥
@@ -599,7 +600,7 @@ EXIT_FIELD_GATE_NAME,,Field Gate,들판 관문
 EXIT_FIELD_GATE_PROMPT,,Locked route,잠긴 길
 EXIT_FOREST_GATE_NAME,,Forest Gate,숲 관문
 EXIT_FOREST_GATE_PROMPT,,Prepare and enter,준비하고 들어가기
-EXIT_SEWER_GATE_NAME,,Sewer Gate,하수도 관문
+EXIT_SEWER_GATE_NAME,,Roadside Gate,도로변 입구
 EXIT_SEWER_GATE_PROMPT,,Prepare and enter,준비하고 들어가기
 FACILITY_WORKBENCH_DESC,,Turns expedition salvage into basic survival gear.,원정에서 건진 잔해로 기본 생존 장비를 만듭니다.
 FACILITY_WORKBENCH_NAME,,Tinker Bench,땜장이 작업대
@@ -671,6 +672,12 @@ QUEST_SEWER_SUPPLIES_TITLE,,A Bench Worth Using,쓸 만한 작업대
 REGION_FOREST_REGION_DESC,,Follow five woodland trails east to the field mice's village. Return from the first overlook or the village cart.,오른쪽으로 숲길 다섯 곳을 지나면 시골쥐 마을이 나옵니다. 첫 숲 전망대나 마을 수레에서 정착지로 돌아갈 수 있습니다.
 REGION_FOREST_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_FOREST_REGION_NAME,,Forest Trail,숲길
+REGION_ROADSIDE_1_NAME,,Roadside · Zebra Crossing,도로변 · 횡단보도
+REGION_ROADSIDE_1_DESC,,Climb the curb beside the crossing and follow the stripes to the drain.,횡단보도 옆 턱을 올라 동쪽 배수구를 찾아가세요.
+REGION_ROADSIDE_2_NAME,,Roadside · Roadworks,도로변 · 공사 구간
+REGION_ROADSIDE_2_DESC,,Follow the orange barricades past the stacked concrete slabs.,주황색 차단벽을 따라 쌓인 콘크리트 판을 넘어가세요.
+REGION_ROADSIDE_3_NAME,,Roadside · Storm Gutter,도로변 · 빗물받이
+REGION_ROADSIDE_3_DESC,,Search the paired ledges above the wet gutter for salvage.,빗물받이 양쪽 발판에서 쓸 만한 물건을 찾아보세요.
 REGION_SEWER_REGION_DESC,,"A damp first expedition with scrap, beetles, cave spiders, rats, and two escape routes.","고철과 딱정벌레, 동굴거미, 시궁쥐, 두 갈래 탈출로가 있는 축축한 첫 원정지."
 REGION_SEWER_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_SEWER_REGION_NAME,,Old Drainage Route,오래된 배수로

@@ -1176,10 +1176,10 @@ func _travel_offline(passage: StringName, region_id: StringName) -> CommandResul
 	var world := GameSession.get_local_player_world()
 	var session := GameSession.adventure.active_session
 	if session == null or world == null or region_id.is_empty() \
-			or ForestRoute.destination(world.region_id, passage) != region_id \
+			or ExpeditionRoute.destination(world.region_id, passage) != region_id \
 			or not _near_passage(authoritative_actor(peer), passage):
-		return CommandResult.make(false, "Forest passage unavailable")
-	var entry := ForestRoute.arrival(world.region_id, passage)
+		return CommandResult.make(false, "Passage unavailable")
+	var entry := ExpeditionRoute.arrival(world.region_id, passage)
 	var previous := session.context
 	var context := AdventureContext.new(region_id, previous.settlement_exit_id, entry, previous.difficulty_id, previous.game_session_id)
 	context.prepared_inventory = previous.prepared_inventory
@@ -1191,13 +1191,14 @@ func _travel_offline(passage: StringName, region_id: StringName) -> CommandResul
 	if not SceneRouter.go_to_adventure(context):
 		session.context = previous
 		GameSession.move_player_to_world(peer, world.world_kind, world.world_id, world.region_id, world.entry_point_id)
-		return CommandResult.make(false, "Cannot load forest map")
+		return CommandResult.make(false, "Cannot load destination map")
 	return moved
 
 func request_enter_region(exit_id: StringName, region_id: StringName) -> CommandResult:
 	if not is_multiplayer_active():
-		if exit_id in ForestRoute.PASSAGE_MARKERS:
+		if exit_id in ExpeditionRoute.PASSAGE_MARKERS:
 			return _travel_offline(exit_id, region_id)
+		region_id = GameSession.settlement_destination(exit_id, region_id)
 		var context := GameSession.request_adventure_from_exit(exit_id, region_id)
 		if context == null:
 			return CommandResult.make(false, GameSession.last_message)
@@ -1342,15 +1343,16 @@ func _begin_player_world_transition(
 		return CommandResult.make(false, "A world transition is already pending")
 	var actor := authoritative_actor(peer_id)
 	var entry_id: StringName
-	var passage := exit_id in ForestRoute.PASSAGE_MARKERS
+	var passage := exit_id in ExpeditionRoute.PASSAGE_MARKERS
 	if passage:
 		var world := GameSession.get_peer_world(peer_id)
-		if region_id.is_empty() or ForestRoute.destination(world.region_id, exit_id) != region_id \
+		if region_id.is_empty() or ExpeditionRoute.destination(world.region_id, exit_id) != region_id \
 				or GameSession.adventure_session_for_peer(peer_id) == null or not _near_passage(actor, exit_id):
-			return CommandResult.make(false, "Forest passage unavailable")
-		entry_id = ForestRoute.arrival(world.region_id, exit_id)
+			return CommandResult.make(false, "Passage unavailable")
+		entry_id = ExpeditionRoute.arrival(world.region_id, exit_id)
 	else:
 		var exit := ContentRegistry.get_definition(exit_id) as SettlementExitDefinition
+		region_id = GameSession.settlement_destination(exit_id, region_id)
 		var check := GameSession.can_peer_use_exit(peer_id, exit_id, region_id)
 		if not check.success or exit == null:
 			return check if not check.success else CommandResult.make(false, "Unknown world destination")

@@ -5,6 +5,7 @@ uniform bool path;
 uniform vec2 brook_span;
 uniform float fork_x = -1.0;
 uniform bool stone;
+uniform int road = 0;
 uniform int forest_tile = -1;
 uniform sampler2D forest_atlas : filter_nearest, repeat_disable;
 uniform vec3 block_size;
@@ -63,7 +64,36 @@ void fragment() {
 	float broad = noise(p * 0.024);
 	float n = floor((grain * 0.13 + fleck * 0.41 + broad * 0.46) * 12.0) / 12.0;
 	vec3 rgb;
-	if (stone) {
+	if (road > 0) {
+		float wear = 0.72 + n * 0.44;
+		float lane = abs(p.y);
+		if (!path || !top || lane > 136.0) {
+			// Cast curb stones. The approach to the works has painted hazard bands.
+			float panel = mod(p.x, 78.0);
+			rgb = vec3(0.63,0.62,0.58) * wear;
+			if (panel < 2.0) rgb *= 0.53;
+			if (panel == 2.0) rgb *= 1.18;
+			if (!top) {
+				rgb *= 0.78 - 0.42 * smoothstep(0.0, 38.0, below);
+				if (below < 3.0) rgb *= 1.55;
+				if (!path && road == 2 && below > 5.0 && below < 17.0)
+					rgb = mix(vec3(0.22,0.18,0.17), vec3(0.97,0.57,0.13), step(15.0, mod(p.x + below, 30.0))) * wear;
+			} else if (lane < 141.0 && path) rgb *= 0.48;
+		} else {
+			rgb = mix(vec3(0.18,0.21,0.25), vec3(0.46,0.47,0.48), n);
+			if (grain > 0.96) rgb *= 1.26;
+			if (lane > 121.0 && lane < 126.0) rgb = vec3(0.94,0.76,0.36) * wear;
+			bool crossing = road == 1 && p.x >= 630.0 && p.x < 924.0;
+			bool stripe = crossing ? mod(p.x, 42.0) < 24.0 && lane < 112.0 : lane < 5.0 && mod(p.x, 154.0) < 82.0;
+			if (stripe && fleck > 0.16) rgb = vec3(0.89,0.87,0.76) * wear;
+			if (road == 3) {
+				float water = smoothstep(0.48,0.55,broad - abs(p.y - 76.0) * 0.006);
+				rgb = mix(rgb, vec3(0.25,0.48,0.59) + 0.24 * noise(vec2(p.x*0.05, p.y*0.57 + TIME)), water);
+				if (lane > 90.0 && mod(p.x, 340.0) < 86.0)
+					rgb = vec3(0.14,0.17,0.20) * (mod(p.x, 9.0) < 4.0 ? 0.4 : 1.5);
+			}
+		}
+	} else if (stone) {
 		vec2 tile = p / vec2(47.0, 29.0);
 		tile.x += mod(floor(tile.y), 2.0) * 0.5;
 		vec2 seams = fract(tile);

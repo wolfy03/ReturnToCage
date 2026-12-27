@@ -541,12 +541,15 @@ func _test_toast_worlds() -> void:
 		_ui._feed.notify("Earlier", str(index))
 	# A load longer than a whole toast.
 	SceneRouter.transition_started.connect(func(_id: StringName) -> void: OS.delay_msec(4000), CONNECT_ONE_SHOT)
-	_t.assert_true(NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region").success, "toast fixture enters the Sewer")
+	_t.assert_true(NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region").success, "toast fixture enters the roadside")
 	_t.assert_equal(_toasts("Earlier").size(), 3, "entering an expedition keeps the shown and queued toasts")
 	for index in 4:
 		await _frame()
 	_t.assert_equal(_toasts("Earlier"), ["Earlier\n0", "Earlier\n1", "Earlier\n2"], "the load itself does not spend toast time")
 	_t.assert_true(_ui._feed._animation != null and _ui._feed._animation.is_running(), "the shown toast continues in the new world")
+	var traveler := NetworkManager.authoritative_actor(1)
+	traveler.global_position = (traveler.get_parent().get_node("roadside_drain") as InteractionTarget).global_position
+	_t.assert_true(NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success, "toast fixture enters the Sewer")
 	NetworkManager.request_return_to_settlement()
 	_t.assert_equal(SceneRouter.current_world_id(), &"settlement", "toast fixture returns by an escape")
 	_t.assert_equal([_toasts("Earlier").size(), _toasts("Achievement unlocked\ns61_returned").size()], [3, 1], "the return adds its unlock behind the waiting toasts")

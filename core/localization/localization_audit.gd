@@ -21,7 +21,7 @@ const PREFIXES := [
 const DYNAMIC_PREFIXES := ["REASON_"]
 ## Code is scanned for literal keys; tests may name keys that do not exist.
 const SCAN_ROOTS := ["res://autoload", "res://core", "res://data", "res://gameplay", "res://presentation",
-	"res://ui", "res://world"]
+	"res://ui", "res://world", "res://devtools"]
 
 var errors: PackedStringArray = []
 var unused: PackedStringArray = []

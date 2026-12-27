@@ -54,6 +54,8 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		material.shader = Surface
 		material.set_shader_parameter("path", floor_tile)
 		material.set_shader_parameter("stone", sewer)
+		if theme.begins_with("roadside_"):
+			material.set_shader_parameter("road", theme.get_slice("_", 1).to_int())
 		if floor_tile and fork != null:
 			material.set_shader_parameter("fork_x", fork.global_position.x)
 		if body.name == &"BrookBed":

@@ -196,15 +196,16 @@ func _preflight_and_spawn_failures(t: Node) -> void:
 	await _setup(t)
 	var actor := root.runtime(&"settlement").player_manager().get_actor(42)
 	actor.position = Vector2(865, 510)
-	var definition := ContentRegistry.get_definition(&"sewer_region") as RegionDefinition
+	var road := GameSession.settlement_destination(&"sewer_gate", &"sewer_region")
+	var definition := ContentRegistry.get_definition(road) as RegionDefinition
 	var broken := definition.duplicate() as RegionDefinition
 	broken.scene_path = "res://missing-destination.tscn"
 	ContentRegistry._definitions[definition.id] = broken
 	var before := _snapshot()
-	var failed := NetworkManager._begin_player_world_transition(42, &"sewer_gate", definition.id)
+	var failed := NetworkManager._begin_player_world_transition(42, &"sewer_gate", &"sewer_region")
 	t.assert_true(not failed.success, "destination runtime failure rejects transition")
 	t.assert_equal(_snapshot(), before, "destination failure preserves all canonical state")
-	t.assert_true(root.runtime(SEWER) == null and root.runtime_count() == 1, "preflight failure leaves no ghost runtime")
+	t.assert_true(root.runtime(PlayerWorldState.adventure_world_id(road)) == null and root.runtime_count() == 1, "preflight failure leaves no ghost runtime")
 	ContentRegistry._definitions[definition.id] = definition
 	await _cleanup(t)
 	await _setup(t, true)

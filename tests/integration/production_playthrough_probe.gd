@@ -200,7 +200,7 @@ func _upgrade_and_craft() -> bool:
 	return not _failed
 
 func _seed_return() -> bool:
-	if not await _interact(&"sewer_gate") or not await _arrive(&"adventure:sewer_region"):
+	if not await _enter_sewer():
 		return false
 	var seeds := GameSession.get_local_player().inventory.count(&"return_seed")
 	_tap(KEYS.quick)
@@ -229,7 +229,7 @@ func _wait_out_survival() -> bool:
 	return not _failed
 
 func _idle() -> bool:
-	if not await _interact(&"sewer_gate") or not await _arrive(&"adventure:sewer_region"):
+	if not await _enter_sewer():
 		return false
 	var record := _begin(&"sewer_region (waiting)")
 	for second in 90:
@@ -316,8 +316,15 @@ func _end(record: Dictionary, died := false) -> void:
 	_expeditions.append({"region": record.region, "seconds": snappedf((_ticks - record.at) / 60.0, 0.1), "hunger_spent": snappedf(record.hunger - state.survival.hunger, 0.1),
 		"thirst_spent": snappedf(record.thirst - state.survival.thirst, 0.1), "health_lost": snappedf(record.health - state.health, 0.1), "facts": gained, "died": died})
 
+func _enter_sewer() -> bool:
+	if not await _interact(&"sewer_gate"):
+		return false
+	if not await _wait(func() -> bool: return GameSession.get_local_player_world().region_id in ExpeditionRoute.ROADS and _actor() != null and _grounded(), 600, "arriving at roadside"):
+		return false
+	return await _interact(ExpeditionRoute.DRAIN) and await _arrive(&"adventure:sewer_region")
+
 func _sewer(shot: String) -> bool:
-	if not await _interact(&"sewer_gate") or not await _arrive(&"adventure:sewer_region"):
+	if not await _enter_sewer():
 		return false
 	var record := _begin(&"sewer_region")
 	# Rope, west cache, rope again, middle cache, then down on the east side.

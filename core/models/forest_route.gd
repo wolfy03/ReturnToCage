@@ -14,12 +14,6 @@ const FORK := &"forest_fork"
 const EAST := &"forest_east"
 const WEST := &"forest_west"
 
-const PASSAGE_MARKERS := {
-	WEST: ^"RegionPoints/WestPassage",
-	EAST: ^"RegionPoints/EastPassage",
-	FORK: ^"RegionPoints/ForkPassage",
-}
-
 static func legacy_region(x: float) -> StringName:
 	const STARTS := [2400, 3800, 5200, 6600, 8000]
 	return REGIONS[STARTS.bsearch(x, false)]

@@ -25,6 +25,8 @@ func run(t: Node) -> void:
 	t.assert_true(talks.size() == 1 and talks[0].target_id == &"milo" and talks[0].actor_player_id == GameSession.get_local_player_id(),
 		"STEP 5-4: one approved conversation reports one TALK_TO_NPC, not one per step")
 	await _interact(t, boot, &"sewer_gate")
+	t.assert_true(GameSession.get_local_player_world().region_id in ExpeditionRoute.ROADS, "gate leads to roadside")
+	await _interact(t, boot, ExpeditionRoute.DRAIN)
 	t.assert_equal(SceneRouter.current_world_id(), &"adventure:sewer_region", "offline sewer gate enters the authored field")
 	if state != null and GameSession.adventure.active_session != null:
 		var loot := GameSession.adventure.active_session.unsecured_loot
@@ -186,6 +188,8 @@ func _verify_next_field(t: Node, boot: AppRoot) -> void:
 			GameSession.discover_escape(&"sewer_entrance")
 	)
 	await _interact(t, boot, &"sewer_gate")
+	t.assert_true(GameSession.get_local_player_world().region_id in ExpeditionRoute.ROADS, "gate leads to roadside")
+	await _interact(t, boot, ExpeditionRoute.DRAIN)
 	var region: Node = boot.world_layer.get_child(0)
 	var actor := NetworkManager.authoritative_actor(1)
 	var original_position := actor.global_position

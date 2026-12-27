@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RegionDefinition" format=3]
+[ext_resource path="res://data/definitions/region_definition.gd" type="Script" id="1"]
+[resource]
+script = ExtResource("1")
+id = &"roadside_1"
+display_name = "Roadside · Zebra Crossing"
+description = "Climb the curb beside the crossing and follow the stripes to the drain."
+scene_path = "res://world/adventure/roadside_1.tscn"
+danger_level = 1
+entry_point_ids = Array[StringName]([&"sewer_entrance"])
+escape_point_ids = Array[StringName]([&"roadside_return"])
+major_resource_ids = Array[StringName]([&"berry", &"clean_pebble", &"rusty_scrap"])
+enemy_ids = Array[StringName]([&"sewer_beetle"])
+environment_path = "res://world/environment/presets/settlement_park_environment.tres"
+environment_loading_color = Color(0.59, 0.8, 0.88, 1)

@@ -449,13 +449,13 @@ func detach_player(peer_id: int) -> void:
 		# unsecured loot and reconnect creates an empty adventure state.
 		adventure.active_session.discard_player_adventure(peer_id)
 	if world_state != null and world_state.world_kind == PlayerWorldState.WorldKind.ADVENTURE:
-		var session: AdventureSession = _adventure_sessions_by_world.get(ForestRoute.expedition_world(world_state.world_id))
+		var session: AdventureSession = _adventure_sessions_by_world.get(ExpeditionRoute.expedition_world(world_state.world_id))
 		if session != null:
 			session.discard_player_adventure(peer_id)
 			if peer_id == get_local_peer_id() and adventure.active_session == session:
 				adventure.active_session = null
 			if session.player_adventures.is_empty():
-				_adventure_sessions_by_world.erase(ForestRoute.expedition_world(world_state.world_id))
+				_adventure_sessions_by_world.erase(ExpeditionRoute.expedition_world(world_state.world_id))
 		_player_world_states[player_id] = PlayerWorldState.settlement(player_id, world_state.revision + 1)
 		player_world_changed.emit(player_id, (_player_world_states[player_id] as PlayerWorldState).copy())
 	player_unregistered.emit(peer_id)
@@ -689,7 +689,7 @@ func current_difficulty() -> DifficultyDefinition:
 	return difficulty.effective(ContentRegistry)
 
 func adventure_session_for_world(world_id: StringName) -> AdventureSession:
-	var session: AdventureSession = _adventure_sessions_by_world.get(ForestRoute.expedition_world(world_id))
+	var session: AdventureSession = _adventure_sessions_by_world.get(ExpeditionRoute.expedition_world(world_id))
 	# Offline scene transitions still use the local Adventure compatibility path.
 	if session == null and not NetworkManager.is_multiplayer_active() and adventure.active_session != null \
 			and world_id == PlayerWorldState.adventure_world_id(adventure.active_session.context.region_id):
@@ -1172,6 +1172,7 @@ func begin_adventure(exit_id: StringName, region_id: StringName, entry_id: Strin
 			PlayerWorldState.adventure_world_id(region_id), region_id, entry_id
 		)
 	set_phase(Phase.ADVENTURE)
+	_advance_road(region_id)
 	adventure_started.emit(context)
 	return context
 
@@ -1498,6 +1499,21 @@ func _mirror_combat_runtime(
 		player_combat_runtime_changed.emit(peer_id, stamina, max_stamina)
 	return true
 
+var _next_road := 0
+
+func settlement_destination(exit_id: StringName, requested: StringName) -> StringName:
+	if exit_id != &"sewer_gate" or (requested != ExpeditionRoute.SEWER and requested not in ExpeditionRoute.ROADS):
+		return requested
+	var key := PlayerWorldState.adventure_world_id(ExpeditionRoute.SEWER)
+	var session: AdventureSession = _adventure_sessions_by_world.get(key)
+	if session != null and session.context.region_id in ExpeditionRoute.ROADS:
+		return session.context.region_id
+	return ExpeditionRoute.ROADS[_next_road]
+
+func _advance_road(region_id: StringName) -> void:
+	if region_id in ExpeditionRoute.ROADS:
+		_next_road = (ExpeditionRoute.ROADS.find(region_id) + 1) % ExpeditionRoute.ROADS.size()
+
 func can_use_exit(exit_id: StringName, region_id: StringName) -> CommandResult:
 	if NetworkManager.is_multiplayer_active():
 		return can_peer_use_exit(get_local_peer_id(), exit_id, region_id)
@@ -1525,7 +1541,8 @@ func begin_player_adventure(peer_id: int, exit_id: StringName, region_id: String
 			or not region.entry_point_ids.has(exit.entry_point_id):
 		return check if not check.success else CommandResult.make(false, "Invalid adventure entry point")
 	var world_id := PlayerWorldState.adventure_world_id(region_id)
-	var session: AdventureSession = _adventure_sessions_by_world.get(world_id)
+	var session_key := ExpeditionRoute.expedition_world(world_id)
+	var session: AdventureSession = _adventure_sessions_by_world.get(session_key)
 	if session == null:
 		var context := AdventureContext.new(region_id, exit_id, exit.entry_point_id, difficulty.id, session_id)
 		var owner_state := get_player(peer_id)
@@ -1533,7 +1550,7 @@ func begin_player_adventure(peer_id: int, exit_id: StringName, region_id: String
 		session = AdventureSession.new(context, Callable(ContentRegistry, "get_item"))
 		session.player_adventures.clear()
 		session.rules = AdventureRulesSnapshot.new(difficulty.effective(ContentRegistry))
-		_adventure_sessions_by_world[world_id] = session
+		_adventure_sessions_by_world[session_key] = session
 	session.register_player(peer_id, Callable(ContentRegistry, "get_item"))
 	var moved := move_player_to_world(
 		peer_id, PlayerWorldState.WorldKind.ADVENTURE, world_id, region_id, exit.entry_point_id
@@ -1541,7 +1558,7 @@ func begin_player_adventure(peer_id: int, exit_id: StringName, region_id: String
 	if not moved.success:
 		session.discard_player_adventure(peer_id)
 		if session.player_adventures.is_empty():
-			_adventure_sessions_by_world.erase(world_id)
+			_adventure_sessions_by_world.erase(session_key)
 		return moved
 	if peer_id == get_local_peer_id():
 		adventure.active_session = session
@@ -1549,6 +1566,7 @@ func begin_player_adventure(peer_id: int, exit_id: StringName, region_id: String
 	# per-player world registry is authoritative for location.
 	if not NetworkManager.is_multiplayer_active():
 		set_phase(Phase.ADVENTURE)
+	_advance_road(region_id)
 	adventure_started.emit(session.context)
 	return CommandResult.make(true, "Entering %s" % region.display_name)
 
@@ -1562,7 +1580,7 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 		return CommandResult.make(false, "Player is not in an adventure")
 	if result != AdventureSession.Result.NORMAL_ESCAPE and result != AdventureSession.Result.RETURN_ITEM_ESCAPE:
 		return CommandResult.make(false, "An expedition must end through an escape")
-	var session: AdventureSession = _adventure_sessions_by_world.get(ForestRoute.expedition_world(world_state.world_id))
+	var session: AdventureSession = _adventure_sessions_by_world.get(ExpeditionRoute.expedition_world(world_state.world_id))
 	var personal := session.get_player_adventure(peer_id) if session != null else null
 	if personal == null:
 		return CommandResult.make(false, "Adventure participation is unavailable")
@@ -1579,6 +1597,8 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 			or (consume_return_item and state.inventory.count(&"return_seed") < 1):
 		return CommandResult.make(false, "Return item unavailable")
 	var finished_region := session.context.region_id if session.context != null else &""
+	if finished_region in ExpeditionRoute.ROADS:
+		finished_region = world_state.region_id
 	_return_commit = ReturnCommit.APPLYING
 	state.begin_item_update()
 	state.inventory.begin_update()
@@ -1596,7 +1616,7 @@ func finish_player_adventure(peer_id: int, result: AdventureSession.Result, cons
 	if peer_id == get_local_peer_id() and adventure.active_session == session:
 		adventure.active_session = null
 	if session.player_adventures.is_empty():
-		_adventure_sessions_by_world.erase(ForestRoute.expedition_world(world_state.world_id))
+		_adventure_sessions_by_world.erase(ExpeditionRoute.expedition_world(world_state.world_id))
 	if return_position.is_finite():
 		state.last_safe_position = return_position
 	# Runtime and spawn listeners still receive the world assignment here. Save
