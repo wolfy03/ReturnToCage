@@ -134,14 +134,18 @@ func _roadside(width: int, theme: String) -> void:
 		_catch_basin(width)
 		return
 	if theme == "roadside_1":
-		# Signal posts only at the two sidewalk corners, clear of the stripes.
+		# Full-height posts with two recessed signal faces on each sidewalk.
 		for x in [190, width - 190]:
-			_box(Vector3(x, 12, -380), Vector3(106, 24, 106), Color("464d50"))
-			_box(Vector3(x, 129, -380), Vector3(48, 258, 48), Color("566575"))
-			for y in [36, 102, 168]:
-				_box(Vector3(x, y, -380), Vector3(52, 32, 52), Color("f7b52c"))
-			_box(Vector3(x, 174, -342), Vector3(108, 134, 38), Color("262f39"))
-			_box(Vector3(x, 242, -328), Vector3(116, 9, 74), Color("404e57"))
+			_box(Vector3(x, 20, -410), Vector3(168, 40, 164), Color("424c55"))
+			_box(Vector3(x, 375, -410), Vector3(62, 750, 62), Color("586676"))
+			for y in [74, 168, 262]:
+				_box(Vector3(x, y, -410), Vector3(66, 46, 66), Color("ffbf36"))
+			_box(Vector3(x, 540, -338), Vector3(238, 476, 92), Color("313f4c"))
+			for y in [425, 655]:
+				_box(Vector3(x, y, -286), Vector3(210, 212, 18), Color("101922"))
+				_box(Vector3(x, y+110, -278), Vector3(246, 16, 62), Color("455362"))
+				for side in [-1,1]:
+					_box(Vector3(x+side*110, y, -272), Vector3(13, 210, 52), Color("293340"))
 		return
 	# A raised work site entirely behind the road edge.
 	_origin.z = 230.0

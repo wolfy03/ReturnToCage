@@ -36,6 +36,7 @@ func _ready() -> void:
 			check(GameSession.get_local_player_world().region_id == &"roadside_1", "back at crossing")
 			check(GameSession.adventure.active_session == session, "one roadside expedition")
 			player = _actor()
+			player.health.god_mode = true
 			await _walk(player, 65)
 			await _center(player)
 			player.interaction.try_interact(player)
@@ -167,21 +168,57 @@ func _traffic(road: Node) -> void:
 	traffic.set_process(false)
 	traffic.show_phase(0)
 	var first := traffic.cars[0]
-	var opposite := traffic.cars[traffic.COUNT]
+	var opposite := traffic.cars[Traffic.Flow.COUNT]
 	var start := Vector2(first.position.z, opposite.position.z)
-	traffic.show_phase(traffic.GREEN - 0.01)
+	traffic.show_phase(Traffic.Flow.WALK - 0.01)
 	check(traffic.walk.visible and not traffic.wait.visible, "walking signal")
 	check(start == Vector2(first.position.z, opposite.position.z), "both lanes stopped throughout green")
 	if DisplayServer.get_name() != "headless":
 		await wait_for_environment(road)
 		await frames(360)
 		await capture("crossing_start")
-	traffic.show_phase(traffic.GREEN + 1.5)
+	traffic.show_phase(Traffic.Flow.WALK + 1.5)
 	check(not traffic.walk.visible and traffic.wait.visible, "red signal")
 	check(first.position.z > start.x and opposite.position.z < start.y, "opposing traffic on red")
 	if DisplayServer.get_name() != "headless":
 		await frames(4)
 		await capture("crossing_red")
-	traffic.show_phase(traffic.PERIOD - 0.001)
+	traffic.show_phase(Traffic.Flow.PERIOD - 0.001)
 	check(start.distance_to(Vector2(first.position.z, opposite.position.z)) < 0.1, "brake at stop lines")
+	await _impact(traffic, road.get_node("CrossingFlow"))
 	traffic.set_process(true)
+
+func _impact(traffic: Traffic, flow: Traffic.Flow) -> void:
+	var actor := _actor()
+	var origin := actor.position
+	flow.set_physics_process(false)
+	actor.health.god_mode = false
+	for lane in 2:
+		var direction := -1 if lane == 0 else 1
+		var x := Traffic.Flow.lane_x(flow.width, lane) + 300 * direction
+		var before := actor.health.current_health
+		var contact := Traffic.Flow.WALK + 1.5
+		flow.resolve(0)
+		flow.resolve(contact)
+		check(actor.health.current_health == before, "sidewalk is safe")
+		actor.position.x = x
+		flow.resolve(0)
+		check(actor.health.current_health == before, "no damage while stopped")
+		traffic.show_phase(contact)
+		flow.resolve(contact)
+		var after := actor.health.current_health
+		check(after < before and actor.hurt.is_active(), "vehicle damage on lane %d" % lane)
+		check(actor.velocity.x * direction > 0 and actor.velocity.y < 0, "upward and outward impact")
+		actor.health.invulnerable_remaining = 0
+		flow.resolve(contact + 0.05)
+		check(actor.health.current_health == after, "one impact per vehicle")
+		await frames(16)
+		check((actor.position.x - x) * direction > 100 and actor.position.y < origin.y - 20, "airborne after contact")
+		if DisplayServer.get_name() != "headless" and lane == 0:
+			await capture("impact")
+		await frames(54)
+		actor.position = origin
+		actor.velocity = Vector2.ZERO
+		actor.health.heal(before - after)
+	actor.health.god_mode = true
+	flow.set_physics_process(true)

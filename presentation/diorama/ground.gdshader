@@ -87,7 +87,7 @@ void fragment() {
 			: (curb > 16.0 && curb < 44.0);
 		// Stop lines for opposing lanes.
 		if (crossing && curb > 16.0 && center > 47.0) {
-			float stop = p.x < 1660.0 ? -395.0 : 530.0;
+			float stop = p.x < 1660.0 ? -395.0 : 1250.0;
 			paint = paint || abs(p.y - stop) < 19.0;
 		}
 		bool yellow = crossing ? (center > 12.0 && center < 47.0 && abs(p.y) > 314.0)

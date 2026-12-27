@@ -24,6 +24,7 @@ var _life: VillageLife
 var _view: Camera2D
 var _zoom := ZOOM
 var _camera_y := -42.0
+var _camera_distance := 12.0
 var _bounds := Rect2()
 var _tops: Array[AABB]
 
@@ -36,8 +37,11 @@ func _ready() -> void:
 	if terrain.wide_view:
 		_zoom = 1.18
 	if terrain.crossing:
-		_zoom = 0.96
-		_camera_y = -136.0
+		_zoom = 0.57
+		_camera_y = -315.0
+		_camera_distance = 48.0
+		camera.far = 115.0
+		sun.directional_shadow_max_distance = 75.0
 		var traffic := preload("res://presentation/diorama/crossing_traffic.gd").new()
 		traffic.name = "CrossingTraffic"
 		traffic.position.y = -_bounds.position.y * RISE
@@ -172,4 +176,4 @@ func _sync_camera() -> void:
 		stage.size = pixels
 	global_transform = inverse.scaled_local(screen / Vector2(pixels))
 	camera.size = screen.y * inverse.y.length() * UNIT
-	camera.position = Vector3(target.x * UNIT, -target.y * RISE, 0) + camera.basis.z * 12.0
+	camera.position = Vector3(target.x * UNIT, -target.y * RISE, 0) + camera.basis.z * _camera_distance

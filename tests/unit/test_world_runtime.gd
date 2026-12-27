@@ -105,6 +105,18 @@ func _test_authoritative_hurt_world_transition_guard(t: Node) -> void:
 		await t.get_tree().process_frame
 		var road := root.runtime(PlayerWorldState.adventure_world_id(id))
 		actor = road.player_manager().get_actor(1)
+		if id == &"roadside_1":
+			var flow := road.runtime_scene.get_node("CrossingFlow")
+			var spawn := actor.position
+			var hp := actor.health.current_health
+			actor.position.x = 900
+			flow.resolve(21.5)
+			t.assert_true(actor.health.current_health < hp and actor.velocity.x < 0 and actor.velocity.y < 0,
+					"server-only crossing applies impact without a renderer")
+			actor.hurt.physics_tick(actor.hurt.duration_seconds + 0.01)
+			actor.position = spawn
+			actor.velocity = Vector2.ZERO
+			actor.health.heal(hp - actor.health.current_health)
 		var passage := ExpeditionRoute.forward_passage(id)
 		var next := ExpeditionRoute.destination(id, passage)
 		t.assert_true(not NetworkManager._begin_player_world_transition(1, passage, next).success, "cannot travel from spawn")

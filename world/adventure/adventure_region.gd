@@ -99,6 +99,11 @@ func _ready() -> void:
 	var spawn_enemies := (NetworkManager.is_authoritative_simulation()
 			and (server_runtime_mode or not NetworkManager.is_multiplayer_active()))
 	set_physics_process(spawn_enemies and BAT_ROOSTS.has(context.region_id))
+	if spawn_enemies and context.region_id == &"roadside_1":
+		var flow := preload("res://world/adventure/crossing_flow.gd").new()
+		flow.width = $Terrain/Asphalt.size.x
+		flow.name = "CrossingFlow"
+		add_child(flow)
 	var enemy_manager := get_node("EnemySpawnManager") as EnemySpawnManager
 	for marker in find_children("*", "Marker2D", true, false):
 		if marker is FieldGatherPoint and marker.enabled and not _consumed_gather.has(marker.interaction_id):

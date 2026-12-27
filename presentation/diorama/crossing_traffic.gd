@@ -1,11 +1,7 @@
 extends Node3D
 ## Crossing coordinates are in terrain pixels. The shared world clock lets
 ## late arrivals see the same light and queue, without networking each car.
-const GREEN := 20.0
-const PERIOD := 30.0
-const SPACING := 3200.0
-const COUNT := 3
-const BRAKE := 1.6
+const Flow := preload("res://world/adventure/crossing_flow.gd")
 const PAINT := ["db5541", "ffbf41", "4d9895", "3775b8", "ede2cc", "95394d"]
 var cars: Array[Node3D] = []
 var walk := Node3D.new()
@@ -20,37 +16,25 @@ func build(width: float) -> void:
 	for x: float in [190.0, width - 190.0]:
 		_signal(x)
 	for lane in 2:
-		for j in COUNT:
-			var car := _car(PAINT[lane * COUNT + j])
-			car.position.x = width * (0.3 if lane == 0 else 0.7)
+		for j in Flow.COUNT:
+			var car := _car(PAINT[lane * Flow.COUNT + j])
+			car.position.x = Flow.lane_x(width, lane)
+			car.scale = Vector3.ONE * Flow.CAR_SCALE
 			car.rotation.y = PI * lane
 			add_child(car)
 			cars.append(car)
 	_process(0.0)
 
 func _process(_delta: float) -> void:
-	# A game day contains a whole number of cycles.
-	show_phase(fposmod(GameSession.time_of_day() * GameSession.DAY_SECONDS, PERIOD))
+	show_phase(Flow.phase())
 
 func show_phase(seconds: float) -> void:
-	walk.visible = seconds < GREEN
+	walk.visible = seconds < Flow.WALK
 	wait.visible = not walk.visible
-	var t := maxf(0, seconds - GREEN)
-	var duration := PERIOD - GREEN
-	# Integral of a trapezoidal speed profile, stopping exactly at the line.
-	var travel := t - BRAKE * 0.5
-	if t < BRAKE:
-		travel = t * t / (2 * BRAKE)
-	elif t > duration - BRAKE:
-		travel = duration - BRAKE - pow(duration - t, 2) / (2 * BRAKE)
-	var loop := SPACING * COUNT
-	var distance := loop * travel / (duration - BRAKE)
+	var distance := Flow.distance_at(seconds)
 	for i in cars.size():
-		var direction := 1 if i < COUNT else -1
-		var stop := -1000.0 if direction == 1 else -1140.0
-		var z := fposmod(stop + distance - (i % COUNT) * SPACING + loop * 0.5, loop) - loop * 0.5
-		cars[i].position.z = z * direction
-		cars[i].visible = absf(z) < 2900
+		cars[i].position.z = Flow.car_z(i, distance)
+		cars[i].visible = absf(cars[i].position.z) < 5150.0
 
 func _material(hex: String, lit := false) -> StandardMaterial3D:
 	var key := hex + ("+" if lit else "")
@@ -79,15 +63,29 @@ func _box(root: Node3D, at: Vector3, size: Vector3, color: String, lit := false)
 	return _part(root, mesh, at, color, lit)
 
 func _signal(x: float) -> void:
-	for group: Node3D in [walk, wait]:
-		var active: bool = group == walk
-		var color := "47ff9c" if active else "ff3948"
-		_box(group, Vector3(x + (6 if active else 0), 212, -320), Vector3(16,16,4), color, true)
-		_box(group, Vector3(x,184,-320), Vector3(16,34,4), color, true).rotation.z = -0.25 if active else 0.0
-		for side in [-1,1]:
-			var leg := 13 if active else 8
-			_box(group, Vector3(x+side*leg,151,-320), Vector3(11,42,4), color, true).rotation.z = side*0.62 if active else 0.0
-			_box(group, Vector3(x+side*17,184,-320), Vector3(9,32,4), color, true).rotation.z = side*0.96 if active else side*0.13
+	# Both pictograms remain legible behind the glass. Only one is lit.
+	for moving: bool in [true, false]:
+		var face := Node3D.new()
+		add_child(face)
+		face.position = Vector3(x, 413 if moving else 643, -274)
+		face.scale = Vector3.ONE * 1.55
+		_symbol(face, moving, "1d354b" if moving else "49262d")
+		var light := Node3D.new()
+		if moving:
+			walk.add_child(light)
+		else:
+			wait.add_child(light)
+		light.transform = face.transform
+		light.position.z += 5
+		_symbol(light, moving, "28bfff" if moving else "ff3842")
+
+func _symbol(root: Node3D, moving: bool, color: String) -> void:
+	_box(root, Vector3(6 if moving else 0, 38, 0), Vector3(17,17,2), color, true)
+	_box(root, Vector3(0,10,0), Vector3(16,34,2), color, true).rotation.z = -0.25 if moving else 0.0
+	for side in [-1,1]:
+		var leg := 13 if moving else 8
+		_box(root, Vector3(side*leg,-23,0), Vector3(11,42,2), color, true).rotation.z = side*0.62 if moving else 0.0
+		_box(root, Vector3(side*17,10,0), Vector3(9,32,2), color, true).rotation.z = side*0.96 if moving else side*0.13
 
 # Join chamfered horizontal profiles into a faceted shell. Profiles contain
 # half-width, rear Z, front Z and elevation, from bottom to top.

@@ -45,8 +45,8 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 				wide_view = true
 				if theme == "roadside_1":
 					crossing = true
-					back = -3800.0
-					front = 3800.0
+					back = -6600.0
+					front = 6600.0
 				elif theme == "roadside_2":
 					back = -235.0
 		elif wall:
