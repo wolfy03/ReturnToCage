@@ -2,6 +2,10 @@ extends CanvasLayer
 
 var panel: PanelContainer
 var ignore_materials: CheckButton
+var perk_points: Label
+var perk_minus: Button
+var perk_plus: Button
+var upgrade_workbench: Button
 
 # Autoload signal connections owned by this panel; released in _exit_tree.
 var autoload_signals := SignalBindings.new()
@@ -13,6 +17,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	autoload_signals.add(NetworkManager.connected_to_server, _on_connected_to_server)
+	autoload_signals.add(GameSession.perk_state_changed, _refresh_points.unbind(2))
+	autoload_signals.add(GameSession.session_reset, _refresh_points)
 	autoload_signals.connect_all()
 
 func _build_ui() -> void:
@@ -33,6 +39,21 @@ func _build_ui() -> void:
 	ignore_materials.button_pressed = GameSession.debug_ignore_materials
 	ignore_materials.toggled.connect(func(enabled: bool) -> void: GameSession.debug_ignore_materials = enabled)
 	buttons.add_child(ignore_materials)
+	var row := HBoxContainer.new()
+	buttons.add_child(row)
+	perk_points = Label.new()
+	perk_points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(perk_points)
+	perk_minus = _add_button(row, "-1", GameSession.debug_adjust_perk_points.bind(-1))
+	perk_plus = _add_button(row, "+1", GameSession.debug_adjust_perk_points.bind(1))
+	perk_minus.custom_minimum_size.x = 48
+	perk_plus.custom_minimum_size.x = 48
+	var note := Label.new()
+	note.text = "UI_DEBUG_PERK_TEMP"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 13)
+	buttons.add_child(note)
+	panel.visibility_changed.connect(_refresh_points)
 	_add_button(buttons, "Toggle invincible", func() -> void:
 		var p := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
 		if p != null: p.health.god_mode = not p.health.god_mode
@@ -59,7 +80,7 @@ func _build_ui() -> void:
 		var p := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
 		if p != null: p.health.receive_damage(DamageContext.new(9999, &"debug", self, &"debug"))
 	)
-	_add_button(buttons, "Upgrade facility", func() -> void: GameSession.upgrade_facility(&"workbench"))
+	upgrade_workbench = _add_button(buttons, "UI_DEBUG_WORKBENCH", func() -> void: GameSession.upgrade_facility(&"workbench"))
 	_add_button(buttons, "Loss policy: none", func() -> void: GameSession.set_difficulty_override(&"inventory_loss", DifficultyDefinition.InventoryLoss.NONE))
 	_add_button(buttons, "Loss policy: half", func() -> void: GameSession.set_difficulty_override(&"inventory_loss", DifficultyDefinition.InventoryLoss.HALF))
 	_add_button(buttons, "Loss policy: all", func() -> void: GameSession.set_difficulty_override(&"inventory_loss", DifficultyDefinition.InventoryLoss.ALL))
@@ -71,8 +92,22 @@ func _build_ui() -> void:
 	)
 	_add_button(buttons, "Print session", func() -> void: print(JSON.stringify(GameSession.export_persistent_state(), "  ")))
 
-func _add_button(parent: VBoxContainer, text: String, callback: Callable) -> void:
-	var button := Button.new(); button.text = text; button.pressed.connect(callback); parent.add_child(button)
+func _refresh_points() -> void:
+	if not panel.visible:
+		return
+	var id := GameSession.get_local_player_id()
+	var personal := GameSession.progression.get_personal_progression(id)
+	var available: int = GameSession.perks().points(personal).available if personal != null else 0
+	perk_points.text = LocalizationManager.text("UI_DEBUG_PERK_POINTS", {"points": available})
+	perk_plus.disabled = personal == null or GameSession.event_attachment_id(id) == 0
+	perk_minus.disabled = perk_plus.disabled or available <= 0
+
+func _add_button(parent: Container, text: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.pressed.connect(callback)
+	parent.add_child(button)
+	return button
 
 func _unhandled_input(event: InputEvent) -> void:
 	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_server():

@@ -708,6 +708,9 @@ UI_CAGE_TIP_METAL,,Find rusty scrap in the sewers.,하수도에서 녹슨 고철
 UI_CAGE_TIP_MOVE,,Reclaimed furniture is free to place again.,회수한 가구는 재료 없이 다시 놓을 수 있어요.
 UI_CAGE_PICK,,Move,옮기기
 UI_CAGE_CHOOSE,,Choose an item to craft or place · Click furniture to move it,아래 목록에서 제작·배치할 가구를 고르거나 놓인 가구를 클릭하세요
+UI_DEBUG_WORKBENCH,,Upgrade workbench,작업대 강화
+UI_DEBUG_PERK_POINTS,,Perk points: {points},퍽 점수: {points}
+UI_DEBUG_PERK_TEMP,,Extra points and ranks beyond your earned budget last only this session.,업적으로 얻은 점수를 초과해 구매한 퍽과 디버그 점수는 저장되지 않습니다.
 UI_DEBUG_IGNORE_MATERIALS,,Ignore material requirements,재료 요구사항 무시
 UI_CAGE_COST,,Settlement storage   ·   Have / Need,정착지 창고   ·   보유 / 필요
 UI_CAGE_CRAFT,,Craft ×1,1개 제작

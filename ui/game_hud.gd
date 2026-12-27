@@ -361,6 +361,9 @@ func _load_game() -> void:
 		SceneRouter.go_to_settlement()
 
 func _on_crafting_rules_changed() -> void:
+	# Wait for the workbench to update its prompt on the same signal.
+	if is_instance_valid(bound_player):
+		bound_player.refresh_interaction_prompt.call_deferred()
 	_refresh_captions()
 	refresh_all()
 

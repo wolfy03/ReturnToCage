@@ -16,6 +16,8 @@ func _init(registry: Node) -> void:
 ## computing it from achievements.
 func points(progression: PersonalProgressionState, total_override: int = -1) -> Dictionary:
 	var total := total_override if total_override >= 0 else PerkPointPolicy.total(progression.achievements if progression != null else null)
+	if OS.is_debug_build() and progression != null and total_override < 0:
+		total += progression.perks.debug_point_delta
 	var spent := 0
 	if progression != null:
 		var ranks := progression.perks.ranks()
@@ -74,6 +76,8 @@ func try_rank_up(progression: PersonalProgressionState, perk_id: StringName, exp
 		return result
 	if result.code != PerkQuote.Code.OK:
 		return result
+	if OS.is_debug_build() and result.spent_points + result.next_cost > PerkPointPolicy.total(progression.achievements):
+		progression.perks.debug_purchases.append(perk_id)
 	progression.perks.known_total = result.total_points
 	result.revision = progression.perks.commit_rank(perk_id, result.next_rank)
 	result.success = true
@@ -89,7 +93,7 @@ func try_rank_up(progression: PersonalProgressionState, perk_id: StringName, exp
 func refresh_budget(progression: PersonalProgressionState) -> bool:
 	if progression == null:
 		return false
-	var total := PerkPointPolicy.total(progression.achievements)
+	var total: int = points(progression).total
 	var state := progression.perks
 	if state.known_total == total:
 		return false
@@ -99,3 +103,24 @@ func refresh_budget(progression: PersonalProgressionState) -> bool:
 		return false
 	state.bump()
 	return true
+
+## Undo excess purchases on a copy, newest first to preserve prerequisites.
+## Earned points can cover an earlier debug purchase before the next save.
+func persistable_ranks(personal: PersonalProgressionState) -> PerkState:
+	if personal == null:
+		return null
+	var state := personal.perks
+	if not OS.is_debug_build() or state.debug_purchases.is_empty():
+		return state
+	var excess: int = points(personal).spent - PerkPointPolicy.total(personal.achievements)
+	var ranks := state.ranks()
+	for i in range(state.debug_purchases.size() - 1, -1, -1):
+		if excess <= 0:
+			break
+		var id := state.debug_purchases[i]
+		var perk := _registry.get_definition(id) as PerkDefinition
+		excess -= perk.cost_of_rank(ranks[id])
+		ranks[id] -= 1
+	var saved := PerkState.new()
+	saved.restore(ranks)
+	return saved

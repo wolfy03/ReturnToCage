@@ -1634,6 +1634,22 @@ var debug_ignore_materials := false:
 	get:
 		return debug_ignore_materials and OS.is_debug_build() and NetworkManager.is_authoritative_simulation()
 
+func debug_adjust_perk_points(delta: int) -> void:
+	if not OS.is_debug_build() or not can_mutate_authoritative_state() or not can_replace_gameplay_state():
+		return
+	var id := get_local_player_id()
+	var personal := progression.get_personal_progression(id)
+	if personal == null or event_attachment_id(id) == 0:
+		return
+	var budget := perks().points(personal)
+	var change := maxi(delta, -int(budget.available))
+	if change == 0:
+		return
+	personal.perks.debug_point_delta += change
+	personal.perks.known_total = budget.total + change
+	personal.perks.bump()
+	perk_state_changed.emit(id, personal.perks.revision)
+
 func craft(recipe_id: StringName) -> CommandResult:
 	return execute_craft_command(recipe_id, get_local_player_id())
 
@@ -1676,7 +1692,7 @@ func discover_escape_for_peer(peer_id: int, point_id: StringName) -> void:
 func can_upgrade_facility(facility_id: StringName) -> bool:
 	if not can_mutate_authoritative_state():
 		return false
-	var check: CommandResult = ProgressionService.facility_check(facility_id, settlement, progression, ContentRegistry)
+	var check: CommandResult = ProgressionService.facility_check(facility_id, settlement, progression, ContentRegistry, false, debug_ignore_materials)
 	if not check.success:
 		last_message = check.message
 	return check.success
@@ -1692,7 +1708,8 @@ func execute_facility_upgrade_command(facility_id: StringName, actor_player_id: 
 		return CommandResult.make(false, "Facility commands require an attached player")
 	if phase != Phase.SETTLEMENT:
 		return CommandResult.make(false, "Facility upgrades require settlement state")
-	var result := _settlement_command_service.try_upgrade_facility(facility_id, actor_player_id)
+	var free := debug_ignore_materials and actor_player_id == get_local_player_id()
+	var result := _settlement_command_service.try_upgrade_facility(facility_id, actor_player_id, free)
 	# The actor gets its command result (remote: the settlement command-result
 	# RPC); a successful upgrade is also a shared Settlement event for everyone else.
 	publish_after_gameplay_events(func() -> void:
@@ -1879,7 +1896,7 @@ func export_persistent_state() -> Dictionary:
 		player_state[SkillCooldownSaveCodec.FIELD] = SkillCooldownSaveCodec.to_save(state.skills)
 		var personal := progression.personal_to_save_dict_v6(player_id)
 		var personal_state := progression.get_personal_progression(player_id)
-		personal[PerkSaveCodec.FIELD] = PerkSaveCodec.to_save(personal_state.perks if personal_state != null else null)
+		personal[PerkSaveCodec.FIELD] = PerkSaveCodec.to_save(perks().persistable_ranks(personal_state))
 		saved_players[String(player_id)] = {
 			"player_state": player_state,
 			"personal_progression": personal,

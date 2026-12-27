@@ -183,6 +183,7 @@ func _create_workbench_visual(target: InteractionTarget, definition: FacilityDef
 	var label := _center_label(WorldHelpers.add_label(target, "SIGN_WORKBENCH", Vector2.ZERO))
 	var refresh := _refresh_workbench.bind(target, definition, sprite, label)
 	GameSession.settlement_state_changed.connect(refresh.unbind(1))
+	GameSession.crafting_rules_changed.connect(refresh)
 	refresh.call()
 
 ## A caption centered over its parent at any length, so it stays centered when
@@ -196,6 +197,7 @@ static func _center_label(label: Label) -> Label:
 func _refresh_workbench(target: InteractionTarget, definition: FacilityDefinition, sprite: Sprite2D, label: Label) -> void:
 	var level: int = GameSession.settlement.facility_levels.get(&"workbench", 0)
 	# The nearby interaction offers only upgrades. Retire its prompt at the cap.
+	target.prompt = "UI_DEBUG_WORKBENCH" if GameSession.debug_ignore_materials else "PROMPT_UPGRADE_WORKBENCH"
 	target.enabled = level < definition.max_level
 	sprite.frame = 1 if level > 0 else 0
 	label.position.y = -85.0 if level > 0 else -60.0

@@ -22,6 +22,21 @@ func run(t: Node) -> void:
 	var layer := Node2D.new()
 	t.add_child(layer)
 	var actor := await _spawn(t, layer)
+	if OS.is_debug_build():
+		GameSession.debug_adjust_perk_points(-2)
+		t.assert_equal(GameSession.perks().points(_personal()).available, 0, "debug cannot make points negative")
+		GameSession.debug_adjust_perk_points(2)
+		t.assert_true(_buy(actor.peer_id, A).success and _buy(actor.peer_id, &"perk_mana_pool").success, "debug point buys a rank")
+		GameSession.debug_adjust_perk_points(-1)
+		t.assert_equal(GameSession.perks().points(_personal()).available, 0, "spent points protected")
+		var path := "user://debug_perks_%d.json" % Time.get_ticks_usec()
+		t.assert_true(SaveManager.save_game(path) and SaveManager.load_game(path), "debug spending leaves a valid save")
+		t.assert_equal(_personal().perks.ranks(), {A: 1}, "only earned ranks persist")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		actor.queue_free()
+		await t.get_tree().process_frame
+		GameSession.start_new_game()
+		actor = await _spawn(t, layer)
 	_test_mana_perks(t, actor)
 	actor.queue_free()
 	await t.get_tree().process_frame

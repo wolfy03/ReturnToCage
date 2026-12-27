@@ -37,13 +37,18 @@ static func check_quest_start(id: StringName, progression: ProgressionState, reg
 				return CommandResult.make(false, "Parent quest reward not claimed", [], &"parent_reward_unclaimed")
 	return CommandResult.make(true)
 
-static func facility_check(id: StringName, settlement: SettlementState, progression: ProgressionState, registry: Node, history: bool = false) -> CommandResult:
+static func facility_check(id: StringName, settlement: SettlementState, progression: ProgressionState, registry: Node, history: bool = false, ignore_requirements := false) -> CommandResult:
 	var definition := registry.get_definition(id) as FacilityDefinition
 	if definition == null:
 		return CommandResult.make(false, "Unknown facility")
 	var next_level: int = settlement.facility_levels.get(id, 0) + 1
 	if next_level > definition.max_level:
 		return CommandResult.make(false, "Maximum level")
+	var level: FacilityLevelDefinition = definition.get_level_data(next_level)
+	if level == null:
+		return CommandResult.make(false, "Missing facility level data")
+	if OS.is_debug_build() and ignore_requirements:
+		return CommandResult.make(true, "")
 	for required in definition.prerequisite_facility_ids:
 		if settlement.facility_levels.get(required, 0) < 1:
 			return CommandResult.make(false, "Prerequisite facility missing")
@@ -51,9 +56,6 @@ static func facility_check(id: StringName, settlement: SettlementState, progress
 		var quest: QuestState = progression.quest_states.get(required)
 		if quest == null or not (quest.ever_completed() if history else quest.completed):
 			return CommandResult.make(false, "Prerequisite quest incomplete")
-	var level: FacilityLevelDefinition = definition.get_level_data(next_level)
-	if level == null:
-		return CommandResult.make(false, "Missing facility level data")
 	return settlement.storage.preview_exchange(item_amounts(level.cost_item_ids, level.cost_amounts), [])
 
 static func item_amounts(ids: Array[StringName], amounts: Array[int]) -> Array[ItemStack]:

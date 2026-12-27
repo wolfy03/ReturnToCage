@@ -12,6 +12,9 @@ signal changed(revision: int)
 
 var _ranks: Dictionary[StringName, int] = {}
 var revision: int = 0
+# Session-only. Keep purchase order so a save can omit only the unaffordable suffix.
+var debug_point_delta := 0
+var debug_purchases: Array[StringName] = []
 ## The point total last announced through revision; -1 until first seen.
 var known_total: int = -1
 
@@ -47,11 +50,13 @@ func bump() -> int:
 ## Replaces every rank with validated values (load, mirror). No signal: the
 ## caller announces the new state itself.
 func restore(values: Dictionary[StringName, int]) -> void:
+	debug_point_delta = 0
+	debug_purchases.clear()
 	_ranks.clear()
 	for perk_id in values:
 		if values[perk_id] > 0:
 			_ranks[perk_id] = values[perk_id]
 
 func reset() -> void:
-	_ranks.clear()
+	restore({})
 	known_total = -1
