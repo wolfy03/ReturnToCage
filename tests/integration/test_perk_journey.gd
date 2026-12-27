@@ -114,7 +114,7 @@ func _first_expedition(t: Node, actor: PlayerActor) -> PlayerActor:
 	t.assert_true(_personal().achievements != null and _personal().achievements.is_unlocked(&"first_collection"), "gathering unlocks first_collection")
 	t.assert_equal(_available(), 1, "the first gather gives a point")
 	t.assert_true(not _invest(C), "no investing on the expedition")
-	t.assert_true(NetworkManager.request_escape_at_point(&"sewer_entrance").success, "the player escapes home")
+	t.assert_true(NetworkManager.request_escape_at_point(&"sewer_ladder").success, "the player escapes home")
 	actor = await _arrive(t, &"settlement")
 	if actor == null:
 		return null

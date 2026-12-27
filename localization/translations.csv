@@ -438,7 +438,7 @@ DIALOGUE_MICE_SOUP,,Yes! For the soup.,응! 수프에 넣자.
 SIGN_VILLAGE_RETURN,,Return to settlement,정착지로 귀환
 SIGN_FOREST_OVERLOOK,,Overlook,전망대
 SIGN_SEWER_TITLE,,SEWER ROUTE / Danger 1,하수도 길 / 위험도 1
-SIGN_SEWER_ENTRANCE,,Entrance,입구
+SIGN_SEWER_ENTRANCE,,To the storm gutter,빗물받이 방면
 SIGN_SEWER_LADDER,,Emergency ladder,비상 사다리
 NPC_PODO_NAME,,Podo the Grocer,상인 포도
 NPC_BORI_NAME,,Bori the Steward,의뢰인 보리
@@ -685,7 +685,7 @@ REGION_ROADSIDE_2_NAME,,Roadside · Roadworks,도로변 · 공사 구간
 REGION_ROADSIDE_2_DESC,,Follow the orange barricades past the stacked concrete slabs.,주황색 차단벽을 따라 쌓인 콘크리트 판을 넘어가세요.
 REGION_ROADSIDE_3_NAME,,Roadside · Storm Gutter,도로변 · 빗물받이
 REGION_ROADSIDE_3_DESC,,Search the paired ledges above the wet gutter for salvage.,빗물받이 양쪽 발판에서 쓸 만한 물건을 찾아보세요.
-REGION_SEWER_REGION_DESC,,"A damp first expedition with scrap, beetles, cave spiders, rats, and two escape routes.","고철과 딱정벌레, 동굴거미, 시궁쥐, 두 갈래 탈출로가 있는 축축한 첫 원정지."
+REGION_SEWER_REGION_DESC,,"The entrance leads back to the storm gutter. Climb the emergency ladder to return to the settlement.","입구로 나가면 빗물받이로 이어집니다. 비상 사다리를 오르면 정착지로 바로 돌아갈 수 있습니다."
 REGION_SEWER_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_SEWER_REGION_NAME,,Old Drainage Route,오래된 배수로
 REGION_TEST_REGION_NAME,,test!,테스트!

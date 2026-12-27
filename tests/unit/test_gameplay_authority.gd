@@ -116,8 +116,8 @@ func _recovery_and_discovery(t: Node) -> void:
 	await _setup(t, true)
 	t.assert_true(GameSession.adventure.active_session == null, "host facade stays in Settlement")
 	var session := GameSession.adventure_session_for_peer(42)
-	GameSession.discover_escape(&"sewer_entrance", B)
-	t.assert_true(session.discovered_escape_points.has(&"sewer_entrance"), "remote discovery resolves remote world despite null facade")
+	GameSession.discover_escape(&"sewer_ladder", B)
+	t.assert_true(session.discovered_escape_points.has(&"sewer_ladder"), "remote discovery resolves remote world despite null facade")
 	var record := _drop("persistent-owner")
 	# Isolate the legacy peer ownership bug from the separate global-session bug.
 	GameSession.adventure.active_session = session
@@ -142,7 +142,7 @@ func _recovery_and_discovery(t: Node) -> void:
 func _return_spawn(t: Node) -> void:
 	await _setup(t, true)
 	var actor := root.runtime(SEWER).player_manager().get_actor(42)
-	actor.position = Vector2(70, 510)
+	actor.position = Vector2(1370, 204)
 	GameSession.get_player(42).last_safe_position = Vector2(99000, 510)
 	var result := NetworkManager._return_player_to_settlement(42, AdventureSession.Result.NORMAL_ESCAPE)
 	t.assert_true(result.success, "invalid safe position uses configured validated fallback")
@@ -210,7 +210,7 @@ func _preflight_and_spawn_failures(t: Node) -> void:
 	await _cleanup(t)
 	await _setup(t, true)
 	actor = root.runtime(SEWER).player_manager().get_actor(42)
-	actor.position = Vector2(70, 510)
+	actor.position = Vector2(1370, 204)
 	var state := GameSession.get_player(42)
 	var manager := root.runtime(&"settlement").player_manager()
 	for position in [Vector2(360, 500), Vector2(90000, 500), Vector2(650, 425), Vector2(1500, 20)]:
@@ -222,7 +222,7 @@ func _preflight_and_spawn_failures(t: Node) -> void:
 	for marker in manager._spawn_points():
 		marker.position = Vector2(30000, 500)
 	before = _snapshot()
-	failed = NetworkManager._escape_at_point(42, &"sewer_entrance")
+	failed = NetworkManager._escape_at_point(42, &"sewer_ladder")
 	t.assert_true(not failed.success, "all invalid fallback markers reject return")
 	t.assert_equal(_snapshot(), before, "failed spawn cannot secure loot or remove participation")
 	await _cleanup(t)

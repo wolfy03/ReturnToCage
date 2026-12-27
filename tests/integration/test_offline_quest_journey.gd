@@ -50,11 +50,11 @@ func run(t: Node) -> void:
 			t.assert_true(event.target_id == &"rusty_scrap" and event.amount == 2 and event.actor_player_id == GameSession.get_local_player_id(), "gather fact matches the successful grant")
 		var escape: EscapePoint2D
 		for node in region.get_children():
-			if node is EscapePoint2D and node.interaction_id == &"sewer_entrance":
+			if node is EscapePoint2D and node.interaction_id == &"sewer_ladder":
 				escape = node
 		await _press_target(t, escape)
 		t.assert_equal(SceneRouter.current_world_id(), &"settlement", "authored escape returns to Settlement")
-		var discoveries := events.filter(func(e: GameplayEvent) -> bool: return e.type == QuestObjectiveDefinition.ObjectiveType.DISCOVER_POINT and e.target_id == &"sewer_entrance")
+		var discoveries := events.filter(func(e: GameplayEvent) -> bool: return e.type == QuestObjectiveDefinition.ObjectiveType.DISCOVER_POINT and e.target_id == &"sewer_ladder")
 		t.assert_equal(discoveries.size(), 1, "revisiting the first escape point reports one discovery")
 		var saved := []
 		var on_storage := func() -> void:
@@ -184,9 +184,9 @@ func _check_death_sources(t: Node, region: Node, actor: PlayerActor) -> void:
 func _verify_next_field(t: Node, boot: AppRoot) -> void:
 	var discoveries: Array[int] = []
 	GameSession.subscribe_gameplay_events(func(event: GameplayEvent) -> void:
-		if event.type == QuestObjectiveDefinition.ObjectiveType.DISCOVER_POINT and event.target_id == &"sewer_entrance":
+		if event.type == QuestObjectiveDefinition.ObjectiveType.DISCOVER_POINT and event.target_id == &"sewer_ladder":
 			discoveries.append(event.source_id)
-			GameSession.discover_escape(&"sewer_entrance")
+			GameSession.discover_escape(&"sewer_ladder")
 	)
 	await _interact(t, boot, &"sewer_gate")
 	for road in ExpeditionRoute.ROADS:
@@ -196,7 +196,7 @@ func _verify_next_field(t: Node, boot: AppRoot) -> void:
 	var actor := NetworkManager.authoritative_actor(1)
 	var original_position := actor.global_position
 	for child in region.get_children():
-		if child is EscapePoint2D and child.interaction_id == &"sewer_entrance":
+		if child is EscapePoint2D and child.interaction_id == &"sewer_ladder":
 			actor.global_position = child.global_position
 			child._process(0.0)
 			child._process(0.0)

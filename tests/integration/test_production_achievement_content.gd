@@ -66,7 +66,7 @@ func _unlocked() -> Array:
 func _test_one_shots() -> void:
 	for entry: Array in [[T.COLLECT_ITEM, &"clean_pebble", "first_collection"], [T.KILL_ENEMY, &"frog", "first_hunt"],
 			[T.COMPLETE_ADVENTURE, &"forest_region", "safe_return"], [T.CRAFT_ITEM, &"leaf_hat", "first_craft"],
-			[T.DISCOVER_POINT, &"sewer_entrance", "first_discovery"], [T.TALK_TO_NPC, &"milo", "meet_the_resident"]]:
+			[T.DISCOVER_POINT, &"sewer_ladder", "first_discovery"], [T.TALK_TO_NPC, &"milo", "meet_the_resident"]]:
 		GameSession.start_new_game()
 		_event(entry[0], entry[1])
 		_t.assert_equal(_unlocked(), [entry[2]], "%s alone unlocks %s" % [T.keys()[entry[0]], entry[2]])

@@ -1243,13 +1243,16 @@ func _finish_offline_return(result: AdventureSession.Result, consume_return_item
 		else CommandResult.make(false, "Returned to the Settlement, but its scene could not be loaded")
 
 func request_escape_at_point(point_id: StringName) -> CommandResult:
+	var world := GameSession.get_local_player_world()
 	if not is_multiplayer_active():
+		var region := ContentRegistry.get_definition(world.region_id) as RegionDefinition if world != null else null
+		if region == null or point_id not in region.escape_point_ids:
+			return CommandResult.make(false, "Unknown escape point")
 		return request_return_to_settlement(AdventureSession.Result.NORMAL_ESCAPE)
 	if is_authoritative_simulation():
 		return _escape_at_point(local_peer_id(), point_id)
 	if not is_local_world_ready():
 		return CommandResult.make(false, "Local world is not ready")
-	var world := GameSession.get_local_player_world()
 	_request_escape_at_point.rpc_id(1, point_id, world.world_id, world.revision)
 	return CommandResult.make(true, "Escape intent requested")
 

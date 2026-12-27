@@ -236,7 +236,10 @@ func _idle() -> bool:
 		await _frames(60)
 		if _unlocked(&"expedition_survivor") or _died():
 			break
-	if not await _walk(80.0) or not await _interact(&"sewer_entrance") or not await _arrive(&"settlement"):
+	for id: StringName in [&"roadside_3", &"roadside_2", &"roadside_1"]:
+		if not await _interact(ExpeditionRoute.WEST) or not await _arrive(PlayerWorldState.adventure_world_id(id)):
+			return false
+	if not await _interact(&"roadside_return") or not await _arrive(&"settlement"):
 		return false
 	_end(record)
 	return true

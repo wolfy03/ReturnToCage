@@ -195,6 +195,11 @@ point_id = &"trail_west"
 [node name="WestPassage" type="Marker2D" parent="RegionPoints"]
 position = Vector2(54, 510)
 
+[node name="EastEntry" type="Marker2D" parent="RegionPoints"]
+position = Vector2(1380, 517)
+script = ExtResource("7")
+point_id = &"trail_east"
+
 [node name="DrainPassage" type="Marker2D" parent="RegionPoints"]
 position = Vector2(1552, 510)
 

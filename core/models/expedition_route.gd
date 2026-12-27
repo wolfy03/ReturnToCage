@@ -24,6 +24,8 @@ static func forward_passage(region: StringName) -> StringName:
 	return DRAIN if region == ROADS.back() else EAST
 
 static func destination(region: StringName, passage: StringName) -> StringName:
+	if region == SEWER and passage == WEST:
+		return ROADS.back()
 	var index := ROADS.find(region)
 	if index < 0:
 		return ForestRoute.destination(region, passage)

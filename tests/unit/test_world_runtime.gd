@@ -143,6 +143,21 @@ func _test_authoritative_hurt_world_transition_guard(t: Node) -> void:
 
 	actor.hurt.physics_tick(actor.hurt.duration_seconds + 0.01)
 	actor.position = Vector2(70, 510)
+	t.assert_true(not NetworkManager._escape_at_point(1, &"sewer_entrance").success, "entrance cannot secure loot")
+	t.assert_true(NetworkManager._begin_player_world_transition(1, ExpeditionRoute.WEST, &"roadside_3").success,
+			"sewer entrance returns to gutter")
+	NetworkManager.mark_peer_world_ready(1)
+	await t.get_tree().process_frame
+	var gutter := root.runtime(&"adventure:roadside_3")
+	actor = gutter.player_manager().get_actor(1)
+	t.assert_true(actor.position.x > 1300 and GameSession.adventure_session_for_peer(1) == expedition, "same expedition at drain")
+	actor.position = gutter.interaction_target(ExpeditionRoute.DRAIN).position
+	t.assert_true(NetworkManager._begin_player_world_transition(1, ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success, "reenter sewer")
+	NetworkManager.mark_peer_world_ready(1)
+	await t.get_tree().process_frame
+	adventure_world = GameSession.get_peer_world(1)
+	actor = root.runtime(SEWER).player_manager().get_actor(1)
+	actor.position = Vector2(1370, 204)
 	var accepted_return := NetworkManager._return_player_to_settlement(1, AdventureSession.Result.NORMAL_ESCAPE)
 	t.assert_true(accepted_return.success, "return-to-Settlement is re-enabled immediately after HURT")
 	var returned_world := GameSession.get_peer_world(1)

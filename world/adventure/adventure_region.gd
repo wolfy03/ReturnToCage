@@ -108,7 +108,8 @@ func _ready() -> void:
 				continue
 			var entity := enemy_manager.spawn_enemy(marker.enemy_id, marker.global_position, true, marker.depth)
 			var enemy := enemy_manager.get_enemy(entity)
-			if enemy != null and (context.region_id in ForestRoute.ALL_REGIONS or context.region_id in ExpeditionRoute.ROADS):
+			if enemy != null and (context.region_id in ForestRoute.ALL_REGIONS
+					or context.region_id in ExpeditionRoute.ROADS or context.region_id == ExpeditionRoute.SEWER):
 				enemy.finished.connect(_remember_defeat.bind(marker.spawn_id))
 	var points: Array[RegionPoint] = []
 	RegionPoint.collect(self, points)
