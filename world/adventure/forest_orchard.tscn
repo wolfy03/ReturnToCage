@@ -123,6 +123,18 @@ script = ExtResource("10")
 depth = -128.0
 asset_path = "res://assets/decorations/forest/bush_3.png"
 
+[node name="PathFernLeft" type="Marker2D" parent="Decorations"]
+position = Vector2(7447, 517)
+script = ExtResource("10")
+depth = -119.0
+asset_path = "res://assets/decorations/forest/bush_2.png"
+
+[node name="PathFernRight" type="Marker2D" parent="Decorations"]
+position = Vector2(7629, 513)
+script = ExtResource("10")
+depth = -119.0
+asset_path = "res://assets/decorations/forest/bush.png"
+
 [node name="Bush7800" type="Marker2D" parent="Decorations"]
 position = Vector2(7800, 513)
 script = ExtResource("10")
