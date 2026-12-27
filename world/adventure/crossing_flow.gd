@@ -1,8 +1,8 @@
 extends Node
 ## One trajectory for both the rendered vehicles and authoritative impacts.
 ## Coordinates are ground pixels, with +Z pointing towards the viewer.
-const WALK := 20.0
-const PERIOD := 30.0
+const WALK := 40.0
+const PERIOD := 60.0
 const SPACING := 6200.0
 const COUNT := 3
 const BRAKE := 1.6
@@ -10,6 +10,8 @@ const CAR_SCALE := 1.9
 const HALF_WIDTH := 260.0 * CAR_SCALE
 const HALF_LENGTH := 536.0 * CAR_SCALE
 const DAMAGE := 30.0
+const PIGEON_DAMAGE := 15.0
+const PAVEMENT_MARGIN := 96.0
 var _hit_masks: Dictionary[int, int] = {}
 var width: float
 
@@ -43,10 +45,23 @@ func _physics_process(_delta: float) -> void:
 	resolve(phase())
 
 func resolve(seconds: float) -> void:
-	if seconds < WALK:
+	var red := seconds >= WALK
+	if not red:
 		_hit_masks.clear()
-		return
 	var distance := distance_at(seconds)
+	var enemies := get_parent().get_node("EnemySpawnManager") as EnemySpawnManager
+	for bird: EnemyAgent in enemies._enemies.values():
+		if not bird.is_simulation_authority() or bird.health.current_health <= 0.0 \
+				or bird.definition.id not in [&"pigeon_diver", &"pigeon_bruiser"]:
+			continue
+		if not red:
+			bird.refuge_x = NAN
+			continue
+		var edge := lane_x(width, 0) - HALF_WIDTH - PAVEMENT_MARGIN
+		bird.refuge_x = minf(edge, bird.position.x) if bird.position.x < width * 0.5 else maxf(width - edge, bird.position.x)
+		_check_contact(bird, bird.health, bird.depth, distance, PIGEON_DAMAGE)
+	if not red:
+		return
 	var manager := get_parent().get_node("PlayerSpawnManager") as PlayerSpawnManager
 	for peer: int in GameSession.players.keys():
 		var actor := manager.get_actor(peer)
@@ -54,19 +69,25 @@ func resolve(seconds: float) -> void:
 			continue
 		if NetworkManager.is_multiplayer_active() and not NetworkManager.is_peer_world_ready(peer):
 			continue
-		var lane := 0 if actor.position.x < width * 0.5 else 1
-		var offset := actor.position.x - lane_x(width, lane)
-		if absf(offset) > HALF_WIDTH + GroundSpace.FOOT_RADIUS:
+		_check_contact(actor, actor.health, actor.movement.depth, distance, DAMAGE)
+
+func _check_contact(actor: CharacterBody2D, health: HealthComponent, depth: float, distance: float, damage: float) -> void:
+	var lane := 0 if actor.position.x < width * 0.5 else 1
+	var offset := actor.position.x - lane_x(width, lane)
+	if absf(offset) > HALF_WIDTH + GroundSpace.FOOT_RADIUS:
+		return
+	var key := actor.get_instance_id()
+	for index in range(lane * COUNT, (lane + 1) * COUNT):
+		if absf(depth - car_z(index, distance)) > HALF_LENGTH + GroundSpace.FOOT_RADIUS:
 			continue
-		for index in range(lane * COUNT, (lane + 1) * COUNT):
-			if absf(actor.movement.depth - car_z(index, distance)) > HALF_LENGTH + GroundSpace.FOOT_RADIUS:
-				continue
-			var mask := _hit_masks.get(peer, 0) as int
-			if mask & (1 << index):
-				break
-			# Consume this pass even on a dodge. Don't hit again as the rear moves past.
-			_hit_masks[peer] = mask | (1 << index)
-			var away := -1.0 if offset < 0 or (offset == 0 and lane == 0) else 1.0
-			var impulse := Vector2(away * 980.0, -365.0) - actor.velocity
-			actor.health.receive_damage(DamageContext.new(DAMAGE, &"physical", self, &"environment", impulse))
+		var mask := _hit_masks.get(key, 0) as int
+		if mask & (1 << index):
 			break
+		# Consume this pass even on a dodge. Don't hit again as the rear moves past.
+		_hit_masks[key] = mask | (1 << index)
+		var away := -1.0 if offset < 0 or (offset == 0 and lane == 0) else 1.0
+		var impulse := Vector2(away * 980.0, -365.0) - actor.velocity
+		var hit := DamageContext.new(damage, &"physical", self, &"environment", impulse)
+		hit.stun = DamageContext.Reaction.STARS if randi_range(0, 1) == 0 else DamageContext.Reaction.CHICKS
+		health.receive_damage(hit)
+		break

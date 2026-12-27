@@ -64,10 +64,15 @@ func run(t: Node) -> void:
 	var valid_enemy := {
 		"entity_id": 9, "enemy_id": "sewer_beetle", "position": Vector2.ONE,
 		"velocity": Vector2.ZERO, "depth_motion": Vector2(-82, 35), "facing": 1.0, "health": 12.0,
-		"max_health": 24.0, "state": EnemyRuntimeSnapshot.State.MOVING, "sequence": 2,
+		"max_health": 24.0, "state": EnemyRuntimeSnapshot.State.MOVING, "sequence": 2, "reaction": DamageContext.Reaction.SWEAT,
 	}
 	t.assert_true(EnemyRuntimeSnapshot.from_payload(valid_enemy).error_message.is_empty(), "validated enemy snapshot is accepted")
 	t.assert_equal(EnemyRuntimeSnapshot.from_payload(valid_enemy).to_payload(), valid_enemy, "enemy depth round trip")
+	valid_enemy.erase("reaction")
+	t.assert_true(not EnemyRuntimeSnapshot.from_payload(valid_enemy).error_message.is_empty(), "missing reaction rejected")
+	valid_enemy["reaction"] = 99
+	t.assert_true(not EnemyRuntimeSnapshot.from_payload(valid_enemy).error_message.is_empty(), "unknown reaction rejected")
+	valid_enemy["reaction"] = DamageContext.Reaction.NONE
 	valid_enemy["depth_motion"] = Vector2(INF, 0)
 	t.assert_true(not EnemyRuntimeSnapshot.from_payload(valid_enemy).error_message.is_empty(), "invalid enemy depth rejected")
 	valid_enemy["depth_motion"] = Vector2.ZERO

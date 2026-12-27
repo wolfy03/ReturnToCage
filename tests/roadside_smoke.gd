@@ -183,7 +183,7 @@ func _traffic(road: Node) -> void:
 	var first := traffic.cars[0]
 	var opposite := traffic.cars[Traffic.Flow.COUNT]
 	var start := Vector2(first.position.z, opposite.position.z)
-	check(traffic.remaining_seconds == 20, "blue timer starts at 20")
+	check(traffic.remaining_seconds == 40, "blue timer starts at 40")
 	traffic.show_phase(Traffic.Flow.WALK - 5.25)
 	check(traffic.walk.visible and traffic.remaining_seconds == 6, "steady until final five seconds")
 	for second in range(5, 0, -1):
@@ -204,7 +204,7 @@ func _traffic(road: Node) -> void:
 		traffic.show_phase(Traffic.Flow.WALK - 4.25)
 		await capture("crossing_start")
 	traffic.show_phase(Traffic.Flow.WALK)
-	check(traffic.wait.visible and traffic.remaining_seconds == 10, "red timer starts at 10")
+	check(traffic.wait.visible and traffic.remaining_seconds == 20, "red timer starts at 20")
 	traffic.show_phase(Traffic.Flow.WALK + 1.5)
 	check(not traffic.walk.visible and traffic.wait.visible, "red signal")
 	check(first.position.z > start.x and opposite.position.z < start.y, "opposing traffic on red")
@@ -226,7 +226,7 @@ func _impact(traffic: Traffic, flow: Traffic.Flow) -> void:
 		var direction := -1 if lane == 0 else 1
 		var x := Traffic.Flow.lane_x(flow.width, lane) + 300 * direction
 		var before := actor.health.current_health
-		var contact := Traffic.Flow.WALK + 1.5
+		var contact := Traffic.Flow.WALK + 2.4
 		flow.resolve(0)
 		flow.resolve(contact)
 		check(actor.health.current_health == before, "sidewalk is safe")
@@ -245,7 +245,11 @@ func _impact(traffic: Traffic, flow: Traffic.Flow) -> void:
 		check((actor.position.x - x) * direction > 100 and actor.position.y < origin.y - 20, "airborne after contact")
 		if DisplayServer.get_name() != "headless" and lane == 0:
 			await capture("impact")
-		await frames(54)
+		check(actor.hurt.stun in [DamageContext.Reaction.STARS, DamageContext.Reaction.CHICKS], "vehicle stun icon")
+		await frames(94)
+		check(actor.hurt.is_active() and actor.movement.controls_locked, "still stunned before two seconds")
+		await frames(15)
+		check(not actor.hurt.is_active() and not actor.movement.controls_locked, "two-second stun releases control")
 		actor.position = origin
 		actor.velocity = Vector2.ZERO
 		actor.health.heal(before - after)

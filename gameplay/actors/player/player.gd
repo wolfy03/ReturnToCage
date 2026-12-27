@@ -428,7 +428,7 @@ func _on_damaged(context: DamageContext) -> void:
 	movement.apply_external_impulse(context.knockback)
 	if health.current_health <= 0.0 or not context.causes_hurt:
 		return
-	hurt.begin_hurt()
+	hurt.begin_hurt(context.stun)
 
 func refresh_interaction_prompt() -> void:
 	var target: InteractionTarget = interaction.current_target

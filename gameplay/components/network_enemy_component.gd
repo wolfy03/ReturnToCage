@@ -41,7 +41,7 @@ func _process(delta: float) -> void:
 				return
 			# Everything the snapshot carries except its sequence.
 			var state := [StationarySnapshotGate.quantize(snapshot.position), StationarySnapshotGate.quantize(snapshot.velocity),
-				StationarySnapshotGate.quantize(snapshot.depth_motion), snapshot.facing, snapshot.health, snapshot.max_health, int(snapshot.state), actor.world_id]
+				StationarySnapshotGate.quantize(snapshot.depth_motion), snapshot.facing, snapshot.health, snapshot.max_health, int(snapshot.state), snapshot.reaction, actor.world_id]
 			if _snapshot_gate.due(state, NetworkManager.snapshot_audience.bind(actor.world_id), SNAPSHOT_INTERVAL):
 				_broadcast_snapshot(false)
 	else:
@@ -70,6 +70,7 @@ func make_snapshot() -> EnemyRuntimeSnapshot:
 	snapshot.max_health = actor.health.max_health
 	var override := actor.current_state.snapshot_state() if actor.current_state != null else -1
 	snapshot.state = (override as EnemyRuntimeSnapshot.State) if override >= 0 else _state_value(actor.current_state_id)
+	snapshot.reaction = actor.reaction
 	snapshot.snapshot_sequence = _sequence
 	return snapshot
 

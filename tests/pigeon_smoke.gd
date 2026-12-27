@@ -61,6 +61,7 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		await capture("pigeon_sweep")
 	check(bruiser.is_on_floor() and actor.health.current_health < before, "grounded wing sweep connects")
+	await _traffic_reactions(road.get_node("CrossingFlow"), actor, diver, bruiser)
 	for audio_player in boot.find_children("*", "AudioStreamPlayer", true, false):
 		audio_player.stop()
 	await frames(30)
@@ -73,3 +74,54 @@ func _wait_for_attack(bird: EnemyAgent) -> void:
 			return
 		await get_tree().physics_frame
 	check(false, "expected attack from " + bird.definition.id)
+
+func _traffic_reactions(flow: Traffic.Flow, actor: PlayerActor, diver: EnemyAgent, bruiser: EnemyAgent) -> void:
+	actor.health.god_mode = true
+	await frames(25)
+	actor.position.x = 1060
+	actor.movement.depth = -100
+	actor.velocity = Vector2.ZERO
+	diver.position = Vector2(1040, 383)
+	bruiser.position.x = 1180
+	bruiser.depth = 70
+	var birds: Array[EnemyAgent] = [diver, bruiser]
+	if DisplayServer.get_name() != "headless":
+		var traffic := flow.get_parent().get_node("Diorama/Stage/Set/CrossingTraffic") as Traffic
+		traffic.show_phase(Traffic.Flow.WALK)
+	flow.resolve(Traffic.Flow.WALK)
+	await frames(15)
+	for bird in birds:
+		check(bird.velocity.x < 0 and bird.reaction == DamageContext.Reaction.SWEAT, "red interrupts combat for evacuation")
+		var effect := bird.get_node("OverheadEffect") as AnimatedSprite2D
+		check(effect.visible and effect.animation == &"sweat", "sweat is a separate animation")
+	if DisplayServer.get_name() != "headless":
+		await capture("pigeon_escape")
+	await frames(95)
+	for bird in birds:
+		check(bird.position.x < Traffic.Flow.lane_x(flow.width, 0) - Traffic.Flow.HALF_WIDTH and bird.velocity.x == 0.0, "wait on pavement")
+		check(bird.reaction == DamageContext.Reaction.NONE, "no sweat while waiting")
+	flow.resolve(0)
+	await frames(3)
+	check(not is_finite(diver.refuge_x) and not is_finite(bruiser.refuge_x), "blue releases both birds")
+	# Put both in the same passing car's path. A hit on one must not shield the other.
+	diver.position = Vector2(905, 383)
+	bruiser.position.x = 1100
+	var before := [diver.health.current_health, bruiser.health.current_health]
+	flow.resolve(Traffic.Flow.WALK + 1.6)
+	await frames(18)
+	for i in birds.size():
+		var bird := birds[i]
+		check(bird.health.current_health == before[i] - Traffic.Flow.PIGEON_DAMAGE, "vehicle damages each bird")
+		check(bird.current_state_id == &"hurt" and bird.stun_remaining > 1.5, "stun interrupts escape")
+		check(bird.position.y < bird.patrol_origin.y - 15, "vehicle launches bird")
+		var effect := bird.get_node("OverheadEffect") as AnimatedSprite2D
+		check(effect.visible and effect.animation in [&"stars", &"chicks"], "orbit effect over hurt pose")
+		var snapshot := EnemyRuntimeSnapshot.from_payload(bird.network.make_snapshot().to_payload())
+		check(snapshot.error_message.is_empty() and snapshot.reaction == bird.reaction, "replica receives chosen effect")
+	if DisplayServer.get_name() != "headless":
+		await capture("pigeon_stun")
+	await frames(94)
+	check(diver.stun_remaining > 0 and bruiser.stun_remaining > 0, "both stunned before two seconds")
+	await frames(14)
+	check(diver.stun_remaining == 0 and bruiser.stun_remaining == 0, "both recover after two seconds")
+	check(diver.velocity.x < 0 and bruiser.velocity.x < 0, "escape resumes on red")

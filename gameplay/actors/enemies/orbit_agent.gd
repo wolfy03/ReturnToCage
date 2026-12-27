@@ -14,7 +14,7 @@ var _returning := false
 func _on_damaged(context: DamageContext) -> void:
 	# Interrupt the dive before applying knockback, so its speed cannot carry
 	# the wounded flier through the ground.
-	if is_simulation_authority() and not _death_resolved:
+	if is_simulation_authority() and not _death_resolved and context.stun == DamageContext.Reaction.NONE:
 		velocity = Vector2.ZERO
 	super._on_damaged(context)
 
@@ -23,6 +23,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if _death_resolved:
 		_fall(delta)
+		return
+	if _tick_refuge(delta, 615.0):
+		_circling = false
+		_returning = false
+		if stun_remaining > 0.0:
+			velocity.y = move_toward(velocity.y, 0.0, 1100.0 * delta)
+		else:
+			velocity.y = clampf((patrol_origin.y - global_position.y) / delta, -260.0, 260.0)
+		global_position += velocity * delta
 		return
 	_flight_time += delta
 	if current_state_id == &"hurt":

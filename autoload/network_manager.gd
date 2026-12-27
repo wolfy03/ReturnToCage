@@ -45,7 +45,7 @@ signal player_skill_presented_received(event: PlayerSkillPresentation)
 signal perk_intent_received(peer_id: int, intent: PerkPurchaseIntent)
 signal perk_result_received(result: PerkPurchaseResult)
 signal perk_state_received(snapshot: PerkStateSnapshot)
-signal player_hurt_presented_received(peer_id: int, sequence: int, duration_seconds: float)
+signal player_hurt_presented_received(peer_id: int, sequence: int, duration_seconds: float, stun: int)
 signal player_respawn_received(world_id: StringName, peer_id: int, position: Vector2)
 signal enemy_spawn_received(world_id: StringName, payload: Dictionary)
 signal enemy_despawn_received(world_id: StringName, entity_id: int)
@@ -834,17 +834,17 @@ func broadcast_player_attack(
 			bow_angle
 		)
 
-func broadcast_player_hurt(source_peer_id: int, sequence: int, duration_seconds: float) -> void:
+func broadcast_player_hurt(source_peer_id: int, sequence: int, duration_seconds: float, stun: int) -> void:
 	if not is_host_session_ready() or not valid_hurt_presentation(sequence, duration_seconds):
 		return
 	var world_id := GameSession.get_peer_world_id(source_peer_id)
 	for peer_id in ready_remote_peer_ids(world_id):
 		var ready: PeerWorldReadyState = world_ready_peers.get(peer_id)
 		_receive_player_hurt.rpc_id(
-			peer_id, world_id, ready.revision, source_peer_id, sequence, duration_seconds
+			peer_id, world_id, ready.revision, source_peer_id, sequence, duration_seconds, stun
 		)
 	if GameSession.get_peer_world_id(local_peer_id()) == world_id and is_local_world_ready():
-		player_hurt_presented_received.emit(source_peer_id, sequence, duration_seconds)
+		player_hurt_presented_received.emit(source_peer_id, sequence, duration_seconds, stun)
 
 func broadcast_player_respawn(world_id: StringName, source_peer_id: int, position: Vector2) -> void:
 	if not is_host_session_ready() or world_id.is_empty() or not position.is_finite():
@@ -904,11 +904,13 @@ func _receive_player_hurt(
 	world_revision: int,
 	peer_id: int,
 	sequence: int,
-	duration_seconds: float
+	duration_seconds: float,
+	stun: int
 ) -> void:
 	if _accept_current_world_packet(world_id, world_revision) \
+			and stun in [DamageContext.Reaction.NONE, DamageContext.Reaction.STARS, DamageContext.Reaction.CHICKS] \
 			and valid_hurt_presentation(sequence, duration_seconds):
-		player_hurt_presented_received.emit(peer_id, sequence, duration_seconds)
+		player_hurt_presented_received.emit(peer_id, sequence, duration_seconds, stun)
 
 func valid_attack_presentation(
 	sequence: int,

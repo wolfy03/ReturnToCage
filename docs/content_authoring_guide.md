@@ -427,6 +427,10 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 원본 경로 `assets/decorations/forest/`의 `bush`, `mushroom`, `gather/oak`에 위와 같은 접미사가 붙는다.
 장식은 중앙 정렬이고 충돌이 없다. 채집용 참나무는 [숲 채집 지점](forest_gathering.md)을 참고한다.
 
+### 공용 머리 위 이펙트
+
+`presentation/overhead_effect.gd`의 `display(body, reaction, height, facing)`을 캐릭터 표시 코드에서 호출한다. 높이는 캐릭터 중심 기준 픽셀이며 `DamageContext.Reaction.NONE`을 전달하면 숨긴다. 캐릭터에 한 번만 붙는 `AnimatedSprite2D`가 `assets/effects/overhead/reactions.tres`에서 땀, 별, 병아리 클립을 재생한다. 신호나 피해 판정은 이 클립을 참조하지 않는다.
+
 ### 횡단보도 갱스터 비둘기
 
 `roadside_1`의 `SpawnPoints`에 두 종류를 배치한다. `pigeon_diver`는 박쥐와 `orbit_agent.gd`를 공유하며 `orbit_seconds`로 선회 시간을 조절한다. 조준 뒤에는 플레이어를 따라 방향을 바꾸지 않는다. `pigeon_bruiser`는 지상 순찰과 추적만 사용한다. 한 공격에서 0.3초에 쪼고 0.9초에 날개를 휘두른다. 타이밍 변경 시 `pigeon_combo.gd`와 10fps 공격 클립의 3번, 9번 프레임을 함께 확인한다.

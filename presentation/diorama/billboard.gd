@@ -17,6 +17,7 @@ var _player: PlayerAnimationPresenter
 var _silhouette: ShaderMaterial
 var _archery: ShaderMaterial
 var _targeted := false
+var _overhead: Node2D
 
 func bind(item: Node2D, unit: float, rise: float, tops: Array[AABB] = []) -> void:
 	source = item
@@ -30,7 +31,12 @@ func bind(item: Node2D, unit: float, rise: float, tops: Array[AABB] = []) -> voi
 	texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var owner_node := item.get_parent()
-	if owner_node is PlayerAnimationPresenter:
+	if item.name == &"OverheadEffect":
+		_overhead = owner_node as Node2D
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		no_depth_test = true
+		render_priority = 10
+	elif owner_node is PlayerAnimationPresenter:
 		_player = owner_node
 		if item is Sprite2D:
 			billboard = BaseMaterial3D.BILLBOARD_DISABLED
@@ -149,7 +155,11 @@ func _sync() -> void:
 		hframes = sprite.hframes
 		vframes = sprite.vframes
 		frame = sprite.frame
-	if _player != null:
+	if _overhead is PlayerActor:
+		_depth = (_overhead as PlayerActor).movement.depth + 3.0
+	elif _overhead is EnemyAgent:
+		_depth = (_overhead as EnemyAgent).depth + 3.0
+	elif _player != null:
 		_depth = _player.actor.movement.depth + 2.0
 	elif _enemy != null and is_instance_valid(_enemy.agent):
 		_depth = _enemy.agent.depth - 1.0

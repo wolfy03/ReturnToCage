@@ -58,7 +58,8 @@ extends RefCounted
 # v40 binds a whole trade quantity to the request and its reply.
 # v41 adds one merchant request for a selection from the bag and expedition.
 # v42 adds a single merchant request for multiple purchase lines.
-const VERSION := 42
+# v43 replicates overhead reactions on enemy snapshots and player hurt events.
+const VERSION := 43
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:
