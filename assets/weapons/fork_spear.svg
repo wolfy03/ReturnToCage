@@ -8,12 +8,13 @@
       <stop offset="1" stop-color="#e1e7eb"/>
     </linearGradient>
   </defs>
-  <g transform="translate(208 28)" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Let the animated paw show through the center of the grip. -->
+  <clipPath id="grip">
+    <path d="M-208 -40H208V40H-208Z M-7 0A7 6 0 1 0 7 0A7 6 0 1 0 -7 0Z"/>
+  </clipPath>
+  <g clip-path="url(#grip)" transform="translate(208 28)" stroke-linejoin="round" stroke-linecap="round">
     <path d="M-69 0Q-69 -10 -55 -10C-15 -10 50 -5 102 -5C123 -5 122 -18 144 -18L198 -17Q203 -16 198 -14L150 -13Q145 -10 150 -8L199 -7Q203 -5 199 -4L150 -3Q145 0 150 3L199 4Q203 5 199 7L150 8Q145 10 150 13L198 14Q203 16 198 17L144 18C122 18 123 5 102 5C50 5 -15 10 -55 10Q-69 10 -69 0Z" fill="url(#steel)" stroke="#303742" stroke-width="2.5"/>
     <path d="M-64 -2Q-62 -7 -52 -7C-12 -7 56 -2 102 -2C124 -2 124 -15 143 -15M151 -15.5H193M151 -5.5H195M151 5H195M151 15H193" fill="none" stroke="#ffffff" stroke-width="2"/>
     <path d="M-62 5C-54 10 50 2 102 2Q116 2 126 9" fill="none" stroke="#778491" stroke-width="2"/>
-    <path d="M-9 -3Q-9 -10 -3 -9Q0 -12 4 -9Q10 -9 9 -2L8 5Q6 10 2 7Q-1 10 -4 7Q-10 9 -9 -3Z" fill="#ffcfab" stroke="#632d20" stroke-width="2.5"/>
-    <path d="M-4 6L-4 2M2 7L2 2" stroke="#bb6548" stroke-width="2"/>
-    <path d="M-6 -4Q-2 -8 5 -5" stroke="#fff0cc" stroke-width="3" fill="none"/>
   </g>
 </svg>

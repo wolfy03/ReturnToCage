@@ -15,7 +15,7 @@ func _ready() -> void:
 	var actor := get_tree().get_first_node_in_group(&"player") as PlayerActor
 	var presenter := (actor.player_visual() as PlayerVisual).presenter
 	var stage := region.get_node("Diorama/Stage") as SubViewport
-	var body: Sprite3D
+	var body: Billboard
 	var spear: Sprite3D
 	var twig: Sprite3D
 	for card in stage.get_node("Set").get_children():
@@ -95,14 +95,6 @@ func _ready() -> void:
 				check(presenter.sprite.animation == &"attack_3" and presenter.sprite.frame == i, "lunge pose %d" % i)
 				check(spear.texture == SpearSprite.SPEARS[id] and not presenter.bow.visible and not twig.visible, "correct weapon")
 				check(actor.combat.hitbox.active == (i == 4), "only full extension hits")
-				var hand: Vector2 = SpearSprite.GRIP[i]
-				var cell := body.texture as AtlasTexture
-				var pixel := cell.atlas.get_image().get_pixelv(Vector2i(cell.region.position + hand))
-				check(pixel.a > 0.9 and pixel.r > pixel.g and pixel.g > pixel.b, "paw pixel %d" % i)
-				var delta := (hand - Vector2(128, 128)) * presenter.profile.visual_scale
-				var camera := stage.get_camera_3d()
-				var expected := camera.unproject_position(body.position) + Vector2(delta.x * facing, delta.y) * body.pixel_size * stage.size.y / camera.size
-				check(expected.distance_to(camera.unproject_position(spear.position)) < 0.5, "grip follows paw")
 				actor.combat.physics_tick(duration * 0.5)
 			row += 1
 	check(sheet.save_png("user://spears.png") == OK, "save contact sheet")
@@ -112,7 +104,7 @@ func _ready() -> void:
 	else:
 		get_tree().root.close_requested.emit()
 
-func _test_twig(actor: PlayerActor, presenter: PlayerAnimationPresenter, stage: SubViewport, body: Sprite3D, twig: Sprite3D) -> void:
+func _test_twig(actor: PlayerActor, presenter: PlayerAnimationPresenter, stage: SubViewport, body: Billboard, twig: Sprite3D) -> void:
 	var sheet := Image.create_empty(CELL.x * 7, CELL.y * 2, false, Image.FORMAT_RGBA8)
 	for row in 2:
 		actor.facing = 1.0 if row == 0 else -1.0
@@ -137,10 +129,22 @@ func _test_twig(actor: PlayerActor, presenter: PlayerAnimationPresenter, stage: 
 			actor.combat.physics_tick(until - actor.combat.attack_elapsed() + 0.001)
 	check(sheet.save_png("user://twig_combo.png") == OK, "save twig swings")
 
-func _sample(stage: SubViewport, body: Sprite3D, weapon: Sprite3D, sheet: Image, row: int, col: int) -> void:
+func _sample(stage: SubViewport, body: Billboard, weapon: Sprite3D, sheet: Image, row: int, col: int) -> void:
 	await RenderingServer.frame_post_draw
 	check(weapon.visible and body.flip_h == weapon.flip_h and body.flip_h == (row % 2 == 1), "weapon facing")
-	var center := stage.get_camera_3d().unproject_position(body.position)
+	var pose := body.source as AnimatedSprite2D
+	var anchors: Array = TwigSprite.GRIP.get(pose.animation, SpearSprite.CARRY.get(pose.animation, []))
+	var hand: Vector2 = anchors[pose.frame]
+	var art := weapon.texture.get_image()
+	check(art.get_pixelv(art.get_size() / 2).a == 0.0, "grip reveals the animated paw")
+	var cell := body.texture as AtlasTexture
+	var pixel := cell.atlas.get_image().get_pixelv(Vector2i(cell.region.position + hand))
+	check(pixel.a > 0.9 and pixel.r > pixel.g and pixel.g > pixel.b, "paw pixel %d" % pose.frame)
+	var delta := pose.global_transform.basis_xform(hand - Vector2(128, 128))
+	var camera := stage.get_camera_3d()
+	var expected := camera.unproject_position(body.position) + delta * body.pixel_size * stage.size.y / camera.size
+	check(expected.distance_to(camera.unproject_position(weapon.position)) < 0.5, "grip follows paw")
+	var center := camera.unproject_position(body.position)
 	var screen: Vector2 = (stage.get_parent() as Sprite2D).get_global_transform_with_canvas() * center
 	var image := get_viewport().get_texture().get_image()
 	image.convert(sheet.get_format())

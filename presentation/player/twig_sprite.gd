@@ -2,10 +2,10 @@ class_name TwigSprite
 extends Sprite2D
 ## Unmirrored paw centers and blade angles for the swing, overhead chop and lunge.
 const GRIP := {
-	&"attack_1": [Vector2(131,197), Vector2(112,181), Vector2(98,154), Vector2(145,188),
-			Vector2(164,179), Vector2(113,182), Vector2(126,195), Vector2(128,197)],
+	&"attack_1": [Vector2(131,197), Vector2(113,181), Vector2(98,154), Vector2(146,188),
+			Vector2(164,179), Vector2(114,182), Vector2(126,195), Vector2(132,197)],
 	&"attack_2": [Vector2(132,196), Vector2(141,179), Vector2(142,158), Vector2(96,145),
-			Vector2(157,199), Vector2(140,214), Vector2(142,183), Vector2(132,197)],
+			Vector2(157,197), Vector2(138,214), Vector2(142,183), Vector2(132,197)],
 	&"attack_3": SpearSprite.GRIP,
 }
 const ANGLE := {
@@ -15,7 +15,7 @@ const ANGLE := {
 }
 
 func follow(body: AnimatedSprite2D, weapon_id: StringName) -> void:
-	var anchors: Array = GRIP.get(body.animation, BowSprite.HAND.get(body.animation, []))
+	var anchors: Array = GRIP.get(body.animation, SpearSprite.CARRY.get(body.animation, []))
 	visible = body.visible and weapon_id == &"twig_sword" and body.frame < anchors.size()
 	if not visible:
 		return
