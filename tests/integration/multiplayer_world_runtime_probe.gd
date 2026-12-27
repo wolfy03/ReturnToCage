@@ -31,6 +31,7 @@ var _presented_hurt_events: Array[Dictionary] = []
 var _presented_dodge_events: Array[Dictionary] = []
 
 func _ready() -> void:
+	add_child(preload("res://tests/integration/roadside_crossing.gd").new())
 	_parse_arguments()
 	_deadline_msec = Time.get_ticks_msec() + 45000
 	world_layer = Node.new()

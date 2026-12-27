@@ -2,6 +2,10 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
+## Local debug controls
+
+F10 is available offline and on a fully initialized host in debug builds. Joining a server closes the panel and clears its toggles. Map travel has no RPC. The host uses preflight, spawn assignment and roster replication for its own player. Moving across expeditions transfers only the host's unsecured inventory. Returning to settlement uses normal loot settlement. Other peers still need a valid nearby gate, passage or escape.
+
 ## Forest maps (protocol v39)
 
 Each trail and the village has a separate world ID. The host checks the current

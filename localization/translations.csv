@@ -114,7 +114,7 @@ HUD_MAP_ISOLATED,,Unconnected,미연결
 HUD_MAP_WARP,,Right-click a destination to teleport,목적지를 우클릭하면 순간이동합니다
 HUD_MAP_FAILED,,Unable to travel to this location,해당 지역으로 이동할 수 없습니다
 UI_DEBUG_MAP_WARP,,Enable map teleport,지도 순간이동 활성화
-UI_DEBUG_MAP_OFFLINE,,Single player only,싱글플레이 전용
+UI_DEBUG_MAP_HOST,,Only the host can teleport in multiplayer,멀티플레이에서는 호스트만 순간이동할 수 있습니다
 HUD_SYSTEM,,System,시스템
 HUD_HEALTH,,Health,체력
 HUD_MANA,,Mana,마나

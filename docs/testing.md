@@ -867,7 +867,7 @@ python tools/test_multiplayer_forest.py --godot $godotExe --players 3
 `valid`는 Save v4의 returning safe position과 owner-private/item/quest 상태를 재시작 전후 비교한다. `invalid`는 finite이지만 Settlement bounds 밖인 위치가 deterministic fallback으로 치유되고, 같은 세션의 다음 reconnect와 후속 Save에서 그 위치가 유지되는지 검사한다. 3-player mode는 B/C의 protected inventory, PERSONAL quest, effects, survival, spawn assignment가 서로 교차 노출되지 않는지 함께 확인한다. 고정 sleep 대신 atomic JSON sentinel을 사용하며, 기본 port는 실행마다 사용 가능한 UDP port를 선택한다. 성공 아티팩트가 필요하면 `--keep-artifacts`를 추가한다.
 
 `test_multiplayer_worlds.py`는 역할별 profile 파일을 분리한 실제 ENet process로 individual
-world routing을 검사한다. 2-player mode는 host A가 Settlement에 남는 동안 B만 Sewer로
+world routing을 검사한다. 두 월드 검사에서 `roadside_crossing.gd`가 도로 진입이 끝난 캐릭터를 배수구 앞에 놓고 플레이어의 일반 이동 요청으로 하수구에 들어간다. 디버그 순간이동은 사용하지 않는다. 2-player mode는 host A가 Settlement에 남는 동안 B만 Sewer로
 이동하고 다시 혼자 돌아오는지 확인한다. 3-player mode는 C가 Settlement에 남는 split과
 B/C가 함께 Sewer roster를 구성하는 경우를 모두 확인하며, 각 전환에서 old-world actor와
 다른-world roster가 남지 않는지 검사한다.
@@ -992,7 +992,7 @@ release build(`tools/build_windows_demo.py`)는 검증 전후로 `git status`가
 
 `tests/integration/test_status_menu.gd`는 다섯 탭의 전환과 화면 배치, HUD 표시, 음소거와 환경음 버스,
 화면 모드 세 가지의 전환과 이전 설정 호환, 모드별 크기 복원과 해상도 목록(16:9·울트라와이드), FPS 제한, 키 충돌 및 취소·재지정·복원, 언어와 개인 설정의 동시 저장 및 재적용을 검사한다.
-`-- --status-menu-only`로 실행할 수 있다. 지도 검사는 M과 탭으로 열기, 새 출구 자동 연결, 디버그 비활성 우클릭 차단 및 F10 활성화 후 필드 간 이동과 정착지 귀환을 확인한다. 테스트 러너는 개인 설정을 기본값으로 초기화하고
+`-- --status-menu-only`로 실행할 수 있다. 멀티플레이 숲 검사는 참가자의 디버그 메뉴 및 이동 차단과 호스트 단독 이동 시 각자의 원정 상태 보존을 확인한다. 지도 검사는 M과 탭으로 열기, 새 출구 자동 연결, 디버그 비활성 우클릭 차단 및 F10 활성화 후 필드 간 이동과 정착지 귀환을 확인한다. 테스트 러너는 개인 설정을 기본값으로 초기화하고
 이 테스트는 별도 임시 설정 파일을 사용한다. 재시작 검사에서는 다른 프로세스가 저장한 HUD·음향·화면 설정과 퀵슬롯 키를 복원한다.
 UI 크기는 80%와 120%에서 메뉴와 HUD의 화면 경계, 가방·스킬 창과 퀵슬롯 사이 간격,
 스킬 드래그, 창 크기와 카메라 줌 유지, 기본 배율 복귀를 확인한다.

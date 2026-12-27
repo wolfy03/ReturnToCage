@@ -1,5 +1,6 @@
 extends Node
 
+signal client_connecting
 signal hosting_started
 signal connected_to_server
 signal connection_failed
@@ -228,6 +229,7 @@ func join_game(address: String, port: int = DEFAULT_PORT) -> Error:
 		return result
 	multiplayer.multiplayer_peer = _peer
 	state = ConnectionState.CONNECTING
+	client_connecting.emit()
 	last_error = ""
 	print("[NET] Connecting to %s:%d" % [target, port])
 	return OK
@@ -1331,6 +1333,20 @@ func _request_return_to_settlement(result_value: int) -> void:
 	# Kept as a rejecting endpoint so a forged legacy result cannot bypass intent checks.
 	_send_world_transition_failure(sender, "Client-selected adventure results are not accepted")
 
+## Local call only. Never interpret a client's exit, region or point as a debug request.
+func debug_travel_host(destination: StringName) -> bool:
+	if not is_host_session_ready() or not GameSession.debug_map_warp or not GameSession.can_replace_gameplay_state():
+		return false
+	var peer := local_peer_id()
+	if not _validate_authoritative_world_interaction(peer).success:
+		return false
+	if destination == PlayerWorldState.SETTLEMENT_WORLD_ID:
+		return GameSession.is_peer_in_adventure(peer) and _commit_settlement_return(peer, AdventureSession.Result.NORMAL_ESCAPE).success
+	var region := ContentRegistry.get_definition(destination) as RegionDefinition
+	if region == null or region.entry_point_ids.is_empty() or GameSession.get_peer_world(peer).region_id == destination:
+		return false
+	return _commit_region_entry(peer, &"", destination, region.entry_point_ids[0], false, true).success
+
 func _begin_player_world_transition(
 	peer_id: int,
 	exit_id: StringName,
@@ -1361,6 +1377,13 @@ func _begin_player_world_transition(
 		if target == null or actor == null or not target.can_interact(actor) or not target.is_in_range(actor):
 			return CommandResult.make(false, "Settlement exit unavailable or outside interaction range")
 		entry_id = exit.entry_point_id
+	return _commit_region_entry(peer_id, exit_id, region_id, entry_id, passage)
+
+func _commit_region_entry(peer_id: int, exit_id: StringName, region_id: StringName,
+		entry_id: StringName, passage: bool, debug_host := false) -> CommandResult:
+	var actor := authoritative_actor(peer_id)
+	if actor == null or (debug_host and peer_id != local_peer_id()):
+		return CommandResult.make(false, "Invalid transition owner")
 	var destination_world := PlayerWorldState.adventure_world_id(region_id)
 	var root := get_tree().get_first_node_in_group(&"server_world_root") as ServerWorldRoot
 	var destination := root.preflight(PlayerWorldState.adventure(player_id_for_peer(peer_id), region_id, entry_id,
@@ -1376,8 +1399,14 @@ func _begin_player_world_transition(
 	if not register_authoritative_spawn_assignment(peer_id, spawn):
 		root.release_preflight(destination_world)
 		return CommandResult.make(false, "Cannot prepare the destination spawn")
-	var moved := GameSession.move_player_to_world(peer_id, PlayerWorldState.WorldKind.ADVENTURE,
-		destination_world, region_id, entry_id) if passage else GameSession.begin_player_adventure(peer_id, exit_id, region_id)
+	var moved: CommandResult
+	if debug_host:
+		moved = GameSession.debug_move_host(region_id, entry_id)
+	elif passage:
+		moved = GameSession.move_player_to_world(peer_id, PlayerWorldState.WorldKind.ADVENTURE,
+				destination_world, region_id, entry_id)
+	else:
+		moved = GameSession.begin_player_adventure(peer_id, exit_id, region_id)
 	if not moved.success:
 		_restore_spawn_assignment(peer_id, previous_spawn)
 		root.release_preflight(destination_world)
@@ -1395,7 +1424,6 @@ func _return_player_to_settlement(peer_id: int, result: AdventureSession.Result,
 		return interaction_check
 	if _pending_world_transitions.has(peer_id):
 		return CommandResult.make(false, "A world transition is already pending")
-	var actor := authoritative_actor(peer_id)
 	if result == AdventureSession.Result.NORMAL_ESCAPE:
 		var escape_check := _validate_escape_point(peer_id, point_id)
 		if not escape_check.success:
@@ -1404,10 +1432,15 @@ func _return_player_to_settlement(peer_id: int, result: AdventureSession.Result,
 		var item_check := _validate_return_item(peer_id, false)
 		if not item_check.success:
 			return item_check
+		var actor := authoritative_actor(peer_id)
 		if channel_actor == null or channel_actor != actor or not actor.is_return_channel_complete():
 			return CommandResult.make(false, "Return requires a completed authoritative channel")
 	else:
 		return CommandResult.make(false, "Invalid escape method")
+	return _commit_settlement_return(peer_id, result)
+
+func _commit_settlement_return(peer_id: int, result: AdventureSession.Result) -> CommandResult:
+	var actor := authoritative_actor(peer_id)
 	var root := get_tree().get_first_node_in_group(&"server_world_root") as ServerWorldRoot
 	var destination := root.preflight(PlayerWorldState.settlement(player_id_for_peer(peer_id),
 		GameSession.get_peer_world(peer_id).revision + 1)) if root != null else null

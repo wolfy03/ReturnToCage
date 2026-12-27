@@ -18,6 +18,7 @@ var _c_peer := 0
 var _finishing := false
 
 func _ready() -> void:
+	add_child(preload("res://tests/integration/roadside_crossing.gd").new())
 	_parse_arguments()
 	deadline_msec = Time.get_ticks_msec() + 20000
 	world_layer = Node.new()
