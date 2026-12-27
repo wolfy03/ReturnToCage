@@ -19,6 +19,7 @@ func _ready() -> void:
 	var sprite := (player.player_visual() as PlayerVisual).presenter.sprite
 	var stage := region.get_node("Diorama/Stage") as SubViewport
 	var camera := stage.get_camera_3d()
+	check(not stage.has_node("Set/MeadowWind"), "meadow wind stays out of the settlement")
 	check(camera != null and stage.own_world_3d, "separate 3D camera and stage")
 	check(stage.get_node("Set").find_children("*", "MeshInstance3D", false, false).size() >= 2, "solid terrain")
 	var card: Sprite3D
@@ -107,11 +108,42 @@ func _ready() -> void:
 			enemy_count += 1
 	check(enemy_count == region.get_node("SpawnPoints").get_child_count(), "all forest enemies projected")
 	await capture("forest_hud")
+	await _check_meadow(stage)
 	await _check_ledge(get_tree().get_first_node_in_group(&"player"))
 	SceneRouter.clear_presented_world()
 	await frames(12)
 	print("DIORAMA SMOKE %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	get_tree().quit(0 if failures == 0 else 1)
+
+func _check_meadow(stage: SubViewport) -> void:
+	var wind := stage.get_node_or_null("Set/MeadowWind")
+	check(wind != null, "forest has meadow wind")
+	if wind == null:
+		return
+	var clock: Sprite3D
+	for plant in stage.get_node("Set").get_children():
+		if plant is Sprite3D and plant.texture == wind.CLOCK:
+			clock = plant
+			break
+	check(clock != null, "meadow has a ripe dandelion")
+	if clock == null:
+		return
+	var material := clock.material_override as ShaderMaterial
+	var before: Vector2 = material.get_shader_parameter("meadow_sway")
+	await frames(24)
+	check(before != material.get_shader_parameter("meadow_sway"), "flower bend changes")
+	for i in 36:
+		if wind.get_child_count() > 0:
+			break
+		await frames(10)
+	check(wind.get_child_count() in [2, 3, 4], "small seed burst at the forest entrance")
+	if wind.get_child_count() == 0:
+		return
+	var seed := wind.get_child(0) as Sprite3D
+	var start := seed.position
+	await frames(82)
+	check(seed.position.x > start.x and seed.modulate.a > 0.0, "tufts drift downwind")
+	await capture("forest_breeze")
 
 func _check_alignment(stage: SubViewport, card: Sprite3D, sprite: AnimatedSprite2D) -> void:
 	await RenderingServer.frame_post_draw

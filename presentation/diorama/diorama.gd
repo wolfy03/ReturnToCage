@@ -105,6 +105,13 @@ func _start_tracking() -> void:
 		set_root.add_child(_life)
 		_life.setup(village, UNIT, RISE)
 	_scan(region)
+	# Treetop platforms have hand-placed plants without a generated verge.
+	var breeze := preload("res://presentation/diorama/meadow_wind.gd").new()
+	if breeze.setup(set_root, camera, UNIT):
+		breeze.name = "MeadowWind"
+		set_root.add_child(breeze)
+	else:
+		breeze.free()
 	if _life != null:
 		_life.begin()
 	get_tree().node_added.connect(_on_added)

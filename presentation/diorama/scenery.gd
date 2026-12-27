@@ -5,6 +5,7 @@ const TrailModels := preload("res://presentation/diorama/trail_models.gd")
 const Timber := preload("res://presentation/diorama/timber.gdshader")
 const Billboard := preload("res://presentation/diorama/billboard.gd")
 const TREE_COLOR := Color("bdc28f")
+const CLOCK_INDEX := 3
 const HERBS := [
 	preload("res://assets/decorations/forest/dandelion.png"),
 	preload("res://assets/decorations/forest/meadow_grass.png"),
@@ -87,7 +88,12 @@ func _meadow(parent: Node3D, unit: float, left: float, right: float) -> void:
 	# Plant loose groups beyond the back lane without creating physics nodes.
 	var x := left + 42.0
 	var variant := 0
+	var last_clock := left - 130.0
 	while x < right:
+		if x - last_clock > 460.0:
+			variant = CLOCK_INDEX
+		if variant == CLOCK_INDEX:
+			last_clock = x
 		var scale_factor := _rng.randf_range(0.84, 1.45)
 		_tree(parent, unit, x, -211, scale_factor, HERBS[variant])
 		for i in _rng.randi_range(1, 2):
