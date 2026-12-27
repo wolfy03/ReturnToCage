@@ -319,9 +319,10 @@ func _end(record: Dictionary, died := false) -> void:
 func _enter_sewer() -> bool:
 	if not await _interact(&"sewer_gate"):
 		return false
-	if not await _wait(func() -> bool: return GameSession.get_local_player_world().region_id in ExpeditionRoute.ROADS and _actor() != null and _grounded(), 600, "arriving at roadside"):
-		return false
-	return await _interact(ExpeditionRoute.DRAIN) and await _arrive(&"adventure:sewer_region")
+	for road in ExpeditionRoute.ROADS:
+		if not await _arrive(PlayerWorldState.adventure_world_id(road)) or not await _interact(ExpeditionRoute.forward_passage(road)):
+			return false
+	return await _arrive(&"adventure:sewer_region")
 
 func _sewer(shot: String) -> bool:
 	if not await _enter_sewer():

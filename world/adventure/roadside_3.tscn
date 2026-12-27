@@ -190,13 +190,10 @@ item_id = &"rusty_scrap"
 [node name="Entry" type="Marker2D" parent="RegionPoints"]
 position = Vector2(150, 517)
 script = ExtResource("7")
-point_id = &"sewer_entrance"
+point_id = &"trail_west"
 
-[node name="Return" type="Marker2D" parent="RegionPoints"]
+[node name="WestPassage" type="Marker2D" parent="RegionPoints"]
 position = Vector2(54, 510)
-script = ExtResource("7")
-kind = 1
-point_id = &"roadside_return"
 
 [node name="DrainPassage" type="Marker2D" parent="RegionPoints"]
 position = Vector2(1552, 510)

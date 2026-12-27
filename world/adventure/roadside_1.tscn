@@ -115,13 +115,6 @@ scale = Vector2(1.0, 1.0)
 depth = -119.0
 asset_path = "res://assets/decorations/forest/wildflowers.png"
 
-[node name="Prop5" type="Marker2D" parent="Decorations"]
-position = Vector2(1410, 493)
-script = ExtResource("10")
-scale = Vector2(1.6, 1.6)
-depth = -35.0
-asset_path = "res://assets/decorations/settlement/park_portal_drain.png"
-
 [node name="SpawnPoints" type="Node2D" parent="."]
 
 [node name="Enemy0" type="Marker2D" parent="SpawnPoints"]
@@ -176,7 +169,12 @@ script = ExtResource("7")
 kind = 1
 point_id = &"roadside_return"
 
-[node name="DrainPassage" type="Marker2D" parent="RegionPoints"]
+[node name="EastEntry" type="Marker2D" parent="RegionPoints"]
+position = Vector2(1176, 517)
+script = ExtResource("7")
+point_id = &"trail_east"
+
+[node name="EastPassage" type="Marker2D" parent="RegionPoints"]
 position = Vector2(1412, 510)
 
 [node name="Climbables" type="Node2D" parent="."]
@@ -191,10 +189,10 @@ offset_bottom = 378.0
 horizontal_alignment = 1
 text = "REGION_ROADSIDE_1_NAME"
 
-[node name="DrainSign" type="Label" parent="Signs"]
-offset_left = 1290.0
+[node name="NextRoadSign" type="Label" parent="Signs"]
+offset_left = 1208.0
 offset_top = 361.0
 offset_right = 1470.0
 offset_bottom = 390.0
 horizontal_alignment = 1
-text = "SIGN_ENTER_SEWER"
+text = "REGION_ROADSIDE_2_NAME"

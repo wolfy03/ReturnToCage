@@ -82,28 +82,25 @@ func rebuild(definitions: Array[ContentDefinition]) -> void:
 	for definition in definitions:
 		if definition is SettlementExitDefinition:
 			for region in definition.connected_region_ids:
-				for entry in ExpeditionRoute.entrances(definition.id, region):
-					_link(HOME, entry)
+				_link(HOME, ExpeditionRoute.entrance(definition.id, region))
 	for id in links:
 		for passage: StringName in ExpeditionRoute.PASSAGE_MARKERS:
 			_link(id, ExpeditionRoute.destination(id, passage))
 	_cells.clear()
-	# Draw the parallel approaches as a fan on the other side of home.
-	if links.has(ExpeditionRoute.SEWER):
-		for index in ExpeditionRoute.ROADS.size():
-			var road := ExpeditionRoute.ROADS[index]
-			if road in links[HOME] and ExpeditionRoute.SEWER in links[road]:
-				_cells[road] = Vector2i(-1, index)
-				_cells[ExpeditionRoute.SEWER] = Vector2i(-2, 1)
 	# Keep the busiest gate on the main row. Fold side paths back above it.
 	links[HOME].sort_custom(func(a: StringName, b: StringName) -> bool:
+		if links[a].size() == links[b].size():
+			return String(a) < String(b)
 		return links[a].size() > links[b].size())
 	_place(HOME, Vector2i(0, 1), 1)
 	var ids := links.keys()
 	ids.sort()
 	for id: StringName in ids:
 		if not _cells.has(id):
-			_place(id, Vector2i(2, 2), 1)
+			var free := Vector2i(2, 2)
+			while free in _cells.values():
+				free.x += 1
+			_place(id, free, 1)
 	points.clear()
 	var origin := Vector2i.ZERO
 	for cell in _cells.values():

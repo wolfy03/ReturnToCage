@@ -1,6 +1,6 @@
 extends Node
 ## Split-world probes exercise the sewer. Stage each traveler at the real
-## roadside drain once per arrival and let the owner request the passage.
+## roadside passage once per arrival and let the owner request the passage.
 var _sent: Dictionary[int, int] = {}
 
 func _ready() -> void:
@@ -19,15 +19,18 @@ func _process(_delta: float) -> void:
 		if actor == null:
 			continue
 		_sent[peer] = world.revision
-		actor.global_position = (actor.get_parent().get_node("roadside_drain") as InteractionTarget).global_position
+		var passage := ExpeditionRoute.forward_passage(world.region_id)
+		actor.global_position = (actor.get_parent().get_node(NodePath(passage)) as InteractionTarget).global_position
 		actor.velocity = Vector2.ZERO
 		if peer == NetworkManager.local_peer_id():
-			_enter_drain()
+			_cross_road()
 		else:
-			_enter_drain.rpc_id(peer)
+			_cross_road.rpc_id(peer)
 
 @rpc("authority", "call_remote", "reliable")
-func _enter_drain() -> void:
-	var result := NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER)
+func _cross_road() -> void:
+	var region := GameSession.get_local_player_world().region_id
+	var passage := ExpeditionRoute.forward_passage(region)
+	var result := NetworkManager.request_enter_region(passage, ExpeditionRoute.destination(region, passage))
 	if not result.success:
 		push_error("Roadside passage failed: " + result.message)

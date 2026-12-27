@@ -108,8 +108,10 @@ func _exercise_map(t: Node, app: AppRoot, menu: StatusMenu) -> void:
 	t.assert_true(menu.current == Page.MAP and LocalInputContext.is_gameplay_blocked(), "M opens the map")
 	var atlas := menu.pages[Page.MAP].get_node("WorldMap") as Atlas
 	t.assert_true(&"forest_path_1" in atlas.links[&"forest_orchard"] and &"sewer_region" not in atlas.links[&"settlement"], "no direct sewer shortcut")
-	for road in ExpeditionRoute.ROADS:
-		t.assert_true(road in atlas.links[&"settlement"] and &"sewer_region" in atlas.links[road], "roadside approach on map")
+	var route := [&"settlement", &"roadside_1", &"roadside_2", &"roadside_3", &"sewer_region"]
+	for i in range(1, route.size() - 1):
+		var neighbors: Array = atlas.links[route[i]]
+		t.assert_true(neighbors.size() == 2 and route[i-1] in neighbors and route[i+1] in neighbors, "linear roadside on map")
 	await _shot(t, "map")
 	var extra := RegionDefinition.new()
 	extra.id = &"map_probe"

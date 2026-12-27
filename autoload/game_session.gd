@@ -1176,7 +1176,6 @@ func _start_expedition(exit_id: StringName, region_id: StringName, entry_id: Str
 			PlayerWorldState.adventure_world_id(region_id), region_id, entry_id
 		)
 	set_phase(Phase.ADVENTURE)
-	_advance_road(region_id)
 	adventure_started.emit(context)
 	return context
 
@@ -1503,23 +1502,6 @@ func _mirror_combat_runtime(
 		player_combat_runtime_changed.emit(peer_id, stamina, max_stamina)
 	return true
 
-var _next_road := 0
-
-func settlement_destination(exit_id: StringName, requested: StringName) -> StringName:
-	var route := ExpeditionRoute.SEWER if requested in ExpeditionRoute.ROADS else requested
-	var entrances := ExpeditionRoute.entrances(exit_id, route)
-	if entrances.size() == 1:
-		return requested
-	var key := PlayerWorldState.adventure_world_id(ExpeditionRoute.SEWER)
-	var session: AdventureSession = _adventure_sessions_by_world.get(key)
-	if session != null and session.context.region_id in ExpeditionRoute.ROADS:
-		return session.context.region_id
-	return entrances[_next_road]
-
-func _advance_road(region_id: StringName) -> void:
-	if region_id in ExpeditionRoute.ROADS:
-		_next_road = (ExpeditionRoute.ROADS.find(region_id) + 1) % ExpeditionRoute.ROADS.size()
-
 func can_use_exit(exit_id: StringName, region_id: StringName) -> CommandResult:
 	if NetworkManager.is_multiplayer_active():
 		return can_peer_use_exit(get_local_peer_id(), exit_id, region_id)
@@ -1601,8 +1583,6 @@ func _join_expedition(peer_id: int, exit_id: StringName, region: RegionDefinitio
 	# per-player world registry is authoritative for location.
 	if not NetworkManager.is_multiplayer_active():
 		set_phase(Phase.ADVENTURE)
-	if not exit_id.is_empty():
-		_advance_road(region_id)
 	if previous == null:
 		adventure_started.emit(session.context)
 	return CommandResult.make(true, "Entering %s" % region.display_name)

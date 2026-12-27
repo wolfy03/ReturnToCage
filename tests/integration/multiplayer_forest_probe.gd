@@ -439,12 +439,15 @@ func _check_cross_world_kills(forest: ServerWorldRuntime, b_peer: int) -> bool:
 		return NetworkManager.is_local_world_ready() and GameSession.get_local_player_world().region_id in ExpeditionRoute.ROADS):
 		_fail("host could not enter Roadside alongside B's Forest")
 		return false
-	host = NetworkManager.authoritative_actor(1)
-	host.global_position = (host.get_parent().get_node("roadside_drain") as InteractionTarget).global_position
-	if not NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success or not await _wait_until(func() -> bool:
-		return NetworkManager.is_local_world_ready() and SceneRouter.current_world_id() == sewer_id):
-		_fail("host could not enter Sewer alongside B's Forest")
-		return false
+	for id in ExpeditionRoute.ROADS:
+		var traveler := NetworkManager.authoritative_actor(1)
+		var passage := ExpeditionRoute.forward_passage(id)
+		var destination := ExpeditionRoute.destination(id, passage)
+		traveler.global_position = (traveler.get_parent().get_node(NodePath(passage)) as InteractionTarget).global_position
+		if not NetworkManager.request_enter_region(passage, destination).success or not await _wait_until(func() -> bool:
+			return NetworkManager.is_local_world_ready() and GameSession.get_local_player_world().region_id == destination):
+			_fail("host could not cross " + id)
+			return false
 	var forest_enemy: EnemyAgent
 	for enemy in _runtime_enemies(forest):
 		if enemy.definition.id == &"sewer_beetle":

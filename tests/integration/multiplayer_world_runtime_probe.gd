@@ -416,6 +416,11 @@ func _run_host_scenario() -> void:
 				return
 		print("WORLD RUNTIME CONTESTED GATHER OK")
 		# Run the input buffer and dodge checks on clear ground away from the spider.
+		# C waits through the whole dodge check and B's three-road re-entry.
+		# Keep the idle participant clear of the guarded cache as well.
+		var waiting := runtime.player_manager().get_actor(c_peer)
+		waiting.global_position = Vector2(70, 517)
+		waiting.velocity = Vector2.ZERO
 		b_actor.global_position = Vector2(200, 517)
 		b_actor.velocity = Vector2.ZERO
 	# A remote attack intent that cannot run yet is scheduled by the host, not

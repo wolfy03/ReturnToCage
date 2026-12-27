@@ -185,10 +185,11 @@ func _test_offline(t: Node) -> void:
 	dropper.movement.depth = 0.0
 	await _test_throw(t, settlement_loot)
 	t.assert_true(NetworkManager.request_enter_region(&"sewer_gate", &"sewer_region").success, "offline fixture enters roadside")
-	var traveler := NetworkManager.authoritative_actor(1)
-	var drain := traveler.get_parent().get_node("roadside_drain") as InteractionTarget
-	traveler.global_position = drain.global_position
-	t.assert_true(NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success, "drain enters Sewer")
+	for road in ExpeditionRoute.ROADS:
+		var traveler := NetworkManager.authoritative_actor(1)
+		var passage := ExpeditionRoute.forward_passage(road)
+		traveler.global_position = (traveler.get_parent().get_node(NodePath(passage)) as InteractionTarget).global_position
+		t.assert_true(NetworkManager.request_enter_region(passage, ExpeditionRoute.destination(road, passage)).success, "cross " + road)
 	t.assert_equal(SceneRouter.current_world_id(), &"adventure:sewer_region", "offline Sewer scene loads")
 	t.assert_true(service.request_drop_slot(main, 0) > 0 and responses.pop_back().success, "offline authority can drop an entire stack")
 	t.assert_true(bag.get_slot(0) == null, "offline drop clears the source slot")

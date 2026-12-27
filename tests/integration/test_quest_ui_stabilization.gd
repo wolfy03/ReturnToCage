@@ -547,9 +547,11 @@ func _test_toast_worlds() -> void:
 		await _frame()
 	_t.assert_equal(_toasts("Earlier"), ["Earlier\n0", "Earlier\n1", "Earlier\n2"], "the load itself does not spend toast time")
 	_t.assert_true(_ui._feed._animation != null and _ui._feed._animation.is_running(), "the shown toast continues in the new world")
-	var traveler := NetworkManager.authoritative_actor(1)
-	traveler.global_position = (traveler.get_parent().get_node("roadside_drain") as InteractionTarget).global_position
-	_t.assert_true(NetworkManager.request_enter_region(ExpeditionRoute.DRAIN, ExpeditionRoute.SEWER).success, "toast fixture enters the Sewer")
+	for road in ExpeditionRoute.ROADS:
+		var traveler := NetworkManager.authoritative_actor(1)
+		var passage := ExpeditionRoute.forward_passage(road)
+		traveler.global_position = (traveler.get_parent().get_node(NodePath(passage)) as InteractionTarget).global_position
+		_t.assert_true(NetworkManager.request_enter_region(passage, ExpeditionRoute.destination(road, passage)).success, "cross " + road)
 	NetworkManager.request_return_to_settlement()
 	_t.assert_equal(SceneRouter.current_world_id(), &"settlement", "toast fixture returns by an escape")
 	_t.assert_equal([_toasts("Earlier").size(), _toasts("Achievement unlocked\ns61_returned").size()], [3, 1], "the return adds its unlock behind the waiting toasts")

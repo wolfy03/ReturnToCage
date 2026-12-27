@@ -209,7 +209,7 @@ func _create_passages() -> void:
 			target.gather_depth = GroundSpace.BACK * 0.5
 			target.depth_half_extent = absf(target.gather_depth)
 		if not server_runtime_mode:
-			_add_passage_arrow(target, marker.rotation + (PI if passage == ForestRoute.WEST else 0.0))
+			_add_passage_arrow(target, marker.rotation + (PI if passage in [ForestRoute.WEST, ExpeditionRoute.WEST] else 0.0))
 			target.activated.connect(_travel.bind(passage, destination))
 
 func _add_passage_arrow(target: InteractionTarget, angle: float) -> void:

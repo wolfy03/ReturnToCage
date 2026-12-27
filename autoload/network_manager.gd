@@ -1200,7 +1200,7 @@ func request_enter_region(exit_id: StringName, region_id: StringName) -> Command
 	if not is_multiplayer_active():
 		if exit_id in ExpeditionRoute.PASSAGE_MARKERS:
 			return _travel_offline(exit_id, region_id)
-		region_id = GameSession.settlement_destination(exit_id, region_id)
+		region_id = ExpeditionRoute.entrance(exit_id, region_id)
 		var context := GameSession.request_adventure_from_exit(exit_id, region_id)
 		if context == null:
 			return CommandResult.make(false, GameSession.last_message)
@@ -1368,7 +1368,7 @@ func _begin_player_world_transition(
 		entry_id = ExpeditionRoute.arrival(world.region_id, exit_id)
 	else:
 		var exit := ContentRegistry.get_definition(exit_id) as SettlementExitDefinition
-		region_id = GameSession.settlement_destination(exit_id, region_id)
+		region_id = ExpeditionRoute.entrance(exit_id, region_id)
 		var check := GameSession.can_peer_use_exit(peer_id, exit_id, region_id)
 		if not check.success or exit == null:
 			return check if not check.success else CommandResult.make(false, "Unknown world destination")

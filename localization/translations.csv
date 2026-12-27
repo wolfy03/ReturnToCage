@@ -680,7 +680,7 @@ REGION_FOREST_REGION_DESC,,Follow five woodland trails east to the field mice's 
 REGION_FOREST_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_FOREST_REGION_NAME,,Forest Trail,숲길
 REGION_ROADSIDE_1_NAME,,Roadside · Zebra Crossing,도로변 · 횡단보도
-REGION_ROADSIDE_1_DESC,,Climb the curb beside the crossing and follow the stripes to the drain.,횡단보도 옆 턱을 올라 동쪽 배수구를 찾아가세요.
+REGION_ROADSIDE_1_DESC,,Cross the road and head east to the roadworks.,횡단보도를 건너 오른쪽 공사 구간으로 이동하세요.
 REGION_ROADSIDE_2_NAME,,Roadside · Roadworks,도로변 · 공사 구간
 REGION_ROADSIDE_2_DESC,,Follow the orange barricades past the stacked concrete slabs.,주황색 차단벽을 따라 쌓인 콘크리트 판을 넘어가세요.
 REGION_ROADSIDE_3_NAME,,Roadside · Storm Gutter,도로변 · 빗물받이
