@@ -2,6 +2,7 @@ extends Node
 ## One trajectory for both the rendered vehicles and authoritative impacts.
 ## Coordinates are ground pixels, with +Z pointing towards the viewer.
 const WALK := 40.0
+const WARNING_START := WALK - 5.0
 const PERIOD := 60.0
 const SPACING := 6200.0
 const COUNT := 3
@@ -54,12 +55,13 @@ func resolve(seconds: float) -> void:
 		if not bird.is_simulation_authority() or bird.health.current_health <= 0.0 \
 				or bird.definition.id not in [&"pigeon_diver", &"pigeon_bruiser"]:
 			continue
-		if not red:
+		if seconds < WARNING_START:
 			bird.refuge_x = NAN
 			continue
 		var edge := lane_x(width, 0) - HALF_WIDTH - PAVEMENT_MARGIN
 		bird.refuge_x = minf(edge, bird.position.x) if bird.position.x < width * 0.5 else maxf(width - edge, bird.position.x)
-		_check_contact(bird, bird.health, bird.depth, distance, PIGEON_DAMAGE)
+		if red:
+			_check_contact(bird, bird.health, bird.depth, distance, PIGEON_DAMAGE)
 	if not red:
 		return
 	var manager := get_parent().get_node("PlayerSpawnManager") as PlayerSpawnManager

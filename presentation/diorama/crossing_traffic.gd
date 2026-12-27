@@ -4,7 +4,6 @@ extends Node3D
 const Flow := preload("res://world/adventure/crossing_flow.gd")
 const BLUE := "28bfff"
 const RED := "ff3842"
-const WARNING_SECONDS := 5.0
 # Seven-segment masks, clockwise from the top, then the middle bar.
 const DIGITS := [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f]
 const PAINT := ["db5541", "ffbf41", "4d9895", "3775b8", "ede2cc", "95394d"]
@@ -41,7 +40,7 @@ func show_phase(seconds: float) -> void:
 	var remaining := (Flow.WALK if crossing_open else Flow.PERIOD) - seconds
 	# Only the walking pictogram blinks. Neither the timer nor the red
 	# light should flicker or trigger an early change in traffic.
-	var warning_elapsed := WARNING_SECONDS - remaining
+	var warning_elapsed := seconds - Flow.WARNING_START
 	walk.visible = crossing_open and (warning_elapsed < 0.0 or fposmod(warning_elapsed, 1.0) >= 0.5)
 	wait.visible = not crossing_open
 	_countdown(ceili(remaining), crossing_open)
