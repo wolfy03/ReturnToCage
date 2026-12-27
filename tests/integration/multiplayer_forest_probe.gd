@@ -261,7 +261,43 @@ func _run_host_scenario() -> void:
 		return
 	if not await _check_cross_world_kills(runtime, b_peer):
 		return
+	if not await _check_debug_travel(b_peer):
+		_fail("host debug travel failed or changed the remote player's expedition")
+		return
 	_finish_success()
+
+func _debug_panel_allowed() -> bool:
+	var debug := preload("res://devtools/debug_panel.gd").new()
+	add_child(debug)
+	var key := InputEventAction.new()
+	key.action = &"debug_panel"
+	key.pressed = true
+	debug._unhandled_input(key)
+	var allowed := debug.panel.visible and not debug.map_warp.disabled
+	debug.free()
+	return allowed
+
+func _check_debug_travel(remote: int) -> bool:
+	if not _debug_panel_allowed() or GameSession.debug_travel(SETTLEMENT):
+		return false
+	var remote_world := GameSession.get_peer_world(remote)
+	var participant := GameSession.adventure_session_for_peer(remote).get_player_adventure(remote)
+	var host := GameSession.adventure_session_for_peer(1).get_player_adventure(1)
+	GameSession.debug_map_warp = true
+	for id: StringName in [&"forest_treetop", &"forest_fern", SETTLEMENT, &"roadside_1", SETTLEMENT]:
+		var expected := id if id == SETTLEMENT else PlayerWorldState.adventure_world_id(id)
+		if not GameSession.debug_travel(id) or not await _wait_until(func() -> bool:
+			return NetworkManager.is_local_world_ready() and SceneRouter.current_world_id() == expected):
+			print("Host travel failed at ", id)
+			return false
+		if GameSession.get_peer_world(remote).revision != remote_world.revision \
+				or GameSession.adventure_session_for_peer(remote).get_player_adventure(remote) != participant:
+			return false
+		if id in ForestRoute.ALL_REGIONS and GameSession.adventure_session_for_peer(1).get_player_adventure(1) != host:
+			return false
+	GameSession.debug_map_warp = false
+	print("HOST DEBUG TRAVEL PASS")
+	return true
 
 func _follow_trail(peer: int, passage: StringName) -> bool:
 	var steps: Array[StringName] = []
@@ -536,6 +572,10 @@ func _command(command: String, data: Dictionary) -> void:
 			else:
 				_fail("remote village action failed: " + command)
 		"ENTER":
+			GameSession.debug_map_warp = true
+			if GameSession.debug_map_warp or GameSession.debug_travel(&"forest_treetop") or _debug_panel_allowed():
+				_fail("remote client acquired debug privileges")
+				return
 			var result := NetworkManager.request_enter_region(&"forest_gate", &"forest_region")
 			if not result.success:
 				_fail("client could not request the Forest: %s" % result.message)

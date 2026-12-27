@@ -17,7 +17,8 @@ func _ready() -> void:
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
-	autoload_signals.add(NetworkManager.connected_to_server, _on_connected_to_server)
+	autoload_signals.add(NetworkManager.client_connecting, _close_for_client)
+	autoload_signals.add(NetworkManager.connected_to_server, _close_for_client)
 	autoload_signals.add(GameSession.perk_state_changed, _refresh_points.unbind(2))
 	autoload_signals.add(GameSession.session_reset, _refresh_points)
 	autoload_signals.connect_all()
@@ -61,15 +62,15 @@ func _build_ui() -> void:
 	buttons.add_child(map_warp)
 	_update_warp()
 	_add_button(buttons, "Toggle invincible", func() -> void:
-		var p := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
+		var p := NetworkManager.authoritative_actor(NetworkManager.local_peer_id())
 		if p != null: p.health.god_mode = not p.health.god_mode
 	)
 	_add_button(buttons, "Toggle survival drain", func() -> void:
-		var p := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
+		var p := NetworkManager.authoritative_actor(NetworkManager.local_peer_id())
 		if p != null: p.survival.drain_paused = not p.survival.drain_paused
 	)
 	_add_button(buttons, "Set hunger/thirst 10", func() -> void:
-		var p := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
+		var p := NetworkManager.authoritative_actor(NetworkManager.local_peer_id())
 		if p != null: p.survival.set_values(10, 10)
 	)
 	_add_button(buttons, "Give carried supplies", func() -> void:
@@ -83,7 +84,7 @@ func _build_ui() -> void:
 			get_tree().current_scene.get_node("WorldLayer").get_child(0).add_child(enemy)
 	)
 	_add_button(buttons, "Kill player", func() -> void:
-		var p := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
+		var p := NetworkManager.authoritative_actor(NetworkManager.local_peer_id())
 		if p != null: p.health.receive_damage(DamageContext.new(9999, &"debug", self, &"debug"))
 	)
 	upgrade_workbench = _add_button(buttons, "UI_DEBUG_WORKBENCH", func() -> void: GameSession.upgrade_facility(&"workbench"))
@@ -111,18 +112,21 @@ func _refresh_points() -> void:
 func _add_button(parent: Container, text: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.pressed.connect(callback)
+	button.pressed.connect(func() -> void:
+		if GameSession.can_use_debug():
+			callback.call()
+	)
 	parent.add_child(button)
 	return button
 
 func _update_warp() -> void:
-	map_warp.disabled = NetworkManager.is_multiplayer_active()
+	map_warp.disabled = not GameSession.can_use_debug()
 	if map_warp.disabled:
 		map_warp.button_pressed = false
-	map_warp.tooltip_text = "UI_DEBUG_MAP_OFFLINE" if map_warp.disabled else ""
+	map_warp.tooltip_text = "UI_DEBUG_MAP_HOST" if map_warp.disabled else ""
 
 func _unhandled_input(event: InputEvent) -> void:
-	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_server():
+	if not GameSession.can_use_debug():
 		panel.visible = false
 		return
 	if event.is_action_pressed(&"debug_panel"):
@@ -138,7 +142,7 @@ func _exit_tree() -> void:
 	GameSession.debug_map_warp = false
 	autoload_signals.disconnect_all()
 
-func _on_connected_to_server() -> void:
+func _close_for_client() -> void:
 	panel.visible = false
 	ignore_materials.button_pressed = false
 	_update_warp()

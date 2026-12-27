@@ -1528,33 +1528,63 @@ func begin_player_adventure(peer_id: int, exit_id: StringName, region_id: String
 	if not check.success or exit == null or region == null \
 			or not region.entry_point_ids.has(exit.entry_point_id):
 		return check if not check.success else CommandResult.make(false, "Invalid adventure entry point")
+	return _join_expedition(peer_id, exit_id, region, exit.entry_point_id)
+
+## Only the local host, after server preflight. Transfer just their participation
+## when crossing expedition boundaries, leaving other players in the old world.
+func debug_move_host(region_id: StringName, entry_id: StringName) -> CommandResult:
+	var region := ContentRegistry.get_definition(region_id) as RegionDefinition
+	if not debug_map_warp or not NetworkManager.is_host_session_ready() or region == null \
+			or not region.entry_point_ids.has(entry_id) or not can_replace_gameplay_state():
+		return CommandResult.make(false, "Host debug travel unavailable")
+	var peer := get_local_peer_id()
+	var previous := adventure_session_for_peer(peer)
+	if is_local_player_in_adventure() and (previous == null or previous.get_player_adventure(peer) == null):
+		return CommandResult.make(false, "Adventure participation is unavailable")
+	var target := PlayerWorldState.adventure_world_id(region_id)
+	if previous != null and previous == adventure_session_for_world(target):
+		return move_player_to_world(peer, PlayerWorldState.WorldKind.ADVENTURE, target, region_id, entry_id)
+	return _join_expedition(peer, &"", region, entry_id, previous)
+
+func _join_expedition(peer_id: int, exit_id: StringName, region: RegionDefinition, entry_id: StringName,
+		previous: AdventureSession = null) -> CommandResult:
+	var region_id := region.id
 	var world_id := PlayerWorldState.adventure_world_id(region_id)
 	var session_key := ExpeditionRoute.expedition_world(world_id)
 	var session: AdventureSession = _adventure_sessions_by_world.get(session_key)
 	if session == null:
-		var context := AdventureContext.new(region_id, exit_id, exit.entry_point_id, difficulty.id, session_id)
+		var context := AdventureContext.new(region_id, exit_id, entry_id, difficulty.id, session_id)
 		var owner_state := get_player(peer_id)
 		context.prepared_inventory = owner_state.inventory.to_array() if owner_state != null else []
 		session = AdventureSession.new(context, Callable(ContentRegistry, "get_item"))
 		session.player_adventures.clear()
 		session.rules = AdventureRulesSnapshot.new(difficulty.effective(ContentRegistry))
 		_adventure_sessions_by_world[session_key] = session
-	session.register_player(peer_id, Callable(ContentRegistry, "get_item"))
+	if previous != null:
+		session.player_adventures[peer_id] = previous.get_player_adventure(peer_id)
+	else:
+		session.register_player(peer_id, Callable(ContentRegistry, "get_item"))
 	var moved := move_player_to_world(
-		peer_id, PlayerWorldState.WorldKind.ADVENTURE, world_id, region_id, exit.entry_point_id
+		peer_id, PlayerWorldState.WorldKind.ADVENTURE, world_id, region_id, entry_id
 	)
 	if not moved.success:
 		session.discard_player_adventure(peer_id)
 		if session.player_adventures.is_empty():
 			_adventure_sessions_by_world.erase(session_key)
 		return moved
+	if previous != null:
+		previous.discard_player_adventure(peer_id)
+		if previous.player_adventures.is_empty():
+			_adventure_sessions_by_world.erase(ExpeditionRoute.expedition_world(
+					PlayerWorldState.adventure_world_id(previous.context.region_id)))
 	if peer_id == get_local_peer_id():
 		adventure.active_session = session
 	# Multiplayer keeps the compatibility phase at the safe-boundary value. The
 	# per-player world registry is authoritative for location.
 	if not NetworkManager.is_multiplayer_active():
 		set_phase(Phase.ADVENTURE)
-	adventure_started.emit(session.context)
+	if previous == null:
+		adventure_started.emit(session.context)
 	return CommandResult.make(true, "Entering %s" % region.display_name)
 
 func finish_player_adventure(peer_id: int, result: AdventureSession.Result, consume_return_item: bool = false, return_position: Vector2 = Vector2.INF) -> CommandResult:
@@ -1636,12 +1666,14 @@ func claim_pending_loot() -> CommandResult:
 # Local debug preference. Never restored from a save or accepted over the wire.
 var debug_map_warp := false:
 	set(enabled):
-		debug_map_warp = enabled and OS.is_debug_build() and not NetworkManager.is_multiplayer_active()
+		debug_map_warp = enabled and can_use_debug()
 		debug_map_warp_changed.emit()
 	get:
-		return debug_map_warp and OS.is_debug_build() and not NetworkManager.is_multiplayer_active()
+		return debug_map_warp and can_use_debug()
 
-## Offline only. Keep the current expedition and its unsecured loot between fields.
+func can_use_debug() -> bool:
+	return OS.is_debug_build() and NetworkManager.is_authoritative_simulation()
+
 func debug_travel(destination: StringName) -> bool:
 	if not debug_map_warp or not can_mutate_authoritative_state() or not can_replace_gameplay_state():
 		return false
@@ -1651,6 +1683,8 @@ func debug_travel(destination: StringName) -> bool:
 	if world == null or runtime == null or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE \
 			or phase not in [Phase.SETTLEMENT, Phase.ADVENTURE] or world.region_id == destination:
 		return false
+	if NetworkManager.is_multiplayer_active():
+		return NetworkManager.debug_travel_host(destination)
 	if destination == PlayerWorldState.SETTLEMENT_WORLD_ID:
 		return is_local_player_in_adventure() and NetworkManager.request_return_to_settlement().success
 	var region := ContentRegistry.get_definition(destination) as RegionDefinition
@@ -1678,10 +1712,10 @@ func debug_travel(destination: StringName) -> bool:
 
 var debug_ignore_materials := false:
 	set(enabled):
-		debug_ignore_materials = enabled and OS.is_debug_build() and NetworkManager.is_authoritative_simulation()
+		debug_ignore_materials = enabled and can_use_debug()
 		crafting_rules_changed.emit()
 	get:
-		return debug_ignore_materials and OS.is_debug_build() and NetworkManager.is_authoritative_simulation()
+		return debug_ignore_materials and can_use_debug()
 
 func debug_adjust_perk_points(delta: int) -> void:
 	if not OS.is_debug_build() or not can_mutate_authoritative_state() or not can_replace_gameplay_state():
