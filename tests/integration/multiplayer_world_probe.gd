@@ -106,8 +106,8 @@ func _process_host() -> void:
 		_send_command(_b_peer, "CHECK_HOST_AWAY")
 	if _c_peer == 0 and _confirmed("CHECK_HOST_AWAY", _b_peer) \
 			and not _confirmations.has("HOST_RETURN_SENT"):
-		NetworkManager.authoritative_actor(1).position = Vector2(70, 510)
-		var host_return := NetworkManager.request_escape_at_point(&"sewer_entrance")
+		NetworkManager.authoritative_actor(1).position = Vector2(1370, 204)
+		var host_return := NetworkManager.request_escape_at_point(&"sewer_ladder")
 		if not host_return.success:
 			_fail(host_return.message)
 			return
@@ -164,7 +164,7 @@ func _command(name: String) -> void:
 		if not result.success:
 			_fail(result.message)
 	elif name == "RETURN":
-		var result := NetworkManager.request_escape_at_point(&"sewer_entrance")
+		var result := NetworkManager.request_escape_at_point(&"sewer_ladder")
 		if not result.success:
 			_fail(result.message)
 
@@ -254,6 +254,6 @@ func _send_command(peer_id: int, command: String) -> void:
 	if command in ["ENTER1", "ENTER2", "RETURN"]:
 		var actor := NetworkManager.authoritative_actor(peer_id)
 		if actor != null:
-			actor.position = Vector2(865, 510) if command.begins_with("ENTER") else Vector2(70, 510)
+			actor.position = Vector2(865, 510) if command.begins_with("ENTER") else Vector2(1370, 204)
 			actor.velocity = Vector2.ZERO
 	_command.rpc_id(peer_id, command)

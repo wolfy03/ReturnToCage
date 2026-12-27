@@ -772,7 +772,7 @@ func _command(command: String, value: int) -> void:
 			settlement_service.request_upgrade_facility(&"workbench")
 			_confirm.rpc_id(1, command, {})
 		"RETURN", "RETURN_FOR_HOST", "RETURN_FROM_OCCUPIED":
-			var result := NetworkManager.request_escape_at_point(&"sewer_entrance")
+			var result := NetworkManager.request_escape_at_point(&"sewer_ladder")
 			if not result.success:
 				_fail(result.message)
 				return
@@ -837,7 +837,7 @@ func _command(command: String, value: int) -> void:
 			if dodge_actor == null or dodge_actor.dodge.is_active() or dodge_actor.health.evasion_invulnerable:
 				_fail("remote presentation unexpectedly runs the authoritative dodge")
 				return
-			var dodge_result := NetworkManager.request_escape_at_point(&"sewer_entrance")
+			var dodge_result := NetworkManager.request_escape_at_point(&"sewer_ladder")
 			if not dodge_result.success:
 				_fail("client could not submit the escape intent during a server dodge")
 				return
@@ -857,7 +857,7 @@ func _command(command: String, value: int) -> void:
 			if actor == null or actor.hurt.is_active():
 				_fail("remote presentation unexpectedly knows authoritative HURT")
 				return
-			var result := NetworkManager.request_escape_at_point(&"sewer_entrance")
+			var result := NetworkManager.request_escape_at_point(&"sewer_ladder")
 			if not result.success:
 				_fail("client could not submit the escape intent")
 				return
@@ -1323,6 +1323,6 @@ func _send_command(peer_id: int, command: String, value: int) -> void:
 	if command in ["ENTER", "REENTER", "REENTER_OCCUPIED", "RETURN", "RETURN_FOR_HOST", "RETURN_FROM_OCCUPIED"]:
 		var actor := NetworkManager.authoritative_actor(peer_id)
 		if actor != null:
-			actor.position = Vector2(865, 510) if command in ["ENTER", "REENTER", "REENTER_OCCUPIED"] else Vector2(70, 510)
+			actor.position = Vector2(865, 510) if command in ["ENTER", "REENTER", "REENTER_OCCUPIED"] else Vector2(1370, 204)
 			actor.velocity = Vector2.ZERO
 	_command.rpc_id(peer_id, command, value)
