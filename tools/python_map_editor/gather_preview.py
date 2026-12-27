@@ -95,16 +95,11 @@ def make_sprites(model, textures, basis):
     result = []
     try:
         for name, (path, body) in sprites.items():
-            if name == "Oak" and path == "assets/decorations/forest/gather/oak.png":
-                variant = int(model.position[0] // 540) % 4
-                if variant:
-                    path = f"assets/decorations/forest/gather/oak_{variant + 1}.png"
             image = textures.lookup(path)
             if image.isNull():
                 return ()
             image = _tint(image, _color(body, "modulate"))
             item = MarkerSprite(image, model.id, int(property_value(body, "z_index", "0")))
-            item.oak = name == "Oak"
             transform = QTransform(*basis, 0, 0)
             transform.translate(*vector(body, "position", (0, 0)))
             transform.scale(*vector(body, "scale", (1, 1)))

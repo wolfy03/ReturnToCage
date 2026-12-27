@@ -23,7 +23,6 @@ const MELEE_REACH := 34.0
 const GATE_Z := -42.0
 const FACILITY_Z := -25.0
 const ARCHIVE_Z := -19.0
-const OAK_Z := -95.0
 const HOUSE_X := 184.0
 const HOUSE_Z := -142.0
 const FOOT_RADIUS := 12.0
@@ -67,8 +66,6 @@ func configure(world: Node) -> void:
 	for point in world.find_children("*", "Marker2D", true, false):
 		if point is TrailLandmark:
 			_props.append(point.obstacle())
-		elif point is FieldGatherPoint and point.enabled and point.item_id == &"tree_bark":
-			_props.append(Rect2(point.global_position.x - 55, point.trunk_depth() - 43, 110, 86))
 	for terrain in world.find_children("*", "StaticBody2D", true, false):
 		if not terrain is FieldPlatform and not (settlement and terrain.get_parent() == world):
 			continue
@@ -82,7 +79,7 @@ func configure(world: Node) -> void:
 			elif size.x >= size.y:
 				_ledges.append(shape)
 
-## Route ground movement around a blocking trunk or solid step. The footprints
+## Route ground movement around a solid obstacle or step. The footprints
 ## already include body clearance. A small margin keeps turns clear of corners.
 func waypoint(body: CharacterBody2D, start: Vector2, goal: Vector2) -> Vector2:
 	for prop in _props:

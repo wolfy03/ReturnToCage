@@ -5,9 +5,8 @@ from math import radians, sin
 BACK, FRONT = -164, 128
 LEDGE_BACK, LEDGE_FRONT = -46, 6
 MIN_GROUND_HEIGHT = 64
-OAK_Z = -95
 DECORATION_Z = -36
-PROJECTION = sin(radians(27))
+PROJECTION = sin(radians(35))
 
 
 def is_ledge(size):

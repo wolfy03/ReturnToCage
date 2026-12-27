@@ -107,10 +107,12 @@ func _test_depth(t: Node) -> void:
 	root.add_child(platform)
 	var space := GroundSpace.new()
 	space.configure(root)
-	t.assert_equal(space.clip_x(100, 300, 64), 165.0, "the moved oak blocks its new depth")
-	t.assert_equal(space.clip_x(100, 300, GroundSpace.OAK_Z), 300.0, "the former oak depth is clear")
+	t.assert_equal(space.clip_x(100, 300, 64), 300.0, "bark is reachable along X at its own depth")
+	t.assert_equal(space.clip_x(100, 300, -95.0), 300.0, "the former oak depth is clear")
 	var body := CharacterBody2D.new()
 	root.add_child(body)
+	body.position.x = oak.position.x
+	t.assert_equal(space.clip_z(body, 0, 110), 110.0, "walk through bark along Z")
 	t.assert_true(platform.get_rid() in space.ray_exclusions(body, 0.0) and not platform.get_rid() in space.ray_exclusions(body, -70.0),
 		"depth-aware floor rays use the moved ledge")
 	space.sync_collisions(body, 0.0)
@@ -119,7 +121,7 @@ func _test_depth(t: Node) -> void:
 	t.assert_true(not platform in body.get_collision_exceptions(), "moved ledge is solid at its depth")
 	var decoration := FieldDecoration.new()
 	decoration.depth = -62
-	decoration.asset_path = "res://assets/decorations/forest/gather/oak.png"
+	decoration.asset_path = "res://assets/decorations/forest/dandelion.png"
 	root.add_child(decoration)
 	decoration.build_visual()
 	var target := InteractionTarget.new()
@@ -129,7 +131,7 @@ func _test_depth(t: Node) -> void:
 	oak.add_child(scenery)
 	var harvest := scenery.get_node("Harvest")
 	harvest.reparent(target)
-	for sprite: Sprite2D in [decoration.get_child(0, true), scenery.get_node("Oak"), harvest]:
+	for sprite: Sprite2D in [decoration.get_child(0, true), scenery.get_node("Grass"), harvest]:
 		var card := preload("res://presentation/diorama/billboard.gd").new()
 		root.add_child(card)
 		card.bind(sprite, 0.01, 0.01)

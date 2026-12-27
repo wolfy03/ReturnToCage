@@ -23,7 +23,7 @@
 중앙 발판의 동굴거미(`sewer_spider_mid`)는 Z=−4에서 −40까지 순찰한다.
 고철(`scrap_cache_b`)은 Z=−44에 두어 거미가 앞다리를 드는 모습이 보이게 한다.
 숲 서쪽 발판의 딱정벌레는 Z=−4에서 −40까지 순찰하므로 양 끝이 모두 발판 범위에 들어가야 한다.
-숲의 참나무는 줄기와 껍질 채집 위치가 같은 Z를 쓴다. 줄기 앞쪽 48px 지점에서 통행과 채집을 함께 확인할 수 있다.
+나무껍질과 들풀은 같은 깊이에 둔다. 채집 전후 모두 같은 깊이에서 걸어서 통과할 수 있어야 한다.
 
 ## 공통 규칙
 
@@ -350,8 +350,9 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 숲 프리셋의 `far` 레이어에 `world/environment/forest_ambience.tscn`을 한 번 연결한다.
 `Sunbeams` 재질의 `strength`는 햇살의 농도다. `mid`와 `near`는 `forest_wind.gdshader`를
 공유하고 각 재질의 `anchor` 아래는 고정한다. `bend_depth`는 흔들리는 구간의 높이 비율,
-`sway_pixels`는 흔들림의 크기다. 큰 참나무는 `tree_bark.tscn`의 `Oak`에만
-`forest_oak.gdshader`를 적용한다. 나무껍질 채집 표시는 독립적으로 유지한다.
+`sway_pixels`는 흔들림의 크기다. `tree_bark.tscn`의 `Grass`에만 `forest_oak.gdshader`를 적용한다. 나무껍질 채집 표시는 독립적으로 유지한다.
+
+숲의 민들레, 홀씨, 강아지풀, 들풀은 외부 에셋 없이 이 프로젝트용으로 그린 112×144px 픽셀 아트다. 뿌리 기준점은 (56, 139)다. `godot --headless --script res://tools/art/paint_meadow.gd`로 `assets/decorations/forest/`의 네 PNG를 다시 만들 수 있다.
 
 `assets/audio/forest/`의 스테레오 Ogg 네 개는 숲을 위해 합성한 음원이다.
 `Breeze`의 24초짜리 바람만 Loop를 켠다. `Call`과 `Trill`은 5.5~11초 간격으로
@@ -425,7 +426,7 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 
 장식에서 덤불(72×44), 버섯(24×24), 참나무(144×188)를 검색해 각 4종 중에서 고른다.
 원본 경로 `assets/decorations/forest/`의 `bush`, `mushroom`, `gather/oak`에 위와 같은 접미사가 붙는다.
-장식은 중앙 정렬이고 충돌이 없다. 채집용 참나무는 [숲 채집 지점](forest_gathering.md)을 참고한다.
+장식은 중앙 정렬이고 충돌이 없다. 나무껍질과 들풀 배치는 [숲 채집 지점](forest_gathering.md)을 참고한다.
 
 ### 공용 머리 위 이펙트
 

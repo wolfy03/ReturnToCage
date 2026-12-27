@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Texture2D" path="res://assets/decorations/forest/gather/oak.png" id="oak"]
+[ext_resource type="Texture2D" path="res://assets/decorations/forest/meadow_grass.png" id="grass"]
 [ext_resource type="Texture2D" path="res://assets/decorations/forest/gather/loose_bark.png" id="bark"]
 [ext_resource type="Shader" path="res://world/environment/forest_oak.gdshader" id="wind"]
 
@@ -9,13 +9,12 @@ shader = ExtResource("wind")
 
 [node name="BarkSite" type="Node2D"]
 
-[node name="Oak" type="Sprite2D" parent="."]
+[node name="Grass" type="Sprite2D" parent="."]
 material = SubResource("Foliage")
 texture_filter = 1
 z_index = -12
-position = Vector2(0, -252)
-scale = Vector2(3, 3)
-texture = ExtResource("oak")
+position = Vector2(0, -38)
+texture = ExtResource("grass")
 modulate = Color(0.80, 0.86, 0.84, 1)
 
 [node name="Harvest" type="Sprite2D" parent="."]

@@ -142,7 +142,7 @@ func _project(source: Node2D) -> void:
 			# Keep interactive props legible against the surrounding foliage.
 			card.background = _outdoors
 			card.tint_strength = 0.6
-		elif source.name == &"Oak" or (marker != null and marker.use_background_tint):
+		elif source.name == &"Grass" or (marker != null and marker.use_background_tint):
 			card.background = _outdoors
 	set_root.add_child(card)
 	card.bind(source, UNIT, RISE, _tops)

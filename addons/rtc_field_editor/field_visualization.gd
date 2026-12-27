@@ -64,7 +64,7 @@ func _draw_depth(root: Node2D, overlay: Control, canvas: Transform2D, hidden: Di
 			continue
 		var z: float = marker.depth
 		if marker is FieldGatherPoint and not marker.custom_depth:
-			z = GroundSpace.OAK_Z if marker.item_id == &"tree_bark" else 0.0
+			z = 0.0
 		var anchor: Vector2 = canvas * marker.global_position
 		var projected: Vector2 = canvas * (marker.global_position + Vector2.DOWN * z * sin(GroundSpace.PITCH))
 		overlay.draw_line(anchor, projected, Color.AQUAMARINE, 1)

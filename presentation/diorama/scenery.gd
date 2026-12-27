@@ -5,6 +5,13 @@ const TrailModels := preload("res://presentation/diorama/trail_models.gd")
 const Timber := preload("res://presentation/diorama/timber.gdshader")
 const Billboard := preload("res://presentation/diorama/billboard.gd")
 const TREE_COLOR := Color("bdc28f")
+const HERBS := [
+	preload("res://assets/decorations/forest/dandelion.png"),
+	preload("res://assets/decorations/forest/meadow_grass.png"),
+	preload("res://assets/decorations/forest/foxtail.png"),
+	preload("res://assets/decorations/forest/seed_clock.png"),
+	preload("res://assets/decorations/forest/fern.png"),
+]
 var trees: Array[Sprite3D] = []
 var _poses: Array[Transform3D] = []
 var _colors: Array[Color] = []
@@ -48,12 +55,8 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 				if body.name != &"BrookBed":
 					_verge(start.x, start.x + body.size.x)
 				_trail_verge(body, fork)
-				for x in range(int(start.x) + 48, int(start.x + body.size.x), 137):
-					var factor := _rng.randf_range(0.43, 1.17)
-					if body.name == &"CanopyRidge":
-						factor += 0.68
-					if body.name != &"BrookBed":
-						_tree(parent, unit, x, -211, factor)
+				if body.name != &"BrookBed":
+					_meadow(parent, unit, start.x, start.x + body.size.x)
 		for marker in world.find_children("*", "Marker2D", true, false):
 			if marker is TrailLandmark:
 				_build_landmark(marker, parent, unit, rise)
@@ -80,18 +83,32 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 	props.scale = Vector3.ONE * unit
 	parent.add_child(props)
 
-func _tree(parent: Node3D, unit: float, x: float, z: float, factor: float) -> void:
+func _meadow(parent: Node3D, unit: float, left: float, right: float) -> void:
+	# Plant loose groups beyond the back lane without creating physics nodes.
+	var x := left + 42.0
+	var variant := 0
+	while x < right:
+		var scale_factor := _rng.randf_range(0.84, 1.45)
+		_tree(parent, unit, x, -211, scale_factor, HERBS[variant])
+		for i in _rng.randi_range(1, 2):
+			var dx := _rng.randf_range(32, 73) * (-1 if i == 0 else 1)
+			if x + dx > left and x + dx < right:
+				_tree(parent, unit, x + dx, -187, _rng.randf_range(0.67, 1.14), HERBS[1 if i == 0 else 4])
+		x += _rng.randf_range(117, 222)
+		variant = (variant + _rng.randi_range(1, 3)) % HERBS.size()
+
+func _tree(parent: Node3D, unit: float, x: float, z: float, factor: float, herb: Texture2D = null) -> void:
 	var tree := Sprite3D.new()
-	tree.name = "Woodland"
+	tree.name = "Woodland" if herb == null else "Meadow"
 	tree.pixel_size = unit * factor
 	# Vary neighboring silhouettes without advancing the scenery random stream.
 	var suffix: String = ["", "_2", "_3", "_4"][posmod(floori(x / 137.0), 4)]
-	tree.texture = load("res://assets/decorations/forest/gather/oak%s.png" % suffix)
+	tree.texture = herb if herb != null else load("res://assets/decorations/forest/gather/oak%s.png" % suffix)
 	tree.material_override = Billboard.oak_material(tree.texture)
-	tree.offset.y = tree.texture.get_height() * 0.5 - 2
+	tree.offset.y = tree.texture.get_height() * 0.5 - (5 if herb != null else 2)
 	tree.modulate = TREE_COLOR
 	trees.append(tree)
-	# Keep overlapping crowns off the same depth plane.
+	# Keep overlapping plants off the same depth plane.
 	tree.position = Vector3(x, _origin.y, z + fposmod(x * 0.37, 14.0)) * unit
 	tree.flip_h = _rng.randf() < 0.5
 	parent.add_child(tree)

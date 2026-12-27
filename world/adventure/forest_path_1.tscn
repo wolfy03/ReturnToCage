@@ -107,39 +107,39 @@ terrain_margins = Vector4i(16, 16, 16, 16)
 [node name="Decorations" type="Node2D" parent="."]
 
 [node name="Maple0" type="Marker2D" parent="Decorations"]
-position = Vector2(82, 420)
+position = Vector2(82, 452)
 script = ExtResource("10")
 scale = Vector2(1.22, 1.22)
 depth = -153.0
-asset_path = "res://assets/decorations/forest/gather/oak_4.png"
+asset_path = "res://assets/decorations/forest/foxtail.png"
 
 [node name="Maple2" type="Marker2D" parent="Decorations"]
-position = Vector2(575, 390)
+position = Vector2(575, 430)
 script = ExtResource("10")
 scale = Vector2(1.54, 1.54)
 depth = -153.0
-asset_path = "res://assets/decorations/forest/gather/oak_4.png"
+asset_path = "res://assets/decorations/forest/dandelion.png"
 
 [node name="Maple3" type="Marker2D" parent="Decorations"]
-position = Vector2(830, 418)
+position = Vector2(830, 451)
 script = ExtResource("10")
 scale = Vector2(1.24, 1.24)
 depth = -153.0
-asset_path = "res://assets/decorations/forest/gather/oak_4.png"
+asset_path = "res://assets/decorations/forest/seed_clock.png"
 
 [node name="Maple4" type="Marker2D" parent="Decorations"]
-position = Vector2(1140, 403)
+position = Vector2(1140, 440)
 script = ExtResource("10")
 scale = Vector2(1.4, 1.4)
 depth = -153.0
-asset_path = "res://assets/decorations/forest/gather/oak_3.png"
+asset_path = "res://assets/decorations/forest/meadow_grass.png"
 
 [node name="Maple5" type="Marker2D" parent="Decorations"]
-position = Vector2(1320, 432)
+position = Vector2(1320, 460)
 script = ExtResource("10")
 scale = Vector2(1.1, 1.1)
 depth = -153.0
-asset_path = "res://assets/decorations/forest/gather/oak_4.png"
+asset_path = "res://assets/decorations/forest/dandelion.png"
 
 [node name="Bush0" type="Marker2D" parent="Decorations"]
 position = Vector2(196, 513)

@@ -6,7 +6,7 @@ import re
 
 from objects import MAX_GEOMETRY, DocumentError, validate_id, validate_number, validate_text, validate_vector
 from source_region import relative_path
-from ground_space import BACK, FRONT, OAK_Z, supports_depth
+from ground_space import BACK, FRONT, supports_depth
 
 SPAWN_SLOTS = 4
 POINT_KINDS = ("ENTRY", "ESCAPE")
@@ -75,7 +75,7 @@ def gather_ground_position(position, item_id, objects, scale_y=1, depth=None):
     """Align the sprite base with the closest horizontal platform near the click."""
     x, y = position
     height = GATHER_BASE_Y.get(item_id, 21) * scale_y
-    z = depth if depth is not None else (OAK_Z if item_id == "tree_bark" else 0)
+    z = depth if depth is not None else 0
     tops = (obj.position[1] - obj.size[1] / 2 for obj in objects
             if obj.type == "platform" and obj.rotation % 180 == 0 and supports_depth(obj.size, z, obj.depth)
             and abs(x - obj.position[0]) <= obj.size[0] / 2)

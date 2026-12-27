@@ -24,18 +24,18 @@ func _ready() -> void:
 			beetle = enemy
 		else:
 			enemy.queue_free()
-	# The oak covers X 365..475 and Z -138..-52. The shortest direct path is blocked.
+	# The bark patch at X 420, Z -95 must not cause a detour.
 	_place(beetle, 325, 524, -95, -95)
 	player.global_position.x = 500
 	var cleared_tree := false
 	for tick in 310:
 		await get_tree().physics_frame
 		if beetle.global_position.x > 365 and beetle.global_position.x < 475:
-			check(absf(beetle.depth + 95) >= 43, "oak footprint is solid")
+			check(absf(beetle.depth + 95) < 2, "walk directly through the bark patch")
 			cleared_tree = true
 		if beetle.current_state_id == &"attack":
 			break
-	check(cleared_tree and beetle.current_state_id == &"attack", "beetle walks around the oak")
+	check(cleared_tree and beetle.current_state_id == &"attack", "beetle crosses the grass")
 	_place(beetle, 225, 524, -82, 108)
 	await frames(75)
 	check(absf(beetle.global_position.x - 225) < 1 and beetle.depth > -25 and hits == 0, "beetle walks straight forward")

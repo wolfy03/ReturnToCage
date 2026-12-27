@@ -95,16 +95,17 @@ def test_gather_mouse_edit_move_undo_delete_and_save(tmp_path):
         assert (stone.item_id, stone.position[1]) == ("clean_pebble", 515)
         tree, strip = window.view.markers[bark.id].sprites
         pile, = window.view.markers[stone.id].sprites
-        assert tree.sceneBoundingRect().size().toTuple() == (432, 564)
+        assert tree.sceneBoundingRect().size().toTuple() == (112, 144)
         assert strip.sceneBoundingRect().size().toTuple() == (23, 44)
         assert pile.sceneBoundingRect().size().toTuple() == (56, 20)
-        assert tree.sceneBoundingRect().bottom() == pile.sceneBoundingRect().bottom() == 535
+        assert tree.sceneBoundingRect().bottom() == 539  # Four transparent rows below the roots.
+        assert pile.sceneBoundingRect().bottom() == 535
         assert tree.zValue() < strip.zValue() == pile.zValue() < window.view.objects["flat_ground"].zValue()
         assert strip.childItems() and pile.childItems()
         window.tool_actions["select"].trigger()
-        # Grab the trunk far outside the screen-sized handle.
-        start = window.view.mapFromScene(QPointF(bark.position[0], 300))
-        end = window.view.mapFromScene(QPointF(550, 300))
+        # Grab the grass far outside the screen-sized handle.
+        start = window.view.mapFromScene(QPointF(bark.position[0] + 24, 509))
+        end = window.view.mapFromScene(QPointF(550, 509))
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
         QTest.mouseMove(canvas, end, 15)
         assert tree.pos() == strip.pos() == window.view.markers[bark.id].pos()
@@ -200,12 +201,12 @@ def test_gather_preview_preserves_mirror_scale_and_edited_position():
     original = encode(draft)
     view.sync_markers(draft.design, source=source)
     tree, bark = view.markers[BARK.id].sprites
-    assert tree.sceneTransform().m11() == pytest.approx(-0.88 * 3)
-    assert tree.sceneTransform().m22() == pytest.approx(1.12 * 3)
-    assert tree.sceneBoundingRect().center().toTuple() == pytest.approx((400, 505 - 252 * 1.12))
+    assert tree.sceneTransform().m11() == pytest.approx(-0.88)
+    assert tree.sceneTransform().m22() == pytest.approx(1.12)
+    assert tree.sceneBoundingRect().center().toTuple() == pytest.approx((400, 505 - 38 * 1.12))
     assert bark.childItems()[0].scenePos().toTuple() == pytest.approx((400 - 11 * 0.88, 505 - 19 * 1.12))
     view.set_zoom(2)
-    assert tree.deviceTransform(view.viewportTransform()).m11() == pytest.approx(-0.88 * 6)
+    assert tree.deviceTransform(view.viewportTransform()).m11() == pytest.approx(-0.88 * 2)
     assert encode(draft) == original
     view.sync_markers(None)
     assert tree.scene() is None and bark.scene() is None

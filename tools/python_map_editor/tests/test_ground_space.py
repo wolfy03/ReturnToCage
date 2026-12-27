@@ -106,10 +106,10 @@ def test_depth_placement_edit_undo_and_save(tmp_path):
 def test_ground_constants_match_godot():
     script = Path(__file__).resolve().parents[3] / "gameplay/components/ground_space.gd"
     source = script.read_text(encoding="utf-8")
-    for name in ("MIN_GROUND_HEIGHT", "BACK", "FRONT", "LEDGE_BACK", "LEDGE_FRONT", "OAK_Z"):
+    for name in ("MIN_GROUND_HEIGHT", "BACK", "FRONT", "LEDGE_BACK", "LEDGE_FRONT"):
         value = re.search(rf"^const {name} := ([-.\d]+)", source, re.M)
         assert float(value[1]) == getattr(ground, name)
-    angle = re.search(r"const PITCH := deg_to_rad\(([.\d]+)\)", source)
+    angle = re.search(r"const DEFAULT_ANGLE := (\d+)", source)
     assert degrees(asin(ground.PROJECTION)) == pytest.approx(float(angle[1]))
 
 
@@ -125,9 +125,9 @@ def test_wizard_and_validation_respect_depth_limits():
     assert {"missing_full_ground", "rotated_ground"} <= issues
 
 
-def test_oak_snaps_only_to_surfaces_reaching_the_trunk():
+def test_bark_snaps_to_the_same_surfaces_as_berries():
     draft = create_region("plain", "Plain", 1200, 600, "platform", 4, RegionEnvironment())
-    assert gather_ground_position((490, 434), "tree_bark", draft.objects) == (490, 434)
+    assert gather_ground_position((490, 434), "tree_bark", draft.objects) == (490, 404)
     assert gather_ground_position((490, 434), "berry", draft.objects) == (490, 404)
     assert gather_ground_position((490, 535), "tree_bark", draft.objects) == (490, 505)
 

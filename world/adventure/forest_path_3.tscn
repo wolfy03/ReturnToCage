@@ -296,10 +296,11 @@ terrain_margins = Vector4i(16, 16, 16, 16)
 [node name="Decorations" type="Node2D" parent="."]
 
 [node name="GreatOak" type="Marker2D" parent="Decorations"]
-position = Vector2(540, -344)
+position = Vector2(540, 436)
 script = ExtResource("10")
+scale = Vector2(1.45, 1.45)
 depth = -160.0
-asset_path = "res://assets/decorations/forest/great_oak.png"
+asset_path = "res://assets/decorations/forest/foxtail.png"
 
 [node name="Bush0" type="Marker2D" parent="Decorations"]
 position = Vector2(96, 513)

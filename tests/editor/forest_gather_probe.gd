@@ -4,7 +4,7 @@ extends "res://tests/editor/field_runtime_probe.gd"
 func _run() -> void:
 	LocalizationManager.set_language("ko", false)
 	var ok := true
-	for id: StringName in [&"forest_region", &"forest_path_1", &"forest_path_2", &"forest_path_3"]:
+	for id: StringName in [&"forest_region", &"forest_fern", &"forest_ridge", &"forest_brook", &"forest_orchard", &"forest_path_1", &"forest_path_2", &"forest_path_3"]:
 		if not await _check_region(id):
 			ok = false
 	GameSession.start_new_game()
@@ -49,10 +49,14 @@ func _check_region(region_id: StringName) -> bool:
 		var before := bag.count(point.item_id)
 		var bark := point.item_id == &"tree_bark"
 		actor.global_position = point.global_position + Vector2(-32, -4)
-		# Approach from just outside the solid trunk, within interaction reach.
-		actor.movement.depth = point.depth + (48.0 if bark else 0.0)
+		actor.movement.depth = point.depth
 		actor.velocity = Vector2.ZERO
 		await _settle(16)
+		if bark:
+			Input.action_press(&"move_right")
+			await _settle(14)
+			Input.action_release(&"move_right")
+			await _settle(10)
 		var valid := point.custom_depth and target.interaction_depth() == point.depth
 		valid = valid and actor.is_on_floor() and actor.interaction.current_target == target
 		valid = valid and target.display_prompt().contains(labels[point.item_id])
@@ -66,7 +70,7 @@ func _check_region(region_id: StringName) -> bool:
 		valid = valid and not is_instance_valid(target) and not world._try_gather(peer, id)
 		valid = valid and bag.count(point.item_id) == before + point.amount
 		if bark:
-			valid = valid and point.has_node("BarkSite/Oak")
+			valid = valid and point.has_node("BarkSite/Grass") and actor.global_position.x >= point.global_position.x
 		counts[point.item_id] += 1
 		ok = ok and valid
 		print("GATHER ", id, " ", valid, " bag=", bag.count(point.item_id))

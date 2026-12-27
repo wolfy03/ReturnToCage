@@ -52,12 +52,11 @@ func bind(item: Node2D, unit: float, rise: float, tops: Array[AABB] = []) -> voi
 		trail.shader = preload("res://presentation/diorama/woodland_path.gdshader")
 		trail.set_shader_parameter("painting", item.texture)
 		material_override = trail
-	elif item.name == &"Oak":
-		_depth = GroundSpace.OAK_Z
+	elif item.name == &"Grass" and owner_node is Node2D and owner_node.get_parent() is FieldGatherPoint:
 		material_override = oak_material(item.texture)
 	elif String(item.name).ends_with("_gate"):
 		_depth = GroundSpace.GATE_Z
-	# Harvest moves from the gather scene to its target. The trunk stays at the marker.
+	# Harvest moves from the gather scene to its target. The grass stays at the marker.
 	if owner_node is InteractionTarget and is_finite(owner_node.gather_depth):
 		_depth = owner_node.gather_depth
 		for child in item.get_children():

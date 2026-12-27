@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsScene, QGraphicsView
 
 from environment_preview import EnvironmentPreview, environment_path
 from graphics import ObjectItem, TextureCache
-from ground_space import OAK_Z, PROJECTION, depth_span, is_ledge
+from ground_space import PROJECTION, depth_span, is_ledge
 from actor_preview import MarkerSprite
 from climb_preview import ClimbPreview, fixed_climbs
 from marker_item import MarkerItem
@@ -335,7 +335,7 @@ class MapView(CanvasView):
             else:
                 at = z or 0
                 if z is None and item.gather:
-                    at = OAK_Z if getattr(sprite, "oak", False) else -8
+                    at = -8
                 # Put sprites above the 2D terrain but below the selection handles.
                 sprite.setZValue(400 + at + sprite.original_order / 1000)
                 sprite.setPos(pos if z is not None else pos + QPointF(0, at * PROJECTION))
@@ -360,15 +360,6 @@ class MapView(CanvasView):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         visible = rect.adjusted(-55, -80, 55, 80)
         for item in self.map_scene.items(visible, Qt.ItemSelectionMode.IntersectsItemBoundingRect):
-            if isinstance(item, MarkerItem) and item.gather and item.model.enabled and item.model.item_id == "tree_bark":
-                # GroundSpace blocks the trunk at every elevation.
-                z = OAK_Z if item.model.depth is None else item.model.depth
-                base_y = item.y() + (OAK_Z * PROJECTION if item.model.depth is None else 0)
-                area = QRectF(item.x() - 55, base_y - 43 * PROJECTION, 110, 86 * PROJECTION)
-                painter.fillRect(area, QColor(252, 91, 78, 88 if abs(self.depth - z) < 43 else 30))
-                painter.setPen(QPen(QColor("#ff7369"), 0))
-                painter.drawRect(area)
-                continue
             if not isinstance(item, ObjectItem) or item.model.type != "platform":
                 continue
             span = depth_span(item.model.size, item.model.depth)
