@@ -22,6 +22,7 @@ var _previous_light := Vector2(-1, -1)
 @onready var region: Node2D = get_parent()
 var _life: VillageLife
 var _view: Camera2D
+var _zoom := ZOOM
 var _bounds := Rect2()
 var _tops: Array[AABB]
 
@@ -31,6 +32,8 @@ func _ready() -> void:
 	var terrain := Terrain.new()
 	_bounds = terrain.build(region, set_root, UNIT, RISE)
 	_tops = terrain.tops
+	if terrain.wide_view:
+		_zoom = 1.18
 	var scenery := Scenery.new()
 	scenery.build(region, set_root, UNIT, RISE)
 	_trees = scenery.trees
@@ -138,7 +141,7 @@ func _sync_camera() -> void:
 	var view := viewport.get_camera_2d()
 	if view != _view and view != null and region.is_ancestor_of(view):
 		_view = view
-		view.zoom = Vector2.ONE * ZOOM
+		view.zoom = Vector2.ONE * _zoom
 		view.position.y = -42
 		if _bounds.has_area():
 			view.limit_left = floori(_bounds.position.x)

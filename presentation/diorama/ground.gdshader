@@ -64,33 +64,38 @@ void fragment() {
 	float broad = noise(p * 0.024);
 	float n = floor((grain * 0.13 + fleck * 0.41 + broad * 0.46) * 12.0) / 12.0;
 	vec3 rgb;
-	if (road > 0) {
-		float wear = 0.72 + n * 0.44;
-		float lane = abs(p.y);
-		if (!path || !top || lane > 136.0) {
-			// Cast curb stones. The approach to the works has painted hazard bands.
-			float panel = mod(p.x, 78.0);
-			rgb = vec3(0.63,0.62,0.58) * wear;
-			if (panel < 2.0) rgb *= 0.53;
-			if (panel == 2.0) rgb *= 1.18;
-			if (!top) {
-				rgb *= 0.78 - 0.42 * smoothstep(0.0, 38.0, below);
-				if (below < 3.0) rgb *= 1.55;
-				if (!path && road == 2 && below > 5.0 && below < 17.0)
-					rgb = mix(vec3(0.22,0.18,0.17), vec3(0.97,0.57,0.13), step(15.0, mod(p.x + below, 30.0))) * wear;
-			} else if (lane < 141.0 && path) rgb *= 0.48;
-		} else {
-			rgb = mix(vec3(0.18,0.21,0.25), vec3(0.46,0.47,0.48), n);
-			if (grain > 0.96) rgb *= 1.26;
-			if (lane > 121.0 && lane < 126.0) rgb = vec3(0.94,0.76,0.36) * wear;
-			bool crossing = road == 1 && p.x >= 630.0 && p.x < 924.0;
-			bool stripe = crossing ? mod(p.x, 42.0) < 24.0 && lane < 112.0 : lane < 5.0 && mod(p.x, 154.0) < 82.0;
-			if (stripe && fleck > 0.16) rgb = vec3(0.89,0.87,0.76) * wear;
-			if (road == 3) {
-				float water = smoothstep(0.48,0.55,broad - abs(p.y - 76.0) * 0.006);
-				rgb = mix(rgb, vec3(0.25,0.48,0.59) + 0.24 * noise(vec2(p.x*0.05, p.y*0.57 + TIME)), water);
-				if (lane > 90.0 && mod(p.x, 340.0) < 86.0)
-					rgb = vec3(0.14,0.17,0.20) * (mod(p.x, 9.0) < 4.0 ? 0.4 : 1.5);
+	if (road == 3) {
+		// A shallow runnel and broken reflections of daylight through the grate.
+		float flow = noise(vec2(p.x * 0.078 - TIME, p.y * 0.34));
+		float channel = 57.0 - 238.0 * smoothstep(1240.0, 1505.0, p.x);
+		float bank = abs(p.y - channel + 19.0 * sin(p.x * 0.012) + 15.0 * broad);
+		float water = 1.0 - smoothstep(54.0, 61.0, bank + 6.0 * fleck);
+		float light = smoothstep(0.15, 0.24, fract((p.x - 0.38 * p.y + flow * 6.0) / 94.0));
+		rgb = mix(vec3(0.17,0.24,0.26), vec3(0.52,0.56,0.49), n);
+		rgb *= 0.56 + 0.44 * smoothstep(-215.0,-90.0,p.y);
+		rgb = mix(rgb, vec3(0.09,0.29,0.35) + vec3(0.31,0.48,0.47) * flow, water);
+		rgb *= 0.64 + 0.52 * light;
+		rgb += vec3(0.48,0.68,0.71) * smoothstep(0.82,0.94,flow) * water * light;
+	} else if (road > 0) {
+		float wear = 0.77 + n * 0.39;
+		rgb = mix(vec3(0.19,0.21,0.25), vec3(0.43,0.46,0.49), n);
+		rgb *= 0.86 + 0.28 * grain;
+		bool crossing = road == 1;
+		float curb = crossing ? min(p.x,3320.0-p.x)-334.0 : p.y + 235.0;
+		float center = abs(p.x-1660.0);
+		bool paint = crossing ? (curb > 60.0 && abs(p.y) < 284.0 && mod(curb-60.0,266.0) < 151.0)
+			: (curb > 16.0 && curb < 44.0);
+		bool yellow = crossing ? (center > 12.0 && center < 47.0 && abs(p.y) > 314.0)
+			: (curb > 78.0 && curb < 102.0);
+		if ((paint || yellow) && fleck + grain * 0.21 > 0.21)
+			rgb = (yellow ? vec3(1.0,0.71,0.17) : vec3(0.83,0.82,0.78)) * wear;
+		if (curb < 0.0) {
+			vec2 joint = mod(vec2(curb,p.y),vec2(167.0,184.0));
+			rgb = vec3(0.68,0.64,0.57) * wear;
+			if (min(joint.x,joint.y) < 3.0) rgb *= 0.57;
+			if (curb < -58.0 && curb > -142.0 && abs(p.y) < 284.0) {
+				float d = length(mod(p, 21.0) - 10.0);
+				rgb = vec3(0.99,0.71,0.19) * wear * (d < 6.0 ? 1.12 : (d < 8.0 ? 0.65 : 0.92));
 			}
 		}
 	} else if (stone) {

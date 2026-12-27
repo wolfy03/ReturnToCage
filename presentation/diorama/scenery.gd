@@ -10,6 +10,7 @@ var _poses: Array[Transform3D] = []
 var _colors: Array[Color] = []
 var _rng := RandomNumberGenerator.new()
 var _origin := Vector3.ZERO
+var _street := false
 
 func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 	_rng.seed = 1739
@@ -62,7 +63,7 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 	if _poses.is_empty():
 		return
 	var material := ShaderMaterial.new()
-	material.shader = Timber
+	material.shader = preload("res://presentation/diorama/street.gdshader") if _street else Timber
 	var mesh := BoxMesh.new()
 	mesh.material = material
 	var batch := MultiMesh.new()
@@ -128,28 +129,87 @@ func _verge(left: float, right: float, park := false) -> void:
 			_box(Vector3(x, 0, z * 0.62), Vector3(h * 0.65, 2, 4), Color("977047"), 0.23, 0.08)
 
 func _roadside(width: int, theme: String) -> void:
-	# Keep props beyond the playable lanes. Only the curb slabs support jumps.
-	var rail := Color("828e99")
-	for x in range(20, width, 120):
-		_box(Vector3(x, 27, -190), Vector3(9, 54, 10), rail.darkened(0.38))
-		_box(Vector3(x, 52, -183), Vector3(8, 6, 4), Color("ffba42"))
-	for y in [30, 40]:
-		_box(Vector3(width / 2.0, y, -181), Vector3(width, 10, 5), rail if y == 40 else rail.darkened(0.18))
-	for x in range(110, width, 220):
-		var z := 162 if x % 440 == 110 else -153
-		_box(Vector3(x, 2, z), Vector3(32, 4, 30), Color("393c47"))
-		for i in 7:
-			var size := 22 - 2 * i
-			var color := Color("fff0d5") if i in [2, 5] else Color("ef6322")
-			_box(Vector3(x, 7 + i * 5, z), Vector3(size, 5, size), color)
-	if theme == "roadside_2":
-		for x in [350, 800, 1250]:
-			for dx in [-78, 78]:
-				_box(Vector3(x + dx, 43, -148), Vector3(10, 86, 10), rail)
-				_box(Vector3(x + dx, 90, -148), Vector3(14, 12, 14), Color("ffae26"))
-			_box(Vector3(x, 60, -141), Vector3(188, 32, 6), Color("fff1da"))
-			for dx in range(-75, 76, 30):
-				_box(Vector3(x + dx, 60, -136), Vector3(15, 31, 4), Color("ed5321"), 0, -0.47)
+	_street = true
+	if theme == "roadside_3":
+		_catch_basin(width)
+		return
+	if theme == "roadside_1":
+		# Signal posts only at the two sidewalk corners, clear of the stripes.
+		for x in [190, width - 190]:
+			_box(Vector3(x, 12, -380), Vector3(106, 24, 106), Color("464d50"))
+			_box(Vector3(x, 129, -380), Vector3(48, 258, 48), Color("566575"))
+			for y in [36, 102, 168]:
+				_box(Vector3(x, y, -380), Vector3(52, 32, 52), Color("f7b52c"))
+			_box(Vector3(x, 174, -342), Vector3(108, 134, 38), Color("262f39"))
+			_box(Vector3(x, 242, -328), Vector3(116, 9, 74), Color("404e57"))
+			# Walking light.
+			var green := Color("65ffb5")
+			_box(Vector3(x+6, 212, -321), Vector3(16, 16, 3), green)
+			_box(Vector3(x, 184, -321), Vector3(15, 34, 3), green, 0, -0.25)
+			for side in [-1,1]:
+				_box(Vector3(x+side*13, 151, -321), Vector3(12, 43, 3), green, 0, side*0.62)
+				_box(Vector3(x+side*17, 186, -321), Vector3(9, 32, 3), green, 0, side*0.96)
+		return
+	# A raised work site entirely behind the road edge.
+	_origin.z = 230.0
+	_box(Vector3(width*0.5, -19, -624), Vector3(width, 58, 318), Color("897c69"))
+	for x in range(0, width, 232):
+		_box(Vector3(x+115, 15, -497), Vector3(229, 30, 64), Color("b1aba2"))
+	for x in range(198, width, 496):
+		for side in [-1,1]:
+			var post: float = x + 157 * side
+			_box(Vector3(post, 37, -560), Vector3(90, 18, 124), Color("32373b"))
+			_box(Vector3(post, 124, -560), Vector3(28, 164, 36), Color("dc521f"))
+			_box(Vector3(post, 209, -560), Vector3(49, 12, 44), Color("443c37"))
+			_box(Vector3(post, 229, -560), Vector3(34, 30, 34), Color("ffb720"))
+			_box(Vector3(post-6, 234, -541), Vector3(8, 15, 3), Color("fff697"))
+		for y in [88,161]:
+			_box(Vector3(x, y, -529), Vector3(390, 61, 22), Color("fa5920"))
+			for i in range(-2,3):
+				_box(Vector3(x+i*73, y, -517), Vector3(30, 53, 3), Color("fff3de"), 0, -0.57)
+			for side in [-1,1]:
+				_box(Vector3(x+side*178, y, -516), Vector3(9, 9, 4), Color("634438"))
+	_origin.z = 0.0
+
+func _catch_basin(width: int) -> void:
+	# Cutaway through the curb inlet. Leave the player-facing side open.
+	var mid := width * 0.5
+	var iron := Color("364856")
+	var rim := Color("73868b")
+	_box(Vector3(mid, 74, -247), Vector3(width, 160, 66), Color("63757a"))
+	_box(Vector3(mid, 149, -204), Vector3(width, 16, 26), rim)
+	for x in range(0, width, 270):
+		_box(Vector3(x+134, 74, -210), Vector3(265, 140, 12), Color("59696a"))
+		for i in 19:
+			var h := _rng.randf_range(9, 86)
+			_box(Vector3(x+_rng.randf_range(0,267), 140-h/2, -203), Vector3(_rng.randf_range(3,17), h, 2), Color("485959"))
+		_box(Vector3(x, 110, -197), Vector3(24, 220, 32), iron)
+		for y in [36,125,199]:
+			_box(Vector3(x, y, -178), Vector3(13, 13, 8), rim, 0, 0.78)
+	# Bars curve up at the back of the roof, leaving slots of daylight.
+	for x in range(10, width, 94):
+		_box(Vector3(x, 212, -220), Vector3(29, 108, 35), iron)
+		_box(Vector3(x, 244, -122), Vector3(29, 38, 210), iron)
+		_box(Vector3(x, 264, -122), Vector3(23, 4, 208), rim)
+		_box(Vector3(x, 241, -16), Vector3(29, 18, 5), Color("945739"))
+	_box(Vector3(mid, 274, -242), Vector3(width, 35, 64), iron)
+	_box(Vector3(mid, 255, -12), Vector3(width, 18, 30), rim)
+	_box(Vector3(mid, 506, -289), Vector3(width, 435, 160), Color("384953"))
+	# Recessed outlet with a cast flange and eight bolts above the waterline.
+	var outlet := Vector3(width - 135, 72, -174)
+	for i in 24:
+		var angle := TAU * i / 24.0
+		var radial := Vector3.UP.rotated(Vector3.BACK, angle)
+		_box(outlet + radial * 28, Vector3(15, 58, 14), Color("101c25"), 0, angle)
+		_box(outlet + radial * 54, Vector3(16, 10, 30), iron, 0, angle)
+		_box(outlet + radial * 62, Vector3(18, 13, 37), rim, 0, angle)
+		if i % 3 == 0:
+			_box(outlet + radial * 62 + Vector3.BACK * 20, Vector3(7, 7, 6), iron, 0, angle)
+	# Small pockets of sediment along the back wall.
+	for i in 95:
+		var x := _rng.randf_range(0,width)
+		var size := _rng.randf_range(4,20)
+		_box(Vector3(x, 2, _rng.randf_range(-189,-154)), Vector3(size, size*0.68, size), Color("827967"), 0.4, x)
 
 func _archive() -> void:
 	_box(Vector3(0, 4, 0), Vector3(39, 8, 25), Color("51402e"))

@@ -682,9 +682,9 @@ REGION_FOREST_REGION_NAME,,Forest Trail,숲길
 REGION_ROADSIDE_1_NAME,,Roadside · Zebra Crossing,도로변 · 횡단보도
 REGION_ROADSIDE_1_DESC,,Cross the road and head east to the roadworks.,횡단보도를 건너 오른쪽 공사 구간으로 이동하세요.
 REGION_ROADSIDE_2_NAME,,Roadside · Roadworks,도로변 · 공사 구간
-REGION_ROADSIDE_2_DESC,,Follow the orange barricades past the stacked concrete slabs.,주황색 차단벽을 따라 쌓인 콘크리트 판을 넘어가세요.
+REGION_ROADSIDE_2_DESC,,Follow the roadside barriers to the storm drain.,도로 옆 공사 차단벽을 따라 빗물받이로 이동하세요.
 REGION_ROADSIDE_3_NAME,,Roadside · Storm Gutter,도로변 · 빗물받이
-REGION_ROADSIDE_3_DESC,,Search the paired ledges above the wet gutter for salvage.,빗물받이 양쪽 발판에서 쓸 만한 물건을 찾아보세요.
+REGION_ROADSIDE_3_DESC,,Follow the water beneath the street grate into the sewer.,빗물받이 철망 아래 물길을 따라 하수도로 이동하세요.
 REGION_SEWER_REGION_DESC,,"The entrance leads back to the storm gutter. Climb the emergency ladder to return to the settlement.","입구로 나가면 빗물받이로 이어집니다. 비상 사다리를 오르면 정착지로 바로 돌아갈 수 있습니다."
 REGION_SEWER_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_SEWER_REGION_NAME,,Old Drainage Route,오래된 배수로

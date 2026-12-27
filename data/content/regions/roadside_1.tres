@@ -9,7 +9,5 @@ scene_path = "res://world/adventure/roadside_1.tscn"
 danger_level = 1
 entry_point_ids = Array[StringName]([&"sewer_entrance", &"trail_east"])
 escape_point_ids = Array[StringName]([&"roadside_return"])
-major_resource_ids = Array[StringName]([&"berry", &"clean_pebble", &"rusty_scrap"])
-enemy_ids = Array[StringName]([&"sewer_beetle"])
 environment_path = "res://world/environment/presets/settlement_park_environment.tres"
 environment_loading_color = Color(0.59, 0.8, 0.88, 1)

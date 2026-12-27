@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EnvironmentDefinition" format=3]
+
+[ext_resource type="Script" path="res://world/environment/background_layer_definition.gd" id="1"]
+[ext_resource type="Script" path="res://world/environment/environment_definition.gd" id="2"]
+
+[sub_resource type="Gradient" id="Sky"]
+colors = PackedColorArray(0.42, 0.69, 0.78, 1, 0.89, 0.96, 0.91, 1)
+
+[sub_resource type="GradientTexture2D" id="Daylight"]
+gradient = SubResource("Sky")
+fill_to = Vector2(0, 1)
+
+[sub_resource type="Resource" id="Opening"]
+script = ExtResource("1")
+layer_name = &"daylight"
+texture = SubResource("Daylight")
+fit_mode = 1
+
+[resource]
+script = ExtResource("2")
+fallback_color = Color(0.10, 0.18, 0.23, 1)
+layers = Array[ExtResource("1")]([SubResource("Opening")])

@@ -7,10 +7,6 @@
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_manager.gd" id="5"]
 [ext_resource type="Script" path="res://world/multiplayer/player_spawn_point.gd" id="6"]
 [ext_resource type="Script" path="res://world/region_point.gd" id="7"]
-[ext_resource type="Script" path="res://world/adventure/field_enemy_spawn_point.gd" id="8"]
-[ext_resource type="Script" path="res://world/adventure/field_gather_point.gd" id="9"]
-[ext_resource type="Script" path="res://world/adventure/gather/gather_visuals.gd" id="gather_art"]
-[ext_resource type="Script" path="res://world/adventure/field_decoration.gd" id="10"]
 [ext_resource type="PackedScene" path="res://world/adventure/field_platform.tscn" id="11"]
 [node name="Roadside3" type="Node2D"]
 script = ExtResource("1")
@@ -48,142 +44,17 @@ spawn_index = 3
 
 [node name="Terrain" type="Node2D" parent="."]
 
-[node name="Asphalt" parent="Terrain" instance=ExtResource("11")]
+[node name="CatchBasin" parent="Terrain" instance=ExtResource("11")]
 position = Vector2(810, 685)
 size = Vector2(1620, 300)
 terrain_theme = "roadside_3"
 tint = Color(0.32, 0.35, 0.39, 1)
 
-[node name="Curb0" parent="Terrain" instance=ExtResource("11")]
-position = Vector2(390, 493)
-size = Vector2(190, 24)
-depth = -14.0
-one_way = true
-terrain_theme = "roadside_3"
-tint = Color(0.64, 0.61, 0.53, 1)
-
-[node name="Curb1" parent="Terrain" instance=ExtResource("11")]
-position = Vector2(562, 446)
-size = Vector2(148, 24)
-depth = -14.0
-one_way = true
-terrain_theme = "roadside_3"
-tint = Color(0.64, 0.61, 0.53, 1)
-
-[node name="Curb2" parent="Terrain" instance=ExtResource("11")]
-position = Vector2(980, 492)
-size = Vector2(168, 24)
-depth = 54.0
-one_way = true
-terrain_theme = "roadside_3"
-tint = Color(0.64, 0.61, 0.53, 1)
-
-[node name="Curb3" parent="Terrain" instance=ExtResource("11")]
-position = Vector2(1165, 438)
-size = Vector2(180, 24)
-depth = 54.0
-one_way = true
-terrain_theme = "roadside_3"
-tint = Color(0.64, 0.61, 0.53, 1)
-
 [node name="Decorations" type="Node2D" parent="."]
-
-[node name="Prop0" type="Marker2D" parent="Decorations"]
-position = Vector2(242, 507)
-script = ExtResource("10")
-scale = Vector2(1.0, 1.0)
-depth = -119.0
-asset_path = "res://assets/decorations/forest/fern.png"
-
-[node name="Prop1" type="Marker2D" parent="Decorations"]
-position = Vector2(461, 495)
-script = ExtResource("10")
-scale = Vector2(1.0, 1.0)
-depth = -119.0
-asset_path = "res://assets/decorations/sewer/drain_pipe.png"
-
-[node name="Prop2" type="Marker2D" parent="Decorations"]
-position = Vector2(680, 502)
-script = ExtResource("10")
-scale = Vector2(1.0, 1.0)
-depth = 105.0
-asset_path = "res://assets/decorations/forest/mossy_boulder.png"
-
-[node name="Prop3" type="Marker2D" parent="Decorations"]
-position = Vector2(900, 496)
-script = ExtResource("10")
-scale = Vector2(1.0, 1.0)
-depth = -119.0
-asset_path = "res://assets/decorations/sewer/valve_pipe.png"
-
-[node name="Prop4" type="Marker2D" parent="Decorations"]
-position = Vector2(1119, 507)
-script = ExtResource("10")
-scale = Vector2(1.0, 1.0)
-depth = -119.0
-asset_path = "res://assets/decorations/forest/fern.png"
-
-[node name="Prop5" type="Marker2D" parent="Decorations"]
-position = Vector2(1338, 514)
-script = ExtResource("10")
-scale = Vector2(1.0, 1.0)
-depth = 105.0
-asset_path = "res://assets/decorations/sewer/crushed_can.png"
-
-[node name="Prop6" type="Marker2D" parent="Decorations"]
-position = Vector2(1550, 493)
-script = ExtResource("10")
-scale = Vector2(1.6, 1.6)
-depth = -35.0
-asset_path = "res://assets/decorations/settlement/park_portal_drain.png"
 
 [node name="SpawnPoints" type="Node2D" parent="."]
 
-[node name="Enemy0" type="Marker2D" parent="SpawnPoints"]
-position = Vector2(813, 520)
-script = ExtResource("8")
-depth = 0.0
-spawn_id = &"roadside_3_enemy_0"
-enemy_id = &"sewer_rat"
-
-[node name="Enemy1" type="Marker2D" parent="SpawnPoints"]
-position = Vector2(1270, 520)
-script = ExtResource("8")
-depth = 32.0
-spawn_id = &"roadside_3_enemy_1"
-enemy_id = &"sewer_beetle"
-
 [node name="GatherPoints" type="Node2D" parent="."]
-script = ExtResource("gather_art")
-scenes_by_item = Dictionary[StringName, String]({
-&"moss_fiber": "res://world/adventure/gather/moss_fiber.tscn",
-&"clean_pebble": "res://world/adventure/gather/clean_pebble.tscn",
-&"rusty_scrap": "res://world/adventure/gather/rusty_scrap.tscn"
-})
-
-[node name="Pickup0" type="Marker2D" parent="GatherPoints"]
-position = Vector2(560, 404)
-script = ExtResource("9")
-custom_depth = true
-depth = -37.0
-interaction_id = &"roadside_3_pickup_0"
-item_id = &"moss_fiber"
-
-[node name="Pickup1" type="Marker2D" parent="GatherPoints"]
-position = Vector2(766, 505)
-script = ExtResource("9")
-custom_depth = true
-depth = 34.0
-interaction_id = &"roadside_3_pickup_1"
-item_id = &"clean_pebble"
-
-[node name="Pickup2" type="Marker2D" parent="GatherPoints"]
-position = Vector2(1170, 396)
-script = ExtResource("9")
-custom_depth = true
-depth = 30.0
-interaction_id = &"roadside_3_pickup_2"
-item_id = &"rusty_scrap"
 
 [node name="RegionPoints" type="Node2D" parent="."]
 

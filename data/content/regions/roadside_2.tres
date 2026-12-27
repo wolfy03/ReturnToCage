@@ -4,11 +4,9 @@
 script = ExtResource("1")
 id = &"roadside_2"
 display_name = "Roadside · Roadworks"
-description = "Follow the orange barricades past the stacked concrete slabs."
+description = "Follow the roadside barriers to the storm drain."
 scene_path = "res://world/adventure/roadside_2.tscn"
 danger_level = 1
 entry_point_ids = Array[StringName]([&"trail_west", &"trail_east"])
-major_resource_ids = Array[StringName]([&"rusty_scrap", &"berry"])
-enemy_ids = Array[StringName]([&"sewer_beetle", &"sewer_rat"])
 environment_path = "res://world/environment/presets/settlement_park_environment.tres"
 environment_loading_color = Color(0.59, 0.8, 0.88, 1)

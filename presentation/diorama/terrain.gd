@@ -5,6 +5,7 @@ const Surface := preload("res://presentation/diorama/ground.gdshader")
 const ForestSurfaces := preload("res://assets/terrain/forest_surfaces.png")
 const FOREST_TILES := ["forest_grass_dirt", "forest_soil", "forest_fallen_log", "forest_tree_root"]
 var underground := false
+var wide_view := false
 var tops: Array[AABB] = []
 
 func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
@@ -29,7 +30,7 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		var wall := size.y > size.x
 		var floor_tile := GroundSpace.is_ground(size)
 		var sewer := theme == "sewer_concrete"
-		underground = underground or sewer
+		underground = underground or sewer or theme == "roadside_3"
 		if not wall:
 			bounds = rect if not bounds.has_area() else bounds.merge(rect)
 		var front := GroundSpace.LEDGE_FRONT
@@ -37,6 +38,14 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		if floor_tile:
 			front = 218.0
 			back = -215.0
+			# Extend the surface beyond the camera without changing movement limits.
+			if theme.begins_with("roadside_"):
+				front = 850.0
+				wide_view = true
+				if theme == "roadside_1":
+					back = -1000.0
+				elif theme == "roadside_2":
+					back = -235.0
 		elif wall:
 			back = -216.0
 		elif body is FieldPlatform:
