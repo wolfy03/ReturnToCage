@@ -2,10 +2,18 @@ extends Node3D
 ## Crossing coordinates are in terrain pixels. The shared world clock lets
 ## late arrivals see the same light and queue, without networking each car.
 const Flow := preload("res://world/adventure/crossing_flow.gd")
+const BLUE := "28bfff"
+const RED := "ff3842"
+const WARNING_SECONDS := 5.0
+# Seven-segment masks, clockwise from the top, then the middle bar.
+const DIGITS := [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f]
 const PAINT := ["db5541", "ffbf41", "4d9895", "3775b8", "ede2cc", "95394d"]
 var cars: Array[Node3D] = []
 var walk := Node3D.new()
 var wait := Node3D.new()
+var remaining_seconds := -1
+var _timer_blue := false
+var _digits: Array[Node3D] = []
 var _materials := {}
 var _glass := ShaderMaterial.new()
 
@@ -29,8 +37,14 @@ func _process(_delta: float) -> void:
 	show_phase(Flow.phase())
 
 func show_phase(seconds: float) -> void:
-	walk.visible = seconds < Flow.WALK
-	wait.visible = not walk.visible
+	var crossing_open := seconds < Flow.WALK
+	var remaining := (Flow.WALK if crossing_open else Flow.PERIOD) - seconds
+	# Only the walking pictogram blinks. Neither the timer nor the red
+	# light should flicker or trigger an early change in traffic.
+	var warning_elapsed := WARNING_SECONDS - remaining
+	walk.visible = crossing_open and (warning_elapsed < 0.0 or fposmod(warning_elapsed, 1.0) >= 0.5)
+	wait.visible = not crossing_open
+	_countdown(ceili(remaining), crossing_open)
 	var distance := Flow.distance_at(seconds)
 	for i in cars.size():
 		cars[i].position.z = Flow.car_z(i, distance)
@@ -62,7 +76,34 @@ func _box(root: Node3D, at: Vector3, size: Vector3, color: String, lit := false)
 	mesh.size = size
 	return _part(root, mesh, at, color, lit)
 
+func _timer_panel(x: float) -> void:
+	_box(self, Vector3(x, 228, -338), Vector3(238, 148, 92), "313f4c")
+	_box(self, Vector3(x, 228, -286), Vector3(210, 134, 18), "101922")
+	for offset in [-44, 44]:
+		var digit := Node3D.new()
+		add_child(digit)
+		_digits.append(digit)
+		digit.position = Vector3(x + offset, 228, -273)
+		for pos: Vector2 in [Vector2(0,52), Vector2(29,26), Vector2(29,-26),
+				Vector2(0,-52), Vector2(-29,-26), Vector2(-29,26), Vector2.ZERO]:
+			var size := Vector3(48, 10, 3) if pos.x == 0 else Vector3(10, 42, 3)
+			_box(digit, Vector3(pos.x, pos.y, 0), size, BLUE, true)
+
+func _countdown(value: int, crossing_open: bool) -> void:
+	if value == remaining_seconds and crossing_open == _timer_blue:
+		return
+	_timer_blue = crossing_open
+	remaining_seconds = value
+	var light := _material(BLUE if crossing_open else RED, true)
+	for i in _digits.size():
+		var number := floori(value / 10.0) if i % 2 == 0 else value % 10
+		for bar in 7:
+			var segment := _digits[i].get_child(bar) as MeshInstance3D
+			segment.visible = (DIGITS[number] & (1 << bar)) != 0
+			segment.material_override = light
+
 func _signal(x: float) -> void:
+	_timer_panel(x)
 	# Both pictograms remain legible behind the glass. Only one is lit.
 	for moving: bool in [true, false]:
 		var face := Node3D.new()
@@ -77,7 +118,7 @@ func _signal(x: float) -> void:
 			wait.add_child(light)
 		light.transform = face.transform
 		light.position.z += 5
-		_symbol(light, moving, "28bfff" if moving else "ff3842")
+		_symbol(light, moving, BLUE if moving else RED)
 
 func _symbol(root: Node3D, moving: bool, color: String) -> void:
 	_box(root, Vector3(6 if moving else 0, 38, 0), Vector3(17,17,2), color, true)
