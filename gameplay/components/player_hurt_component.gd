@@ -20,6 +20,10 @@ signal hurt_triggered(duration: float)
 @export_range(0.01, 5.0, 0.01) var duration_seconds: float = 0.25
 
 var remaining: float = 0.0
+var stun := DamageContext.Reaction.NONE
+var active_duration: float:
+	get:
+		return DamageContext.STUN_SECONDS if stun != DamageContext.Reaction.NONE else duration_seconds
 var actor: PlayerActor
 var action: CombatActionController
 var combat: CombatComponent
@@ -46,16 +50,16 @@ func is_active() -> bool:
 	return action != null and action.is_hurt()
 
 func elapsed_seconds() -> float:
-	return clampf(duration_seconds - remaining, 0.0, duration_seconds) \
+	return clampf(active_duration - remaining, 0.0, active_duration) \
 			if is_finite(duration_seconds) and duration_seconds > 0.0 else 0.0
 
 func normalized_progress() -> float:
-	return elapsed_seconds() / duration_seconds \
+	return elapsed_seconds() / active_duration \
 			if is_finite(duration_seconds) and duration_seconds > 0.0 else 0.0
 
 ## Starts hit-stun or refreshes its timer. Attack cleanup happens only after the
 ## direct HURT transition has been validated, and never inserts an IDLE state.
-func begin_hurt() -> bool:
+func begin_hurt(reaction := DamageContext.Reaction.NONE) -> bool:
 	if action == null or combat == null or movement == null \
 			or not is_finite(duration_seconds) or duration_seconds <= 0.0:
 		return false
@@ -65,9 +69,11 @@ func begin_hurt() -> bool:
 		# began could outlive two hits and fire on its own afterwards.
 		if input_buffer != null:
 			input_buffer.clear()
-		remaining = duration_seconds
+		if reaction != DamageContext.Reaction.NONE:
+			stun = reaction
+		remaining = active_duration if reaction != DamageContext.Reaction.NONE else maxf(remaining, duration_seconds)
 		movement.set_control_lock(MovementComponent.CONTROL_LOCK_HURT, true)
-		hurt_triggered.emit(duration_seconds)
+		hurt_triggered.emit(remaining)
 		return true
 	if not action.can_transition_to(CombatActionController.State.HURT):
 		return false
@@ -84,9 +90,10 @@ func begin_hurt() -> bool:
 	# intent pressed *during* hit-stun is a new decision and buffers normally.
 	if input_buffer != null:
 		input_buffer.clear()
-	remaining = duration_seconds
+	stun = reaction
+	remaining = active_duration
 	movement.set_control_lock(MovementComponent.CONTROL_LOCK_HURT, true)
-	hurt_triggered.emit(duration_seconds)
+	hurt_triggered.emit(remaining)
 	return true
 
 ## Ticked explicitly by the authoritative PlayerActor before locomotion.
@@ -94,13 +101,18 @@ func physics_tick(delta: float) -> void:
 	if not is_active() or delta <= 0.0:
 		return
 	remaining = maxf(0.0, remaining - delta)
-	if remaining > 0.0:
+	if stun != DamageContext.Reaction.NONE:
+		actor.velocity.x = move_toward(actor.velocity.x, 0.0, 2000.0 * delta)
+	if remaining > 0.00001:
 		return
+	remaining = 0.0
+	stun = DamageContext.Reaction.NONE
 	if action.finish_hurt():
 		movement.set_control_lock(MovementComponent.CONTROL_LOCK_HURT, false)
 
 ## Lifecycle cleanup only. Attack cleanup remains CombatComponent's job.
 func reset() -> void:
+	stun = DamageContext.Reaction.NONE
 	remaining = 0.0
 	if movement != null:
 		movement.set_control_lock(MovementComponent.CONTROL_LOCK_HURT, false)

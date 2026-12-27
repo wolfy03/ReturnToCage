@@ -37,6 +37,11 @@ var patrol_direction := 1.0
 var last_damage_player_id: StringName = &""
 var last_damage_attachment_id := 0
 var facing := 1.0
+var reaction := DamageContext.Reaction.NONE
+## Local X interval shared by patrol, chase and attack during a hazard.
+const REFUGE_INSET := 26.0
+var refuge_bounds := Vector2.ZERO
+var stun_remaining := 0.0
 var _death_resolved: bool = false
 
 func setup_enemy(
@@ -116,19 +121,61 @@ func _create_presentation() -> void:
 func _physics_process(delta: float) -> void:
 	if not is_simulation_authority() or _death_resolved:
 		return
+	if _tick_refuge(delta):
+		if not is_on_floor():
+			velocity.y += GRAVITY * delta
+		depth = _ground.move_body(self, depth, depth_speed, delta)
+		return
 	_select_target()
+	if refuge_bounds != Vector2.ZERO and current_state_id != &"hurt":
+		if player == null and current_state_id != &"patrol":
+			change_state(&"patrol")
+		elif player != null and current_state_id in [&"idle", &"patrol"]:
+			change_state(&"chase")
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
 	if current_state != null:
 		var next := current_state.physics_tick(delta)
 		if not next.is_empty():
 			change_state(next)
+	if refuge_bounds != Vector2.ZERO and current_state_id != &"hurt":
+		velocity.x = (bounded_x(global_position.x + velocity.x * delta) - global_position.x) / delta
 	var old_depth := depth
 	depth = _ground.move_body(self, depth, depth_speed, delta)
 	if is_equal_approx(depth, old_depth):
 		depth_speed = 0.0
 	if absf(velocity.x) > 0.01:
 		facing = signf(velocity.x)
+
+## Shared by ground and flying agents. A hit interrupts flight to safety,
+## then the actor continues to the pavement if the signal is still red.
+func _tick_refuge(delta: float, speed: float = 490.0) -> bool:
+	if stun_remaining > 0.0:
+		stun_remaining = maxf(0.0, stun_remaining - delta)
+		velocity.x = move_toward(velocity.x, 0.0, 2000.0 * delta)
+		if stun_remaining <= 0.00001:
+			stun_remaining = 0.0
+			reaction = DamageContext.Reaction.NONE
+			change_state(&"idle")
+		return true
+	var offset := bounded_x(global_position.x) - global_position.x
+	if absf(offset) < 0.01 or current_state_id == &"hurt":
+		if reaction == DamageContext.Reaction.SWEAT:
+			reaction = DamageContext.Reaction.NONE
+			set_ground_velocity(Vector2.ZERO)
+		return false
+	reaction = DamageContext.Reaction.SWEAT
+	if current_state_id != &"idle":
+		change_state(&"idle")
+	facing = signf(offset)
+	set_ground_velocity(Vector2(clampf(offset / delta, -speed, speed), 0.0))
+	return true
+
+func bounded_x(world_x: float) -> float:
+	if refuge_bounds == Vector2.ZERO:
+		return world_x
+	var origin := global_position.x - position.x
+	return clampf(world_x, origin + refuge_bounds.x + REFUGE_INSET, origin + refuge_bounds.y - REFUGE_INSET)
 
 ## The authority keeps its current target while that player is alive and still
 ## within chase distance. Once the target is lost or out of reach, the nearest
@@ -159,6 +206,8 @@ func _valid_target(candidate: Variant) -> bool:
 	if not player_candidate.is_simulation_authority() or player_candidate.world_id != world_id \
 			or player_candidate.get_parent() != get_parent():
 		return false
+	if refuge_bounds != Vector2.ZERO and (player_candidate.position.x < refuge_bounds.x or player_candidate.position.x > refuge_bounds.y):
+		return false
 	var runtime := GameSession.get_player_runtime(player_candidate.peer_id)
 	return runtime != null and runtime.life_phase == PlayerRuntimeState.LifePhase.ALIVE \
 			and not player_candidate.is_death_handled()
@@ -185,6 +234,8 @@ func set_ground_velocity(speed: Vector2) -> void:
 	depth_speed = speed.y
 
 func home_position() -> Vector2:
+	if refuge_bounds != Vector2.ZERO:
+		return Vector2(global_position.x - position.x + (refuge_bounds.x + refuge_bounds.y) * 0.5, patrol_depth)
 	return Vector2(patrol_origin.x, patrol_depth)
 
 func target_position() -> Vector2:
@@ -215,6 +266,11 @@ func perform_attack(knockback := Vector2(100, -30)) -> void:
 func _on_damaged(context: DamageContext) -> void:
 	if not is_simulation_authority() or _death_resolved:
 		return
+	if context.stun != DamageContext.Reaction.NONE:
+		stun_remaining = DamageContext.STUN_SECONDS
+		reaction = context.stun
+	elif stun_remaining <= 0.0:
+		reaction = DamageContext.Reaction.NONE
 	apply_external_impulse(context.knockback)
 	var attacking_player := context.source as PlayerActor
 	if attacking_player != null:
@@ -235,6 +291,7 @@ func _on_died(_context: DamageContext) -> void:
 	if not is_simulation_authority() or _death_resolved:
 		return
 	_death_resolved = true
+	reaction = DamageContext.Reaction.NONE
 	change_state(&"dead")
 
 func drop_loot_and_remove() -> void:
@@ -262,6 +319,7 @@ func apply_runtime_presentation(snapshot: EnemyRuntimeSnapshot) -> void:
 	health.max_health = snapshot.max_health
 	health.current_health = 0.0 if snapshot.state == EnemyRuntimeSnapshot.State.DEAD else snapshot.health
 	current_state_id = _state_id(snapshot.state)
+	reaction = snapshot.reaction
 	health.health_changed.emit(health.current_health, health.max_health)
 
 static func _state_id(value: EnemyRuntimeSnapshot.State) -> StringName:

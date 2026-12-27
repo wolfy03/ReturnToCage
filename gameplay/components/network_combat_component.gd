@@ -192,12 +192,13 @@ func _on_hurt_triggered(duration_seconds: float) -> void:
 	_hurt_presentation_sequence += 1
 	hurt_presented.emit(actor.peer_id, _hurt_presentation_sequence, duration_seconds)
 	if NetworkManager.is_multiplayer_active() and NetworkManager.is_server():
-		NetworkManager.broadcast_player_hurt(actor.peer_id, _hurt_presentation_sequence, duration_seconds)
+		NetworkManager.broadcast_player_hurt(actor.peer_id, _hurt_presentation_sequence, duration_seconds, actor.hurt.stun)
 
-func _on_hurt_presented_received(peer_id: int, sequence: int, duration_seconds: float) -> void:
+func _on_hurt_presented_received(peer_id: int, sequence: int, duration_seconds: float, stun: int = 0) -> void:
 	if actor == null or actor.is_simulation_authority() or peer_id != actor.peer_id \
 			or sequence <= _last_hurt_presentation_sequence \
 			or not NetworkManager.valid_hurt_presentation(sequence, duration_seconds):
 		return
 	_last_hurt_presentation_sequence = sequence
+	actor.hurt.stun = stun as DamageContext.Reaction
 	hurt_presented.emit(peer_id, sequence, duration_seconds)

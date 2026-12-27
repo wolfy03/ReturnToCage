@@ -1,6 +1,7 @@
 extends RefCounted
 ## Extrude authored rectangles around the gameplay plane. Thin ledges
 ## project backwards to keep their front lip clear of actors below.
+const CrossingFlow := preload("res://world/adventure/crossing_flow.gd")
 const Surface := preload("res://presentation/diorama/ground.gdshader")
 const ForestSurfaces := preload("res://assets/terrain/forest_surfaces.png")
 const FOREST_TILES := ["forest_grass_dirt", "forest_soil", "forest_fallen_log", "forest_tree_root"]
@@ -66,6 +67,8 @@ func build(region: Node2D, stage: Node3D, unit: float, rise: float) -> Rect2:
 		material.shader = Surface
 		material.set_shader_parameter("path", floor_tile)
 		material.set_shader_parameter("stone", sewer)
+		if theme == "roadside_1":
+			material.set_shader_parameter("sidewalk_width", CrossingFlow.SIDEWALK_WIDTH)
 		if theme.begins_with("roadside_"):
 			material.set_shader_parameter("road", theme.get_slice("_", 1).to_int())
 		if floor_tile and fork != null:

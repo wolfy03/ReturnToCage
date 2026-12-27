@@ -111,9 +111,12 @@ func _test_authoritative_hurt_world_transition_guard(t: Node) -> void:
 			var hp := actor.health.current_health
 			actor.position.x = 900
 			flow.resolve(21.5)
+			t.assert_equal(actor.health.current_health, hp, "walk signal still protects players after 20 seconds")
+			flow.resolve(flow.WALK + 1.6)
 			t.assert_true(actor.health.current_health < hp and actor.velocity.x < 0 and actor.velocity.y < 0,
 					"server-only crossing applies impact without a renderer")
-			actor.hurt.physics_tick(actor.hurt.duration_seconds + 0.01)
+			t.assert_equal(actor.hurt.remaining, DamageContext.STUN_SECONDS, "vehicle stun on simulation host")
+			actor.hurt.physics_tick(DamageContext.STUN_SECONDS + 0.01)
 			actor.position = spawn
 			actor.velocity = Vector2.ZERO
 			actor.health.heal(hp - actor.health.current_health)

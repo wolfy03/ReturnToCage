@@ -11,6 +11,7 @@ var depth_motion := Vector2.ZERO # Z position and speed in map pixels.
 var facing: float = 1.0
 var health: float
 var max_health: float
+var reaction := DamageContext.Reaction.NONE
 var state: State = State.IDLE
 var snapshot_sequence: int
 var error_message: String = ""
@@ -18,7 +19,7 @@ var error_message: String = ""
 func to_payload() -> Dictionary:
 	return {"entity_id": entity_id, "enemy_id": String(enemy_id), "position": position,
 		"velocity": velocity, "depth_motion": depth_motion, "facing": facing, "health": health, "max_health": max_health,
-		"state": int(state), "sequence": snapshot_sequence}
+		"state": int(state), "reaction": int(reaction), "sequence": snapshot_sequence}
 
 static func from_payload(payload: Dictionary, registry: Node = ContentRegistry) -> EnemyRuntimeSnapshot:
 	var result := EnemyRuntimeSnapshot.new()
@@ -30,6 +31,11 @@ static func from_payload(payload: Dictionary, registry: Node = ContentRegistry) 
 		or not payload.get("state") is int or not payload.get("sequence") is int:
 		result.error_message = "Malformed enemy snapshot"
 		return result
+	var reaction_id: Variant = payload.get("reaction")
+	if not reaction_id is int or not DamageContext.Reaction.values().has(reaction_id):
+		result.error_message = "Invalid enemy reaction"
+		return result
+	result.reaction = reaction_id as DamageContext.Reaction
 	result.entity_id = payload["entity_id"]
 	result.enemy_id = StringName(payload["enemy_id"])
 	result.position = payload["position"]

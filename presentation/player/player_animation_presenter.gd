@@ -1,5 +1,7 @@
 class_name PlayerAnimationPresenter
 extends Node2D
+
+const Overhead := preload("res://presentation/overhead_effect.gd")
 ## Read-only adapter from PlayerActor gameplay/network presentation signals to
 ## visual state. It never changes combat, movement, damage, stamina or physics.
 
@@ -128,6 +130,8 @@ func refresh(delta: float = 0.0) -> void:
 		return
 	if not actor.is_simulation_authority():
 		_advance_remote_transient(delta)
+	var reaction := actor.hurt.stun if current_transient() == Transient.HURT else DamageContext.Reaction.NONE
+	Overhead.display(actor, reaction, 41.0, actor.facing)
 	_update_hurt_blink(delta)
 	_update_landing(delta)
 	_resolve_presentation()
@@ -196,7 +200,7 @@ func _resolve_presentation() -> void:
 	if actor.is_simulation_authority():
 		if actor.combat_action.is_hurt():
 			var hurt_elapsed := actor.hurt.elapsed_seconds()
-			_apply_timed_animation(profile.hurt_animation, hurt_elapsed, actor.hurt.duration_seconds)
+			_apply_timed_animation(profile.hurt_animation, hurt_elapsed, actor.hurt.active_duration)
 			_apply_facing(actor.facing)
 			return
 		if actor.combat_action.is_dodging():

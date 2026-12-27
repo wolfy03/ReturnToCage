@@ -86,7 +86,7 @@ func _test_payload_validation(t: Node) -> void:
 	t.assert_true(not NetworkManager.valid_hurt_presentation(-1, 0.25), "negative HURT presentation sequence is rejected")
 	t.assert_true(not NetworkManager.valid_hurt_presentation(0, INF), "infinite HURT duration is rejected")
 	t.assert_true(not NetworkManager.valid_hurt_presentation(0, 0.0), "zero HURT duration is rejected")
-	t.assert_equal(NetworkProtocol.VERSION, 42, "gameplay intent wire expansion uses current protocol v42")
+	t.assert_equal(NetworkProtocol.VERSION, 43, "gameplay intent wire expansion uses current protocol v43")
 	t.assert_equal(SaveManager.CURRENT_VERSION, 8, "presentation runtime uses current Save v8")
 	GameSession.start_new_game()
 	var save_text := JSON.stringify(GameSession.export_persistent_state())
@@ -352,6 +352,15 @@ func _test_presenter_resolution(t: Node) -> void:
 	actor.velocity = Vector2.ZERO
 	presenter.refresh(1.0)
 	t.assert_equal(presenter.current_animation(), &"idle", "expired remote transient returns to locomotion")
+	for variant in [DamageContext.Reaction.STARS, DamageContext.Reaction.CHICKS]:
+		actor.network_combat._on_hurt_presented_received(actor.peer_id, 4 + variant, 2.0, variant)
+		presenter.refresh(0.5)
+		var icon := actor.get_node("OverheadEffect") as AnimatedSprite2D
+		var expected := &"stars" if variant == DamageContext.Reaction.STARS else &"chicks"
+		t.assert_true(icon.visible and icon.animation == expected, "remote stun uses the host's choice")
+		t.assert_equal(presenter.current_animation(), &"hurt", "separate stun leaves hurt pose active")
+		presenter.refresh(1.6)
+		t.assert_true(not icon.visible, "remote stun ends with hurt")
 
 	layer.queue_free()
 	await t.get_tree().process_frame

@@ -1,10 +1,11 @@
 class_name EnemyAnimationPresenter
 extends Node2D
+
+const Overhead := preload("res://presentation/overhead_effect.gd")
 ## Draws an EnemyAgent from state it already owns or mirrors (state id,
 ## velocity, facing, health). It never changes gameplay: no hit, damage, state
 ## or physics decision reads a clip or a frame. The same rules run for the
-## authoritative actor and for a replicated one, so no extra network data is
-## needed.
+## authoritative actor and for a replicated one.
 
 ## Presentation-only settle time after touching down.
 const LAND_SECONDS := 0.16
@@ -43,6 +44,7 @@ func _process(delta: float) -> void:
 	if agent == null or profile == null:
 		return
 	_apply_facing()
+	Overhead.display(agent, agent.reaction, 43.0, agent.facing)
 	_update_airborne(delta)
 	_play(_wanted_animation(), false)
 

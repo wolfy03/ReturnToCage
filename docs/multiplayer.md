@@ -22,6 +22,12 @@ movement and health snapshots. No additional input command is required.
 All participants need the same region content.
 Clients predating v39 cannot load these destinations.
 
+## Overhead reactions (protocol v43)
+
+The host chooses a stun variant once per impact. Player hurt events carry that choice with the duration.
+Enemy snapshots carry the current reaction (none, sweat, stars or chicks), including on world entry.
+Only the authority resolves vehicle damage, flight to the pavement, and the two-second control lock.
+
 ## Village trade (protocol v42)
 
 BUY, SELL and SELL_LOOT carry an item ID, a zero run and a positive integer `quantity`.
@@ -42,7 +48,7 @@ one row per item per source, rejects empty selections and recalculates all price
 It stages bag removals, expedition removals and the pebble payment before committing either inventory.
 The result envelope requires a `loot` object. Only successful TALK to Podo, SELL_LOOT and SELL_BATCH
 include nonempty counts, sent privately to the requester. The client matches the pending
-sequence, quantity, session and world revision before displaying them. Both peers must run v42.
+sequence, quantity, session and world revision before displaying them. Both peers must run the same protocol version.
 
 ## Player bows (protocol v36)
 

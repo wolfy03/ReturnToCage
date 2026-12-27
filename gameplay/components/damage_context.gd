@@ -4,6 +4,10 @@ extends RefCounted
 var target_factions: Array[StringName] = []
 var hit_effects: Array[EffectDefinition] = []
 
+enum Reaction { NONE, SWEAT, STARS, CHICKS }
+const STUN_SECONDS := 2.0
+var stun: Reaction = Reaction.NONE
+
 var amount: float
 var damage_type: StringName
 var source: Node
