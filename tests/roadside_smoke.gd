@@ -12,6 +12,17 @@ func _ready() -> void:
 		if not await _cross(id):
 			get_tree().quit(1)
 			return
+	var player := _actor()
+	var gate := player.get_parent().get_node("sewer_gate") as InteractionTarget
+	await _walk(player, gate.position.x)
+	player.interaction.try_interact(player)
+	await frames(24)
+	check(GameSession.get_local_player_world().region_id == ExpeditionRoute.ROADS.front(), "rotation wraps")
+	player = _actor()
+	await _walk(player, 54)
+	player.interaction.try_interact(player)
+	await frames(24)
+	check(GameSession.phase == GameSession.Phase.SETTLEMENT, "return directly from roadside")
 	print("ROADSIDE SMOKE failures=", failures)
 	get_tree().quit(0 if failures == 0 else 1)
 

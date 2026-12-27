@@ -13,6 +13,12 @@ const PASSAGE_MARKERS := {
 	DRAIN: ^"RegionPoints/DrainPassage",
 }
 
+# Expand a saved expedition destination into its playable starting maps.
+static func entrances(gate: StringName, region: StringName) -> Array[StringName]:
+	if gate == &"sewer_gate" and region == SEWER:
+		return ROADS
+	return [region]
+
 static func destination(region: StringName, passage: StringName) -> StringName:
 	if passage == DRAIN:
 		return SEWER if region in ROADS else &""

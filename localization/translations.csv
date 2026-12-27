@@ -108,6 +108,13 @@ HUD_JOURNAL,,Journal,일지
 HUD_QUESTS,,Quests,퀘스트
 HUD_STORAGE,,Storage,보관
 HUD_CRAFTING,,Crafting,제작
+HUD_MAP,,Map,지도
+HUD_MAP_LOCATION,,Current location,현재 위치
+HUD_MAP_ISOLATED,,Unconnected,미연결
+HUD_MAP_WARP,,Right-click a destination to teleport,목적지를 우클릭하면 순간이동합니다
+HUD_MAP_FAILED,,Unable to travel to this location,해당 지역으로 이동할 수 없습니다
+UI_DEBUG_MAP_WARP,,Enable map teleport,지도 순간이동 활성화
+UI_DEBUG_MAP_OFFLINE,,Single player only,싱글플레이 전용
 HUD_SYSTEM,,System,시스템
 HUD_HEALTH,,Health,체력
 HUD_MANA,,Mana,마나

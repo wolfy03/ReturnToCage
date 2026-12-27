@@ -6,6 +6,7 @@ var perk_points: Label
 var perk_minus: Button
 var perk_plus: Button
 var upgrade_workbench: Button
+var map_warp: CheckButton
 
 # Autoload signal connections owned by this panel; released in _exit_tree.
 var autoload_signals := SignalBindings.new()
@@ -54,6 +55,11 @@ func _build_ui() -> void:
 	note.add_theme_font_size_override("font_size", 13)
 	buttons.add_child(note)
 	panel.visibility_changed.connect(_refresh_points)
+	map_warp = CheckButton.new()
+	map_warp.toggled.connect(func(enabled: bool) -> void: GameSession.debug_map_warp = enabled)
+	map_warp.text = "UI_DEBUG_MAP_WARP"
+	buttons.add_child(map_warp)
+	_update_warp()
 	_add_button(buttons, "Toggle invincible", func() -> void:
 		var p := get_tree().get_first_node_in_group(&"local_player") as PlayerActor
 		if p != null: p.health.god_mode = not p.health.god_mode
@@ -109,11 +115,18 @@ func _add_button(parent: Container, text: String, callback: Callable) -> Button:
 	parent.add_child(button)
 	return button
 
+func _update_warp() -> void:
+	map_warp.disabled = NetworkManager.is_multiplayer_active()
+	if map_warp.disabled:
+		map_warp.button_pressed = false
+	map_warp.tooltip_text = "UI_DEBUG_MAP_OFFLINE" if map_warp.disabled else ""
+
 func _unhandled_input(event: InputEvent) -> void:
 	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_server():
 		panel.visible = false
 		return
 	if event.is_action_pressed(&"debug_panel"):
+		_update_warp()
 		panel.visible = not panel.visible
 
 func _enter_tree() -> void:
@@ -122,8 +135,10 @@ func _enter_tree() -> void:
 		autoload_signals.connect_all()
 
 func _exit_tree() -> void:
+	GameSession.debug_map_warp = false
 	autoload_signals.disconnect_all()
 
 func _on_connected_to_server() -> void:
 	panel.visible = false
 	ignore_materials.button_pressed = false
+	_update_warp()

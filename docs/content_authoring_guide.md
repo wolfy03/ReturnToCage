@@ -97,6 +97,8 @@ EquipmentDefinition.stat_modifiers는 가산 능력치, equip_effects는 장착 
 
 ## 지역, 출입구, 탈출 지점
 
+전체 지도는 열 때마다 ContentRegistry의 RegionDefinition을 읽는다. 정착지와의 연결은 SettlementExitDefinition.connected_region_ids와 ExpeditionRoute.entrances()에서, 필드 사이는 실제 통로와 같은 ExpeditionRoute.PASSAGE_MARKERS 및 destination()에서 가져온다. 새 지역을 등록하고 기존 방식으로 통로를 연결하면 지도 전용 좌표나 연결 목록을 작성할 필요가 없다. 통로가 없는 지역도 미연결로 표시된다. 케이지 내부는 정착지 안의 상호작용 화면이므로 별도 지역에 포함되지 않는다.
+
 1. RegionDefinition에 PackedScene 경로, entry_point_ids, escape_point_ids, ItemDefinition 자원 ID와 EnemyDefinition 적 ID를 지정한다.
 2. 해당 씬에 RegionPoint Marker2D를 배치하고 kind와 point_id를 정의 목록과 일치시킨다. 플레이어는 선택한 ENTRY Marker에 생성된다. ESCAPE Marker에는 실제 상호작용 오브젝트가 생성된다. 상단 플랫폼 탈출은 requires_landing을 켠다.
 3. SettlementExitDefinition에 connected_region_ids와 모든 연결 지역에 존재하는 entry_point_id를 지정한다. required_flags와 required_facility_levels로 요구 조건을 선언한다. 해당 출구와 지역은 모두 해금되어야 한다.

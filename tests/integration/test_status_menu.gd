@@ -1,6 +1,7 @@
 extends RefCounted
 
 const InputProbe := preload("res://tests/integration/test_inventory_windows.gd")
+const Atlas := preload("res://ui/hud/world_map.gd")
 const Page := StatusMenu.Page
 
 var _shots := ""
@@ -36,6 +37,7 @@ func run(t: Node) -> void:
 	t.assert_true(viewport.encloses(hud.detail_panel.get_global_rect()), "the bottom HUD fits the viewport")
 	t.assert_true(hud.skill_bar.global_position.x > viewport.size.x * 0.5, "skills are on the right")
 	await _shot(t, "hud")
+	await _exercise_map(t, app, menu)
 	GameSession.player.stats.set_base(&"mana", 37)
 	hud._update_vitals_label()
 	t.assert_equal(hud.mana_gauge.bar.value, 37.0, "mana reads the local player's stats")
@@ -53,7 +55,7 @@ func run(t: Node) -> void:
 	t.assert_equal(menu.current, Page.SYSTEM, "Page Up wraps to System")
 	await InputProbe.key(t, KEY_PAGEDOWN)
 	t.assert_equal(menu.current, Page.STATUS, "Page Down wraps to Status")
-	for page in [Page.GEAR, Page.BAG, Page.SKILLS, Page.PERKS, Page.JOURNAL, Page.QUESTS, Page.STORAGE, Page.CRAFT, Page.SYSTEM]:
+	for page in [Page.GEAR, Page.BAG, Page.SKILLS, Page.PERKS, Page.JOURNAL, Page.QUESTS, Page.STORAGE, Page.CRAFT, Page.MAP, Page.SYSTEM]:
 		await InputProbe.click(t, menu.tabs[page])
 		t.assert_true(menu.visible and menu.current == page and LocalInputContext.is_gameplay_blocked(), "select %s without releasing input" % page)
 		t.assert_equal(items.equipment_window.visible, page == Page.GEAR, "equipment visibility on %s" % page)
@@ -100,6 +102,61 @@ func run(t: Node) -> void:
 	await InputProbe._frames(t)
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
+
+func _exercise_map(t: Node, app: AppRoot, menu: StatusMenu) -> void:
+	await InputProbe.key(t, KEY_M)
+	t.assert_true(menu.current == Page.MAP and LocalInputContext.is_gameplay_blocked(), "M opens the map")
+	var atlas := menu.pages[Page.MAP].get_node("WorldMap") as Atlas
+	t.assert_true(&"forest_path_1" in atlas.links[&"forest_orchard"] and &"sewer_region" not in atlas.links[&"settlement"], "no direct sewer shortcut")
+	for road in ExpeditionRoute.ROADS:
+		t.assert_true(road in atlas.links[&"settlement"] and &"sewer_region" in atlas.links[road], "roadside approach on map")
+	await _shot(t, "map")
+	var extra := RegionDefinition.new()
+	extra.id = &"map_probe"
+	var gate := SettlementExitDefinition.new()
+	gate.connected_region_ids = [extra.id]
+	var definitions := ContentRegistry.all_definitions()
+	definitions.append(extra)
+	definitions.append(gate)
+	atlas.rebuild(definitions)
+	t.assert_true(extra.id in atlas.links[&"settlement"] and atlas.points.has(extra.id), "new content adds a gate without a map edit")
+	await InputProbe.key(t, KEY_M)
+	t.assert_true(not menu.visible, "second M closes the map")
+	if not OS.is_debug_build():
+		return
+	var debug := app.get_node("DebugLayer/DebugPanel")
+	await InputProbe.key(t, KEY_TAB)
+	await InputProbe.click(t, menu.tabs[Page.MAP])
+	await _map_click(t, atlas, &"forest_treetop")
+	t.assert_true(menu.visible and GameSession.is_local_player_in_settlement(), "teleport off by default")
+	await InputProbe.key(t, KEY_F10)
+	await InputProbe.click(t, debug.map_warp)
+	await InputProbe.key(t, KEY_F10)
+	t.assert_true(GameSession.debug_map_warp, "F10 enables local debug travel")
+	await _shot(t, "map_debug")
+	for id: StringName in [&"forest_treetop", &"sewer_region", &"roadside_2", &"settlement"]:
+		if not menu.visible:
+			await InputProbe.key(t, KEY_M)
+		await _map_click(t, atlas, id)
+		var expected := id if id == &"settlement" else PlayerWorldState.adventure_world_id(id)
+		t.assert_true(not menu.visible and SceneRouter.current_world_id() == expected and GameSession.get_local_player_world().world_id == expected, "map teleport to " + id)
+	debug.map_warp.button_pressed = false
+	menu.close()
+
+func _map_click(t: Node, atlas: Atlas, id: StringName) -> void:
+	# The sewer can be off-screen when the map centers on the far canopy.
+	atlas._scroll.scroll_horizontal = maxi(0, roundi(atlas.points[id].x - atlas._scroll.size.x * 0.5))
+	await InputProbe._frames(t)
+	var point: Vector2 = atlas._board.get_global_transform_with_canvas() * atlas.points[id]
+	await InputProbe._hover(t, point)
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.global_position = point
+		event.button_index = MOUSE_BUTTON_RIGHT
+		event.pressed = pressed
+		t.get_viewport().push_input(event, true)
+		await InputProbe._frames(t)
 
 func _exercise_title_scale(t: Node, app: AppRoot) -> void:
 	var old_path := LocalizationManager.settings_path

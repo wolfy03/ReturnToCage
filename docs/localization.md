@@ -139,7 +139,7 @@ fallback** 이 OS 폰트(Windows: 맑은 고딕 등)로 그린다. 한국어 Win
 - Project Settings 미등록 언어, fallback 이 `en` 이 아님
 - **import 결과가 CSV 와 다름**(CSV 를 고치고 다시 import 하지 않은 상태)
 - 표시되는 콘텐츠에 키가 없거나 `en` 값이 `.tres` 원문과 다름, 퀘스트가 부르는 주민에 이름 키가 없음
-- 코드(`autoload core data gameplay presentation ui world` 의 `.gd/.tscn/.tres`)가 쓰는 키가 CSV 에 없음
+- 코드(`autoload core data gameplay presentation ui world devtools` 의 `.gd/.tscn/.tres`)가 쓰는 키가 CSV 에 없음
 
 CSV 에만 있고 아무도 쓰지 않는 키는 **삭제하지 않고** `LOCALIZATION UNUSED KEY <키>` 로 보고만 한다.
 `REASON_*` 처럼 이름을 조합해 찾는 키는 미사용으로 세지 않는다.
