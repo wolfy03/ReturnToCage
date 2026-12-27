@@ -300,6 +300,10 @@ use_skill_8={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,"physical_keycode":56,"unicode":56)]
 }
+open_map={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":77,"unicode":109)]
+}
 open_status={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":4194306)]

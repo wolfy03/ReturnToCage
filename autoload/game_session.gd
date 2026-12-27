@@ -6,6 +6,7 @@ signal session_reset
 signal inventory_changed
 # Shared, server-owned session model signals.
 signal storage_changed
+signal debug_map_warp_changed
 signal crafting_rules_changed
 signal facility_changed(facility_id: StringName, level: int)
 signal resident_changed(resident_id: StringName)
@@ -1155,6 +1156,9 @@ func begin_adventure(exit_id: StringName, region_id: StringName, entry_id: Strin
 	if not check.success or exit == null or entry_id != exit.entry_point_id:
 		last_message = check.message if not check.success else "Invalid entry point"
 		return null
+	return _start_expedition(exit_id, region_id, entry_id)
+
+func _start_expedition(exit_id: StringName, region_id: StringName, entry_id: StringName) -> AdventureContext:
 	var context := AdventureContext.new(region_id, exit_id, entry_id, difficulty.id, session_id)
 	context.prepared_inventory = player.inventory.to_array()
 	adventure.active_session = AdventureSession.new(context, Callable(ContentRegistry, "get_item"))
@@ -1627,6 +1631,48 @@ func claim_pending_loot() -> CommandResult:
 	return result
 
 # Local debug preference. Never restored from a save or accepted over the wire.
+var debug_map_warp := false:
+	set(enabled):
+		debug_map_warp = enabled and OS.is_debug_build() and not NetworkManager.is_multiplayer_active()
+		debug_map_warp_changed.emit()
+	get:
+		return debug_map_warp and OS.is_debug_build() and not NetworkManager.is_multiplayer_active()
+
+## Offline only. Keep the current expedition and its unsecured loot between fields.
+func debug_travel(destination: StringName) -> bool:
+	if not debug_map_warp or not can_mutate_authoritative_state() or not can_replace_gameplay_state():
+		return false
+	var peer := get_local_peer_id()
+	var runtime := get_player_runtime(peer)
+	var world := get_local_player_world()
+	if world == null or runtime == null or runtime.life_phase != PlayerRuntimeState.LifePhase.ALIVE \
+			or phase not in [Phase.SETTLEMENT, Phase.ADVENTURE] or world.region_id == destination:
+		return false
+	if destination == PlayerWorldState.SETTLEMENT_WORLD_ID:
+		return is_local_player_in_adventure() and NetworkManager.request_return_to_settlement().success
+	var region := ContentRegistry.get_definition(destination) as RegionDefinition
+	if region == null or region.entry_point_ids.is_empty() or not load(region.scene_path) is PackedScene:
+		return false
+	var entry := region.entry_point_ids[0]
+	var session := adventure.active_session
+	if session == null:
+		if not is_local_player_in_settlement():
+			return false
+		return SceneRouter.go_to_adventure(_start_expedition(&"", destination, entry))
+	var previous := session.context
+	var context := AdventureContext.new(destination, previous.settlement_exit_id, entry, difficulty.id, session_id)
+	context.prepared_inventory = previous.prepared_inventory
+	var moved := move_player_to_world(peer, PlayerWorldState.WorldKind.ADVENTURE,
+			PlayerWorldState.adventure_world_id(destination), destination, entry)
+	if not moved.success:
+		return false
+	session.context = context
+	if SceneRouter.go_to_adventure(context):
+		return true
+	session.context = previous
+	move_player_to_world(peer, world.world_kind, world.world_id, world.region_id, world.entry_point_id)
+	return false
+
 var debug_ignore_materials := false:
 	set(enabled):
 		debug_ignore_materials = enabled and OS.is_debug_build() and NetworkManager.is_authoritative_simulation()

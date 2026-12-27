@@ -16,7 +16,7 @@ const ACTION_LABELS := {
 	&"dodge": "SETTINGS_DODGE", &"interact": "SETTINGS_INTERACT",
 	&"use_quick_item": "SETTINGS_QUICK", &"open_inventory": "HUD_INVENTORY",
 	&"open_equipment": "HUD_EQUIPMENT", &"open_perks": "HUD_PERKS",
-	&"open_quest_journal": "HUD_QUESTS", &"open_achievement_journal": "HUD_JOURNAL",
+	&"open_map": "HUD_MAP", &"open_quest_journal": "HUD_QUESTS", &"open_achievement_journal": "HUD_JOURNAL",
 }
 
 var tabs: Array[Button] = []

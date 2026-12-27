@@ -3,12 +3,13 @@ extends CanvasLayer
 ## Common navigation above the existing item, constellation and journal layers.
 ## The menu keeps input captured while one page hands off to another.
 
-enum Page { STATUS, GEAR, BAG, SKILLS, PERKS, JOURNAL, QUESTS, STORAGE, CRAFT, SYSTEM }
+enum Page { STATUS, GEAR, BAG, SKILLS, PERKS, JOURNAL, QUESTS, STORAGE, CRAFT, MAP, SYSTEM }
 const TITLES := [
 	"HUD_STATUS", "HUD_EQUIPMENT", "HUD_INVENTORY", "HUD_SKILLS", "HUD_PERKS",
-	"HUD_JOURNAL", "HUD_QUESTS", "HUD_STORAGE", "HUD_CRAFTING", "HUD_SYSTEM",
+	"HUD_JOURNAL", "HUD_QUESTS", "HUD_STORAGE", "HUD_CRAFTING", "HUD_MAP", "HUD_SYSTEM",
 ]
 const SHORTCUTS := {
+	&"open_map": Page.MAP,
 	&"open_inventory": Page.BAG, &"open_equipment": Page.GEAR, &"open_perks": Page.PERKS,
 	&"open_quest_journal": Page.QUESTS, &"open_achievement_journal": Page.JOURNAL,
 }
@@ -60,7 +61,7 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 16)
 	_panel.add_child(column)
-	for page in [Page.STATUS, Page.SKILLS, Page.STORAGE, Page.CRAFT, Page.SYSTEM]:
+	for page in [Page.STATUS, Page.SKILLS, Page.STORAGE, Page.CRAFT, Page.MAP, Page.SYSTEM]:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 14)
 		column.add_child(box)
@@ -71,6 +72,9 @@ func _ready() -> void:
 		heading.add_theme_color_override("font_color", ItemUIStyle.ACCENT)
 		box.add_child(heading)
 		box.add_child(HSeparator.new())
+	var atlas := preload("res://ui/hud/world_map.gd").new()
+	pages[Page.MAP].add_child(atlas)
+	atlas.travelled.connect(close)
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.max_lines_visible = 3
 	notice.add_theme_color_override("font_color", Color("a7dfbe"))
@@ -108,7 +112,7 @@ func _build_tabs() -> void:
 	for page in TITLES.size():
 		var tab := Button.new()
 		tab.text = TITLES[page]
-		tab.custom_minimum_size = Vector2(99, 42)
+		tab.custom_minimum_size = Vector2(94, 42)
 		tab.toggle_mode = true
 		tab.button_group = group
 		tab.add_theme_stylebox_override("normal", ItemUIStyle.box(Color("192624"), Color("8b805c")))
@@ -151,7 +155,7 @@ func _update_network() -> void:
 		_network.set_display_mode(_main_menu.visible or current == Page.SYSTEM, current < 0)
 
 func _input(event: InputEvent) -> void:
-	if event.is_echo() or not event.is_pressed() or (current < 0 and not event.is_action_pressed(&"open_status")):
+	if event.is_echo() or not event.is_pressed() or (current < 0 and not event.is_action_pressed(&"open_status") and not event.is_action_pressed(&"open_map")):
 		return
 	var focus := get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit:
@@ -166,7 +170,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if current == Page.PERKS and _perks.is_confirming():
 		return
-	if event.is_action_pressed(&"open_status"):
+	if event.is_action_pressed(&"open_map"):
+		if current == Page.MAP:
+			close()
+		elif current >= 0:
+			select(Page.MAP)
+		elif not open(Page.MAP):
+			return
+	elif event.is_action_pressed(&"open_status"):
 		if current >= 0:
 			close()
 		elif not open():
@@ -187,7 +198,7 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 
-func open() -> bool:
+func open(page: int = Page.STATUS) -> bool:
 	if current >= 0 or get_tree().paused or GameSession.phase == GameSession.Phase.MENU \
 			or GameSession.session_id.is_empty() or LocalInputContext.is_gameplay_blocked():
 		return false
@@ -196,7 +207,7 @@ func open() -> bool:
 		return false
 	LocalInputContext.acquire(self)
 	show()
-	select(Page.STATUS)
+	select(page)
 	return true
 
 func select(page: int) -> void:

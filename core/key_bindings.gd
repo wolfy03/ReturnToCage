@@ -4,7 +4,7 @@ extends RefCounted
 ## Alternate keys and controller events always come from the project.
 
 const ACTIONS := LocalInputContext.GAMEPLAY_ACTIONS + [
-	&"open_inventory", &"open_equipment", &"open_perks",
+	&"open_map", &"open_inventory", &"open_equipment", &"open_perks",
 	&"open_quest_journal", &"open_achievement_journal",
 ]
 const FIXED := [&"pause", &"open_status", &"debug_panel"]
