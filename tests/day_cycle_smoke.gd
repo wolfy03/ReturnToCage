@@ -19,7 +19,7 @@ func _ready() -> void:
 		var background := region.get_node("EnvironmentPresenter") as EnvironmentPresenter
 		var sun := region.get_node("Diorama/Stage/Sun") as DirectionalLight3D
 		var stage_set := region.get_node("Diorama/Stage/Set")
-		var tree := stage_set.get_node("Woodland") as Sprite3D
+		var plant := stage_set.get_node("Meadow") as Sprite3D
 		var decoration: Billboard
 		if area == "forest":
 			check(background.night == 1.0, "night survives the map transition")
@@ -40,7 +40,7 @@ func _ready() -> void:
 			else:
 				check(background.night == 1.0 and sun.light_energy < 0.7, "moonlight")
 			var tint := Color.WHITE.lerp(background.modulate, 0.82)
-			check(tree.modulate.is_equal_approx(Color("bdc28f") * tint), "woodland follows the sky")
+			check(plant.modulate.is_equal_approx(Color("bdc28f") * tint), "meadow follows the sky")
 			if decoration != null:
 				check(decoration.modulate.is_equal_approx(tint), "forest decoration follows the sky")
 			await capture("%s_%d" % [area, hour])

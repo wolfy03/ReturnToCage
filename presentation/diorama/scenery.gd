@@ -4,7 +4,7 @@ extends RefCounted
 const TrailModels := preload("res://presentation/diorama/trail_models.gd")
 const Timber := preload("res://presentation/diorama/timber.gdshader")
 const Billboard := preload("res://presentation/diorama/billboard.gd")
-const TREE_COLOR := Color("bdc28f")
+const PLANT_COLOR := Color("bdc28f")
 const CLOCK_INDEX := 3
 const HERBS := [
 	preload("res://assets/decorations/forest/dandelion.png"),
@@ -13,7 +13,7 @@ const HERBS := [
 	preload("res://assets/decorations/forest/seed_clock.png"),
 	preload("res://assets/decorations/forest/fern.png"),
 ]
-var trees: Array[Sprite3D] = []
+var plants: Array[Sprite3D] = []
 var _poses: Array[Transform3D] = []
 var _colors: Array[Color] = []
 var _rng := RandomNumberGenerator.new()
@@ -29,8 +29,10 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 		var left := ground.global_position.x
 		var right := left + ground.size.x
 		_verge(left, right, true)
-		for x in [-25, 401, 706, 939, 1250, 1400]:
-			_tree(parent, unit, x, -211, _rng.randf_range(1.05, 1.55))
+		# Keep flowers outside the broken cage so stems never cross its bars.
+		_plant(parent, unit, left + 23, -211, 1.24, HERBS[0])
+		_plant(parent, unit, left + 37, -185, 0.86, HERBS[1])
+		_meadow(parent, unit, GroundSpace.CAGE_CENTER + 5.12 * GroundSpace.CAGE_TILE, right)
 		_origin.x = GroundSpace.CAGE_CENTER
 		_origin.z = GroundSpace.HOUSE_Z
 		var cage := CageModels.new().exterior()
@@ -93,29 +95,27 @@ func _meadow(parent: Node3D, unit: float, left: float, right: float) -> void:
 		if variant == CLOCK_INDEX:
 			last_clock = x
 		var scale_factor := _rng.randf_range(0.84, 1.45)
-		_tree(parent, unit, x, -211, scale_factor, HERBS[variant])
+		_plant(parent, unit, x, -211, scale_factor, HERBS[variant])
 		for i in _rng.randi_range(1, 2):
 			var dx := _rng.randf_range(32, 73) * (-1 if i == 0 else 1)
 			if x + dx > left and x + dx < right:
-				_tree(parent, unit, x + dx, -187, _rng.randf_range(0.67, 1.14), HERBS[1 if i == 0 else 4])
+				_plant(parent, unit, x + dx, -187, _rng.randf_range(0.67, 1.14), HERBS[1 if i == 0 else 4])
 		x += _rng.randf_range(117, 222)
 		variant = (variant + _rng.randi_range(1, 3)) % HERBS.size()
 
-func _tree(parent: Node3D, unit: float, x: float, z: float, factor: float, herb: Texture2D = null) -> void:
-	var tree := Sprite3D.new()
-	tree.name = "Woodland" if herb == null else "Meadow"
-	tree.pixel_size = unit * factor
-	# Vary neighboring silhouettes without advancing the scenery random stream.
-	var suffix: String = ["", "_2", "_3", "_4"][posmod(floori(x / 137.0), 4)]
-	tree.texture = herb if herb != null else load("res://assets/decorations/forest/gather/oak%s.png" % suffix)
-	tree.material_override = Billboard.oak_material(tree.texture)
-	tree.offset.y = tree.texture.get_height() * 0.5 - (5 if herb != null else 2)
-	tree.modulate = TREE_COLOR
-	trees.append(tree)
+func _plant(parent: Node3D, unit: float, x: float, z: float, factor: float, herb: Texture2D) -> void:
+	var plant := Sprite3D.new()
+	plant.name = "Meadow"
+	plant.pixel_size = unit * factor
+	plant.texture = herb
+	plant.material_override = Billboard.oak_material(herb)
+	plant.offset.y = herb.get_height() * 0.5 - 5
+	plant.modulate = PLANT_COLOR
+	plants.append(plant)
 	# Keep overlapping plants off the same depth plane.
-	tree.position = Vector3(x, _origin.y, z + fposmod(x * 0.37, 14.0)) * unit
-	tree.flip_h = _rng.randf() < 0.5
-	parent.add_child(tree)
+	plant.position = Vector3(x, _origin.y, z + fposmod(x * 0.37, 14.0)) * unit
+	plant.flip_h = _rng.randf() < 0.5
+	parent.add_child(plant)
 
 func _box(at: Vector3, size: Vector3, color: Color, tilt := 0.0, roll := 0.0) -> void:
 	var basis := Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, tilt)
