@@ -378,6 +378,8 @@ func _process(_delta: float) -> void:
 		ProbeState.ITEM_USE:
 			if item_use_confirmations.size() == expected_players - 1:
 				print("PROBE OWNER-ONLY ITEM USE OK")
+				# Place the shared chest at the peers' spawn group in this sewer fixture.
+				WorldHelpers.add_interaction(world, &"storage_chest", "PROMPT_USE_STORAGE", world.to_local(_actor(selected_peer).global_position), Vector2(220, 52), Color.WHITE)
 				_expect_item_deposit.rpc(selected_peer)
 				state = ProbeState.ITEM_DEPOSIT
 		ProbeState.ITEM_DEPOSIT:

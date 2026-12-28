@@ -3,10 +3,12 @@ extends CanvasLayer
 ## Common navigation above the existing item, constellation and journal layers.
 ## The menu keeps input captured while one page hands off to another.
 
-enum Page { STATUS, GEAR, BAG, SKILLS, PERKS, JOURNAL, QUESTS, STORAGE, MAP, SYSTEM, WORKBENCH }
+enum Page { STATUS, GEAR, BAG, SKILLS, PERKS, JOURNAL, QUESTS, MAP, SYSTEM, WORKBENCH, STORAGE }
+const STATIONS := {Page.WORKBENCH: &"workbench", Page.STORAGE: &"storage_chest"}
+const STATION_TITLES := {Page.WORKBENCH: "HUD_CRAFTING", Page.STORAGE: "HUD_STORAGE"}
 const TITLES := [
 	"HUD_STATUS", "HUD_EQUIPMENT", "HUD_INVENTORY", "HUD_SKILLS", "HUD_PERKS",
-	"HUD_JOURNAL", "HUD_QUESTS", "HUD_STORAGE", "HUD_MAP", "HUD_SYSTEM",
+	"HUD_JOURNAL", "HUD_QUESTS", "HUD_MAP", "HUD_SYSTEM",
 ]
 const SHORTCUTS := {
 	&"open_map": Page.MAP,
@@ -53,8 +55,8 @@ func _ready() -> void:
 	var surface := ItemUIStyle.box(Color("192725"), ItemUIStyle.ACCENT, 2)
 	surface.content_margin_left = 26
 	surface.content_margin_right = 26
-	surface.content_margin_top = 20
-	surface.content_margin_bottom = 20
+	surface.content_margin_top = 16
+	surface.content_margin_bottom = 16
 	surface.shadow_size = 10
 	surface.shadow_color = Color("00000060")
 	_panel.add_theme_stylebox_override("panel", surface)
@@ -67,10 +69,10 @@ func _ready() -> void:
 		column.add_child(box)
 		pages[page] = box
 		var heading := Label.new()
-		heading.text = "HUD_CRAFTING" if page == Page.WORKBENCH else TITLES[page]
+		heading.text = STATION_TITLES[page] if page in STATIONS else TITLES[page]
 		heading.add_theme_font_size_override("font_size", 24)
 		heading.add_theme_color_override("font_color", ItemUIStyle.ACCENT)
-		if page == Page.WORKBENCH:
+		if page in STATIONS:
 			var header := HBoxContainer.new()
 			box.add_child(header)
 			heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -99,7 +101,7 @@ func apply_ui_scale() -> void:
 		return
 	UiScale.fit(_navigation, _strip.get_combined_minimum_size() + Vector2(12, 0))
 	var minimum := _panel.get_combined_minimum_size()
-	var top := 0.0 if current == Page.WORKBENCH else 60.0 * _navigation.scale.y
+	var top := 0.0 if current in STATIONS else 60.0 * _navigation.scale.y
 	var bottom := _hotbar_height() if current == Page.SKILLS else 0.0
 	UiScale.fit(_backdrop, minimum, top + bottom + 8.0)
 	_center.offset_top = top / _backdrop.scale.y
@@ -231,9 +233,9 @@ func select(page: int) -> void:
 	_leave_page()
 	current = page
 	_update_network()
-	# The workbench shares the panel and input capture, but has no navigation tab.
-	_navigation.visible = page != Page.WORKBENCH
-	if page != Page.WORKBENCH:
+	# Settlement interactions reuse the panel without adding navigation tabs.
+	_navigation.visible = page not in STATIONS
+	if _navigation.visible:
 		tabs[page].button_pressed = true
 		tabs[page].grab_focus()
 	for id in pages:

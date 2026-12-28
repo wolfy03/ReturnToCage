@@ -107,7 +107,15 @@ HUD_SKILLS,,Skills,스킬
 HUD_PERKS,,Perks,퍽
 HUD_JOURNAL,,Journal,일지
 HUD_QUESTS,,Quests,퀘스트
-HUD_STORAGE,,Storage,보관
+HUD_STORAGE,,Storage chest,창고
+PROMPT_USE_STORAGE,,Open storage chest,창고 열기
+HUD_STORAGE_RANGE,,Move closer to the storage chest.,창고에 더 가까이 다가가세요.
+HUD_DEPOSIT,,Deposit,넣기
+HUD_WITHDRAW,,Withdraw,꺼내기
+HUD_DEPOSITED,,Item stored.,창고에 넣었습니다.
+HUD_WITHDRAWN,,Item moved to bag.,가방으로 꺼냈습니다.
+HUD_TRANSFER_FULL,,Not enough space in the destination.,옮길 곳에 공간이 부족합니다.
+HUD_TRANSFER_MISSING,,Item no longer available.,옮길 아이템이 부족합니다.
 HUD_CRAFTING,,Crafting,제작
 HUD_MAP,,Map,지도
 HUD_MAP_LOCATION,,Current location,현재 위치
@@ -153,7 +161,7 @@ HUD_TOOLTIP_SETTLEMENT_ONLY,,Available at the crash site,추락지점에서 사�
 HUD_TOOLTIP_DIFFICULTY_LOCKED,,Expedition rules are fixed until return,귀환할 때까지 원정 규칙은 바뀌지 않습니다
 HUD_TOOLTIP_DIFFICULTY,,Difficulty for the next expedition,다음 원정의 난이도
 HUD_INVENTORY_NONE,,none,없음
-HUD_INVENTORY_SUMMARY,,STORAGE\n{storage}\nUNSECURED\n{unsecured},창고\n{storage}\n미확보\n{unsecured}
+HUD_UNSECURED,,Unsecured loot · {unsecured},미확보 전리품 · {unsecured}
 HUD_PENDING_LOOT,,PENDING (storage full): {items},보관 대기 (창고 가득 참): {items}
 HUD_ITEM_STACK,,{item} x{quantity},{item} x{quantity}
 HUD_STATUS_LINE,,Difficulty: {difficulty} | Workbench Lv.{level} | Buffs: {buffs},난이도: {difficulty} | 작업대 Lv.{level} | 효과: {buffs}

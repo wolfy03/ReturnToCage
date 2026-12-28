@@ -18,6 +18,8 @@ var message_label: Label
 var _message_time := 0.0
 var vitals_label: Label
 var prompt_label: Label
+var storage_panel := preload("res://ui/hud/storage_panel.gd").new()
+var pending_label: Label
 var inventory_label: Label
 var status_label: Label
 var stat_values: Dictionary[StringName, Label] = {}
@@ -269,14 +271,12 @@ func _build_pages() -> void:
 		for child: Control in card.find_children("*", "Control", true, false):
 			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var storage := status_menu.pages[StatusMenu.Page.STORAGE]
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size.y = 210
-	storage.add_child(scroll)
-	inventory_label = _label(scroll, "")
-	inventory_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_label = _label(summary, "")
 	inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var storage := status_menu.pages[StatusMenu.Page.STORAGE]
+	storage.add_child(storage_panel)
+	pending_label = _label(storage, "")
+	pending_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	settlement_buttons.append(_button(storage, "HUD_CLAIM_PENDING_LOOT", _claim_pending))
 
 	var crafting := status_menu.pages[StatusMenu.Page.WORKBENCH]
@@ -566,6 +566,7 @@ func refresh_all() -> void:
 	difficulty.disabled = read_only_client or local_in_adventure or GameSession.phase == GameSession.Phase.RESPAWNING
 	no_loss.disabled = difficulty.disabled
 	for button in settlement_buttons:
+		button.visible = not GameSession.settlement.pending_loot.is_empty()
 		button.disabled = read_only_client or not local_in_settlement
 		button.tooltip_text = "HUD_TOOLTIP_SETTLEMENT_ONLY" if button.disabled else ""
 	for button in network_settlement_buttons:
@@ -592,12 +593,13 @@ func refresh_all() -> void:
 		_refresh_skill_titles()
 	if status_menu.pages[StatusMenu.Page.WORKBENCH].is_visible_in_tree():
 		_refresh_potion_recipes()
-	var storage := _format_inventory(GameSession.settlement.storage)
-	var loot := _format_inventory(GameSession.adventure.active_session.unsecured_loot) if GameSession.adventure.active_session != null \
-			else LocalizationManager.text("HUD_INVENTORY_NONE")
-	inventory_label.text = LocalizationManager.text("HUD_INVENTORY_SUMMARY", {"storage": storage, "unsecured": loot})
-	if not GameSession.settlement.pending_loot.is_empty():
-		inventory_label.text += "\n" + LocalizationManager.text("HUD_PENDING_LOOT", {"items": _format_stacks(GameSession.settlement.pending_loot)})
+	storage_panel.refresh()
+	pending_label.visible = not GameSession.settlement.pending_loot.is_empty()
+	if pending_label.visible:
+		pending_label.text = LocalizationManager.text("HUD_PENDING_LOOT", {"items": _format_stacks(GameSession.settlement.pending_loot)})
+	inventory_label.visible = local_in_adventure and GameSession.adventure.active_session != null
+	if inventory_label.visible:
+		inventory_label.text = LocalizationManager.text("HUD_UNSECURED", {"unsecured": _format_inventory(GameSession.adventure.active_session.unsecured_loot)})
 	var buffs := ", ".join(local_state.effects.descriptions())
 	var difficulty_definition := ContentRegistry.get_definition(GameSession.difficulty.id)
 	var message := _display_notice(GameSession.last_message)
@@ -653,6 +655,10 @@ func _display_notice(message: String) -> String:
 		if item != null:
 			return LocalizationManager.text("HUD_HOTBAR_USED", {"name": ContentText.display_name(item)})
 	match message:
+		"Deposited item": return LocalizationManager.text("HUD_DEPOSITED")
+		"Withdrew item": return LocalizationManager.text("HUD_WITHDRAWN")
+		"inventory full": return LocalizationManager.text("HUD_TRANSFER_FULL")
+		"Transfer instance is unavailable", "Transfer item is unavailable": return LocalizationManager.text("HUD_TRANSFER_MISSING")
 		"Move closer to the workbench": return LocalizationManager.text("HUD_WORKBENCH_RANGE")
 		"Not enough resources": return LocalizationManager.text("HUD_CRAFT_MISSING")
 		"Required crafting facility level missing": return LocalizationManager.text("HUD_CRAFT_FACILITY")
@@ -694,9 +700,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		refresh_all()
 
 func _process(delta: float) -> void:
-	if status_menu.current == StatusMenu.Page.WORKBENCH:
-		var bench := bound_player.get_parent().get_node_or_null("workbench") as InteractionTarget if is_instance_valid(bound_player) else null
-		if bench == null or not bench.is_in_range(bound_player):
+	if status_menu.current in StatusMenu.STATIONS:
+		var station: InteractionTarget
+		if is_instance_valid(bound_player) and bound_player.is_inside_tree():
+			station = bound_player.get_parent().get_node_or_null(NodePath(StatusMenu.STATIONS[status_menu.current])) as InteractionTarget
+		if station == null or not station.enabled or not station.is_in_range(bound_player):
 			status_menu.close()
 	_message_time = maxf(0.0, _message_time - delta)
 	clock.visible = not status_menu.visible and top.visible

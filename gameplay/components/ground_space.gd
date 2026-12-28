@@ -53,7 +53,7 @@ static func on_ledge(z: float) -> bool:
 
 static func target_z(id: StringName) -> float:
 	match id:
-		&"milo", &"workbench": return FACILITY_Z
+		&"milo", &"workbench", &"storage_chest": return FACILITY_Z
 		&"save_post": return ARCHIVE_Z
 		&"sewer_gate", &"forest_gate", &"field_gate": return GATE_Z
 	return 0.0
@@ -68,6 +68,8 @@ func configure(world: Node) -> void:
 		_props.append(Rect2(CAGE_CENTER + 1.6 * CAGE_TILE, HOUSE_Z, 2.9 * CAGE_TILE, CAGE_DEPTH + FOOT_RADIUS))
 		var bench := world.get_node("workbench") as Node2D
 		_props.append(Rect2(bench.global_position.x - 51, FACILITY_Z - 21, 102, 42))
+		var chest := world.get_node("storage_chest") as Node2D
+		_props.append(Rect2(chest.global_position.x - 50, FACILITY_Z - 21, 100, 42))
 		var post := world.get_node("save_post") as Node2D
 		_props.append(Rect2(post.global_position.x - 27, ARCHIVE_Z - 18, 54, 36))
 	for point in world.find_children("*", "Marker2D", true, false):

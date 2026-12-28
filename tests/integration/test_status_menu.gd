@@ -37,6 +37,7 @@ func run(t: Node) -> void:
 	t.assert_true(viewport.encloses(hud.detail_panel.get_global_rect()), "the bottom HUD fits the viewport")
 	t.assert_true(hud.skill_bar.global_position.x > viewport.size.x * 0.5, "skills are on the right")
 	await _shot(t, "hud")
+	await _exercise_storage(t, hud)
 	await _exercise_map(t, app, menu)
 	GameSession.player.stats.set_base(&"mana", 37)
 	hud._update_vitals_label()
@@ -55,7 +56,7 @@ func run(t: Node) -> void:
 	t.assert_equal(menu.current, Page.SYSTEM, "Page Up wraps to System")
 	await InputProbe.key(t, KEY_PAGEDOWN)
 	t.assert_equal(menu.current, Page.STATUS, "Page Down wraps to Status")
-	for page in [Page.GEAR, Page.BAG, Page.SKILLS, Page.PERKS, Page.JOURNAL, Page.QUESTS, Page.STORAGE, Page.MAP, Page.SYSTEM]:
+	for page in [Page.GEAR, Page.BAG, Page.SKILLS, Page.PERKS, Page.JOURNAL, Page.QUESTS, Page.MAP, Page.SYSTEM]:
 		await InputProbe.click(t, menu.tabs[page])
 		t.assert_true(menu.visible and menu.current == page and LocalInputContext.is_gameplay_blocked(), "select %s without releasing input" % page)
 		t.assert_equal(items.equipment_window.visible, page == Page.GEAR, "equipment visibility on %s" % page)
@@ -109,6 +110,59 @@ func run(t: Node) -> void:
 	await InputProbe._frames(t)
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
+	if OS.get_cmdline_user_args().has("--status-menu-only"):
+		# Let the mixer release the settlement loop before the standalone runner quits.
+		for frame in 20:
+			await t.get_tree().process_frame
+
+func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
+	t.assert_true(not StatusMenu.TITLES.has("HUD_STORAGE"), "Tab has no storage tab")
+	var actor: PlayerActor = hud.bound_player
+	var origin := actor.global_position
+	var chest := actor.get_parent().get_node("storage_chest") as InteractionTarget
+	var service := t.get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
+	var bag := GameSession.player.inventory
+	var shared := GameSession.settlement.storage
+	service.request_transfer(PlayerItemCommandService.TransferDirection.DEPOSIT, &"berry", 1)
+	t.assert_true(GameSession.last_message == "HUD_STORAGE_RANGE" and bag.count(&"berry") == 2, "remote deposit cannot consume items")
+	actor.global_position = chest.global_position + Vector2(-53, 0)
+	actor.movement.depth = 0.0
+	actor.velocity = Vector2.ZERO
+	for frame in 5:
+		await t.get_tree().physics_frame
+	await _shot(t, "storage_chest")
+	await InputProbe.key(t, KeyBindings.primary(&"interact"))
+	t.assert_true(hud.status_menu.current == Page.STORAGE and not hud.status_menu._navigation.visible, "chest interaction opens only storage")
+	var panel = hud.storage_panel
+	await _first_storage_row(t, panel.bag.items)
+	await InputProbe.click(t, panel.bag.more)
+	t.assert_equal(panel.bag.amount, 2, "increase amount up to stack quantity")
+	await InputProbe.click(t, panel.bag.less)
+	await InputProbe.click(t, panel.bag.transfer)
+	t.assert_true(bag.count(&"berry") == 1 and shared.count(&"berry") == 1, "deposit one berry")
+	await _first_storage_row(t, panel.storage.items)
+	await _shot(t, "storage")
+	await InputProbe.click(t, panel.storage.maximum)
+	await InputProbe.click(t, panel.storage.transfer)
+	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "withdraw one berry")
+	await InputProbe.click(t, panel.bag.maximum)
+	await InputProbe.click(t, panel.bag.transfer)
+	t.assert_true(bag.count(&"berry") == 0 and shared.count(&"berry") == 2 and panel.bag.transfer.disabled, "deposit all and clear stale selection")
+	await _first_storage_row(t, panel.storage.items)
+	await InputProbe.click(t, panel.storage.maximum)
+	await InputProbe.click(t, panel.storage.transfer)
+	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "withdraw the entire stack")
+	actor.global_position = origin
+	await InputProbe._frames(t)
+	t.assert_true(not hud.status_menu.visible and not LocalInputContext.is_gameplay_blocked(), "moving away closes storage")
+	GameSession.last_message = ""
+
+func _first_storage_row(t: Node, list: ItemList) -> void:
+	var point := list.get_global_transform() * list.get_item_rect(0).get_center()
+	await InputProbe._hover(t, point)
+	InputProbe._mouse(t, point, true)
+	InputProbe._mouse(t, point, false)
+	await InputProbe._frames(t)
 
 func _exercise_map(t: Node, app: AppRoot, menu: StatusMenu) -> void:
 	await InputProbe.key(t, KEY_M)
@@ -303,7 +357,7 @@ func _exercise_ui_scale(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 		t.assert_equal(GameSession.player.hotbar.key_for(&"skill_fireball"), 4, "scaled hotbar drag reaches target")
 		t.assert_equal(GameSession.player.hotbar.key_for(&"skill_heal"), 2, "scaled swap restores Heal")
 		if percent == 120:
-			for page in [Page.PERKS, Page.QUESTS, Page.STORAGE]:
+			for page in [Page.PERKS, Page.QUESTS, Page.MAP]:
 				await InputProbe.click(t, menu.tabs[page])
 				t.assert_equal(menu.current, page, "scaled navigation selects page %d" % page)
 				await _shot(t, "large_%d" % page)

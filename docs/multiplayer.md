@@ -2,6 +2,10 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
+## Shared storage
+
+Every player can deposit from the main bag and withdraw from shared storage. For both directions the host checks world readiness and the authoritative actor's interaction shape and depth against the settlement chest. Transfer commands carry the existing item identity and quantity. Pending expedition loot still requires the host to claim it.
+
 ## Workbench access
 
 Crafting and facility upgrades use the existing settlement commands. The host checks the requesting player's interaction shape and depth against the workbench in that player's world before spending storage materials. Opening the window is local and costs nothing. Cage furniture uses its own menu and is independent of the workbench.

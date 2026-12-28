@@ -35,6 +35,7 @@ func _ready() -> void:
 	var workbench_position := to_local($PlacementMarkers/Workbench.global_position)
 	WorldHelpers.add_label(self, "SIGN_SETTLEMENT", Vector2(38, 38), Color("294530"))
 	_create_facility(workbench_position)
+	_create_storage(to_local($PlacementMarkers/StorageChest.global_position))
 	_create_npc(milo_position)
 	_create_exits()
 	_create_save_post()
@@ -163,12 +164,30 @@ func _create_facility(workbench_position: Vector2) -> void:
 	var target := WorldHelpers.add_interaction(self, &"workbench", "PROMPT_USE_WORKBENCH", workbench_position, Vector2(90 + level * 24, 52 + level * 10), color, 2)
 	if not server_runtime_mode:
 		_create_workbench_visual(target)
+	_bind_station(target, StatusMenu.Page.WORKBENCH)
+
+func _create_storage(at: Vector2) -> void:
+	var target := WorldHelpers.add_interaction(self, &"storage_chest", "PROMPT_USE_STORAGE", at, Vector2(88, 52), Color("905635"), 2)
+	_bind_station(target, StatusMenu.Page.STORAGE)
+	if server_runtime_mode:
+		return
+	_hide_placeholder(target)
+	var sprite := Sprite2D.new()
+	sprite.name = "StorageVisual"
+	sprite.texture = load("res://assets/decorations/settlement/storage_chest.svg") as Texture2D
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sprite.scale = Vector2.ONE * 0.30
+	sprite.position.y = -20
+	target.add_child(sprite)
+	_center_label(WorldHelpers.add_label(target, "HUD_STORAGE", Vector2(0, -94)))
+
+func _bind_station(target: InteractionTarget, page: int) -> void:
 	target.activated.connect(func(actor: Node) -> void:
 		if not actor is PlayerActor or not actor.is_local_player() or not target.is_in_range(actor):
 			return
 		var hud := get_tree().get_first_node_in_group(&"hud")
 		if hud != null:
-			hud.status_menu.open(StatusMenu.Page.WORKBENCH)
+			hud.status_menu.open(page)
 	)
 
 func _create_workbench_visual(target: InteractionTarget) -> void:
