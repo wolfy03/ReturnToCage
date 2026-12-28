@@ -28,15 +28,13 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 		_origin.y = -ground.global_position.y * rise / unit
 		var left := ground.global_position.x
 		var right := left + ground.size.x
-		_fence(left, right, 174.0, 31.0)
-		_fence(left, right, -192.0, 42.0)
 		_verge(left, right, true)
 		for x in [-25, 401, 706, 939, 1250, 1400]:
 			_tree(parent, unit, x, -211, _rng.randf_range(1.05, 1.55))
-		_origin.x = GroundSpace.HOUSE_X
+		_origin.x = GroundSpace.CAGE_CENTER
 		_origin.z = GroundSpace.HOUSE_Z
 		var cage := CageModels.new().exterior()
-		cage.scale = Vector3.ONE * 30.0 * unit
+		cage.scale = Vector3(GroundSpace.CAGE_TILE, GroundSpace.CAGE_TILE * 0.81, GroundSpace.CAGE_DEPTH) * unit
 		cage.position = _origin * unit
 		parent.add_child(cage)
 		_origin.x = world.get_node("save_post").global_position.x

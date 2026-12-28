@@ -8,7 +8,7 @@ UI_PERK_CONFIRM_COST,,Costs {cost}; {after} left afterwards,"비용 {cost}점, �
 UI_PERK_CONFIRM_TITLE,,Invest in {name} rank {rank}?,{name} {rank}등급에 투자할까요?
 UI_PERK_IRREVERSIBLE,,This cannot be undone.,투자는 되돌릴 수 없습니다.
 UI_PERK_RANK_UP,,Invest…,투자…
-UI_PERK_REASON_EXPEDITION,,Invest in the Settlement,정착지에서 투자할 수 있습니다
+UI_PERK_REASON_EXPEDITION,,Invest in the Crash Site,추락지점에서 투자할 수 있습니다
 UI_PERK_REASON_PENDING,,Waiting for the host…,호스트의 응답을 기다리는 중…
 UI_PERK_REASON_STALE,,The map changed; check it again,별자리가 바뀌었습니다. 다시 확인하세요
 UI_PERK_REASON_SYNC,,Synchronizing…,동기화 중…
@@ -122,7 +122,7 @@ HUD_MANA,,Mana,마나
 HUD_STAMINA,,Stamina,스태미너
 HUD_HUNGER,,Hunger,허기
 HUD_THIRST,,Thirst,갈증
-HUD_JOURNEY_STARTED,,A new journey begins,새로운 여정이 시작되었습니다
+HUD_JOURNEY_STARTED,,Fell off the moving truck! Talk to Milo.,이삿짐차에서 떨어졌다! 마일로에게 도움을 청하자.
 HUD_SAVED,,Game saved,게임을 저장했습니다
 HUD_LOADED,,Game loaded,게임을 불러왔습니다
 HUD_LOOT_CLAIMED,,Pending loot claimed,보관 대기 중인 전리품을 받았습니다
@@ -149,7 +149,7 @@ HUD_CRAFT,,Craft: {item},제작: {item}
 HUD_UPGRADE,,Upgrade: {facility},강화: {facility}
 HUD_VITALS,,HP {hp}/{max_hp}   Mana {mana}/{max_mana}   Stamina {stamina}/{max_stamina}   Hunger {hunger}   Thirst {thirst},체력 {hp}/{max_hp}   마나 {mana}/{max_mana}   스태미너 {stamina}/{max_stamina}   허기 {hunger}   갈증 {thirst}
 HUD_TOOLTIP_NOT_SYNCED,,Not synchronized in multiplayer yet,멀티플레이에서는 아직 동기화되지 않습니다
-HUD_TOOLTIP_SETTLEMENT_ONLY,,Available in the settlement,정착지에서 사용할 수 있습니다
+HUD_TOOLTIP_SETTLEMENT_ONLY,,Available at the crash site,추락지점에서 사용할 수 있습니다
 HUD_TOOLTIP_DIFFICULTY_LOCKED,,Expedition rules are fixed until return,귀환할 때까지 원정 규칙은 바뀌지 않습니다
 HUD_TOOLTIP_DIFFICULTY,,Difficulty for the next expedition,다음 원정의 난이도
 HUD_INVENTORY_NONE,,none,없음
@@ -229,7 +229,7 @@ ACHIEVEMENT_TAB_EXPLORATION,,Exploration,탐험
 ACHIEVEMENT_TAB_COMBAT,,Combat,전투
 ACHIEVEMENT_TAB_COLLECTION,,Collection,수집
 ACHIEVEMENT_TAB_SURVIVAL,,Survival,생존
-ACHIEVEMENT_TAB_SETTLEMENT,,Settlement,정착지
+ACHIEVEMENT_TAB_SETTLEMENT,,Crash Site,추락지점
 ACHIEVEMENT_TAB_QUEST,,Quest,퀘스트
 ACHIEVEMENT_TAB_SPECIAL,,Special,특별
 ACHIEVEMENT_HIDDEN,,Hidden,숨겨짐
@@ -400,15 +400,15 @@ PROMPT_INTERACT,,[{key}] {prompt},[{key}] {prompt}
 PROMPT_INTERACT_DEFAULT,,Interact,상호작용
 PROMPT_CLIMB_GRIP,,[{key}] Grip  [{up}/{down}] Climb  [{jump}] Jump off,[{key}] 붙잡기  [{up}/{down}] 오르내리기  [{jump}] 뛰어내리기
 PROMPT_CLIMB,,[{up}/{down}] Climb  [{jump}] Jump off,[{up}/{down}] 오르내리기  [{jump}] 뛰어내리기
-PROMPT_ESCAPE,,Escape to settlement,정착지로 탈출
+PROMPT_ESCAPE,,Escape to the crash site,추락지점으로 탈출
 PROMPT_GATHER,,Gather {item} x{quantity},{item} 채집 x{quantity}
 PROMPT_PICK_UP,,Pick up {item} x{quantity},{item} 줍기 x{quantity}
 PROMPT_TALK_TO,,Talk to {npc},{npc}에게 말 걸기
 PROMPT_UPGRADE_WORKBENCH,,Upgrade workbench (3 scrap),작업대 강화 (고철 3개)
 PROMPT_EXIT,,{action} - {exit},{action} - {exit}
-PROMPT_FIELD_GATE_LOCKED,,Locked: improve settlement,잠김: 정착지를 발전시키세요
+PROMPT_FIELD_GATE_LOCKED,,Locked: improve the crash site,잠김: 추락지점을 발전시키세요
 PROMPT_SAVE_GAME,,Save game,게임 저장
-SIGN_SETTLEMENT,,MOSS-HOLLOW SETTLEMENT,이끼골 정착지
+SIGN_SETTLEMENT,,Crash Site,추락지점
 SIGN_MILO,,Milo - quest keeper,마일로 - 퀘스트 관리인
 SIGN_WORKBENCH,,Workbench,작업대
 SIGN_SEWER,,Roadside,도로변
@@ -436,7 +436,7 @@ DIALOGUE_MICE_CARROT,,Try a carrot!,당근 하나 먹어 봐!
 DIALOGUE_MICE_CRUNCH,,What a crunch!,와삭! 달다!
 DIALOGUE_MICE_LEAVES,,Keep the carrot tops?,당근 잎도 챙길까?
 DIALOGUE_MICE_SOUP,,Yes! For the soup.,응! 수프에 넣자.
-SIGN_VILLAGE_RETURN,,Return to settlement,정착지로 귀환
+SIGN_VILLAGE_RETURN,,Return to the crash site,추락지점으로 귀환
 SIGN_FOREST_OVERLOOK,,Overlook,전망대
 SIGN_SEWER_TITLE,,SEWER ROUTE / Danger 1,하수도 길 / 위험도 1
 SIGN_SEWER_ENTRANCE,,To the storm gutter,빗물받이 방면
@@ -523,9 +523,9 @@ ACHIEVEMENT_FIRST_HUNT_DESC,,Defeat your first enemy.,첫 적을 처치하세요
 ACHIEVEMENT_FIRST_HUNT_TITLE,,First Hunt,첫 사냥
 ACHIEVEMENT_FIRST_QUEST_DESC,,Complete all goals of a quest.,퀘스트의 모든 목표를 달성하세요.
 ACHIEVEMENT_FIRST_QUEST_TITLE,,First Assignment,첫 임무
-ACHIEVEMENT_FIRST_UPGRADE_DESC,,Upgrade a settlement facility.,정착지 시설을 강화하세요.
-ACHIEVEMENT_FIRST_UPGRADE_TITLE,,A Growing Settlement,커 가는 정착지
-ACHIEVEMENT_MEET_THE_RESIDENT_DESC,,Talk to Milo in the settlement.,정착지에서 마일로와 대화하세요.
+ACHIEVEMENT_FIRST_UPGRADE_DESC,,Upgrade a crash site facility.,추락지점 시설을 강화하세요.
+ACHIEVEMENT_FIRST_UPGRADE_TITLE,,A Shelter in the Wreckage,잔해 속 새 보금자리
+ACHIEVEMENT_MEET_THE_RESIDENT_DESC,,Talk to Milo at the crash site.,추락지점에서 마일로와 대화하세요.
 ACHIEVEMENT_MEET_THE_RESIDENT_TITLE,,A Friendly Face,반가운 얼굴
 ACHIEVEMENT_RESOURCE_COLLECTOR_DESC,,Gather 30 resources across your expeditions.,원정을 거듭하며 자원을 30개 채집하세요.
 ACHIEVEMENT_RESOURCE_COLLECTOR_TITLE,,Master Gatherer,채집의 달인
@@ -659,27 +659,27 @@ ITEM_WATER_DROP_NAME,,Clean Water Drop,깨끗한 물방울
 QUEST_BERRY_SUPPLIES_DESC,,"A long road needs a full pouch. Gather fresh berries on your expeditions, then let Milo know you are stocked.",먼 길에는 든든한 주머니가 필요합니다. 원정에서 신선한 베리를 모은 뒤 마일로에게 준비가 끝났다고 알려 주세요.
 QUEST_BERRY_SUPPLIES_OBJ_GATHER_BERRIES,,Gather new Wild Berries,야생 베리 새로 채집하기
 QUEST_BERRY_SUPPLIES_TITLE,,Food for the Road,길 위의 양식
-QUEST_FOREST_PATHFINDER_DESC,,"The drain is charted, so Milo's eyes turn to the trees. Lay in supplies, face a Trail Frog, and find the overlook at the end of the first trail.","배수로 지도가 완성되자 마일로의 눈길이 숲으로 향합니다. 보급품을 챙기고, 숲길 개구리와 맞서고, 첫 번째 숲길 끝의 전망대를 찾아내세요."
+QUEST_FOREST_PATHFINDER_DESC,,Milo spotted the same tape by the forest. Gather berries for the mice and moss for their nests. Drive off the frog and look for the truck from the first overlook.,마일로가 숲 어귀에서도 같은 테이프를 봤다고 한다. 시골쥐들이 먹을 베리와 둥지에 깔 이끼를 모으자. 개구리를 물리치고 첫 숲길 전망대에서 이삿짐차를 찾아보자.
 QUEST_FOREST_PATHFINDER_OBJ_DEFEAT_FROG,,Defeat a Trail Frog,숲길 개구리 처치하기
 QUEST_FOREST_PATHFINDER_OBJ_FOREST_BERRIES,,Gather Wild Berries,야생 베리 채집하기
 QUEST_FOREST_PATHFINDER_OBJ_FOREST_MOSS,,Gather Moss Fiber,이끼 섬유 채집하기
 QUEST_FOREST_PATHFINDER_OBJ_SURVEY_OVERLOOK,,Reach the overlook on the Forest Trail,숲길의 전망대에 도착하기
-QUEST_FOREST_PATHFINDER_TITLE,,The Forest Pathfinder,숲의 길잡이
+QUEST_FOREST_PATHFINDER_TITLE,,The Forest Pathfinder,해바라기 무늬를 따라
 QUEST_FROG_HUNTER_DESC,,"Trail Frogs have claimed the forest hollow. Defeat two of them yourself, over as many expeditions as it takes.",숲속 우묵한 땅을 숲길 개구리들이 차지했습니다. 원정을 몇 번 하든 괜찮으니 직접 두 마리를 처치하세요.
 QUEST_FROG_HUNTER_OBJ_DEFEAT_FROGS,,Defeat Trail Frogs,숲길 개구리 처치하기
 QUEST_FROG_HUNTER_TITLE,,Trouble in the Hollow,우묵한 땅의 골칫거리
 QUEST_MOSS_SUPPLY_REQUEST_DESC,,"Moss never goes to waste here. Bring in fresh fiber from any expedition; what you gather stays yours, and Milo keeps a water drop aside for the effort.","이곳에서 이끼는 하나도 버려지지 않습니다. 어느 원정에서든 신선한 섬유를 가져오세요. 채집한 것은 그대로 당신 몫이고, 마일로는 수고의 대가로 물방울 하나를 챙겨 둡니다."
 QUEST_MOSS_SUPPLY_REQUEST_OBJ_GATHER_MOSS,,Gather new Moss Fiber,이끼 섬유 새로 채집하기
 QUEST_MOSS_SUPPLY_REQUEST_TITLE,,Small Supplies,소소한 보급
-QUEST_SEWER_ROUTE_SURVEY_DESC,,Milo wants a safe way home for everyone who leaves the settlement. Thin out the beetles and find where the old drainage ladder leads.,마일로는 정착지를 떠나는 모두가 안전하게 돌아올 길을 원합니다. 딱정벌레 수를 줄이고 오래된 배수로 사다리가 어디로 이어지는지 찾아내세요.
+QUEST_SEWER_ROUTE_SURVEY_DESC,,You fell off your owner's moving truck inside your cage. Milo offers food and water if you clear the field mice’s escape route. Follow the roadside to the sewer and find the ladder.,"주인이 이사하던 날, 나는 이삿짐차에서 케이지째 떨어졌다. 마일로가 식량과 물을 나눠 주겠다고 한다. 대신 도로변을 따라 하수도로 가서 딱정벌레를 쫓고 시골쥐들의 탈출 사다리를 찾자."
 QUEST_SEWER_ROUTE_SURVEY_OBJ_CLEAR_BEETLES,,Defeat Sewer Beetles,하수도 딱정벌레 처치하기
 QUEST_SEWER_ROUTE_SURVEY_OBJ_SURVEY_LADDER,,Find the escape ladder in the Old Drainage Route,오래된 배수로에서 탈출 사다리 찾기
-QUEST_SEWER_ROUTE_SURVEY_TITLE,,Beyond the Drain,배수로 너머
-QUEST_SEWER_SUPPLIES_DESC,,Milo needs sewer scrap to rebuild the settlement workbench.,마일로가 정착지 작업대를 다시 만들려면 하수도 고철이 필요합니다.
+QUEST_SEWER_ROUTE_SURVEY_TITLE,,Beyond the Drain,케이지 밖의 첫날
+QUEST_SEWER_SUPPLIES_DESC,,Milo needs sewer scrap to rebuild the crash site workbench.,마일로가 추락지점 작업대를 다시 만들려면 하수도 고철이 필요합니다.
 QUEST_SEWER_SUPPLIES_OBJ_COLLECT_RUSTY_SCRAP,,Secure rusty scrap from the sewer,하수도에서 녹슨 고철 확보하기
 QUEST_SEWER_SUPPLIES_OBJ_UPGRADE_WORKBENCH,,Upgrade the Tinker Bench,땜장이 작업대 강화하기
 QUEST_SEWER_SUPPLIES_TITLE,,A Bench Worth Using,쓸 만한 작업대
-REGION_FOREST_REGION_DESC,,Follow five woodland trails east to the field mice's village. Return from the first overlook or the village cart.,오른쪽으로 숲길 다섯 곳을 지나면 시골쥐 마을이 나옵니다. 첫 숲 전망대나 마을 수레에서 정착지로 돌아갈 수 있습니다.
+REGION_FOREST_REGION_DESC,,Follow five woodland trails east to the field mice's village. Return from the first overlook or the village cart.,오른쪽으로 숲길 다섯 곳을 지나면 시골쥐 마을이 나옵니다. 첫 숲 전망대나 마을 수레에서 추락지점으로 돌아갈 수 있습니다.
 REGION_FOREST_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_FOREST_REGION_NAME,,Forest Trail,숲길
 REGION_ROADSIDE_1_NAME,,Roadside · Zebra Crossing,도로변 · 횡단보도
@@ -688,7 +688,7 @@ REGION_ROADSIDE_2_NAME,,Roadside · Roadworks,도로변 · 공사 구간
 REGION_ROADSIDE_2_DESC,,Follow the roadside barriers to the storm drain.,도로 옆 공사 차단벽을 따라 빗물받이로 이동하세요.
 REGION_ROADSIDE_3_NAME,,Roadside · Storm Gutter,도로변 · 빗물받이
 REGION_ROADSIDE_3_DESC,,Follow the water beneath the street grate into the sewer.,빗물받이 철망 아래 물길을 따라 하수도로 이동하세요.
-REGION_SEWER_REGION_DESC,,"The entrance leads back to the storm gutter. Climb the emergency ladder to return to the settlement.","입구로 나가면 빗물받이로 이어집니다. 비상 사다리를 오르면 정착지로 바로 돌아갈 수 있습니다."
+REGION_SEWER_REGION_DESC,,The entrance leads back to the storm gutter. Climb the emergency ladder to return to the crash site.,입구로 나가면 빗물받이로 이어집니다. 비상 사다리를 오르면 추락지점으로 바로 돌아갈 수 있습니다.
 REGION_SEWER_REGION_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_SEWER_REGION_NAME,,Old Drainage Route,오래된 배수로
 REGION_TEST_REGION_NAME,,test!,테스트!
@@ -696,7 +696,7 @@ PROMPT_CAGE_ENTER,,Enter hamster cage,햄스터 케이지 들어가기
 UI_CAGE_TITLE,,My hamster cage,나의 햄스터 케이지
 UI_CAGE_EDIT,,Decorate,꾸미기
 UI_CAGE_DONE,,Done,완료
-UI_CAGE_RETURN,,Back to settlement,정착지로 나가기
+UI_CAGE_RETURN,,Back to the crash site,추락지점으로 나가기
 UI_CAGE_GUIDE,,Walk up to furniture to use it or to the back door to leave,가구에 다가가 사용하거나 안쪽 문으로 나갈 수 있어요
 UI_CAGE_SLEEP,,Sleep,잠자기
 UI_CAGE_RUN,,Run on wheel,쳇바퀴 달리기
@@ -729,7 +729,7 @@ UI_DEBUG_WORKBENCH,,Upgrade workbench,작업대 강화
 UI_DEBUG_PERK_POINTS,,Perk points: {points},퍽 점수: {points}
 UI_DEBUG_PERK_TEMP,,Extra points and ranks beyond your earned budget last only this session.,업적으로 얻은 점수를 초과해 구매한 퍽과 디버그 점수는 저장되지 않습니다.
 UI_DEBUG_IGNORE_MATERIALS,,Ignore material requirements,재료 요구사항 무시
-UI_CAGE_COST,,Settlement storage   ·   Have / Need,정착지 창고   ·   보유 / 필요
+UI_CAGE_COST,,Crash Site storage   ·   Have / Need,추락지점 창고   ·   보유 / 필요
 UI_CAGE_CRAFT,,Craft ×1,1개 제작
 UI_CAGE_AVAILABLE,,Ready to place  ×{count},배치 가능  ×{count}
 UI_CAGE_DEPLOY,,Place,배치하기
@@ -773,7 +773,7 @@ REGION_FOREST_ORCHARD_NAME,,Forest 5 · Berry Grove,숲 5 · 산딸기 숲
 REGION_FOREST_ORCHARD_DESC,,Gather berries for the field mice. Their village is just east of the grove.,시골쥐를 위해 열매를 모아 보세요. 숲 동쪽에 시골쥐 마을이 있습니다.
 REGION_FOREST_ORCHARD_GEAR,,"Sharpened Twig, berries, clean water","날카로운 나뭇가지, 베리, 깨끗한 물"
 REGION_MOUSE_VILLAGE_REGION_NAME,,Field Mouse Village,시골쥐 마을
-REGION_MOUSE_VILLAGE_REGION_DESC,,Trade with Podo or help Bori with errands. Take the cart east of the mill to return home.,포도와 거래하거나 보리의 의뢰를 받아 보세요. 풍차 오른쪽 수레에서 정착지로 돌아갈 수 있습니다.
+REGION_MOUSE_VILLAGE_REGION_DESC,,Trade with Podo or help Bori with errands. Take the cart east of the mill to return home.,포도와 거래하거나 보리의 의뢰를 받아 보세요. 풍차 오른쪽 수레에서 추락지점으로 돌아갈 수 있습니다.
 REGION_FOREST_PATH_1_NAME,,Footpath 1 · Maple Bend,오솔길 1 · 단풍 굽이
 REGION_FOREST_PATH_1_DESC,,Follow the maple trees east to the stream.,단풍나무를 따라 동쪽으로 가면 개울이 나옵니다.
 REGION_FOREST_PATH_2_NAME,,Footpath 2 · Willow Creek,오솔길 2 · 버들개울
@@ -782,3 +782,13 @@ REGION_FOREST_PATH_3_NAME,,Footpath 3 · Great Oak,오솔길 3 · 거대한 참�
 REGION_FOREST_PATH_3_DESC,,Jump from branch to branch to reach the treetop.,나무를 따라 발판을 하나씩 뛰어올라 나무꼭대기로 가세요.
 REGION_FOREST_TREETOP_NAME,,Treetop,나무꼭대기
 REGION_FOREST_TREETOP_DESC,,Look out over the mountains. The western branch leads back down.,산 너머를 바라보세요. 왼쪽 가지에서 큰 나무로 내려갈 수 있습니다.
+QUEST_SEWER_ROUTE_SURVEY_DONE,,A scrap of your owner's sunflower packing tape was caught on the ladder. Show Milo what you found.,사다리에 해바라기 무늬 테이프가 걸려 있었다. 주인이 내 케이지에 물병을 고정할 때 쓴 테이프다! 마일로에게 보여 주자.
+QUEST_FOREST_PATHFINDER_DONE,,Fresh tire tracks run east past the windmill. Tell Milo about the tracks.,굵은 타이어 자국이 풍차 마을을 지나 동쪽으로 뻗어 있다. 마일로에게 이 소식을 전하자.
+QUEST_MOVING_LABEL_TITLE,,The Torn Address Label,찢어진 주소표
+QUEST_MOVING_LABEL_DESC,,Follow all five forest trails to the field mice’s village. Ask Bori about the truck and take her message to Podo at the striped stall.,"숲길 다섯 곳을 지나 시골쥐 마을로 가자. 보리에게 이삿짐차가 지나갔는지 묻고, 줄무늬 천막의 포도에게 보리의 말을 전하자."
+QUEST_MOVING_LABEL_OBJ_ASK_BORI,,Ask Bori about the moving truck,보리에게 이삿짐차에 관해 묻기
+QUEST_MOVING_LABEL_OBJ_TELL_PODO,,Tell Podo the drain is safe for deliveries,포도에게 배수로로 식량을 나를 수 있다고 전하기
+QUEST_MOVING_LABEL_DONE,,Podo saved a label from the truck. Under the sunflower tape it reads ‘12 Windmill Lane’. Take the cart back to Milo.,포도가 이삿짐차에서 날아온 주소표를 건넸다. 해바라기 테이프 아래 적힌 글씨는 ‘풍차길 12번지’. 마을 수레를 타고 마일로에게 돌아가자.
+QUEST_MOVING_LABEL_REPORTED,,Your owner's new address is 12 Windmill Lane. Milo marked the red gate east of the village on your map scrap.,주인의 새 주소는 풍차길 12번지. 마일로가 주소표 뒷면에 마을 동쪽의 빨간 대문을 그려 줬다. 이제 주인을 찾으러 갈 곳을 안다.
+DIALOGUE_BORI_TRUCK,,A truck scattered boxes by the mill! Podo picked up a label. Tell him we can bring food through the drain again.,풍차 앞에서 트럭이 짐을 쏟았어! 포도가 주소표를 주웠대. 만나면 이제 배수로로 식량을 나를 수 있다고 전해 줘.
+DIALOGUE_PODO_LABEL,,The drain is clear? Then our food carts can get through! Here’s the label. Look under the tape. 12 Windmill Lane!,"배수로가 뚫렸다고? 이제 식량 수레가 다니겠네! 자, 이게 그 주소표야. 테이프 밑에 풍차길 12번지라고 적혀 있어!"

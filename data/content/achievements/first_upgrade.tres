@@ -14,7 +14,7 @@ threshold = 1
 [resource]
 script = ExtResource("1")
 id = &"first_upgrade"
-title = "A Growing Settlement"
-description = "Upgrade a settlement facility."
+title = "A Shelter in the Wreckage"
+description = "Upgrade a crash site facility."
 category = 4
 conditions = Array[AchievementConditionDefinition]([SubResource("UpgradeAny")])

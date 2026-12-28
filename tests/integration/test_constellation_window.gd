@@ -136,7 +136,7 @@ func _test_expedition_and_death(t: Node, window: ConstellationWindow, actor: Pla
 	t.assert_true(GameSession.request_adventure_from_exit(&"sewer_gate", &"sewer_region") != null, "the player leaves on an expedition")
 	t.assert_true(window.open(), "the window opens on an expedition to read")
 	window.view.select(&"perk_wingbeat")
-	t.assert_true(window._invest_button.disabled and window._reason.text == "Invest in the Settlement", "investing waits for the Settlement")
+	t.assert_true(window._invest_button.disabled and window._reason.text == "Invest in the Crash Site", "investing waits for the Settlement")
 	var life := GameSession.get_player_life_id(actor.peer_id)
 	GameSession.handle_player_death(actor.peer_id, actor.global_position, life)
 	t.assert_true(not window.is_open() and not LocalInputContext.is_gameplay_blocked(), "death closes the window and returns input")

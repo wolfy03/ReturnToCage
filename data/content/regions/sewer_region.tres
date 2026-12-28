@@ -4,7 +4,7 @@
 script = ExtResource("1")
 id = &"sewer_region"
 display_name = "Old Drainage Route"
-description = "The entrance leads back to the storm gutter. Climb the emergency ladder to return to the settlement."
+description = "The entrance leads back to the storm gutter. Climb the emergency ladder to return to the crash site."
 scene_path = "res://world/adventure/sewer_region.tscn"
 danger_level = 1
 entry_point_ids = Array[StringName]([&"sewer_entrance"])

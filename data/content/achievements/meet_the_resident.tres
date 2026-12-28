@@ -15,6 +15,6 @@ threshold = 1
 script = ExtResource("1")
 id = &"meet_the_resident"
 title = "A Friendly Face"
-description = "Talk to Milo in the settlement."
+description = "Talk to Milo at the crash site."
 category = 4
 conditions = Array[AchievementConditionDefinition]([SubResource("TalkToMilo")])

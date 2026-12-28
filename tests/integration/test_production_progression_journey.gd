@@ -63,7 +63,7 @@ func _press(title: String, caption: String) -> bool:
 
 func _test_dialogue() -> void:
 	await _talk()
-	_t.assert_equal(_cards(), ["Beyond the Drain", "Food for the Road", "Trouble in the Hollow", "Small Supplies", "A Bench Worth Using", "The Forest Pathfinder"],
+	_t.assert_equal(_cards(), ["Beyond the Drain", "Food for the Road", "Trouble in the Hollow", "Small Supplies", "A Bench Worth Using", "The Forest Pathfinder", "The Torn Address Label"],
 		"Milo lists the main quest first and the locked one last")
 	_t.assert_true(UIProbe.toasts(_ui).any(func(text: String) -> bool: return text.contains("A Friendly Face")), "meeting Milo is an achievement")
 	for title in ["Beyond the Drain", "Food for the Road"]:

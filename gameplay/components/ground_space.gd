@@ -23,7 +23,11 @@ const MELEE_REACH := 34.0
 const GATE_Z := -42.0
 const FACILITY_Z := -25.0
 const ARCHIVE_Z := -19.0
+const CAGE_TILE := 52.0
+const CAGE_DEPTH := 0.74 * CAGE_TILE
 const HOUSE_X := 184.0
+const CAGE_GATE := -1.6
+const CAGE_CENTER := HOUSE_X - CAGE_GATE * CAGE_TILE
 const HOUSE_Z := -142.0
 const FOOT_RADIUS := 12.0
 const LANDING_MARGIN := 10.0
@@ -58,7 +62,10 @@ func configure(world: Node) -> void:
 	var settlement := world.has_node("PlacementMarkers/Workbench")
 	if settlement:
 		# Solid footprints include clearance for the actor’s feet.
-		_props.append(Rect2(HOUSE_X - 164, HOUSE_Z - 108, 328, 136))
+		var half_width := 5.12 * CAGE_TILE + FOOT_RADIUS
+		_props.append(Rect2(CAGE_CENTER - half_width, HOUSE_Z - 3.6 * CAGE_DEPTH,
+			2.0 * half_width, 3.6 * CAGE_DEPTH + 28.0))
+		_props.append(Rect2(CAGE_CENTER + 1.6 * CAGE_TILE, HOUSE_Z, 2.9 * CAGE_TILE, CAGE_DEPTH + FOOT_RADIUS))
 		var bench := world.get_node("workbench") as Node2D
 		_props.append(Rect2(bench.global_position.x - 51, FACILITY_Z - 21, 102, 42))
 		var post := world.get_node("save_post") as Node2D

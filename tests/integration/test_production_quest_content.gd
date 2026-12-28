@@ -29,7 +29,10 @@ const CONTRACT := {
 	&"forest_pathfinder": [S.PARTY, QuestDefinition.Category.MAIN, P.NPC, &"milo", false,
 		[[&"forest_berries", T.COLLECT_ITEM, &"berry", 3, 0], [&"forest_moss", T.COLLECT_ITEM, &"moss_fiber", 2, 0],
 			[&"defeat_frog", T.KILL_ENEMY, &"frog", 1, 1], [&"survey_overlook", T.DISCOVER_POINT, &"forest_overlook", 1, 2]],
-		{&"mushroom_stew": 2, &"water_drop": 2}, [&"sewer_route_survey"], []],
+		{&"mushroom_stew": 2, &"water_drop": 2}, [&"sewer_route_survey"], [&"moving_label"]],
+	&"moving_label": [S.PARTY, QuestDefinition.Category.MAIN, P.NPC, &"milo", false,
+		[[&"ask_bori", T.TALK_TO_NPC, &"bori", 1, 0], [&"tell_podo", T.TALK_TO_NPC, &"podo", 1, 1]],
+		{&"clean_pebble": 6, &"mushroom_stew": 2}, [&"forest_pathfinder"], []],
 	&"moss_supply_request": [S.PERSONAL, QuestDefinition.Category.SIDE, P.NPC, &"", true,
 		[[&"gather_moss", T.COLLECT_ITEM, &"moss_fiber", 5, 0]], {&"water_drop": 1}, [], []],
 	&"frog_hunter": [S.PERSONAL, QuestDefinition.Category.SIDE, P.NPC, &"milo", false,
@@ -57,7 +60,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 123, "the registry includes crossing pigeons and their loot table")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 124, "the registry includes the address label quest")
 	var bat := ContentRegistry.get_definition(&"bat") as EnemyDefinition
 	_t.assert_true(bat != null and bat.loot_table_id == &"bat_loot"
 			and ContentRegistry.get_definition(bat.loot_table_id) is LootTableDefinition, "bat drops use the shipped loot table")
@@ -147,6 +150,7 @@ func _test_main_chain() -> void:
 	GameSession.start_new_game()
 	var survey := &"sewer_route_survey"
 	var forest := &"forest_pathfinder"
+	_t.assert_true(not _accept(&"moving_label").success, "the address search waits for the forest")
 	_t.assert_true(not GameSession.start_quest(survey), "the survey starts only in a conversation")
 	_t.assert_equal(_accept(forest).code, &"prerequisite_incomplete", "the forest quest waits for the survey")
 	_event(T.KILL_ENEMY, &"sewer_beetle", 2)
@@ -173,6 +177,18 @@ func _test_main_chain() -> void:
 	_event(T.KILL_ENEMY, &"frog")
 	_event(T.DISCOVER_POINT, &"forest_overlook")
 	_t.assert_true(_state(forest).completed and _report(forest).success and _claim(forest).success, "the last stage completes the quest")
+	var label := &"moving_label"
+	_t.assert_true(_accept(label).success, "Milo offers the address search")
+	GameSession.report_npc_conversation(_local, &"podo")
+	GameSession.report_npc_conversation(_local, &"bori")
+	_t.assert_equal(_progress(label), [1, 0], "Podo needs Bori's news first")
+	GameSession.report_npc_conversation(_local, &"podo")
+	_t.assert_true(_state(label).completed, "the merchant supplies the label")
+	var quest := ContentRegistry.get_definition(label) as QuestDefinition
+	_t.assert_true(not ContentText.quest_description(quest, false, false).contains("12 Windmill Lane")
+		and ContentText.quest_description(quest, true, false).contains("12 Windmill Lane")
+		and ContentText.quest_description(quest, true, true).contains("12 Windmill Lane"), "the address is revealed and retained")
+	_t.assert_true(_report(label).success and _claim(label).success and not _claim(label).success, "the address reward is shared once")
 	_t.assert_true(not _accept(survey, _local, 1).success and not _accept(forest, _local, 1).success, "the main quests do not repeat")
 
 func _collected() -> int:

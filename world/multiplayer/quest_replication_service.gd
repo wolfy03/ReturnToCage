@@ -322,7 +322,7 @@ func quest_view(quest_id: StringName) -> Dictionary:
 	elif journal_check.success:
 		status = &"AVAILABLE"
 	return {"id": quest_id, "scope": definition.scope, "title": ContentText.display_name(definition),
-		"description": ContentText.description(definition),
+		"description": ContentText.quest_description(definition, completed, reported),
 		"run": state.run_id if state != null else 0, "stage": stage, "stage_count": definition.stage_count(), "status": status, "completed": completed,
 		"category": definition.category, "start_policy": definition.start_policy,
 		"completion_count": state.completion_count if state != null else 0,
@@ -494,7 +494,12 @@ func execute_intent(peer_id: int, payload: Variant) -> CommandResult:
 	else:
 		result = _execute_valid_intent(peer_id, player_id, command)
 	if result.success and command.action == QuestIntentCommand.Action.TALK:
-		if command.target_id == VillageTradeService.MERCHANT:
+		var label := GameSession.progression.get_quest_state(&"moving_label", player_id, ContentRegistry)
+		if label != null and not label.reported and label.completed and command.target_id == VillageTradeService.MERCHANT:
+			result.message = "DIALOGUE_PODO_LABEL"
+		elif label != null and not label.completed and command.target_id == VillageTradeService.KEEPER:
+			result.message = "DIALOGUE_BORI_TRUCK"
+		elif command.target_id == VillageTradeService.MERCHANT:
 			result.message = "DIALOGUE_PODO_GREETING"
 		elif command.target_id == VillageTradeService.KEEPER:
 			result.message = "DIALOGUE_BORI_GREETING"

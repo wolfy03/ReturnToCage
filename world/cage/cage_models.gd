@@ -116,58 +116,86 @@ func _gate(x: float, y: float, z: float) -> void:
 	box(x,y+2.4,z+0.14,2.77,0.1,0.42,"84d5b6")
 	_face(x,y+2.36,z+0.38,0.76)
 
+# The right corner took the impact. All wires share the same folded roof.
+func _roof(x: float) -> float:
+	return 4.95 - 0.055 * (x + 5.0) - 1.96 * maxf(0.0, 1.0 - absf(x - 3.0) / 2.0)
+
+func _rail(a: Vector2, b: Vector2, z: float, gauge: float, paint: String) -> void:
+	var mid := (a + b) * 0.5
+	box(mid.x, mid.y, z, a.distance_to(b) + gauge * 0.45, gauge, gauge, paint, (b - a).angle())
+
 func exterior() -> Node3D:
-	# Open-front view of a deep tray with a wire dome, bedding and water feeder.
 	var teal := "116965"
 	var mint := "56c7b1"
 	var iron := "31444a"
+	var gate := GroundSpace.CAGE_GATE
 	box(0,0.5,-1.65,10,1,3.3,teal)
 	box(0,0.55,0.02,9.91,0.55,0.08,"289588")
-	for h in [0.15,1.02,4.88]:
-		box(0,h,-1.65,10.24,0.16,3.54 if h < 1.1 else 0.18,mint)
+	for h in [0.15,1.02]:
+		box(0,h,-1.65,10.24,0.16,3.54,mint)
 	box(0,1.09,-1.65,9.85,0.18,3.12,EDGE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 601
 	for i in 160:
 		box(rng.randf_range(-4.8,4.8),rng.randf_range(1.1,1.24),rng.randf_range(-3.0,-0.22),0.31,0.12,0.22,CREAM if i%3 else GOLD,rng.randf_range(-0.55,0.55))
+	for z in [0.0, -3.2]:
+		for x in [-5.0, 1.0, 3.0]:
+			var end: float = 1.0 if x < 0 else x + 2.0
+			var a := Vector2(x, _roof(x))
+			var b := Vector2(end, _roof(end))
+			_rail(a, b, z, 0.18, teal)
+			_rail(a + Vector2(0,0.09), b + Vector2(0,0.09), z, 0.055, mint)
+		for side in [-5.0,5.0]:
+			_rail(Vector2(side,1), Vector2(side,_roof(side)), z, 0.19, teal)
+			ball(side,_roof(side),z,0.3,0.24,0.3,GOLD)
 	for i in range(-16,17):
 		var x := i * 0.302
-		box(x,3.0,-3.21,0.055,3.84,0.06,iron)
-		if absf(x)>1.22:
-			box(x,2.41,0,0.047,2.82,0.055,"709598")
-		box(x,4.22,0,0.047,1.15,0.055,"709598")
-		_part("box", Vector3(x,4.93,-1.59),Vector3(0.065,0.074,3.34),iron)
-	for side in [-1,1]:
-		for z in [0.0,-3.2]:
-			box(side*4.95,3,z,0.19,4,0.19,teal)
-			ball(side*4.95,4.99,z,0.3,0.24,0.3,GOLD)
+		var top := _roof(x)
+		box(x,(top+1)/2,-3.2,0.055,top-1,0.06,iron)
+		box(x,top,-1.6,0.065,0.074,3.34,iron)
+		var foot := Vector2(x, 3.65 if absf(x-gate)<1.21 else 1.05)
+		var head := Vector2(x, top)
+		if i in [8,9,10,11,12]:
+			# Torn ends splay outwards around the hole.
+			var bend := -0.36 if i < 10 else 0.39
+			_rail(foot, foot + Vector2(bend,0.34+0.15*(i%3)), 0, 0.06, iron)
+			_rail(head, head + Vector2(bend,-0.51), 0, 0.06, iron)
+		else:
+			var kink := foot.lerp(head,0.48)
+			kink.x -= 0.38 * clampf((x-0.7)/2.0,0,1)
+			_rail(foot,kink,0,0.05,"709598")
+			_rail(kink,head,0,0.05,"709598")
+	for side in [-5.0,5.0]:
+		box(side,_roof(side),-1.6,0.21,0.21,3.41,teal)
 		for j in range(1,10):
-			box(side*4.95,3,-j*0.32,0.05,3.8,0.05,iron)
-		box(side*4.95,4.91,-1.6,0.21,0.21,3.41,teal)
-		box(side*3.1,2.42,0.035,3.72,0.085,0.08,iron)
-	for z in [0,-3.22]:
-		box(0,4.93,z,10.2,0.17,0.19,teal)
-		box(0,4.99,z,10.18,0.06,0.21,mint)
-	box(0,3.84,0.035,10.02,0.1,0.1,iron)
+			box(side,(_roof(side)+1)/2,-j*0.32,0.05,_roof(side)-1,0.05,iron)
+	_rail(Vector2(-5,3.76),Vector2(1,3.58),0.035,0.1,iron)
+	_rail(Vector2(1,3.58),Vector2(2.1,2.49),0.035,0.1,iron)
+	_rail(Vector2(4.95,3.35),Vector2(3.82,2.14),0.035,0.1,iron)
+	# Carry handle wrenched loose at one end.
+	_rail(Vector2(-2,4.8),Vector2(-2.21,5.43),-1.6,0.2,teal)
+	_rail(Vector2(-2.21,5.43),Vector2(0.14,6.02),-1.6,0.25,teal)
+	_rail(Vector2(0.14,6.02),Vector2(0.34,5.53),-1.6,0.18,teal)
+	for x in [-2,0.35]:
+		box(x,_roof(x),-1.6,0.4,0.24,0.54,GOLD)
+	_wheel(0.83,2.61,-1.15,1.35,"e56643")
+	box(-3.72,1.89,-1.65,2,1.4,1.96,EDGE)
+	drum(-3.72,1.69,-0.63,1.06,0.12,DARK,true)
 	for side in [-1,1]:
-		box(side*1.15,5.24,-1.6,0.18,0.72,0.3,teal)
-		box(side*1.15,5.02,-1.6,0.37,0.22,0.53,GOLD)
-	box(0,5.57,-1.6,2.5,0.23,0.34,teal)
-	box(0,5.68,-1.6,2.28,0.06,0.27,mint)
-	_wheel(-2.87,2.78,-1.19,1.52,"e56643")
-	box(2.6,1.92,-1.63,2.25,1.4,1.96,EDGE)
-	drum(2.6,1.69,-0.63,1.06,0.12,DARK,true)
-	for s in [-1,1]:
-		box(2.6+s*0.61,2.92,-1.54,1.49,0.22,2.23,"d14a36",-s*0.51)
-	drum(4.18,3.02,0.31,0.60,1.56,"81e1ec")
-	for h in [2.26,3.81]:
-		drum(4.18,h,0.31,0.72,0.25,"d64b34")
-	box(4.05,1.95,0.32,0.13,0.73,0.16,"dbf9f3",-0.45)
-	box(4.06,3.12,0.57,0.07,1.06,0.06,"efffff")
-	_gate(0,1.10,0.055)
+		box(-3.72+side*0.56,2.92,-1.54,1.38,0.22,2.23,"d14a36",-side*0.51)
+	# Cracked tray and the feeder lying in spilled bedding.
+	for i in 3:
+		_rail(Vector2(3.2+0.18*(i%2),1.08-i*0.3),Vector2(3.2+0.18*((i+1)%2),0.78-i*0.3),0.13,0.065,iron)
+	for i in 34:
+		box(rng.randf_range(2.1,5.3),0.07,rng.randf_range(0.22,0.98),0.23,0.09,0.17,CREAM if i%3 else GOLD,rng.randf_range(-0.35,0.35))
+	for x in [2.45,3.92]:
+		_part("drum",Vector3(x,0.4,0.50),Vector3(0.73,0.22,0.73),"d64b34",Vector3(0,0,PI/2))
+	_part("drum",Vector3(3.18,0.4,0.50),Vector3(0.62,1.46,0.62),"81e1ec",Vector3(0,0,PI/2))
+	box(2.07,0.28,0.50,0.71,0.13,0.14,"dbf9f3",0.39)
+	_gate(gate,1.10,0.055)
 	for i in 5:
-		box(0,0.99-i*0.22,0.19+i*0.15,2.18+i*0.08,0.25,0.19,WOOD)
-		box(0,1.115-i*0.22,0.21+i*0.15,2.2+i*0.08,0.06,0.19,EDGE)
+		box(gate,0.99-i*0.22,0.13+i*0.078,2.18+i*0.08,0.25,0.11,WOOD)
+		box(gate,1.115-i*0.22,0.14+i*0.078,2.2+i*0.08,0.06,0.11,EDGE)
 	return finish("HamsterCage")
 
 func furniture(kind: String, paint := 0) -> Node3D:

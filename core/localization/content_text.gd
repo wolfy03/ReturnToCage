@@ -76,6 +76,18 @@ static func display_name(definition: ContentDefinition) -> String:
 static func description(definition: ContentDefinition) -> String:
 	return field(definition, &"description")
 
+## Optional story entries replace the assignment once the clue is found.
+static func quest_description(quest: QuestDefinition, completed: bool, reported: bool) -> String:
+	if completed:
+		match quest.id:
+			&"sewer_route_survey":
+				return LocalizationManager.text("QUEST_SEWER_ROUTE_SURVEY_DONE")
+			&"forest_pathfinder":
+				return LocalizationManager.text("QUEST_FOREST_PATHFINDER_DONE")
+			&"moving_label":
+				return LocalizationManager.text("QUEST_MOVING_LABEL_REPORTED" if reported else "QUEST_MOVING_LABEL_DONE")
+	return description(quest)
+
 static func objective_key(quest: QuestDefinition, objective: QuestObjectiveDefinition) -> String:
 	return "QUEST_%s_OBJ_%s" % [String(quest.id).to_upper(), String(objective.objective_id).to_upper()]
 
