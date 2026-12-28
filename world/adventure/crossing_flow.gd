@@ -55,6 +55,7 @@ func resolve(seconds: float) -> void:
 		if not bird.is_simulation_authority() or bird.health.current_health <= 0.0 \
 				or bird.definition.id not in [&"pigeon_diver", &"pigeon_bruiser"]:
 			continue
+		bird.refuge_push_direction = 0.0
 		if seconds < WARNING_START:
 			bird.refuge_bounds = Vector2.ZERO
 			continue
@@ -63,6 +64,7 @@ func resolve(seconds: float) -> void:
 			var left := 0.0 if bird.position.x < width * 0.5 else width - SIDEWALK_WIDTH
 			bird.refuge_bounds = Vector2(left, left + SIDEWALK_WIDTH)
 		if red:
+			bird.refuge_push_direction = 1.0 if bird.refuge_bounds.x == 0.0 else -1.0
 			_check_contact(bird, bird.health, bird.depth, distance, PIGEON_DAMAGE)
 	if not red:
 		return
@@ -93,5 +95,7 @@ func _check_contact(actor: CharacterBody2D, health: HealthComponent, depth: floa
 		var impulse := Vector2(away * 980.0, -365.0) - actor.velocity
 		var hit := DamageContext.new(damage, &"physical", self, &"environment", impulse)
 		hit.stun = DamageContext.Reaction.STARS if randi_range(0, 1) == 0 else DamageContext.Reaction.CHICKS
+		# A passing car is a separate impact from the attack that launched the bird.
+		hit.ignore_hit_cooldown = actor is EnemyAgent and (actor as EnemyAgent).push_remaining > 0.0
 		health.receive_damage(hit)
 		break
