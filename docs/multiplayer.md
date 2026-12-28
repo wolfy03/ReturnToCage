@@ -2,6 +2,10 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
+## Workbench access
+
+Crafting and facility upgrades use the existing settlement commands. The host checks the requesting player's interaction shape and depth against the workbench in that player's world before spending storage materials. Opening the window is local and costs nothing. Cage furniture uses its own menu and is independent of the workbench.
+
 ## Local debug controls
 
 F10 is available offline and on a fully initialized host in debug builds. Joining a server closes the panel and clears its toggles. Map travel has no RPC. The host uses preflight, spawn assignment and roster replication for its own player. Moving across expeditions transfers only the host's unsecured inventory. Returning to settlement uses normal loot settlement. Other peers still need a valid nearby gate, passage or escape.

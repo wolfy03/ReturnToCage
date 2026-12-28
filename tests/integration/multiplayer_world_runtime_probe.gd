@@ -1138,6 +1138,9 @@ func _check_shared_upgrade_notice(actor_peer: int, other_peer: int) -> bool:
 	GameSession.last_message = HOST_SENTINEL
 	GameSession.settlement.storage.add_item(&"rusty_scrap", 3)
 	var notice := "%s upgraded to level 1" % (ContentRegistry.get_definition(&"workbench") as FacilityDefinition).display_name
+	var actor := NetworkManager.authoritative_actor(actor_peer)
+	actor.global_position = (actor.get_parent().get_node("workbench") as InteractionTarget).global_position
+	actor.movement.depth = 0.0
 	_send_command(actor_peer, "UPGRADE_WORKBENCH", 0)
 	if not await _wait_until(func() -> bool: return GameSession.last_message == notice, 4.0):
 		_fail("host did not show the shared upgrade notice: %s" % GameSession.last_message)

@@ -3,10 +3,10 @@ extends CanvasLayer
 ## Common navigation above the existing item, constellation and journal layers.
 ## The menu keeps input captured while one page hands off to another.
 
-enum Page { STATUS, GEAR, BAG, SKILLS, PERKS, JOURNAL, QUESTS, STORAGE, CRAFT, MAP, SYSTEM }
+enum Page { STATUS, GEAR, BAG, SKILLS, PERKS, JOURNAL, QUESTS, STORAGE, MAP, SYSTEM, WORKBENCH }
 const TITLES := [
 	"HUD_STATUS", "HUD_EQUIPMENT", "HUD_INVENTORY", "HUD_SKILLS", "HUD_PERKS",
-	"HUD_JOURNAL", "HUD_QUESTS", "HUD_STORAGE", "HUD_CRAFTING", "HUD_MAP", "HUD_SYSTEM",
+	"HUD_JOURNAL", "HUD_QUESTS", "HUD_STORAGE", "HUD_MAP", "HUD_SYSTEM",
 ]
 const SHORTCUTS := {
 	&"open_map": Page.MAP,
@@ -61,16 +61,27 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 16)
 	_panel.add_child(column)
-	for page in [Page.STATUS, Page.SKILLS, Page.STORAGE, Page.CRAFT, Page.MAP, Page.SYSTEM]:
+	for page in [Page.STATUS, Page.SKILLS, Page.STORAGE, Page.WORKBENCH, Page.MAP, Page.SYSTEM]:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 14)
 		column.add_child(box)
 		pages[page] = box
 		var heading := Label.new()
-		heading.text = TITLES[page]
+		heading.text = "HUD_CRAFTING" if page == Page.WORKBENCH else TITLES[page]
 		heading.add_theme_font_size_override("font_size", 24)
 		heading.add_theme_color_override("font_color", ItemUIStyle.ACCENT)
-		box.add_child(heading)
+		if page == Page.WORKBENCH:
+			var header := HBoxContainer.new()
+			box.add_child(header)
+			heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			header.add_child(heading)
+			var dismiss := Button.new()
+			dismiss.text = "UI_CLOSE"
+			dismiss.custom_minimum_size.x = 90
+			dismiss.pressed.connect(close)
+			header.add_child(dismiss)
+		else:
+			box.add_child(heading)
 		box.add_child(HSeparator.new())
 	var atlas := preload("res://ui/hud/world_map.gd").new()
 	pages[Page.MAP].add_child(atlas)
@@ -88,7 +99,7 @@ func apply_ui_scale() -> void:
 		return
 	UiScale.fit(_navigation, _strip.get_combined_minimum_size() + Vector2(12, 0))
 	var minimum := _panel.get_combined_minimum_size()
-	var top := 60.0 * _navigation.scale.y
+	var top := 0.0 if current == Page.WORKBENCH else 60.0 * _navigation.scale.y
 	var bottom := _hotbar_height() if current == Page.SKILLS else 0.0
 	UiScale.fit(_backdrop, minimum, top + bottom + 8.0)
 	_center.offset_top = top / _backdrop.scale.y
@@ -199,7 +210,7 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func open(page: int = Page.STATUS) -> bool:
-	if current >= 0 or get_tree().paused or GameSession.phase == GameSession.Phase.MENU \
+	if page < 0 or page >= Page.size() or current >= 0 or get_tree().paused or GameSession.phase == GameSession.Phase.MENU \
 			or GameSession.session_id.is_empty() or LocalInputContext.is_gameplay_blocked():
 		return false
 	var runtime := GameSession.get_player_runtime(GameSession.get_local_peer_id())
@@ -211,7 +222,7 @@ func open(page: int = Page.STATUS) -> bool:
 	return true
 
 func select(page: int) -> void:
-	if not visible or _changing or current == page or page < 0 or page >= tabs.size():
+	if not visible or _changing or current == page or page < 0 or page >= Page.size():
 		return
 	if current == Page.PERKS and _perks.is_confirming():
 		tabs[current].button_pressed = true
@@ -220,8 +231,11 @@ func select(page: int) -> void:
 	_leave_page()
 	current = page
 	_update_network()
-	tabs[page].button_pressed = true
-	tabs[page].grab_focus()
+	# The workbench shares the panel and input capture, but has no navigation tab.
+	_navigation.visible = page != Page.WORKBENCH
+	if page != Page.WORKBENCH:
+		tabs[page].button_pressed = true
+		tabs[page].grab_focus()
 	for id in pages:
 		pages[id].visible = id == page
 	_panel.visible = pages.has(page)

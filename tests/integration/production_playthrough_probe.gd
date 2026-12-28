@@ -185,10 +185,9 @@ func _report_and_claim(id: StringName, reward: Dictionary) -> bool:
 func _upgrade_and_craft() -> bool:
 	if not await _interact(&"workbench"):
 		return false
-	_check(GameSession.settlement.facility_levels[&"workbench"] == 1, "the salvage pays for the workbench")
 	var hud := _boot.get_node("UILayer/GameHUD")
-	await InputProbe.key(self, KEY_TAB)
-	await InputProbe.click(self, hud.status_menu.tabs[StatusMenu.Page.CRAFT])
+	await InputProbe.click(self, hud.upgrade_buttons[&"workbench"])
+	_check(GameSession.settlement.facility_levels[&"workbench"] == 1, "the salvage pays for the workbench")
 	for recipe_id: StringName in hud.craft_buttons:
 		var button: Button = hud.craft_buttons[recipe_id]
 		if recipe_id == &"stew_recipe" or (recipe_id == &"field_gear_recipe" and not _unlocked(&"first_craft")):

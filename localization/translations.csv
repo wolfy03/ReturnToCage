@@ -405,6 +405,8 @@ PROMPT_ESCAPE,,Escape to the crash site,추락지점으로 탈출
 PROMPT_GATHER,,Gather {item} x{quantity},{item} 채집 x{quantity}
 PROMPT_PICK_UP,,Pick up {item} x{quantity},{item} 줍기 x{quantity}
 PROMPT_TALK_TO,,Talk to {npc},{npc}에게 말 걸기
+PROMPT_USE_WORKBENCH,,Use workbench,작업대 사용
+HUD_WORKBENCH_RANGE,,Move closer to the workbench.,작업대에 더 가까이 다가가세요.
 PROMPT_UPGRADE_WORKBENCH,,Upgrade workbench (3 scrap),작업대 강화 (고철 3개)
 PROMPT_EXIT,,{action} - {exit},{action} - {exit}
 PROMPT_FIELD_GATE_LOCKED,,Locked: improve the crash site,잠김: 추락지점을 발전시키세요

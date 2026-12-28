@@ -160,16 +160,18 @@ func _create_facility(workbench_position: Vector2) -> void:
 	var definition := ContentRegistry.get_definition(&"workbench") as FacilityDefinition
 	var data := definition.get_level_data(level)
 	var color := data.appearance_color if data != null else Color("795548")
-	var target := WorldHelpers.add_interaction(self, &"workbench", "PROMPT_UPGRADE_WORKBENCH", workbench_position, Vector2(90 + level * 24, 52 + level * 10), color, 2)
+	var target := WorldHelpers.add_interaction(self, &"workbench", "PROMPT_USE_WORKBENCH", workbench_position, Vector2(90 + level * 24, 52 + level * 10), color, 2)
 	if not server_runtime_mode:
-		_create_workbench_visual(target, definition)
-	target.activated.connect(func(_actor: Node) -> void:
-		var service := get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
-		if service != null:
-			service.request_upgrade_facility(&"workbench")
+		_create_workbench_visual(target)
+	target.activated.connect(func(actor: Node) -> void:
+		if not actor is PlayerActor or not actor.is_local_player() or not target.is_in_range(actor):
+			return
+		var hud := get_tree().get_first_node_in_group(&"hud")
+		if hud != null:
+			hud.status_menu.open(StatusMenu.Page.WORKBENCH)
 	)
 
-func _create_workbench_visual(target: InteractionTarget, definition: FacilityDefinition) -> void:
+func _create_workbench_visual(target: InteractionTarget) -> void:
 	var sprite := Sprite2D.new()
 	sprite.name = "WorkbenchVisual"
 	sprite.texture = load(WORKBENCH_TEXTURE) as Texture2D
@@ -181,9 +183,8 @@ func _create_workbench_visual(target: InteractionTarget, definition: FacilityDef
 	target.add_child(sprite)
 	_hide_placeholder(target)
 	var label := _center_label(WorldHelpers.add_label(target, "SIGN_WORKBENCH", Vector2.ZERO))
-	var refresh := _refresh_workbench.bind(target, definition, sprite, label)
+	var refresh := _refresh_workbench.bind(sprite, label)
 	GameSession.settlement_state_changed.connect(refresh.unbind(1))
-	GameSession.crafting_rules_changed.connect(refresh)
 	refresh.call()
 
 ## A caption centered over its parent at any length, so it stays centered when
@@ -194,11 +195,8 @@ static func _center_label(label: Label) -> Label:
 	label.position.x = -CENTERED_LABEL_WIDTH * 0.5
 	return label
 
-func _refresh_workbench(target: InteractionTarget, definition: FacilityDefinition, sprite: Sprite2D, label: Label) -> void:
+func _refresh_workbench(sprite: Sprite2D, label: Label) -> void:
 	var level: int = GameSession.settlement.facility_levels.get(&"workbench", 0)
-	# The nearby interaction offers only upgrades. Retire its prompt at the cap.
-	target.prompt = "UI_DEBUG_WORKBENCH" if GameSession.debug_ignore_materials else "PROMPT_UPGRADE_WORKBENCH"
-	target.enabled = level < definition.max_level
 	sprite.frame = 1 if level > 0 else 0
 	label.position.y = -85.0 if level > 0 else -60.0
 

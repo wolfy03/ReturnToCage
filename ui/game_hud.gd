@@ -279,7 +279,7 @@ func _build_pages() -> void:
 	inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	settlement_buttons.append(_button(storage, "HUD_CLAIM_PENDING_LOOT", _claim_pending))
 
-	var crafting := status_menu.pages[StatusMenu.Page.CRAFT]
+	var crafting := status_menu.pages[StatusMenu.Page.WORKBENCH]
 	crafting.visibility_changed.connect(func() -> void:
 		if crafting.is_visible_in_tree():
 			_refresh_potion_recipes()
@@ -361,9 +361,6 @@ func _load_game() -> void:
 		SceneRouter.go_to_settlement()
 
 func _on_crafting_rules_changed() -> void:
-	# Wait for the workbench to update its prompt on the same signal.
-	if is_instance_valid(bound_player):
-		bound_player.refresh_interaction_prompt.call_deferred()
 	_refresh_captions()
 	refresh_all()
 
@@ -410,6 +407,9 @@ func _refresh_captions() -> void:
 				+ "  ·  " + LocalizationManager.text("HUD_BENCH_LEVEL", {
 					"bench": QuestDisplay.name_for(recipe.required_facility_id), "level": recipe.required_facility_level})
 	for facility_id in upgrade_buttons:
+		if facility_id == &"workbench" and not GameSession.debug_ignore_materials:
+			upgrade_buttons[facility_id].text = "PROMPT_UPGRADE_WORKBENCH"
+			continue
 		upgrade_buttons[facility_id].text = LocalizationManager.text("HUD_UPGRADE", {"facility": QuestDisplay.name_for(facility_id)})
 
 func refresh_bindings() -> void:
@@ -571,6 +571,9 @@ func refresh_all() -> void:
 	for button in network_settlement_buttons:
 		button.disabled = not local_in_settlement
 		button.tooltip_text = "HUD_TOOLTIP_SETTLEMENT_ONLY" if button.disabled else ""
+	for id in upgrade_buttons:
+		var facility := ContentRegistry.get_definition(id) as FacilityDefinition
+		upgrade_buttons[id].visible = GameSession.settlement.facility_levels.get(id, 0) < facility.max_level
 	difficulty.tooltip_text = "HUD_TOOLTIP_DIFFICULTY_LOCKED" if difficulty.disabled else "HUD_TOOLTIP_DIFFICULTY"
 	no_loss.tooltip_text = difficulty.tooltip_text
 	for index in difficulty.item_count:
@@ -587,7 +590,7 @@ func refresh_all() -> void:
 		stat_values[id].text = String.num(local_state.stats.value(id))
 	if skill_bar.editing:
 		_refresh_skill_titles()
-	if status_menu.pages[StatusMenu.Page.CRAFT].is_visible_in_tree():
+	if status_menu.pages[StatusMenu.Page.WORKBENCH].is_visible_in_tree():
 		_refresh_potion_recipes()
 	var storage := _format_inventory(GameSession.settlement.storage)
 	var loot := _format_inventory(GameSession.adventure.active_session.unsecured_loot) if GameSession.adventure.active_session != null \
@@ -650,6 +653,7 @@ func _display_notice(message: String) -> String:
 		if item != null:
 			return LocalizationManager.text("HUD_HOTBAR_USED", {"name": ContentText.display_name(item)})
 	match message:
+		"Move closer to the workbench": return LocalizationManager.text("HUD_WORKBENCH_RANGE")
 		"Not enough resources": return LocalizationManager.text("HUD_CRAFT_MISSING")
 		"Required crafting facility level missing": return LocalizationManager.text("HUD_CRAFT_FACILITY")
 		"New journey started": return LocalizationManager.text("HUD_JOURNEY_STARTED")
@@ -690,6 +694,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		refresh_all()
 
 func _process(delta: float) -> void:
+	if status_menu.current == StatusMenu.Page.WORKBENCH:
+		var bench := bound_player.get_parent().get_node_or_null("workbench") as InteractionTarget if is_instance_valid(bound_player) else null
+		if bench == null or not bench.is_in_range(bound_player):
+			status_menu.close()
 	_message_time = maxf(0.0, _message_time - delta)
 	clock.visible = not status_menu.visible and top.visible
 	prompt_label.visible = LocalSettings.show_prompts and not status_menu.visible

@@ -55,7 +55,7 @@ func run(t: Node) -> void:
 	t.assert_equal(menu.current, Page.SYSTEM, "Page Up wraps to System")
 	await InputProbe.key(t, KEY_PAGEDOWN)
 	t.assert_equal(menu.current, Page.STATUS, "Page Down wraps to Status")
-	for page in [Page.GEAR, Page.BAG, Page.SKILLS, Page.PERKS, Page.JOURNAL, Page.QUESTS, Page.STORAGE, Page.CRAFT, Page.MAP, Page.SYSTEM]:
+	for page in [Page.GEAR, Page.BAG, Page.SKILLS, Page.PERKS, Page.JOURNAL, Page.QUESTS, Page.STORAGE, Page.MAP, Page.SYSTEM]:
 		await InputProbe.click(t, menu.tabs[page])
 		t.assert_true(menu.visible and menu.current == page and LocalInputContext.is_gameplay_blocked(), "select %s without releasing input" % page)
 		t.assert_equal(items.equipment_window.visible, page == Page.GEAR, "equipment visibility on %s" % page)
@@ -90,10 +90,17 @@ func run(t: Node) -> void:
 	t.assert_equal(menu.current, Page.QUESTS, "K selects quests inside status")
 	await InputProbe.key(t, KEY_TAB)
 	t.assert_true(not menu.visible and not LocalInputContext.is_gameplay_blocked(), "Tab closes a nested journal")
-	await InputProbe.key(t, KEY_TAB)
-	await InputProbe.click(t, menu.tabs[Page.CRAFT])
+	t.assert_true(not StatusMenu.TITLES.has("HUD_CRAFTING"), "Tab has no crafting shortcut")
+	await _open_workbench(t, hud)
 	await _shot(t, "craft_en")
-	await InputProbe.key(t, KEY_TAB)
+	var player: PlayerActor = hud.bound_player
+	player.movement.depth = 95.0
+	await InputProbe._frames(t)
+	t.assert_true(not menu.visible and not LocalInputContext.is_gameplay_blocked(), "leaving workbench depth closes crafting")
+	var service := t.get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
+	service.request_craft(&"health_potion_recipe")
+	t.assert_equal(GameSession.last_message, "Move closer to the workbench", "remote craft blocked before cost check")
+	player.movement.depth = 0.0
 	await _exercise_item_use(t, hud, items.inventory_window)
 	await _check_hotbar_save(t, hud)
 	await _exercise_potions(t, hud, items.inventory_window)
@@ -296,7 +303,7 @@ func _exercise_ui_scale(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 		t.assert_equal(GameSession.player.hotbar.key_for(&"skill_fireball"), 4, "scaled hotbar drag reaches target")
 		t.assert_equal(GameSession.player.hotbar.key_for(&"skill_heal"), 2, "scaled swap restores Heal")
 		if percent == 120:
-			for page in [Page.PERKS, Page.QUESTS, Page.CRAFT]:
+			for page in [Page.PERKS, Page.QUESTS, Page.STORAGE]:
 				await InputProbe.click(t, menu.tabs[page])
 				t.assert_equal(menu.current, page, "scaled navigation selects page %d" % page)
 				await _shot(t, "large_%d" % page)
@@ -587,16 +594,26 @@ func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
 	t.assert_true(tolerated.fatal_error.is_empty() and tolerated.player != null and tolerated.player.hotbar.entry_at(1) == null \
 		and tolerated.player.hotbar.key_for(&"skill_sprint") == 8, "an ID the content no longer has only empties its key")
 
+func _open_workbench(t: Node, hud: CanvasLayer) -> void:
+	var actor: PlayerActor = hud.bound_player
+	var bench := actor.get_parent().get_node("workbench") as InteractionTarget
+	actor.global_position = bench.global_position
+	actor.movement.depth = 0.0
+	actor.velocity = Vector2.ZERO
+	for frame in 4:
+		await t.get_tree().physics_frame
+	await InputProbe.key(t, KeyBindings.primary(&"interact"))
+	t.assert_true(hud.status_menu.current == Page.WORKBENCH and not hud.status_menu._navigation.visible, "interaction opens standalone crafting")
+	t.assert_true(LocalInputContext.is_gameplay_blocked(), "crafting captures input")
+
 func _exercise_potions(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
 	LocalizationManager.set_language("ko", false)
-	var menu: StatusMenu = hud.status_menu
 	var bar: SkillSlotBar = hud.skill_bar
 	var state := GameSession.player
 	var storage := GameSession.settlement.storage
 	var combat := GameSession.get_player_runtime(GameSession.get_local_peer_id()).combat
 	var potions: Array[StringName] = [&"health_potion", &"mana_potion", &"stamina_potion"]
-	await InputProbe.key(t, KEY_TAB)
-	await InputProbe.click(t, menu.tabs[Page.CRAFT])
+	await _open_workbench(t, hud)
 	await InputProbe.click(t, hud.craft_buttons[&"health_potion_recipe"])
 	t.assert_equal(state.inventory.count(potions[0]), 0, "crafting requires storage materials")
 	var original_capacity := state.inventory.capacity
@@ -622,7 +639,7 @@ func _exercise_potions(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
 		t.assert_equal(state.inventory.count(id), 3, "crafting delivers %s to the owner" % id)
 	t.assert_true(storage.count(&"berry") == 0 and storage.count(&"moss_fiber") == 0 and storage.count(&"tree_bark") == 0 \
 		and storage.count(&"clean_pebble") == 0, "all recipe costs paid exactly once")
-	await InputProbe.click(t, menu.tabs[Page.BAG])
+	await InputProbe.key(t, KEY_I)
 	for index in potions.size():
 		var slot := _find_item_slot(bag, potions[index])
 		t.assert_true(slot != null, "potion appears in the consumables tab")
