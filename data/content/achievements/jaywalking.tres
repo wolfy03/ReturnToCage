@@ -17,4 +17,5 @@ id = &"jaywalking"
 title = "The Price of Jaywalking"
 description = "Knock a gangster pigeon into the road and let a passing car finish it off."
 category = 1
+hidden = true
 conditions = Array[AchievementConditionDefinition]([SubResource("TrafficKill")])

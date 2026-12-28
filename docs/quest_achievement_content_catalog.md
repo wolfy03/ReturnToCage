@@ -73,7 +73,7 @@
 | ID | 표시 제목 (기획 제목) | 분류 | 조건 | 보상 |
 |---|---|---|---|---|
 | `first_collection` | First Steps in the Wild (생존의 첫걸음) | COLLECTION | COLLECT_ITEM, 전체, 1회 | 없음 |
-| `jaywalking` | The Price of Jaywalking (무단횡단의 대가) | COMBAT | PIGEON_TRAFFIC_KILL, 갱스터 비둘기 두 종류 중 하나를 차도로 밀어내 차량 충돌로 처치, 1회 | 없음 |
+| `jaywalking` (숨김) | The Price of Jaywalking (무단횡단의 대가) | COMBAT | PIGEON_TRAFFIC_KILL, 갱스터 비둘기 두 종류 중 하나를 차도로 밀어내 차량 충돌로 처치, 1회 | 없음 |
 | `first_hunt` | First Hunt (첫 번째 사냥) | COMBAT | KILL_ENEMY, 전체, 1회 | berry ×2 |
 | `safe_return` | Home Safe (무사 귀환) | EXPLORATION | COMPLETE_ADVENTURE, 전체, 1회 | 없음 |
 | `first_upgrade` | A Growing Settlement (정착지의 발전) | SETTLEMENT | UPGRADE_FACILITY, 전체, 1회 | 없음 |
