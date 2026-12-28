@@ -1910,6 +1910,11 @@ func execute_slot_command(peer_id: int, command: Dictionary) -> CommandResult:
 	if actor.hurt.is_active() or actor.dodge.is_active() or actor.return_channel > 0.0:
 		return CommandResult.make(false, "Player is busy")
 	var player := get_player(peer_id)
+	if PlayerItemCommandService.storage_action(command.action):
+		var chest := actor.get_parent().get_node_or_null("storage_chest") as InteractionTarget
+		if not is_peer_in_settlement(peer_id) or chest == null or not chest.enabled or not chest.is_in_range(actor):
+			return CommandResult.make(false, "HUD_STORAGE_RANGE")
+		return _player_item_command_service.try_storage_command(player, settlement, command)
 	if command.action != PlayerItemCommandService.SlotAction.DROP:
 		return _player_item_command_service.try_slot_command(player, command)
 	if world.world_kind == PlayerWorldState.WorldKind.ADVENTURE:

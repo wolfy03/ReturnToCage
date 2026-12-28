@@ -274,6 +274,7 @@ func _build_pages() -> void:
 	inventory_label = _label(summary, "")
 	inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var storage := status_menu.pages[StatusMenu.Page.STORAGE]
+	_label(storage, "HUD_STORAGE_HELP", 16)
 	storage.add_child(storage_panel)
 	pending_label = _label(storage, "")
 	pending_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

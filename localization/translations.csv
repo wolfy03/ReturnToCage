@@ -109,6 +109,8 @@ HUD_JOURNAL,,Journal,일지
 HUD_QUESTS,,Quests,퀘스트
 HUD_STORAGE,,Storage chest,창고
 PROMPT_USE_STORAGE,,Open storage chest,창고 열기
+HUD_STORAGE_OCCUPIED,,Choose an empty slot or a matching stack.,빈 칸이나 같은 아이템이 있는 칸을 선택하세요.
+HUD_STORAGE_HELP,,Drag to a slot or double-click to transfer a stack.,원하는 칸에 드래그하거나 더블클릭으로 한 묶음을 옮기세요.
 HUD_STORAGE_RANGE,,Move closer to the storage chest.,창고에 더 가까이 다가가세요.
 HUD_DEPOSIT,,Deposit,넣기
 HUD_WITHDRAW,,Withdraw,꺼내기

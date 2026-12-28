@@ -665,6 +665,17 @@ func _run_host_scenario() -> void:
 	if _server_root.runtime(SEWER) != null:
 		_fail("empty Sewer runtime was not cleaned up")
 		return
+	var user := NetworkManager.authoritative_actor(b_peer)
+	user.global_position = (user.get_parent().get_node("storage_chest") as InteractionTarget).global_position
+	user.movement.depth = 0.0
+	for action in ["STORE_SLOT", "RETRIEVE_SLOT"]:
+		_send_command(b_peer, action, 0)
+		if not await _wait_until(func() -> bool: return _confirmed(action, b_peer)):
+			_fail("storage slot command failed: " + action)
+			return
+		if (GameSession.settlement.storage.get_slot(37) != null) != (action == "STORE_SLOT"):
+			_fail("storage transfer changed the wrong slot")
+			return
 	if not await _check_shared_upgrade_notice(b_peer, c_peer):
 		return
 	_send_command(b_peer, "REENTER", 0)
@@ -759,6 +770,21 @@ func _command(command: String, value: int) -> void:
 			_confirm.rpc_id(1, command, {})
 		"REPORT_MESSAGES":
 			_confirm.rpc_id(1, command, {"current": GameSession.last_message, "log": _message_log.duplicate()})
+		"STORE_SLOT", "RETRIEVE_SLOT":
+			var items := get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
+			var put := command == "STORE_SLOT"
+			var action := PlayerItemCommandService.SlotAction.DEPOSIT if put else PlayerItemCommandService.SlotAction.WITHDRAW
+			var ack := []
+			items.slot_result.connect(func(_seq: int, success: bool, message: String) -> void:
+				if not success:
+					_fail("slot transfer rejected: " + message)
+				ack.append(success)
+			, CONNECT_ONE_SHOT)
+			items.request_slot_command(action, PlayerItemCommandService.SlotInventory.MAIN, 0 if put else 37, 37 if put else 0, 1)
+			if not await _wait_until(func() -> bool: return ack == [true] and (GameSession.settlement.storage.get_slot(37) != null) == put):
+				_fail("client did not see shared slot transfer")
+				return
+			_confirm.rpc_id(1, command, {})
 		"UPGRADE_WORKBENCH":
 			var settlement_service := get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
 			if settlement_service == null:

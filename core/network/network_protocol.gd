@@ -60,7 +60,8 @@ extends RefCounted
 # v42 adds a single merchant request for multiple purchase lines.
 # v43 replicates overhead reactions on enemy snapshots and player hurt events.
 # v44 adds event type 12 to the owner-only achievement snapshot.
-const VERSION := 44
+# v45 adds slot-directed storage transfers.
+const VERSION := 45
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

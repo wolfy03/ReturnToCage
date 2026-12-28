@@ -125,6 +125,10 @@ func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
 	var shared := GameSession.settlement.storage
 	service.request_transfer(PlayerItemCommandService.TransferDirection.DEPOSIT, &"berry", 1)
 	t.assert_true(GameSession.last_message == "HUD_STORAGE_RANGE" and bag.count(&"berry") == 2, "remote deposit cannot consume items")
+	var action := PlayerItemCommandService.SlotAction.DEPOSIT
+	var kind := PlayerItemCommandService.SlotInventory.MAIN
+	var remote := service.make_slot_intent(action, kind, 0, 17, 2)
+	t.assert_true(not GameSession.execute_slot_command(actor.peer_id, remote).success and bag.count(&"berry") == 2, "remote slot transfer denied")
 	actor.global_position = chest.global_position + Vector2(-53, 0)
 	actor.movement.depth = 0.0
 	actor.velocity = Vector2.ZERO
@@ -134,13 +138,13 @@ func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
 	await InputProbe.key(t, KeyBindings.primary(&"interact"))
 	t.assert_true(hud.status_menu.current == Page.STORAGE and not hud.status_menu._navigation.visible, "chest interaction opens only storage")
 	var panel = hud.storage_panel
-	await _first_storage_row(t, panel.bag.items)
+	await InputProbe.click(t, panel.bag.slots[0])
 	await InputProbe.click(t, panel.bag.more)
 	t.assert_equal(panel.bag.amount, 2, "increase amount up to stack quantity")
 	await InputProbe.click(t, panel.bag.less)
 	await InputProbe.click(t, panel.bag.transfer)
 	t.assert_true(bag.count(&"berry") == 1 and shared.count(&"berry") == 1, "deposit one berry")
-	await _first_storage_row(t, panel.storage.items)
+	await InputProbe.click(t, panel.storage.slots[0])
 	await _shot(t, "storage")
 	await InputProbe.click(t, panel.storage.maximum)
 	await InputProbe.click(t, panel.storage.transfer)
@@ -148,21 +152,26 @@ func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
 	await InputProbe.click(t, panel.bag.maximum)
 	await InputProbe.click(t, panel.bag.transfer)
 	t.assert_true(bag.count(&"berry") == 0 and shared.count(&"berry") == 2 and panel.bag.transfer.disabled, "deposit all and clear stale selection")
-	await _first_storage_row(t, panel.storage.items)
+	await InputProbe.click(t, panel.storage.slots[0])
 	await InputProbe.click(t, panel.storage.maximum)
 	await InputProbe.click(t, panel.storage.transfer)
 	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "withdraw the entire stack")
+	await InputProbe._drag(t, panel.bag.slots[0], panel.storage.slots[17].get_global_rect().get_center())
+	t.assert_true(shared.get_slot(17) != null and shared.count(&"berry") == 2 and bag.count(&"berry") == 0, "drag deposits to exact chest slot")
+	await InputProbe._drag(t, panel.storage.slots[17], panel.bag.slots[1].get_global_rect().get_center())
+	t.assert_true(shared.count(&"berry") == 2 and bag.get_slot(1).item_id == &"water_drop", "a different item cannot be overwritten")
+	await InputProbe._drag(t, panel.storage.slots[17], panel.storage.slots[47].get_global_rect().get_center())
+	t.assert_true(shared.get_slot(17) == null and shared.get_slot(47) != null, "chest rearrangement reaches the last slot")
+	await InputProbe._drag(t, panel.storage.slots[47], panel.bag.slots[7].get_global_rect().get_center())
+	t.assert_true(bag.get_slot(7) != null and bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "drag withdraws to exact bag slot")
+	await InputProbe.double_click(t, panel.bag.slots[7])
+	t.assert_true(shared.count(&"berry") == 2 and bag.count(&"berry") == 0, "double-click deposits without eating")
+	await InputProbe.double_click(t, panel.storage.slots[0])
+	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "double-click withdraws full stack")
 	actor.global_position = origin
 	await InputProbe._frames(t)
 	t.assert_true(not hud.status_menu.visible and not LocalInputContext.is_gameplay_blocked(), "moving away closes storage")
 	GameSession.last_message = ""
-
-func _first_storage_row(t: Node, list: ItemList) -> void:
-	var point := list.get_global_transform() * list.get_item_rect(0).get_center()
-	await InputProbe._hover(t, point)
-	InputProbe._mouse(t, point, true)
-	InputProbe._mouse(t, point, false)
-	await InputProbe._frames(t)
 
 func _exercise_map(t: Node, app: AppRoot, menu: StatusMenu) -> void:
 	await InputProbe.key(t, KEY_M)

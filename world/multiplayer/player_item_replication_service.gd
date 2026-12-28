@@ -150,13 +150,18 @@ func make_slot_intent(action: int, inventory_kind: int, from: int, to: int, amou
 	var inventory := PlayerItemCommandService.slot_inventory(player, inventory_kind)
 	if world == null or inventory == null or GameSession.session_id.is_empty():
 		return {}
+	var destination := inventory
+	if action in [PlayerItemCommandService.SlotAction.WITHDRAW, PlayerItemCommandService.SlotAction.MOVE_STORAGE]:
+		inventory = GameSession.settlement.storage
+	if action in [PlayerItemCommandService.SlotAction.DEPOSIT, PlayerItemCommandService.SlotAction.MOVE_STORAGE]:
+		destination = GameSession.settlement.storage
 	return {
 		"owner_player_id": String(GameSession.get_local_player_id()), "session_id": GameSession.session_id,
 		"world_id": String(world.world_id), "world_revision": world.revision,
 		"revision": player.item_state_revision, "sequence": _next_sequence(),
 		"action": action, "inventory": inventory_kind, "from": from, "to": to, "amount": amount,
 		"source": PlayerItemCommandService.slot_fingerprint(inventory.get_slot(from)),
-		"target": PlayerItemCommandService.slot_fingerprint(inventory.get_slot(to)),
+		"target": PlayerItemCommandService.slot_fingerprint(destination.get_slot(to)),
 	}
 
 @rpc("any_peer", "call_remote", "reliable")

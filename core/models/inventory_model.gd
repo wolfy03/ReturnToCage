@@ -153,16 +153,24 @@ func exchange(inputs: Array[ItemStack], outputs: Array[ItemStack]) -> CommandRes
 ## Both layouts are staged before either owner changes. No Save/wire round trip.
 ## Destination inputs are removed before crediting the combined proceeds.
 func transfer_to(destination: InventoryModel, inputs: Array[ItemStack], outputs: Array[ItemStack],
-		destination_inputs: Array[ItemStack] = []) -> CommandResult:
+		destination_inputs: Array[ItemStack] = [], from_slot: int = -1, to_slot: int = -1) -> CommandResult:
 	if destination == null or destination == self or not _mutation_allowed() or not destination._mutation_allowed():
 		return CommandResult.make(false, "Inventory transfer unavailable")
 	var source_revision := _layout_revision
 	var destination_revision := destination._layout_revision
 	var source_stage := _copy_layout()
 	var destination_stage := destination._copy_layout()
-	var result := source_stage._apply_exchange(inputs, [])
-	if result.success:
-		result = destination_stage._apply_exchange(destination_inputs, outputs)
+	var result: CommandResult
+	if from_slot == -1 and to_slot == -1:
+		result = source_stage._apply_exchange(inputs, [])
+		if result.success:
+			result = destination_stage._apply_exchange(destination_inputs, outputs)
+	else:
+		if inputs.size() != 1 or outputs.size() != 1 or not destination_inputs.is_empty():
+			return CommandResult.make(false, "Invalid slot transfer")
+		result = source_stage.remove_from_slot(from_slot, inputs[0], outputs[0].quantity)
+		if result.success:
+			result = destination_stage._place_transfer(outputs[0], to_slot)
 	if not result.success:
 		return result
 	if not _mutation_allowed() or not destination._mutation_allowed() or source_revision != _layout_revision or destination_revision != destination._layout_revision:
@@ -174,6 +182,21 @@ func transfer_to(destination: InventoryModel, inputs: Array[ItemStack], outputs:
 	destination.end_update()
 	end_update()
 	return CommandResult.make(true)
+
+func _place_transfer(stack: ItemStack, index: int) -> CommandResult:
+	if index == -1:
+		return _apply_exchange([], [stack])
+	if not _valid_index(index):
+		return CommandResult.make(false, "Inventory slot index out of range")
+	var existing := _slots[index]
+	if existing == null:
+		_slots[index] = stack.duplicate_stack()
+	elif stacks_match_for_merge(existing, stack) and not _definition(stack) is EquipmentDefinition:
+		existing.quantity += stack.quantity
+	else:
+		return CommandResult.make(false, "HUD_STORAGE_OCCUPIED")
+	var error := _layout_error()
+	return CommandResult.make(error.is_empty(), error)
 
 func _apply_exchange(inputs: Array[ItemStack], outputs: Array[ItemStack]) -> CommandResult:
 	var error := _layout_error()
