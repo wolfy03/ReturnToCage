@@ -352,7 +352,7 @@ GUI에서 씬 배치를 편집하는 방법은 [Field Editor 사용법](field_ed
 공유하고 각 재질의 `anchor` 아래는 고정한다. `bend_depth`는 흔들리는 구간의 높이 비율,
 `sway_pixels`는 흔들림의 크기다. `tree_bark.tscn`의 `Grass`에만 `forest_oak.gdshader`를 적용한다. 나무껍질 채집 표시는 독립적으로 유지한다.
 
-숲의 민들레, 홀씨, 강아지풀, 들풀은 외부 에셋 없이 이 프로젝트용으로 그린 112×144px 픽셀 아트다. 뿌리 기준점은 (56, 139)다. `godot --headless --script res://tools/art/paint_meadow.gd`로 `assets/decorations/forest/`의 네 PNG를 다시 만들 수 있다.
+민들레, 홀씨, 강아지풀, 들풀, 고사리는 외부 원본 없이 프로젝트에서 생성한다. 기존 스프라이트는 배치와 크기 기준으로 유지한다. 디오라마에서는 가로·세로 4배의 전용 텍스처를 사용한다. `godot --headless --script res://tools/art/paint_meadow.gd`로 `assets/decorations/forest/meadow/`의 PNG 다섯 장을 재생성한다. 바람에 잎이 휘어도 끝이 잘리지 않도록 생성 시 투명 여백을 검사한다.
 
 `assets/audio/forest/`의 스테레오 Ogg 네 개는 숲을 위해 합성한 음원이다.
 `Breeze`의 24초짜리 바람만 Loop를 켠다. `Call`과 `Trill`은 5.5~11초 간격으로

@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
-uniform sampler2D foliage : source_color, filter_nearest;
+uniform sampler2D foliage : source_color, filter_linear_mipmap, repeat_disable;
 // Local tip displacement and the equivalent signed UV shift for mirrored plants.
 uniform vec2 meadow_sway = vec2(0.0);
 uniform float meadow_depth = 0.0;

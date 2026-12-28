@@ -1,8 +1,16 @@
 extends Node3D
 ## A travelling gust bends nearby plants together and lifts tufts off ripe heads.
 const Billboard := preload("res://presentation/diorama/billboard.gd")
-const Scenery := preload("res://presentation/diorama/scenery.gd")
 const CLOCK := preload("res://assets/decorations/forest/seed_clock.png")
+# The original sprites define world size, brush response, and seed anchors.
+# Only the material samples the finer artwork.
+const DETAIL := {
+	preload("res://assets/decorations/forest/dandelion.png"): preload("res://assets/decorations/forest/meadow/dandelion.png"),
+	preload("res://assets/decorations/forest/meadow_grass.png"): preload("res://assets/decorations/forest/meadow/meadow_grass.png"),
+	preload("res://assets/decorations/forest/foxtail.png"): preload("res://assets/decorations/forest/meadow/foxtail.png"),
+	CLOCK: preload("res://assets/decorations/forest/meadow/seed_clock.png"),
+	preload("res://assets/decorations/forest/fern.png"): preload("res://assets/decorations/forest/meadow/fern.png"),
+}
 const HEAD := Vector2(13, 38) # (69, 34) relative to the centred 112 x 144 sprite.
 const PLAYER_HALF_HEIGHT := 17.0 # Player capsule, in map pixels.
 var _plants: Array[Sprite3D] = []
@@ -21,10 +29,11 @@ func setup(stage: Node3D, camera: Camera3D, unit: float, region: Node2D) -> bool
 	_unit = unit
 	_rng.randomize()
 	for card in stage.get_children():
-		if not card is Sprite3D or not card.texture in Scenery.HERBS:
+		if not card is Sprite3D or not card.texture in DETAIL:
 			continue
 		if card.material_override == null:
 			card.material_override = Billboard.oak_material(card.texture)
+		card.material_override.set_shader_parameter("foliage", DETAIL[card.texture])
 		card.material_override.set_shader_parameter("meadow", true)
 		_plants.append(card)
 	return not _plants.is_empty()

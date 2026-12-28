@@ -25,6 +25,9 @@ func _ready() -> void:
 	for plant in stage.get_node("Set").get_children():
 		if plant is Sprite3D:
 			textures.append(plant.texture)
+			if plant.texture in preload("res://presentation/diorama/scenery.gd").HERBS:
+				var detail: Texture2D = plant.material_override.get_shader_parameter("foliage")
+				check(detail.get_size() == plant.texture.get_size()*4, "meadow uses 4x detail at original size")
 	check(preload("res://assets/decorations/forest/dandelion.png") in textures
 			and preload("res://assets/decorations/forest/meadow_grass.png") in textures,
 			"crash site has dandelions and tall grass")
