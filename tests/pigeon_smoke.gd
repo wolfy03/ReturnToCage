@@ -162,6 +162,8 @@ func _traffic_reactions(flow: Traffic.Flow, actor: PlayerActor, diver: EnemyAgen
 	await frames(165)
 	await _curb_knockback(flow, actor, diver, 1.0)
 	await _curb_knockback(flow, actor, bruiser, -1.0)
+	await frames(180)
+	await _vehicle_kill_credit(flow, actor, diver, bruiser)
 
 func _curb_knockback(flow: Traffic.Flow, actor: PlayerActor, bird: EnemyAgent, direction: float) -> void:
 	var curb := Traffic.Flow.SIDEWALK_WIDTH if direction > 0 else flow.width - Traffic.Flow.SIDEWALK_WIDTH
@@ -202,3 +204,39 @@ func _curb_knockback(flow: Traffic.Flow, actor: PlayerActor, bird: EnemyAgent, d
 			check(bird.health.current_health == after_attack and bird.stun_remaining == 0, "empty lane does not hit")
 			await frames(65)
 			check((bird.position.x - curb) * direction < 0, "bird escapes back to original sidewalk")
+
+func _vehicle_kill_credit(flow: Traffic.Flow, actor: PlayerActor, diver: EnemyAgent, bruiser: EnemyAgent) -> void:
+	const PUSHER := &"player_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	GameSession.attach_player(42, PUSHER)
+	var other := PlayerActor.new()
+	other.peer_id = 42
+	var kills: Array[GameplayEvent] = []
+	var capture := func(event: GameplayEvent) -> void:
+		if event.type == QuestObjectiveDefinition.ObjectiveType.KILL_ENEMY:
+			kills.append(event)
+	GameSession.subscribe_gameplay_events(capture)
+	var session := GameSession.adventure.active_session
+	var before: int = session.enemy_kills.get(&"pigeon_diver", 0)
+	flow.resolve(0)
+	diver.position.x = Traffic.Flow.SIDEWALK_WIDTH - 40.0
+	diver.depth = 0.0
+	diver.health.current_health = Traffic.Flow.PIGEON_DAMAGE + 2.0
+	flow.resolve(Traffic.Flow.WALK)
+	check(diver.hurtbox.receive_hit(DamageContext.new(1, &"physical", other, &"player", Vector2(120, -40))), "second player pushes")
+	await frames(25)
+	# A different player tags the airborne bird before the car reaches it.
+	check(diver.hurtbox.receive_hit(DamageContext.new(1, &"physical", actor, &"player")), "later non-push hit")
+	flow.resolve(Traffic.Flow.WALK + 2.0)
+	await frames(40)
+	check(kills.size() == 1 and kills[0].actor_player_id == PUSHER and kills[0].target_id == &"pigeon_diver", "only pusher receives vehicle kill")
+	check(session.enemy_kills.get(&"pigeon_diver", 0) == before + 1, "one expedition kill")
+	# The bruiser returned after its previous shove. A later accident has no killer.
+	flow.resolve(0)
+	bruiser.position.x = 1100
+	bruiser.health.current_health = 1.0
+	flow.resolve(Traffic.Flow.WALK + 2.0)
+	await frames(40)
+	check(not is_instance_valid(bruiser) and kills.size() == 1, "no stale credit after reaching safety")
+	GameSession.unsubscribe_gameplay_events(capture)
+	other.free()
+	GameSession.detach_player(42)

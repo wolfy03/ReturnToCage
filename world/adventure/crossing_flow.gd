@@ -94,8 +94,9 @@ func _check_contact(actor: CharacterBody2D, health: HealthComponent, depth: floa
 		var away := -1.0 if offset < 0 or (offset == 0 and lane == 0) else 1.0
 		var impulse := Vector2(away * 980.0, -365.0) - actor.velocity
 		var hit := DamageContext.new(damage, &"physical", self, &"environment", impulse)
+		hit.is_vehicle_impact = true
 		hit.stun = DamageContext.Reaction.STARS if randi_range(0, 1) == 0 else DamageContext.Reaction.CHICKS
 		# A passing car is a separate impact from the attack that launched the bird.
-		hit.ignore_hit_cooldown = actor is EnemyAgent and (actor as EnemyAgent).push_remaining > 0.0
+		hit.ignore_hit_cooldown = actor is EnemyAgent and (actor as EnemyAgent).was_pushed_into_road()
 		health.receive_damage(hit)
 		break

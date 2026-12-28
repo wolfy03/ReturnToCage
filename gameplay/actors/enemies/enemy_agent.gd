@@ -47,6 +47,9 @@ var refuge_bounds := Vector2.ZERO
 ## Set only while a hazard allows a player to knock this enemy out of cover.
 var refuge_push_direction := 0.0
 var push_remaining := 0.0
+# A car can arrive after the shove ends, while the bird is running back.
+var _pusher_id: StringName = &""
+var _pusher_attachment := 0
 var stun_remaining := 0.0
 var _death_resolved: bool = false
 
@@ -156,6 +159,9 @@ func _physics_process(delta: float) -> void:
 ## Shared by ground and flying agents. A hit interrupts flight to safety,
 ## then the actor continues to the pavement if the signal is still red.
 func _tick_refuge(delta: float, speed: float = 490.0) -> bool:
+	if not _pusher_id.is_empty() and (refuge_bounds == Vector2.ZERO or (push_remaining <= 0.0 and _inside_refuge())):
+		_pusher_id = &""
+		_pusher_attachment = 0
 	if stun_remaining > 0.0:
 		stun_remaining = maxf(0.0, stun_remaining - delta)
 		velocity.x = move_toward(velocity.x, 0.0, 2000.0 * delta)
@@ -184,6 +190,12 @@ func _tick_refuge(delta: float, speed: float = 490.0) -> bool:
 	facing = signf(offset)
 	set_ground_velocity(Vector2(clampf(offset / delta, -speed, speed), 0.0))
 	return true
+
+func was_pushed_into_road() -> bool:
+	return not _pusher_id.is_empty() and not _inside_refuge()
+
+func _inside_refuge() -> bool:
+	return position.x >= refuge_bounds.x and position.x <= refuge_bounds.y
 
 func bounded_x(world_x: float) -> float:
 	if refuge_bounds == Vector2.ZERO:
@@ -289,15 +301,18 @@ func _on_damaged(context: DamageContext) -> void:
 	apply_external_impulse(context.knockback)
 	var attacking_player := context.source as PlayerActor
 	if attacking_player != null:
+		var resolved_player_id := GameSession.get_player_id(attacking_player.peer_id)
+		var attachment := GameSession.event_attachment_id(resolved_player_id)
 		if stun_remaining <= 0.0 and context.knockback.is_finite() and context.knockback.x * refuge_push_direction > 0.0 \
-				and position.x >= refuge_bounds.x and position.x <= refuge_bounds.y:
+				and _inside_refuge():
 			# Keep the weapon's direction and strength independent of patrol velocity.
 			velocity.x = refuge_push_direction * clampf(absf(context.knockback.x) * PUSH_SCALE, 600.0, 980.0)
 			push_remaining = PUSH_SECONDS
-		var resolved_player_id := GameSession.get_player_id(attacking_player.peer_id)
+			_pusher_id = resolved_player_id
+			_pusher_attachment = attachment
 		if not resolved_player_id.is_empty():
 			last_damage_player_id = resolved_player_id
-			last_damage_attachment_id = GameSession.event_attachment_id(resolved_player_id)
+			last_damage_attachment_id = attachment
 	change_state(&"hurt")
 
 ## Enemy equivalent of MovementComponent's authoritative additive impulse.
@@ -307,9 +322,14 @@ func apply_external_impulse(impulse: Vector2) -> bool:
 	velocity += impulse
 	return true
 
-func _on_died(_context: DamageContext) -> void:
+func _on_died(context: DamageContext) -> void:
 	if not is_simulation_authority() or _death_resolved:
 		return
+	# Use the normal single death event and its reconnect guard. An unrelated
+	# road death has no personal contributor, even after an earlier attack.
+	if context.is_vehicle_impact:
+		last_damage_player_id = _pusher_id
+		last_damage_attachment_id = _pusher_attachment
 	_death_resolved = true
 	reaction = DamageContext.Reaction.NONE
 	change_state(&"dead")
