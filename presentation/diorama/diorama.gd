@@ -12,7 +12,7 @@ const ZOOM := 1.55
 
 @onready var sun: DirectionalLight3D = $Stage/Sun
 var _outdoors: EnvironmentPresenter
-var _trees: Array[Sprite3D]
+var _plants: Array[Sprite3D]
 var _archive_light: OmniLight3D
 var _previous_light := Vector2(-1, -1)
 
@@ -51,7 +51,7 @@ func _ready() -> void:
 		traffic.build(_bounds.size.x)
 	var scenery := Scenery.new()
 	scenery.build(region, set_root, UNIT, RISE)
-	_trees = scenery.trees
+	_plants = scenery.plants
 	if terrain.underground:
 		$Stage/Sun.light_color = Color("ffebc8")
 		$Stage/Sun.light_energy = 0.85
@@ -86,8 +86,8 @@ func _update_lighting() -> void:
 	if _previous_light == Vector2(night, twilight):
 		return
 	_previous_light = Vector2(night, twilight)
-	for tree in _trees:
-		tree.modulate = Scenery.TREE_COLOR * _outdoors.scenery_tint
+	for plant in _plants:
+		plant.modulate = Scenery.PLANT_COLOR * _outdoors.scenery_tint
 	if _archive_light != null:
 		_archive_light.light_energy = 1.65 * night
 	sun.light_color = Color(1, 0.9, 0.72).lerp(Color("ff9552"), twilight).lerp(Color("aacaff"), night)

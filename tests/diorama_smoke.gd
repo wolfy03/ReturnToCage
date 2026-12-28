@@ -19,7 +19,15 @@ func _ready() -> void:
 	var sprite := (player.player_visual() as PlayerVisual).presenter.sprite
 	var stage := region.get_node("Diorama/Stage") as SubViewport
 	var camera := stage.get_camera_3d()
-	check(not stage.has_node("Set/MeadowWind"), "meadow wind stays out of the settlement")
+	check(stage.has_node("Set/MeadowWind"), "crash site plants catch the wind")
+	check(not stage.has_node("Set/Woodland"), "no oak scenery at the crash site")
+	var textures := []
+	for plant in stage.get_node("Set").get_children():
+		if plant is Sprite3D:
+			textures.append(plant.texture)
+	check(preload("res://assets/decorations/forest/dandelion.png") in textures
+			and preload("res://assets/decorations/forest/meadow_grass.png") in textures,
+			"crash site has dandelions and tall grass")
 	check(camera != null and stage.own_world_3d, "separate 3D camera and stage")
 	check(stage.get_node("Set").find_children("*", "MeshInstance3D", false, false).size() >= 2, "solid terrain")
 	var card: Sprite3D
