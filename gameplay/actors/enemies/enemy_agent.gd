@@ -40,7 +40,13 @@ var facing := 1.0
 var reaction := DamageContext.Reaction.NONE
 ## Local X interval shared by patrol, chase and attack during a hazard.
 const REFUGE_INSET := 26.0
+const PUSH_SECONDS := 0.55
+const PUSH_DECELERATION := 600.0
+const PUSH_SCALE := 6.5
 var refuge_bounds := Vector2.ZERO
+## Set only while a hazard allows a player to knock this enemy out of cover.
+var refuge_push_direction := 0.0
+var push_remaining := 0.0
 var stun_remaining := 0.0
 var _death_resolved: bool = false
 
@@ -158,6 +164,14 @@ func _tick_refuge(delta: float, speed: float = 490.0) -> bool:
 			reaction = DamageContext.Reaction.NONE
 			change_state(&"idle")
 		return true
+	# Resolve forced motion before the patrol clamp or the run back to safety.
+	if push_remaining > 0.0:
+		velocity.x = move_toward(velocity.x, 0.0, PUSH_DECELERATION * delta)
+		push_remaining = maxf(0.0, push_remaining - delta)
+		if push_remaining <= 0.00001:
+			push_remaining = 0.0
+			change_state(&"idle")
+		return true
 	var offset := bounded_x(global_position.x) - global_position.x
 	if absf(offset) < 0.01 or current_state_id == &"hurt":
 		if reaction == DamageContext.Reaction.SWEAT:
@@ -266,6 +280,7 @@ func perform_attack(knockback := Vector2(100, -30)) -> void:
 func _on_damaged(context: DamageContext) -> void:
 	if not is_simulation_authority() or _death_resolved:
 		return
+	push_remaining = 0.0
 	if context.stun != DamageContext.Reaction.NONE:
 		stun_remaining = DamageContext.STUN_SECONDS
 		reaction = context.stun
@@ -274,6 +289,11 @@ func _on_damaged(context: DamageContext) -> void:
 	apply_external_impulse(context.knockback)
 	var attacking_player := context.source as PlayerActor
 	if attacking_player != null:
+		if stun_remaining <= 0.0 and context.knockback.is_finite() and context.knockback.x * refuge_push_direction > 0.0 \
+				and position.x >= refuge_bounds.x and position.x <= refuge_bounds.y:
+			# Keep the weapon's direction and strength independent of patrol velocity.
+			velocity.x = refuge_push_direction * clampf(absf(context.knockback.x) * PUSH_SCALE, 600.0, 980.0)
+			push_remaining = PUSH_SECONDS
 		var resolved_player_id := GameSession.get_player_id(attacking_player.peer_id)
 		if not resolved_player_id.is_empty():
 			last_damage_player_id = resolved_player_id

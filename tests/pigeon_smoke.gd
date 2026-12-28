@@ -157,3 +157,48 @@ func _traffic_reactions(flow: Traffic.Flow, actor: PlayerActor, diver: EnemyAgen
 	await frames(14)
 	check(diver.stun_remaining == 0 and bruiser.stun_remaining == 0, "both recover after two seconds")
 	check(diver.velocity.x < 0 and bruiser.velocity.x < 0, "escape resumes on red")
+
+	# Let both birds get clear of the previous pass before testing a new cycle.
+	await frames(165)
+	await _curb_knockback(flow, actor, diver, 1.0)
+	await _curb_knockback(flow, actor, bruiser, -1.0)
+
+func _curb_knockback(flow: Traffic.Flow, actor: PlayerActor, bird: EnemyAgent, direction: float) -> void:
+	var curb := Traffic.Flow.SIDEWALK_WIDTH if direction > 0 else flow.width - Traffic.Flow.SIDEWALK_WIDTH
+	var weapon := ContentRegistry.get_definition(&"twig_sword") as WeaponDefinition
+	var shove := weapon.attack_combo.step(0).knockback
+	shove.x *= direction
+	flow.resolve(0)
+	bird.position.x = curb - direction * 40.0
+	flow.resolve(Traffic.Flow.WARNING_START)
+	check(bird.hurtbox.receive_hit(DamageContext.new(1.0, &"physical", actor, &"player", shove)), "warning hit")
+	check(bird.push_remaining == 0.0, "no enhanced shove during blinking blue")
+	await frames(26)
+	flow.resolve(Traffic.Flow.WALK)
+	bird.position.x = curb - direction * 40.0
+	check(bird.hurtbox.receive_hit(DamageContext.new(1.0, &"physical", actor, &"player", -shove)), "inward hit")
+	check(bird.push_remaining == 0.0, "no enhanced shove away from traffic")
+	await frames(26)
+	for passing in [false, true]:
+		flow.resolve(0)
+		bird.position.x = curb - direction * 40.0
+		bird.depth = 0.0
+		actor.position.x = bird.position.x - direction * 48.0
+		actor.movement.depth = 0.0
+		bird.health.heal(bird.health.max_health)
+		var start := Traffic.Flow.WALK + (2.0 if passing else 4.6)
+		flow.resolve(start)
+		# Use the starter attack's impulse but leave both birds alive to check stun.
+		check(bird.hurtbox.receive_hit(DamageContext.new(1.0, &"physical", actor, &"player", shove)), "player hit accepted")
+		var after_attack := bird.health.current_health
+		for frame in 19:
+			await get_tree().physics_frame
+			flow.resolve(start + (frame + 1) / 60.0)
+		check((bird.position.x - curb) * direction > 0, "knockback crosses the curb")
+		if passing:
+			check(bird.health.current_health == after_attack - Traffic.Flow.PIGEON_DAMAGE, "car hits during attack protection")
+			check(bird.stun_remaining > 1.8 and bird.velocity.x * direction < 0, "car reverses shove and stuns")
+		else:
+			check(bird.health.current_health == after_attack and bird.stun_remaining == 0, "empty lane does not hit")
+			await frames(65)
+			check((bird.position.x - curb) * direction < 0, "bird escapes back to original sidewalk")

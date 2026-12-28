@@ -30,7 +30,7 @@ func set_evasion_invulnerable(value: bool) -> void:
 	evasion_invulnerable = value
 
 func receive_damage(context: DamageContext) -> bool:
-	if god_mode or current_health <= 0.0 or invulnerable_remaining > 0.0:
+	if god_mode or current_health <= 0.0 or (invulnerable_remaining > 0.0 and not context.ignore_hit_cooldown):
 		return false
 	# Evasion only turns aside hits a dodge is meant to beat. Starvation and
 	# timed effects opt out with can_be_evaded = false and still land.
