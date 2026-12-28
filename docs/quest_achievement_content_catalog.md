@@ -1,6 +1,6 @@
 # 퀘스트·도전과제 카탈로그
 
-배포 콘텐츠의 실제 값이다(STEP 6.2, 퀘스트 6개 · 도전과제 12개). 원본은 `data/content/quests`와 `data/content/achievements`이며, 값은
+배포 콘텐츠의 실제 값이다(STEP 6.2, 퀘스트 6개 · 도전과제 13개). 원본은 `data/content/quests`와 `data/content/achievements`이며, 값은
 `test_production_quest_content`와 `test_production_achievement_content`의 계약 표가 고정한다. 제작 규칙은
 [콘텐츠 제작 가이드](content_authoring_guide.md)에 있다.
 
@@ -73,6 +73,7 @@
 | ID | 표시 제목 (기획 제목) | 분류 | 조건 | 보상 |
 |---|---|---|---|---|
 | `first_collection` | First Steps in the Wild (생존의 첫걸음) | COLLECTION | COLLECT_ITEM, 전체, 1회 | 없음 |
+| `jaywalking` | The Price of Jaywalking (무단횡단의 대가) | COMBAT | PIGEON_TRAFFIC_KILL, 갱스터 비둘기 두 종류 중 하나를 차도로 밀어내 차량 충돌로 처치, 1회 | 없음 |
 | `first_hunt` | First Hunt (첫 번째 사냥) | COMBAT | KILL_ENEMY, 전체, 1회 | berry ×2 |
 | `safe_return` | Home Safe (무사 귀환) | EXPLORATION | COMPLETE_ADVENTURE, 전체, 1회 | 없음 |
 | `first_upgrade` | A Growing Settlement (정착지의 발전) | SETTLEMENT | UPGRADE_FACILITY, 전체, 1회 | 없음 |
@@ -86,4 +87,4 @@
 | `emergency_escape` (숨김) | Homeward Bound (위기 탈출) | SPECIAL | USE_ITEM, return_seed, 1회 | 없음 |
 
 기획안의 `forest_survivor`는 `expedition_survivor`로 확정했다. 생존시간은 모든 원정의 합이고 지역별로 나뉘지 않는다.
-실제 입력 플레이스루 한 번에 12개가 모두 달성된다. 보상이 있는 두 업적은 업적 일지에서 직접 받는다.
+기존 플레이스루에서 12개를 달성하고, 횡단보도에서 비둘기를 차량에 치이게 해 처치하면 무단횡단의 대가를 달성한다. 보상이 있는 두 업적은 업적 일지에서 직접 받는다.

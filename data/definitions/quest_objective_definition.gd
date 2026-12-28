@@ -18,6 +18,7 @@ enum ObjectiveType {
 	PLAYER_DEATH,
 	SURVIVE_DURATION,
 	USE_ITEM,
+	PIGEON_TRAFFIC_KILL,
 }
 
 ## Largest amount a single event or a stored counter may carry (signed int32).
@@ -33,14 +34,14 @@ const QUEST_OBJECTIVE_TYPES: Array[int] = [
 ## Kinds whose amount is always one fact (one completion, one death, ...).
 const SINGLE_FACT_TYPES: Array[int] = [
 	ObjectiveType.COMPLETE_ADVENTURE, ObjectiveType.COMPLETE_QUEST,
-	ObjectiveType.DEFEAT_BOSS, ObjectiveType.PLAYER_DEATH,
+	ObjectiveType.DEFEAT_BOSS, ObjectiveType.PLAYER_DEATH, ObjectiveType.PIGEON_TRAFFIC_KILL,
 ]
 ## Kinds that are meaningless without a contributing player. COMPLETE_QUEST is
 ## absent because a shared quest can complete without a personal contributor.
 const ACTOR_REQUIRED_TYPES: Array[int] = [
 	ObjectiveType.COLLECT_ITEM, ObjectiveType.KILL_ENEMY, ObjectiveType.CRAFT_ITEM,
 	ObjectiveType.COMPLETE_ADVENTURE, ObjectiveType.DEFEAT_BOSS, ObjectiveType.PLAYER_DEATH,
-	ObjectiveType.SURVIVE_DURATION, ObjectiveType.USE_ITEM,
+	ObjectiveType.SURVIVE_DURATION, ObjectiveType.USE_ITEM, ObjectiveType.PIGEON_TRAFFIC_KILL,
 ]
 ## Kinds whose target is a fixed statistic key, not a content ID.
 const FIXED_TARGETS: Dictionary[int, StringName] = {
@@ -60,7 +61,7 @@ const FIXED_TARGETS: Dictionary[int, StringName] = {
 @export var description: String = ""
 
 static func is_known_type(kind: int) -> bool:
-	return kind >= ObjectiveType.COLLECT_ITEM and kind <= ObjectiveType.USE_ITEM
+	return kind >= ObjectiveType.COLLECT_ITEM and kind < ObjectiveType.size()
 
 static func is_quest_objective_type(kind: int) -> bool:
 	return QUEST_OBJECTIVE_TYPES.has(kind)
@@ -115,6 +116,8 @@ static func valid_target(kind: ObjectiveType, id: StringName, registry: Node) ->
 	match kind:
 		ObjectiveType.COLLECT_ITEM:
 			return registry.get_definition(id) is ItemDefinition
+		ObjectiveType.PIGEON_TRAFFIC_KILL:
+			return id in [&"pigeon_diver", &"pigeon_bruiser"] and registry.get_definition(id) is EnemyDefinition
 		ObjectiveType.KILL_ENEMY:
 			return registry.get_definition(id) is EnemyDefinition
 		ObjectiveType.UPGRADE_FACILITY:

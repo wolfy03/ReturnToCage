@@ -50,6 +50,7 @@ var push_remaining := 0.0
 # A car can arrive after the shove ends, while the bird is running back.
 var _pusher_id: StringName = &""
 var _pusher_attachment := 0
+var killed_by_traffic := false
 var stun_remaining := 0.0
 var _death_resolved: bool = false
 
@@ -327,7 +328,8 @@ func _on_died(context: DamageContext) -> void:
 		return
 	# Use the normal single death event and its reconnect guard. An unrelated
 	# road death has no personal contributor, even after an earlier attack.
-	if context.is_vehicle_impact:
+	killed_by_traffic = context.is_vehicle_impact
+	if killed_by_traffic:
 		last_damage_player_id = _pusher_id
 		last_damage_attachment_id = _pusher_attachment
 	_death_resolved = true

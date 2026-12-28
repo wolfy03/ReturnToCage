@@ -1225,7 +1225,8 @@ func record_enemy_kill(enemy_id: StringName, killer_player_id: StringName = LOCA
 func record_enemy_kill_for_world(
 	world_id: StringName,
 	enemy_id: StringName,
-	killer_player_id: StringName = LOCAL_EVENT_ACTOR
+	killer_player_id: StringName = LOCAL_EVENT_ACTOR,
+	killed_by_traffic: bool = false
 ) -> void:
 	if not can_mutate_authoritative_state():
 		return
@@ -1234,7 +1235,13 @@ func record_enemy_kill_for_world(
 		return
 	session.record_kill(enemy_id)
 	var actor_id := get_local_player_id() if killer_player_id == LOCAL_EVENT_ACTOR else killer_player_id
-	report_gameplay_event(GameplayEvent.kill_enemy(actor_id, enemy_id))
+	var kill := GameplayEvent.kill_enemy(actor_id, enemy_id)
+	if killed_by_traffic and not actor_id.is_empty():
+		# One death, one normal kill, and a distinct personal achievement fact.
+		var traffic := GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.PIGEON_TRAFFIC_KILL, actor_id, enemy_id)
+		report_gameplay_events([kill, traffic])
+	else:
+		report_gameplay_event(kill)
 
 ## Adds the frame's time for every attached, living player on an expedition.
 ## Carry from an earlier world revision (a previous expedition, a death or a

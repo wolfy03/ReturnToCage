@@ -10,6 +10,7 @@ const R := AchievementState.RewardStatus
 ## id -> [category, hidden, conditions [id, kind, type, target ("" = all), threshold], rewards].
 const CONTRACT := {
 	&"first_collection": [C.COLLECTION, false, [[&"collect_any", K.EVENT_OCCURRED, T.COLLECT_ITEM, &"", 1]], {}],
+	&"jaywalking": [C.COMBAT, false, [[&"push_into_traffic", K.EVENT_OCCURRED, T.PIGEON_TRAFFIC_KILL, &"", 1]], {}],
 	&"first_hunt": [C.COMBAT, false, [[&"defeat_any", K.EVENT_OCCURRED, T.KILL_ENEMY, &"", 1]], {&"berry": 2}],
 	&"safe_return": [C.EXPLORATION, false, [[&"return_any", K.EVENT_OCCURRED, T.COMPLETE_ADVENTURE, &"", 1]], {}],
 	&"first_upgrade": [C.SETTLEMENT, false, [[&"upgrade_any", K.EVENT_OCCURRED, T.UPGRADE_FACILITY, &"", 1]], {}],
@@ -64,6 +65,12 @@ func _unlocked() -> Array:
 	return ids
 
 func _test_one_shots() -> void:
+	for pigeon in [&"pigeon_diver", &"pigeon_bruiser"]:
+		GameSession.start_new_game()
+		_event(T.KILL_ENEMY, pigeon)
+		_t.assert_equal(_unlocked(), ["first_hunt"], "ordinary pigeon kills do not award jaywalking")
+		_event(T.PIGEON_TRAFFIC_KILL, pigeon)
+		_t.assert_equal(_unlocked(), ["first_hunt", "jaywalking"], "either pigeon qualifies")
 	for entry: Array in [[T.COLLECT_ITEM, &"clean_pebble", "first_collection"], [T.KILL_ENEMY, &"frog", "first_hunt"],
 			[T.COMPLETE_ADVENTURE, &"forest_region", "safe_return"], [T.CRAFT_ITEM, &"leaf_hat", "first_craft"],
 			[T.DISCOVER_POINT, &"sewer_ladder", "first_discovery"], [T.TALK_TO_NPC, &"milo", "meet_the_resident"]]:

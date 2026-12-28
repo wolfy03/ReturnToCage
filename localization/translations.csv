@@ -287,6 +287,7 @@ QUEST_GOAL_DEFEAT_BOSS,,Defeat boss,보스 처치
 QUEST_GOAL_DEATHS,,Deaths,사망
 QUEST_GOAL_SURVIVE,,Survive,생존
 QUEST_GOAL_USE,,Use,사용
+QUEST_GOAL_PIGEON_TRAFFIC_KILL,,Pigeons knocked into traffic and killed,차도로 밀어내 차량으로 처치한 비둘기
 QUEST_GOAL_WITH_TARGET,,{goal} · {target},{goal} · {target}
 QUEST_DURATION_HMS,,{hours}h {minutes}m {seconds}s,{hours}시간 {minutes}분 {seconds}초
 QUEST_DURATION_MS,,{minutes}m {seconds}s,{minutes}분 {seconds}초
@@ -521,6 +522,8 @@ ACHIEVEMENT_FIRST_DISCOVERY_DESC,,Discover an escape point on an expedition.,원
 ACHIEVEMENT_FIRST_DISCOVERY_TITLE,,Little Explorer,꼬마 탐험가
 ACHIEVEMENT_FIRST_HUNT_DESC,,Defeat your first enemy.,첫 적을 처치하세요.
 ACHIEVEMENT_FIRST_HUNT_TITLE,,First Hunt,첫 사냥
+ACHIEVEMENT_JAYWALKING_DESC,,Knock a gangster pigeon into the road and let a passing car finish it off.,갱스터 비둘기를 차도로 밀어내 지나가는 차에 치여 죽게 하세요.
+ACHIEVEMENT_JAYWALKING_TITLE,,The Price of Jaywalking,무단횡단의 대가
 ACHIEVEMENT_FIRST_QUEST_DESC,,Complete all goals of a quest.,퀘스트의 모든 목표를 달성하세요.
 ACHIEVEMENT_FIRST_QUEST_TITLE,,First Assignment,첫 임무
 ACHIEVEMENT_FIRST_UPGRADE_DESC,,Upgrade a crash site facility.,추락지점 시설을 강화하세요.

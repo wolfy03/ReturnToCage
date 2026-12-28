@@ -22,6 +22,10 @@ movement and health snapshots. No additional input command is required.
 All participants need the same region content.
 Clients predating v39 cannot load these destinations.
 
+## Traffic achievement (protocol v44)
+
+Owner achievement snapshots can contain event type 12 for a pigeon pushed into traffic and killed by a vehicle. Older clients reject this statistic, so the handshake requires v44. The host verifies the contributor before emitting the personal event alongside the ordinary kill.
+
 ## Overhead reactions (protocol v43)
 
 The host chooses a stun variant once per impact. Player hurt events carry that choice with the duration.

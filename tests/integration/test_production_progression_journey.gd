@@ -118,7 +118,7 @@ func _labels(panel: QuestJournalPanel) -> Array:
 func _test_journals() -> void:
 	await InputProbe.key(_t, KEY_L)
 	var rows := _ui._achievements._visible_rows
-	_t.assert_equal(rows.size(), 12, "the journal lists twelve achievements")
+	_t.assert_equal(rows.size(), 13, "the journal lists thirteen achievements")
 	var texts := []
 	for index in _ui._achievements._list.item_count:
 		texts.append(_ui._achievements._list.get_item_text(index))

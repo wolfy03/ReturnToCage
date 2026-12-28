@@ -230,6 +230,12 @@ func _vehicle_kill_credit(flow: Traffic.Flow, actor: PlayerActor, diver: EnemyAg
 	await frames(40)
 	check(kills.size() == 1 and kills[0].actor_player_id == PUSHER and kills[0].target_id == &"pigeon_diver", "only pusher receives vehicle kill")
 	check(session.enemy_kills.get(&"pigeon_diver", 0) == before + 1, "one expedition kill")
+	var owner := GameSession.get_achievement_system().state_for(PUSHER)
+	var local := GameSession.get_achievement_system().state_for(GameSession.get_local_player_id())
+	check(owner.is_unlocked(&"jaywalking") and not local.is_unlocked(&"jaywalking"), "only pusher earns jaywalking")
+	var snapshot := AchievementStateSnapshot.from_state(PUSHER, owner)
+	var mirror := AchievementStateSnapshot.from_payload(snapshot.to_payload(), PUSHER)
+	check(mirror.error_message.is_empty() and mirror.to_state().is_unlocked(&"jaywalking"), "traffic unlock survives owner snapshot")
 	# The bruiser returned after its previous shove. A later accident has no killer.
 	flow.resolve(0)
 	bruiser.position.x = 1100
@@ -237,6 +243,7 @@ func _vehicle_kill_credit(flow: Traffic.Flow, actor: PlayerActor, diver: EnemyAg
 	flow.resolve(Traffic.Flow.WALK + 2.0)
 	await frames(40)
 	check(not is_instance_valid(bruiser) and kills.size() == 1, "no stale credit after reaching safety")
+	check(not local.is_unlocked(&"jaywalking"), "unrelated accident cannot unlock jaywalking")
 	GameSession.unsubscribe_gameplay_events(capture)
 	other.free()
 	GameSession.detach_player(42)
