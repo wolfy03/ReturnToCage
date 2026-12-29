@@ -687,6 +687,14 @@ func _run_host_scenario() -> void:
 		if storage.count(&"berry") != total or (storage.get_slot(47) != null) != (action == "SPLIT_CHEST"):
 			_fail("host and client storage layouts disagree")
 			return
+	var carried := GameSession.get_player(b_peer).inventory.count(&"berry")
+	_send_command(b_peer, "AUTO_DEPOSIT", total + carried)
+	if not await _wait_until(func() -> bool: return _confirmed("AUTO_DEPOSIT", b_peer)):
+		_fail("client auto-deposit timed out")
+		return
+	if carried == 0 or storage.count(&"berry") != total + carried or GameSession.get_player(b_peer).inventory.count(&"berry") != 0:
+		_fail("host auto-deposit did not conserve berries")
+		return
 	if not await _check_shared_upgrade_notice(b_peer, c_peer):
 		return
 	_send_command(b_peer, "REENTER", 0)
@@ -816,6 +824,18 @@ func _command(command: String, value: int) -> void:
 				items.request_slot_command(PlayerItemCommandService.SlotAction.SORT_STORAGE, PlayerItemCommandService.SlotInventory.MAIN)
 			if not await _wait_until(func() -> bool: return ack == [true] and (storage.get_slot(47) != null) == split and storage.count(&"berry") == value):
 				_fail("client did not see shared storage layout")
+				return
+			_confirm.rpc_id(1, command, {})
+		"AUTO_DEPOSIT":
+			var items := get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
+			var bag := GameSession.get_local_player().inventory
+			var nonmatching := bag.count(&"return_seed")
+			items.request_slot_command(PlayerItemCommandService.SlotAction.AUTO_DEPOSIT, PlayerItemCommandService.SlotInventory.MAIN)
+			if not await _wait_until(func() -> bool: return GameSession.settlement.storage.count(&"berry") == value and bag.count(&"berry") == 0):
+				_fail("auto-deposit did not update both mirrors")
+				return
+			if bag.count(&"return_seed") != nonmatching:
+				_fail("auto-deposit also moved an unrelated item")
 				return
 			_confirm.rpc_id(1, command, {})
 		"UPGRADE_WORKBENCH":

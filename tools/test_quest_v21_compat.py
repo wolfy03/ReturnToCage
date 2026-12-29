@@ -3,8 +3,8 @@
 The older generations are checked out from this repository's history into temporary worktrees, so a pair
 runs the real old source in the pinned editor binary. Released EXE pairs are a separate release check.
 
-The current code speaks protocol v46 (v22's one quest/achievement baseline per connection, the v23 skill
-channel, the v24 perk channel, v25 potions, v26 Fireball, v27 Heal, v28 mana regeneration, v29 mana perks, v30 ground movement, v31 enemy movement, v32 Fireball depth, v33 enemy arrows, v34 player bows, v35 cursor aiming, v36 arrow depth, v37 village trade, v38 expedition sales, v39 forest maps, v40 trade quantities, v41 batch sales, v42 batch purchases, v43 overhead reactions, v44 traffic achievements, v45 storage slots and v46 storage sorting and splitting). The current pair runs
+The current code speaks protocol v47 (v22's one quest/achievement baseline per connection, the v23 skill
+channel, the v24 perk channel, v25 potions, v26 Fireball, v27 Heal, v28 mana regeneration, v29 mana perks, v30 ground movement, v31 enemy movement, v32 Fireball depth, v33 enemy arrows, v34 player bows, v35 cursor aiming, v36 arrow depth, v37 village trade, v38 expedition sales, v39 forest maps, v40 trade quantities, v41 batch sales, v42 batch purchases, v43 overhead reactions, v44 traffic achievements, v45 storage slots, v46 storage sorting and splitting and v47 auto-deposit). The current pair runs
 the whole quest journey; every pair of an older generation with the current one must be refused at the
 handshake in both roles (v21, v22, v23, v24, v25, v26, v27, v28, v29, v30, v31, v32, v33, v34, v35, v36, v37, v38, v39, v40, v41, v42, v43).
 """
@@ -46,6 +46,7 @@ REVISIONS = {
     "v32base": "1f5577d6543d1144439afd4240779dc6f453e6d5",  # Before enemy arrow launches.
     "v33base": "be474c366e74643ce4e79b5480a7a0a426f8f51e",  # Before player bows.
     "v34base": "8bbeb4c1bd960ac28869116b612b3c2466780a66",  # Before aimed shots.
+    "v46base": "aa16f0b97bd8bc7d12b3087197c2c6a479596033",  # Before auto-deposit.
     "v45base": "9f06ceb5b340b03044af044ad695216ff369e788",  # Before storage sorting and splitting.
     "v44base": "b74ac804eb56ec837d7c91fe85266a230cc379c4",  # Before storage slot commands.
     "v43base": "d1e9bba6cc481a4c6e6b90af2fb8053d37f2699e",  # Before traffic kill achievements.
@@ -61,7 +62,7 @@ REVISIONS = {
 # Same protocol, different content. Protocol v23 has no build without the STEP 6.2 content, so only the
 # current pair remains; v22base is now a mixed-protocol partner in PAIRS.
 CONTENT_PAIRS = [("gui", "gui")]
-# gui = the current checkout (v46); a mixed-protocol pair is expected to be refused.
+# gui = the current checkout (v47); a mixed-protocol pair is expected to be refused.
 PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain", "gui"), ("gui", "plain"),
          ("gui", "v22base"), ("v22base", "gui"), ("gui", "v23base"), ("v23base", "gui"),
          ("gui", "v24base"), ("v24base", "gui"), ("gui", "v25base"), ("v25base", "gui"),
@@ -81,7 +82,8 @@ PAIRS = [("gui", "gui"), ("gui", "structured"), ("structured", "gui"), ("plain",
          ("gui", "v42base"), ("v42base", "gui"),
          ("gui", "v43base"), ("v43base", "gui"),
          ("gui", "v44base"), ("v44base", "gui"),
-         ("gui", "v45base"), ("v45base", "gui")]
+         ("gui", "v45base"), ("v45base", "gui"),
+         ("gui", "v46base"), ("v46base", "gui")]
 
 
 def import_project(godot, root, kind, revision, directory, timeout=400):

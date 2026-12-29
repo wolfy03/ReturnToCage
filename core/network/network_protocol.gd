@@ -62,7 +62,8 @@ extends RefCounted
 # v44 adds event type 12 to the owner-only achievement snapshot.
 # v45 adds slot-directed storage transfers.
 # v46 adds sorting and splitting shared storage slots.
-const VERSION := 46
+# v47 adds auto-deposit with a settlement revision guard.
+const VERSION := 47
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

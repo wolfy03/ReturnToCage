@@ -156,7 +156,7 @@ func make_slot_intent(action: int, inventory_kind: int, from: int, to: int, amou
 			inventory = GameSession.settlement.storage
 		if action != PlayerItemCommandService.SlotAction.WITHDRAW:
 			destination = GameSession.settlement.storage
-	return {
+	var command := {
 		"owner_player_id": String(GameSession.get_local_player_id()), "session_id": GameSession.session_id,
 		"world_id": String(world.world_id), "world_revision": world.revision,
 		"revision": player.item_state_revision, "sequence": _next_sequence(),
@@ -164,6 +164,9 @@ func make_slot_intent(action: int, inventory_kind: int, from: int, to: int, amou
 		"source": PlayerItemCommandService.slot_fingerprint(inventory.get_slot(from)),
 		"target": PlayerItemCommandService.slot_fingerprint(destination.get_slot(to)),
 	}
+	if action == PlayerItemCommandService.SlotAction.AUTO_DEPOSIT:
+		command["settlement_revision"] = GameSession.settlement.revision
+	return command
 
 @rpc("any_peer", "call_remote", "reliable")
 func _request_slot_command(command: Dictionary) -> void:

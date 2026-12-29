@@ -129,6 +129,8 @@ func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
 	var kind := PlayerItemCommandService.SlotInventory.MAIN
 	var remote := service.make_slot_intent(action, kind, 0, 17, 2)
 	t.assert_true(not GameSession.execute_slot_command(actor.peer_id, remote).success and bag.count(&"berry") == 2, "remote slot transfer denied")
+	var auto := service.make_slot_intent(PlayerItemCommandService.SlotAction.AUTO_DEPOSIT, kind, -1, -1)
+	t.assert_equal(GameSession.execute_slot_command(actor.peer_id, auto).message, "HUD_STORAGE_RANGE", "auto-deposit requires the chest")
 	actor.global_position = chest.global_position + Vector2(-53, 0)
 	actor.movement.depth = 0.0
 	actor.velocity = Vector2.ZERO
@@ -169,6 +171,15 @@ func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
 	await InputProbe.double_click(t, panel.storage.slots[0])
 	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "double-click withdraws full stack")
 	await _storage_quantities(t, panel, bag, shared)
+	await InputProbe.click(t, panel.storage.auto_deposit)
+	t.assert_true(GameSession.last_message == "HUD_AUTO_NONE" and bag.count(&"berry") == 2, "empty chest accepts no new type")
+	shared.add_item(&"berry", 1)
+	await InputProbe._frames(t)
+	await InputProbe.click(t, panel.storage.auto_deposit)
+	t.assert_true(bag.count(&"berry") == 0 and shared.count(&"berry") == 3 and bag.count(&"water_drop") == 1, "auto-store only existing types")
+	await _shot(t, "auto_store")
+	await InputProbe.double_click(t, panel.storage.slots[0])
+	bag.remove_item(&"berry", 1)
 	actor.global_position = origin
 	await InputProbe._frames(t)
 	t.assert_true(not hud.status_menu.visible and not LocalInputContext.is_gameplay_blocked(), "moving away closes storage")
