@@ -187,6 +187,25 @@ func _test_transactions(t: Node) -> void:
 	t.assert_equal(player.inventory.call("get_slot", 7).quantity, 1, "deposit leaves partial stack at same cell")
 	t.assert_true(service.try_transfer(player, settlement, PlayerItemCommandService.TransferDirection.WITHDRAW, &"berry", "", 1).success, "storage withdrawal merges into sparse destination")
 	t.assert_equal(player.inventory.call("get_slot", 7).quantity, 2, "withdraw does not compact inventory")
+	var deposit := {
+		"owner_player_id": "tester", "session_id": "storage", "world_id": "settlement", "world_revision": 1,
+		"revision": player.item_state_revision, "sequence": 1, "action": PlayerItemCommandService.SlotAction.DEPOSIT,
+		"inventory": PlayerItemCommandService.SlotInventory.MAIN, "from": 7, "to": 0, "amount": 2,
+		"source": player.inventory.get_slot(7).to_dict(), "target": {},
+	}
+	var cap := ContentRegistry.get_item(&"berry").max_stack
+	settlement.storage.initialize([ItemStack.new(&"berry", cap - 1)])
+	t.assert_true(not service.try_storage_command(player, settlement, deposit).success, "a concurrent deposit invalidates the empty target")
+	t.assert_equal(player.inventory.count(&"berry"), 2, "stale target costs nothing")
+	deposit.target = settlement.storage.get_slot(0).to_dict()
+	t.assert_true(service.try_storage_command(player, settlement, deposit).success, "drag merges up to the stack limit")
+	t.assert_equal([player.inventory.get_slot(7).quantity, settlement.storage.get_slot(0).quantity], [1, cap], "excess stays in the original slot")
+	deposit.revision = player.item_state_revision
+	deposit.to = 1
+	deposit.target = {}
+	deposit.amount = 1
+	t.assert_true(not service.try_storage_command(player, settlement, deposit).success, "a changed source cannot be dragged again")
+	player.inventory.add_item(&"berry", 1)
 	settlement.storage.initialize([ItemStack.new(&"berry", 1), ItemStack.new(&"moss_fiber", 4), ItemStack.new(&"rusty_scrap", 1)])
 	settlement.storage.move_slot(0, 6)
 	settlement.storage.move_slot(1, 4)
@@ -346,7 +365,7 @@ func _test_save_and_wire_limits(t: Node) -> void:
 	t.assert_true(mirror.inventory.to_slot_dict() == GameSession.player.inventory.to_slot_dict(), "v19 replicates exact source coordinates")
 	t.assert_equal(_totals(mirror.inventory), _totals(GameSession.player.inventory), "wire limitation does not lose or duplicate quantities")
 	t.assert_equal(SaveManager.CURRENT_VERSION, 8, "Save uses v8")
-	t.assert_equal(NetworkProtocol.VERSION, 43, "Protocol uses v43")
+	t.assert_equal(NetworkProtocol.VERSION, 46, "Protocol uses v46")
 	t.assert_equal(LocalPlayerProfile.PROFILE_VERSION, 1, "Profile remains v1")
 	GameSession.start_new_game()
 

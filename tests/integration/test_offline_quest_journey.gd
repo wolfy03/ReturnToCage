@@ -60,7 +60,14 @@ func run(t: Node) -> void:
 		var on_storage := func() -> void:
 			saved.append([state.completed, GameSession.settlement.facility_levels.get(&"workbench", 0), SaveManager.save_game("user://event_upgraded.json")])
 		GameSession.settlement.storage.changed.connect(on_storage, CONNECT_ONE_SHOT)
+		var hud := boot.get_node("%GameHUD")
 		await _interact(t, boot, &"workbench")
+		t.assert_true(saved.is_empty() and hud.status_menu.current == StatusMenu.Page.WORKBENCH, "opening the bench spends nothing")
+		await WindowInput.click(t, hud.upgrade_buttons[&"workbench"])
+		await WindowInput.key(t, KEY_ESCAPE)
+		await _interact(t, boot, &"workbench")
+		t.assert_true(hud.status_menu.current == StatusMenu.Page.WORKBENCH and not hud.upgrade_buttons[&"workbench"].visible, "max level still offers crafting")
+		await WindowInput.key(t, KEY_ESCAPE)
 		t.assert_equal(saved, [[true, 1, true]], "synchronous storage observer sees paid cost, changed level and completed quest and may save")
 		t.assert_true(state.completed, "paid facility upgrade completes both objectives")
 		var journal := boot.get_node("UILayer/QuestInterface") as QuestInterface

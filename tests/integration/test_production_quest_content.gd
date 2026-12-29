@@ -60,7 +60,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 124, "the registry includes the address label quest")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 125, "the registry includes the traffic achievement")
 	var bat := ContentRegistry.get_definition(&"bat") as EnemyDefinition
 	_t.assert_true(bat != null and bat.loot_table_id == &"bat_loot"
 			and ContentRegistry.get_definition(bat.loot_table_id) is LootTableDefinition, "bat drops use the shipped loot table")

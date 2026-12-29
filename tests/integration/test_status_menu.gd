@@ -37,6 +37,7 @@ func run(t: Node) -> void:
 	t.assert_true(viewport.encloses(hud.detail_panel.get_global_rect()), "the bottom HUD fits the viewport")
 	t.assert_true(hud.skill_bar.global_position.x > viewport.size.x * 0.5, "skills are on the right")
 	await _shot(t, "hud")
+	await _exercise_storage(t, hud)
 	await _exercise_map(t, app, menu)
 	GameSession.player.stats.set_base(&"mana", 37)
 	hud._update_vitals_label()
@@ -55,7 +56,7 @@ func run(t: Node) -> void:
 	t.assert_equal(menu.current, Page.SYSTEM, "Page Up wraps to System")
 	await InputProbe.key(t, KEY_PAGEDOWN)
 	t.assert_equal(menu.current, Page.STATUS, "Page Down wraps to Status")
-	for page in [Page.GEAR, Page.BAG, Page.SKILLS, Page.PERKS, Page.JOURNAL, Page.QUESTS, Page.STORAGE, Page.CRAFT, Page.MAP, Page.SYSTEM]:
+	for page in [Page.GEAR, Page.BAG, Page.SKILLS, Page.PERKS, Page.JOURNAL, Page.QUESTS, Page.MAP, Page.SYSTEM]:
 		await InputProbe.click(t, menu.tabs[page])
 		t.assert_true(menu.visible and menu.current == page and LocalInputContext.is_gameplay_blocked(), "select %s without releasing input" % page)
 		t.assert_equal(items.equipment_window.visible, page == Page.GEAR, "equipment visibility on %s" % page)
@@ -90,10 +91,17 @@ func run(t: Node) -> void:
 	t.assert_equal(menu.current, Page.QUESTS, "K selects quests inside status")
 	await InputProbe.key(t, KEY_TAB)
 	t.assert_true(not menu.visible and not LocalInputContext.is_gameplay_blocked(), "Tab closes a nested journal")
-	await InputProbe.key(t, KEY_TAB)
-	await InputProbe.click(t, menu.tabs[Page.CRAFT])
+	t.assert_true(not StatusMenu.TITLES.has("HUD_CRAFTING"), "Tab has no crafting shortcut")
+	await _open_workbench(t, hud)
 	await _shot(t, "craft_en")
-	await InputProbe.key(t, KEY_TAB)
+	var player: PlayerActor = hud.bound_player
+	player.movement.depth = 95.0
+	await InputProbe._frames(t)
+	t.assert_true(not menu.visible and not LocalInputContext.is_gameplay_blocked(), "leaving workbench depth closes crafting")
+	var service := t.get_tree().get_first_node_in_group(&"settlement_replication_service") as SettlementReplicationService
+	service.request_craft(&"health_potion_recipe")
+	t.assert_equal(GameSession.last_message, "Move closer to the workbench", "remote craft blocked before cost check")
+	player.movement.depth = 0.0
 	await _exercise_item_use(t, hud, items.inventory_window)
 	await _check_hotbar_save(t, hud)
 	await _exercise_potions(t, hud, items.inventory_window)
@@ -102,6 +110,111 @@ func run(t: Node) -> void:
 	await InputProbe._frames(t)
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
+	if OS.get_cmdline_user_args().has("--status-menu-only"):
+		# Let the mixer release the settlement loop before the standalone runner quits.
+		for frame in 20:
+			await t.get_tree().process_frame
+
+func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
+	t.assert_true(not StatusMenu.TITLES.has("HUD_STORAGE"), "Tab has no storage tab")
+	var actor: PlayerActor = hud.bound_player
+	var origin := actor.global_position
+	var chest := actor.get_parent().get_node("storage_chest") as InteractionTarget
+	var service := t.get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
+	var bag := GameSession.player.inventory
+	var shared := GameSession.settlement.storage
+	service.request_transfer(PlayerItemCommandService.TransferDirection.DEPOSIT, &"berry", 1)
+	t.assert_true(GameSession.last_message == "HUD_STORAGE_RANGE" and bag.count(&"berry") == 2, "remote deposit cannot consume items")
+	var action := PlayerItemCommandService.SlotAction.DEPOSIT
+	var kind := PlayerItemCommandService.SlotInventory.MAIN
+	var remote := service.make_slot_intent(action, kind, 0, 17, 2)
+	t.assert_true(not GameSession.execute_slot_command(actor.peer_id, remote).success and bag.count(&"berry") == 2, "remote slot transfer denied")
+	actor.global_position = chest.global_position + Vector2(-53, 0)
+	actor.movement.depth = 0.0
+	actor.velocity = Vector2.ZERO
+	for frame in 5:
+		await t.get_tree().physics_frame
+	await _shot(t, "storage_chest")
+	await InputProbe.key(t, KeyBindings.primary(&"interact"))
+	t.assert_true(hud.status_menu.current == Page.STORAGE and not hud.status_menu._navigation.visible, "chest interaction opens only storage")
+	var panel = hud.storage_panel
+	await InputProbe.click(t, panel.bag.slots[0])
+	await InputProbe.click(t, panel.bag.more)
+	t.assert_equal(panel.bag.amount, 2, "increase amount up to stack quantity")
+	await InputProbe.click(t, panel.bag.less)
+	await InputProbe.click(t, panel.bag.transfer)
+	t.assert_true(bag.count(&"berry") == 1 and shared.count(&"berry") == 1, "deposit one berry")
+	await InputProbe.click(t, panel.storage.slots[0])
+	await _shot(t, "storage")
+	await InputProbe.click(t, panel.storage.maximum)
+	await InputProbe.click(t, panel.storage.transfer)
+	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "withdraw one berry")
+	await InputProbe.click(t, panel.bag.maximum)
+	await InputProbe.click(t, panel.bag.transfer)
+	t.assert_true(bag.count(&"berry") == 0 and shared.count(&"berry") == 2 and panel.bag.transfer.disabled, "deposit all and clear stale selection")
+	await InputProbe.click(t, panel.storage.slots[0])
+	await InputProbe.click(t, panel.storage.maximum)
+	await InputProbe.click(t, panel.storage.transfer)
+	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "withdraw the entire stack")
+	await InputProbe._drag(t, panel.bag.slots[0], panel.storage.slots[17].get_global_rect().get_center())
+	t.assert_true(shared.get_slot(17) != null and shared.count(&"berry") == 2 and bag.count(&"berry") == 0, "drag deposits to exact chest slot")
+	await InputProbe._drag(t, panel.storage.slots[17], panel.bag.slots[1].get_global_rect().get_center())
+	t.assert_true(shared.count(&"berry") == 2 and bag.get_slot(1).item_id == &"water_drop", "a different item cannot be overwritten")
+	await InputProbe._drag(t, panel.storage.slots[17], panel.storage.slots[47].get_global_rect().get_center())
+	t.assert_true(shared.get_slot(17) == null and shared.get_slot(47) != null, "chest rearrangement reaches the last slot")
+	await InputProbe._drag(t, panel.storage.slots[47], panel.bag.slots[7].get_global_rect().get_center())
+	t.assert_true(bag.get_slot(7) != null and bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "drag withdraws to exact bag slot")
+	await InputProbe.double_click(t, panel.bag.slots[7])
+	t.assert_true(shared.count(&"berry") == 2 and bag.count(&"berry") == 0, "double-click deposits without eating")
+	await InputProbe.double_click(t, panel.storage.slots[0])
+	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "double-click withdraws full stack")
+	await _storage_quantities(t, panel, bag, shared)
+	actor.global_position = origin
+	await InputProbe._frames(t)
+	t.assert_true(not hud.status_menu.visible and not LocalInputContext.is_gameplay_blocked(), "moving away closes storage")
+	GameSession.last_message = ""
+
+func _storage_quantities(t: Node, panel, bag: InventoryModel, shared: InventoryModel) -> void:
+	bag.add_item(&"berry", 4)
+	await InputProbe._frames(t)
+	var first: Control = panel.bag.slots[0]
+	var last: Control = panel.storage.slots[47]
+	await InputProbe._drag(t, first, last.get_global_rect().get_center(), true)
+	t.assert_true(panel.dialog.visible and shared.count(&"berry") == 0, "no transfer until quantity is confirmed")
+	if not panel.dialog.visible:
+		return
+	await InputProbe.click(t, panel.dialog.get_cancel_button())
+	t.assert_true(bag.count(&"berry") == 6 and shared.count(&"berry") == 0, "cancel preserves both sides")
+	await InputProbe._drag(t, first, last.get_global_rect().get_center(), true)
+	shared.add_item(&"water_drop", 1)
+	shared.move_slot(0, 47)
+	await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(bag.count(&"berry") == 6 and shared.count(&"berry") == 0, "changed target cancels pending quantity")
+	shared.remove_item(&"water_drop", 1)
+	await InputProbe._frames(t)
+	await InputProbe._drag(t, first, last.get_global_rect().get_center(), true)
+	panel.entry.text = "7"
+	await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(bag.count(&"berry") == 6 and shared.count(&"berry") == 0, "reject excess amount")
+	await InputProbe._drag(t, first, last.get_global_rect().get_center(), true)
+	panel.entry.text = "4"
+	await _shot(t, "storage_amount")
+	await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 4, "deposit just four")
+	await InputProbe._drag(t, last, panel.storage.slots[10].get_global_rect().get_center(), true)
+	if panel.dialog.visible:
+		panel.entry.text = "2"
+		await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(shared.stacks().size() == 2 and shared.count(&"berry") == 4, "split inside chest")
+	await InputProbe.click(t, panel.storage.sort_button)
+	t.assert_true(shared.stacks().size() == 1 and shared.get_slot(0) != null and shared.count(&"berry") == 4, "sort compacts and merges storage")
+	await InputProbe._drag(t, panel.storage.slots[0], first.get_global_rect().get_center(), true)
+	if panel.dialog.visible:
+		panel.entry.text = "3"
+		await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(bag.count(&"berry") == 5 and shared.count(&"berry") == 1, "withdraw three to a matching stack")
+	await InputProbe.double_click(t, panel.storage.slots[0])
+	bag.remove_item(&"berry", 4)
 
 func _exercise_map(t: Node, app: AppRoot, menu: StatusMenu) -> void:
 	await InputProbe.key(t, KEY_M)
@@ -296,7 +409,7 @@ func _exercise_ui_scale(t: Node, app: AppRoot, hud: CanvasLayer) -> void:
 		t.assert_equal(GameSession.player.hotbar.key_for(&"skill_fireball"), 4, "scaled hotbar drag reaches target")
 		t.assert_equal(GameSession.player.hotbar.key_for(&"skill_heal"), 2, "scaled swap restores Heal")
 		if percent == 120:
-			for page in [Page.PERKS, Page.QUESTS, Page.CRAFT]:
+			for page in [Page.PERKS, Page.QUESTS, Page.MAP]:
 				await InputProbe.click(t, menu.tabs[page])
 				t.assert_equal(menu.current, page, "scaled navigation selects page %d" % page)
 				await _shot(t, "large_%d" % page)
@@ -587,16 +700,26 @@ func _check_hotbar_save(t: Node, hud: CanvasLayer) -> void:
 	t.assert_true(tolerated.fatal_error.is_empty() and tolerated.player != null and tolerated.player.hotbar.entry_at(1) == null \
 		and tolerated.player.hotbar.key_for(&"skill_sprint") == 8, "an ID the content no longer has only empties its key")
 
+func _open_workbench(t: Node, hud: CanvasLayer) -> void:
+	var actor: PlayerActor = hud.bound_player
+	var bench := actor.get_parent().get_node("workbench") as InteractionTarget
+	actor.global_position = bench.global_position
+	actor.movement.depth = 0.0
+	actor.velocity = Vector2.ZERO
+	for frame in 4:
+		await t.get_tree().physics_frame
+	await InputProbe.key(t, KeyBindings.primary(&"interact"))
+	t.assert_true(hud.status_menu.current == Page.WORKBENCH and not hud.status_menu._navigation.visible, "interaction opens standalone crafting")
+	t.assert_true(LocalInputContext.is_gameplay_blocked(), "crafting captures input")
+
 func _exercise_potions(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
 	LocalizationManager.set_language("ko", false)
-	var menu: StatusMenu = hud.status_menu
 	var bar: SkillSlotBar = hud.skill_bar
 	var state := GameSession.player
 	var storage := GameSession.settlement.storage
 	var combat := GameSession.get_player_runtime(GameSession.get_local_peer_id()).combat
 	var potions: Array[StringName] = [&"health_potion", &"mana_potion", &"stamina_potion"]
-	await InputProbe.key(t, KEY_TAB)
-	await InputProbe.click(t, menu.tabs[Page.CRAFT])
+	await _open_workbench(t, hud)
 	await InputProbe.click(t, hud.craft_buttons[&"health_potion_recipe"])
 	t.assert_equal(state.inventory.count(potions[0]), 0, "crafting requires storage materials")
 	var original_capacity := state.inventory.capacity
@@ -622,7 +745,7 @@ func _exercise_potions(t: Node, hud: CanvasLayer, bag: InventoryWindow) -> void:
 		t.assert_equal(state.inventory.count(id), 3, "crafting delivers %s to the owner" % id)
 	t.assert_true(storage.count(&"berry") == 0 and storage.count(&"moss_fiber") == 0 and storage.count(&"tree_bark") == 0 \
 		and storage.count(&"clean_pebble") == 0, "all recipe costs paid exactly once")
-	await InputProbe.click(t, menu.tabs[Page.BAG])
+	await InputProbe.key(t, KEY_I)
 	for index in potions.size():
 		var slot := _find_item_slot(bag, potions[index])
 		t.assert_true(slot != null, "potion appears in the consumables tab")

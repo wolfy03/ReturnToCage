@@ -118,7 +118,7 @@ func _labels(panel: QuestJournalPanel) -> Array:
 func _test_journals() -> void:
 	await InputProbe.key(_t, KEY_L)
 	var rows := _ui._achievements._visible_rows
-	_t.assert_equal(rows.size(), 12, "the journal lists twelve achievements")
+	_t.assert_equal(rows.size(), 13, "the journal lists thirteen achievements")
 	var texts := []
 	for index in _ui._achievements._list.item_count:
 		texts.append(_ui._achievements._list.get_item_text(index))
@@ -126,9 +126,12 @@ func _test_journals() -> void:
 	_t.assert_true(texts.has("???  ·  Hidden") and not texts.any(func(text: String) -> bool: return text.contains("Homeward") or text.contains("Seed")),
 		"the hidden one gives no clue in the list")
 	for index in rows.size():
-		if rows[index].id == &"emergency_escape":
-			_ui._achievements._select(index)
-	_t.assert_equal(_labels(_ui._achievements), ["???", "ACHIEVEMENT_HIDDEN_HINT"], "nor in its details")
+		if rows[index].id in [&"emergency_escape", &"jaywalking"]:
+			var journal := _ui._achievements
+			_t.assert_equal(journal._list.get_item_text(index), "???  ·  Hidden", "hidden title")
+			_t.assert_equal(journal._list.get_item_tooltip(index), "???  ·  Hidden", "hidden tooltip")
+			journal._select(index)
+			_t.assert_equal(_labels(journal), ["???", "ACHIEVEMENT_HIDDEN_HINT"], "hidden details")
 	for index in rows.size():
 		if rows[index].id == &"field_veteran":
 			_ui._achievements._select(index)

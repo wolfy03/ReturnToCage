@@ -1225,7 +1225,8 @@ func record_enemy_kill(enemy_id: StringName, killer_player_id: StringName = LOCA
 func record_enemy_kill_for_world(
 	world_id: StringName,
 	enemy_id: StringName,
-	killer_player_id: StringName = LOCAL_EVENT_ACTOR
+	killer_player_id: StringName = LOCAL_EVENT_ACTOR,
+	killed_by_traffic: bool = false
 ) -> void:
 	if not can_mutate_authoritative_state():
 		return
@@ -1234,7 +1235,13 @@ func record_enemy_kill_for_world(
 		return
 	session.record_kill(enemy_id)
 	var actor_id := get_local_player_id() if killer_player_id == LOCAL_EVENT_ACTOR else killer_player_id
-	report_gameplay_event(GameplayEvent.kill_enemy(actor_id, enemy_id))
+	var kill := GameplayEvent.kill_enemy(actor_id, enemy_id)
+	if killed_by_traffic and not actor_id.is_empty():
+		# One death, one normal kill, and a distinct personal achievement fact.
+		var traffic := GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.PIGEON_TRAFFIC_KILL, actor_id, enemy_id)
+		report_gameplay_events([kill, traffic])
+	else:
+		report_gameplay_event(kill)
 
 ## Adds the frame's time for every attached, living player on an expedition.
 ## Carry from an earlier world revision (a previous expedition, a death or a
@@ -1903,6 +1910,11 @@ func execute_slot_command(peer_id: int, command: Dictionary) -> CommandResult:
 	if actor.hurt.is_active() or actor.dodge.is_active() or actor.return_channel > 0.0:
 		return CommandResult.make(false, "Player is busy")
 	var player := get_player(peer_id)
+	if PlayerItemCommandService.storage_action(command.action):
+		var chest := actor.get_parent().get_node_or_null("storage_chest") as InteractionTarget
+		if not is_peer_in_settlement(peer_id) or chest == null or not chest.enabled or not chest.is_in_range(actor):
+			return CommandResult.make(false, "HUD_STORAGE_RANGE")
+		return _player_item_command_service.try_storage_command(player, settlement, command)
 	if command.action != PlayerItemCommandService.SlotAction.DROP:
 		return _player_item_command_service.try_slot_command(player, command)
 	if world.world_kind == PlayerWorldState.WorldKind.ADVENTURE:

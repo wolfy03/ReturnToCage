@@ -45,7 +45,7 @@ func bind(item: Node2D, unit: float, rise: float, tops: Array[AABB] = []) -> voi
 		_enable_silhouette(Color(1.0, 0.26, 0.14, 0.46))
 	elif owner_node is ResidentAgent:
 		_depth = -15.0
-	elif item.name == &"MiloVisual" or item.name == &"WorkbenchVisual":
+	elif item.name in [&"MiloVisual", &"WorkbenchVisual", &"StorageVisual"]:
 		_depth = GroundSpace.FACILITY_Z
 	elif owner_node is FieldDecoration and owner_node.name == &"WoodlandPath":
 		var trail := ShaderMaterial.new()

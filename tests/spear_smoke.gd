@@ -40,13 +40,14 @@ func _ready() -> void:
 	window.close()
 	check(actor.player_state().perk_effects.spear_damage == 3, "purchase spear training")
 	var hud := boot.get_node("%GameHUD")
-	var menu: StatusMenu = hud.status_menu
 	var storage := GameSession.settlement.storage
 	storage.add_item(&"tree_bark", 2)
 	storage.add_item(&"moss_fiber", 2)
 	storage.add_item(&"rusty_scrap", 7)
-	await InputProbe.key(self, KEY_TAB)
-	await InputProbe.click(self, menu.tabs[StatusMenu.Page.CRAFT])
+	actor.global_position = (region.get_node("workbench") as InteractionTarget).global_position
+	actor.movement.depth = 0.0
+	await frames(5)
+	await InputProbe.key(self, KeyBindings.primary(&"interact"))
 	await capture("spear_crafting")
 	await InputProbe.click(self, hud.craft_buttons[&"twig_spear_recipe"])
 	await InputProbe.click(self, hud.upgrade_buttons[&"workbench"])

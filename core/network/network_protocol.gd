@@ -59,7 +59,10 @@ extends RefCounted
 # v41 adds one merchant request for a selection from the bag and expedition.
 # v42 adds a single merchant request for multiple purchase lines.
 # v43 replicates overhead reactions on enemy snapshots and player hurt events.
-const VERSION := 43
+# v44 adds event type 12 to the owner-only achievement snapshot.
+# v45 adds slot-directed storage transfers.
+# v46 adds sorting and splitting shared storage slots.
+const VERSION := 46
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

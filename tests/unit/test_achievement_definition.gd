@@ -47,7 +47,7 @@ func _test_condition_rules(t: Node) -> void:
 		["is not valid for DEFEAT_BOSS", F.condition(&"c", OCCURRED, T.DEFEAT_BOSS, &"sewer_beetle")],
 		["EVENT_OCCURRED condition threshold must be 1", F.condition(&"c", OCCURRED, T.COLLECT_ITEM, &"berry", 2)],
 		["condition threshold out of range", F.condition(&"c", STAT, T.COLLECT_ITEM, &"berry", 0)],
-		["invalid achievement event type", F.condition(&"c", STAT, 12, &"berry")],
+		["invalid achievement event type", F.condition(&"c", STAT, 13, &"berry")],
 		["invalid achievement condition kind", F.condition(&"c", 5, T.COLLECT_ITEM, &"berry")],
 	]
 	for row in cases:

@@ -2,7 +2,7 @@ class_name PlayerItemCommandService
 extends RefCounted
 
 enum TransferDirection { DEPOSIT, WITHDRAW }
-enum SlotAction { MOVE, SWAP, MERGE, SPLIT, SORT, DROP }
+enum SlotAction { MOVE, SWAP, MERGE, SPLIT, SORT, DROP, DEPOSIT, WITHDRAW, MOVE_STORAGE, SORT_STORAGE, SPLIT_STORAGE }
 enum SlotInventory { MAIN, PROTECTED }
 
 var registry: Node
@@ -169,6 +169,9 @@ static func slot_inventory(player: PlayerState, kind: int) -> InventoryModel:
 static func slot_fingerprint(stack: ItemStack) -> Dictionary:
 	return stack.to_dict() if stack != null else {}
 
+static func storage_action(action: int) -> bool:
+	return action in [SlotAction.DEPOSIT, SlotAction.WITHDRAW, SlotAction.MOVE_STORAGE, SlotAction.SORT_STORAGE, SlotAction.SPLIT_STORAGE]
+
 static func valid_slot_command(command: Dictionary) -> bool:
 	if command.size() != 13:
 		return false
@@ -187,6 +190,51 @@ static func valid_slot_command(command: Dictionary) -> bool:
 		if not fingerprint.is_empty() and (fingerprint.size() != 4 or not fingerprint.get("quantity") is int or not fingerprint.get("durability") is int or not fingerprint.has("instance_id") or not SaveData.valid_stack(fingerprint, PackedStringArray())):
 			return false
 	return true
+
+func try_storage_command(player: PlayerState, settlement: SettlementState, command: Dictionary) -> CommandResult:
+	if not valid_slot_command(command) or not storage_action(command.action) or command.inventory != SlotInventory.MAIN:
+		return CommandResult.make(false, "Invalid storage command")
+	if player == null or settlement == null or command.revision != player.item_state_revision:
+		return CommandResult.make(false, "Stale inventory revision")
+	var source := player.inventory if command.action == SlotAction.DEPOSIT else settlement.storage
+	var destination := player.inventory if command.action == SlotAction.WITHDRAW else settlement.storage
+	if command.action == SlotAction.SORT_STORAGE:
+		if command.from != -1 or command.to != -1 or command.amount != 0 or not command.source.is_empty() or not command.target.is_empty():
+			return CommandResult.make(false, "Invalid storage sort")
+		return source.sort_slots()
+	var stack := source.get_slot(command.from)
+	var target := destination.get_slot(command.to)
+	if stack == null or command.source != slot_fingerprint(stack) or command.target != slot_fingerprint(target):
+		return CommandResult.make(false, "Inventory slot contents changed")
+	if command.action == SlotAction.SPLIT_STORAGE:
+		return source.split_stack(command.from, command.to, command.amount)
+	if command.action == SlotAction.MOVE_STORAGE:
+		if command.amount != 0:
+			return CommandResult.make(false, "Invalid inventory slot amount")
+		return source.move_slot(command.from, command.to)
+	if command.amount <= 0 or command.amount > stack.quantity or command.to < -1 or command.to >= destination.capacity:
+		return CommandResult.make(false, "Invalid slot transfer")
+	var output := stack.duplicate_stack()
+	output.quantity = command.amount
+	var definition := registry.get_item(stack.item_id) as ItemDefinition
+	if definition is EquipmentDefinition and output.instance_id.is_empty():
+		output.instance_id = ItemStack.new_instance_id(stack.item_id)
+	if _instance_conflicts(player, settlement, output.instance_id):
+		return CommandResult.make(false, "Duplicate item instance across player and settlement")
+	if target != null:
+		if definition is EquipmentDefinition or not InventoryModel.stacks_match_for_merge(target, output):
+			return CommandResult.make(false, "HUD_STORAGE_OCCUPIED")
+		output.quantity = mini(output.quantity, definition.max_stack - target.quantity)
+		if output.quantity <= 0:
+			return CommandResult.make(false, "INVENTORY_DROP_STACK_FULL")
+	player.begin_item_update()
+	settlement.begin_update()
+	var result := source.transfer_to(destination, [stack], [output], [], command.from, command.to)
+	settlement.end_update()
+	player.end_item_update()
+	if result.success:
+		result.message = "Deposited item" if command.action == SlotAction.DEPOSIT else "Withdrew item"
+	return result
 
 func try_slot_command(
 	player: PlayerState,

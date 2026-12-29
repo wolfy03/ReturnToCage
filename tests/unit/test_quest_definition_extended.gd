@@ -18,9 +18,10 @@ func _test_enum_contract(t: Node) -> void:
 		[0, 1, 2, 3, 4], "shipped event values 0-4 are unchanged")
 	t.assert_equal([T.CRAFT_ITEM, T.COMPLETE_ADVENTURE, T.COMPLETE_QUEST, T.DEFEAT_BOSS, T.PLAYER_DEATH,
 		T.SURVIVE_DURATION, T.USE_ITEM], [5, 6, 7, 8, 9, 10, 11], "new event values 5-11 are fixed")
-	t.assert_equal(T.size(), 12, "no unreviewed event value exists")
+	t.assert_equal(T.PIGEON_TRAFFIC_KILL, 12, "vehicle kill event is append-only")
+	t.assert_equal(T.size(), 13, "no unreviewed event value exists")
 	t.assert_equal(QuestObjectiveDefinition.QUEST_OBJECTIVE_TYPES, [0, 1, 2, 3, 4], "quest objectives allow only the original kinds")
-	t.assert_true(not QuestObjectiveDefinition.is_known_type(12) and not QuestObjectiveDefinition.is_known_type(-1), "unknown event values are rejected")
+	t.assert_true(not QuestObjectiveDefinition.is_known_type(13) and not QuestObjectiveDefinition.is_known_type(-1), "unknown event values are rejected")
 	t.assert_equal([QuestDefinition.Scope.PERSONAL, QuestDefinition.Scope.PARTY, QuestDefinition.Scope.WORLD], [0, 1, 2], "scope values are unchanged")
 	t.assert_equal([QuestDefinition.Category.MAIN, QuestDefinition.Category.SIDE], [0, 1], "category values")
 	t.assert_equal([QuestDefinition.StartPolicy.EXPLICIT, QuestDefinition.StartPolicy.NPC, QuestDefinition.StartPolicy.AUTO], [0, 1, 2], "start policy values")
@@ -93,6 +94,11 @@ func _test_targets_and_amounts(t: Node) -> void:
 		[T.PLAYER_DEATH, actor, &"player_death", 1, true], [T.PLAYER_DEATH, actor, &"player_death", 2, false],
 		[T.PLAYER_DEATH, &"", &"player_death", 1, false],
 		[T.SURVIVE_DURATION, actor, &"survive_seconds", 600, true], [T.SURVIVE_DURATION, &"", &"survive_seconds", 1, false],
+		[T.PIGEON_TRAFFIC_KILL, actor, &"pigeon_diver", 1, true],
+		[T.PIGEON_TRAFFIC_KILL, actor, &"pigeon_bruiser", 1, true],
+		[T.PIGEON_TRAFFIC_KILL, actor, &"frog", 1, false],
+		[T.PIGEON_TRAFFIC_KILL, &"", &"pigeon_diver", 1, false],
+		[T.PIGEON_TRAFFIC_KILL, actor, &"pigeon_diver", 2, false],
 		[T.USE_ITEM, actor, &"water_drop", 1, true], [T.USE_ITEM, &"", &"water_drop", 1, false],
 	]
 	for row in events:
@@ -102,7 +108,7 @@ func _test_targets_and_amounts(t: Node) -> void:
 	overflow.amount = max_amount + 1
 	t.assert_true(not overflow.is_valid(ContentRegistry), "amount above signed int32 is rejected")
 	var unknown := GameplayEvent.new(T.COLLECT_ITEM, actor, &"rusty_scrap", 1)
-	unknown.type = 12 as QuestObjectiveDefinition.ObjectiveType
+	unknown.type = 13 as QuestObjectiveDefinition.ObjectiveType
 	t.assert_true(not unknown.is_valid(ContentRegistry), "unknown event type is rejected")
 
 func _test_objective_validation(t: Node) -> void:
@@ -123,7 +129,7 @@ func _test_objective_validation(t: Node) -> void:
 		"invalid quest objective amount": [F.objective(&"zero_amount", T.COLLECT_ITEM, &"berry", 0)],
 		"target type mismatch": [F.objective(&"wrong_target", T.KILL_ENEMY, &"berry")],
 		"cannot be a quest objective": [F.objective(&"quest_chain", T.COMPLETE_QUEST, &"sewer_supplies")],
-		"invalid quest objective type": [F.objective(&"unknown", 12, &"berry")],
+		"invalid quest objective type": [F.objective(&"unknown", 13, &"berry")],
 	}
 	for fragment: String in cases:
 		var objectives: Array[QuestObjectiveDefinition] = []

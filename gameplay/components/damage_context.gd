@@ -23,6 +23,7 @@ var causes_hurt: bool = true
 var can_be_evaded: bool = true
 ## An independent impact can follow the hit that pushed an actor into it.
 var ignore_hit_cooldown: bool = false
+var is_vehicle_impact: bool = false
 
 func _init(p_amount: float = 0.0, p_type: StringName = &"physical", p_source: Node = null, p_faction: StringName = &"neutral", p_knockback: Vector2 = Vector2.ZERO) -> void:
 	amount = p_amount

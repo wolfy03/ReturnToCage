@@ -2,6 +2,14 @@
 
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
+## Shared storage
+
+Every player can deposit from the main bag and withdraw from shared storage. For both directions the host checks world readiness and the authoritative actor's interaction shape and depth against the settlement chest. Protocol v45 added deposit, withdrawal and storage moves. Protocol v46 adds shared sorting and stack splitting. The host checks chest proximity for both operations. The host checks both slot contents and the player's item revision before committing the two layouts together. A destination of -1 requests automatic placement for deposits and withdrawals. Pending expedition loot still requires the host to claim it.
+
+## Workbench access
+
+Crafting and facility upgrades use the existing settlement commands. The host checks the requesting player's interaction shape and depth against the workbench in that player's world before spending storage materials. Opening the window is local and costs nothing. Cage furniture uses its own menu and is independent of the workbench.
+
 ## Local debug controls
 
 F10 is available offline and on a fully initialized host in debug builds. Joining a server closes the panel and clears its toggles. Map travel has no RPC. The host uses preflight, spawn assignment and roster replication for its own player. Moving across expeditions transfers only the host's unsecured inventory. Returning to settlement uses normal loot settlement. Other peers still need a valid nearby gate, passage or escape.
@@ -21,6 +29,10 @@ landing and updates player health once on impact. Clients receive the existing e
 movement and health snapshots. No additional input command is required.
 All participants need the same region content.
 Clients predating v39 cannot load these destinations.
+
+## Traffic achievement (protocol v44)
+
+Owner achievement snapshots can contain event type 12 for a pigeon pushed into traffic and killed by a vehicle. Older clients reject this statistic, so the handshake requires v44. The host verifies the contributor before emitting the personal event alongside the ordinary kill.
 
 ## Overhead reactions (protocol v43)
 

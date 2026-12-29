@@ -107,7 +107,20 @@ HUD_SKILLS,,Skills,스킬
 HUD_PERKS,,Perks,퍽
 HUD_JOURNAL,,Journal,일지
 HUD_QUESTS,,Quests,퀘스트
-HUD_STORAGE,,Storage,보관
+HUD_STORAGE,,Storage chest,창고
+PROMPT_USE_STORAGE,,Open storage chest,창고 열기
+HUD_STORAGE_OCCUPIED,,Choose an empty slot or a matching stack.,빈 칸이나 같은 아이템이 있는 칸을 선택하세요.
+HUD_STORAGE_HELP,,Drag to move · Shift + drag to choose an amount · Double-click to transfer a stack,드래그로 이동 · Shift + 드래그로 수량 지정 · 더블클릭으로 한 묶음 이동
+HUD_STORAGE_SORT,,Sort storage,창고 정렬
+HUD_STORAGE_QUANTITY,,Choose quantity,이동 수량 선택
+HUD_STORAGE_MOVE,,Move,옮기기
+HUD_STORAGE_RANGE,,Move closer to the storage chest.,창고에 더 가까이 다가가세요.
+HUD_DEPOSIT,,Deposit,넣기
+HUD_WITHDRAW,,Withdraw,꺼내기
+HUD_DEPOSITED,,Item stored.,창고에 넣었습니다.
+HUD_WITHDRAWN,,Item moved to bag.,가방으로 꺼냈습니다.
+HUD_TRANSFER_FULL,,Not enough space in the destination.,옮길 곳에 공간이 부족합니다.
+HUD_TRANSFER_MISSING,,Item no longer available.,옮길 아이템이 부족합니다.
 HUD_CRAFTING,,Crafting,제작
 HUD_MAP,,Map,지도
 HUD_MAP_LOCATION,,Current location,현재 위치
@@ -153,7 +166,7 @@ HUD_TOOLTIP_SETTLEMENT_ONLY,,Available at the crash site,추락지점에서 사�
 HUD_TOOLTIP_DIFFICULTY_LOCKED,,Expedition rules are fixed until return,귀환할 때까지 원정 규칙은 바뀌지 않습니다
 HUD_TOOLTIP_DIFFICULTY,,Difficulty for the next expedition,다음 원정의 난이도
 HUD_INVENTORY_NONE,,none,없음
-HUD_INVENTORY_SUMMARY,,STORAGE\n{storage}\nUNSECURED\n{unsecured},창고\n{storage}\n미확보\n{unsecured}
+HUD_UNSECURED,,Unsecured loot · {unsecured},미확보 전리품 · {unsecured}
 HUD_PENDING_LOOT,,PENDING (storage full): {items},보관 대기 (창고 가득 참): {items}
 HUD_ITEM_STACK,,{item} x{quantity},{item} x{quantity}
 HUD_STATUS_LINE,,Difficulty: {difficulty} | Workbench Lv.{level} | Buffs: {buffs},난이도: {difficulty} | 작업대 Lv.{level} | 효과: {buffs}
@@ -287,6 +300,7 @@ QUEST_GOAL_DEFEAT_BOSS,,Defeat boss,보스 처치
 QUEST_GOAL_DEATHS,,Deaths,사망
 QUEST_GOAL_SURVIVE,,Survive,생존
 QUEST_GOAL_USE,,Use,사용
+QUEST_GOAL_PIGEON_TRAFFIC_KILL,,Pigeons knocked into traffic and killed,차도로 밀어내 차량으로 처치한 비둘기
 QUEST_GOAL_WITH_TARGET,,{goal} · {target},{goal} · {target}
 QUEST_DURATION_HMS,,{hours}h {minutes}m {seconds}s,{hours}시간 {minutes}분 {seconds}초
 QUEST_DURATION_MS,,{minutes}m {seconds}s,{minutes}분 {seconds}초
@@ -404,6 +418,8 @@ PROMPT_ESCAPE,,Escape to the crash site,추락지점으로 탈출
 PROMPT_GATHER,,Gather {item} x{quantity},{item} 채집 x{quantity}
 PROMPT_PICK_UP,,Pick up {item} x{quantity},{item} 줍기 x{quantity}
 PROMPT_TALK_TO,,Talk to {npc},{npc}에게 말 걸기
+PROMPT_USE_WORKBENCH,,Use workbench,작업대 사용
+HUD_WORKBENCH_RANGE,,Move closer to the workbench.,작업대에 더 가까이 다가가세요.
 PROMPT_UPGRADE_WORKBENCH,,Upgrade workbench (3 scrap),작업대 강화 (고철 3개)
 PROMPT_EXIT,,{action} - {exit},{action} - {exit}
 PROMPT_FIELD_GATE_LOCKED,,Locked: improve the crash site,잠김: 추락지점을 발전시키세요
@@ -521,6 +537,8 @@ ACHIEVEMENT_FIRST_DISCOVERY_DESC,,Discover an escape point on an expedition.,원
 ACHIEVEMENT_FIRST_DISCOVERY_TITLE,,Little Explorer,꼬마 탐험가
 ACHIEVEMENT_FIRST_HUNT_DESC,,Defeat your first enemy.,첫 적을 처치하세요.
 ACHIEVEMENT_FIRST_HUNT_TITLE,,First Hunt,첫 사냥
+ACHIEVEMENT_JAYWALKING_DESC,,Knock a gangster pigeon into the road and let a passing car finish it off.,갱스터 비둘기를 차도로 밀어내 지나가는 차에 치여 죽게 하세요.
+ACHIEVEMENT_JAYWALKING_TITLE,,The Price of Jaywalking,무단횡단의 대가
 ACHIEVEMENT_FIRST_QUEST_DESC,,Complete all goals of a quest.,퀘스트의 모든 목표를 달성하세요.
 ACHIEVEMENT_FIRST_QUEST_TITLE,,First Assignment,첫 임무
 ACHIEVEMENT_FIRST_UPGRADE_DESC,,Upgrade a crash site facility.,추락지점 시설을 강화하세요.

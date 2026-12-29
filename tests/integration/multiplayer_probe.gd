@@ -341,6 +341,8 @@ func _process(_delta: float) -> void:
 				selected_peer = ids[1]
 				var actor := _actor(selected_peer)
 				start_position = actor.global_position
+				# This probe uses the sewer scene as its settlement fixture.
+				WorldHelpers.add_interaction(world, &"workbench", "HUD_CRAFTING", world.to_local(start_position), Vector2(90, 52), Color.WHITE)
 				_expect_settlement_upgrade.rpc(selected_peer)
 				state = ProbeState.SETTLEMENT_UPGRADE
 
@@ -376,6 +378,8 @@ func _process(_delta: float) -> void:
 		ProbeState.ITEM_USE:
 			if item_use_confirmations.size() == expected_players - 1:
 				print("PROBE OWNER-ONLY ITEM USE OK")
+				# Place the shared chest at the peers' spawn group in this sewer fixture.
+				WorldHelpers.add_interaction(world, &"storage_chest", "PROMPT_USE_STORAGE", world.to_local(_actor(selected_peer).global_position), Vector2(220, 52), Color.WHITE)
 				_expect_item_deposit.rpc(selected_peer)
 				state = ProbeState.ITEM_DEPOSIT
 		ProbeState.ITEM_DEPOSIT:
@@ -470,6 +474,7 @@ func _process(_delta: float) -> void:
 				actor.velocity = Vector2.ZERO
 				actor.facing = 1.0
 				enemy.global_position = actor.global_position + Vector2(38, 0)
+				enemy.depth = actor.movement.depth
 				enemy.health.invulnerable_remaining = 0.0
 				combat_enemy_id = enemy.network_entity_id
 				combat_enemy_health = enemy.health.current_health

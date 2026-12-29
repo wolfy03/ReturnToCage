@@ -150,13 +150,19 @@ func make_slot_intent(action: int, inventory_kind: int, from: int, to: int, amou
 	var inventory := PlayerItemCommandService.slot_inventory(player, inventory_kind)
 	if world == null or inventory == null or GameSession.session_id.is_empty():
 		return {}
+	var destination := inventory
+	if PlayerItemCommandService.storage_action(action):
+		if action != PlayerItemCommandService.SlotAction.DEPOSIT:
+			inventory = GameSession.settlement.storage
+		if action != PlayerItemCommandService.SlotAction.WITHDRAW:
+			destination = GameSession.settlement.storage
 	return {
 		"owner_player_id": String(GameSession.get_local_player_id()), "session_id": GameSession.session_id,
 		"world_id": String(world.world_id), "world_revision": world.revision,
 		"revision": player.item_state_revision, "sequence": _next_sequence(),
 		"action": action, "inventory": inventory_kind, "from": from, "to": to, "amount": amount,
 		"source": PlayerItemCommandService.slot_fingerprint(inventory.get_slot(from)),
-		"target": PlayerItemCommandService.slot_fingerprint(inventory.get_slot(to)),
+		"target": PlayerItemCommandService.slot_fingerprint(destination.get_slot(to)),
 	}
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -270,6 +276,8 @@ func _server_execute(
 		result = world_check
 	elif command_type == CommandType.TRANSFER and not GameSession.is_peer_in_settlement(peer_id):
 		result = CommandResult.make(false, "Storage transfer requires settlement state")
+	elif command_type == CommandType.TRANSFER and not _can_access_storage(actor):
+		result = CommandResult.make(false, "HUD_STORAGE_RANGE")
 	elif GameSession.phase not in [GameSession.Phase.SETTLEMENT, GameSession.Phase.ADVENTURE]:
 		result = CommandResult.make(false, "Item commands are unavailable in this phase")
 	else:
@@ -288,6 +296,12 @@ func _server_execute(
 		_emit_result(command_type, result.success, result.message)
 	else:
 		_send_result(peer_id, command_type, result.success, result.message)
+
+func _can_access_storage(actor: PlayerActor) -> bool:
+	if NetworkManager.is_multiplayer_active() and not NetworkManager.is_peer_world_ready(actor.peer_id):
+		return false
+	var chest := actor.get_parent().get_node_or_null("storage_chest") as InteractionTarget
+	return chest != null and chest.enabled and chest.is_in_range(actor)
 
 func _player_actor(peer_id: int) -> PlayerActor:
 	for candidate in get_tree().get_nodes_in_group(&"player"):

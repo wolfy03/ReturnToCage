@@ -167,10 +167,11 @@ func _server_execute(
 		_emit_result(command_type, false, "Settlement command rejected: stale sequence")
 		return
 	var runtime := GameSession.get_player_runtime(peer_id)
+	var actor := _settlement_actor(peer_id)
 	var result: CommandResult
 	if player_id.is_empty() or not GameSession.has_player(peer_id):
 		result = CommandResult.make(false, "Unknown settlement command player")
-	elif not _has_player_actor(peer_id):
+	elif actor == null:
 		result = CommandResult.make(false, "Settlement command player actor is unavailable")
 	elif not GameSession.is_peer_in_settlement(peer_id) \
 			or (NetworkManager.is_multiplayer_active() and not NetworkManager.is_peer_world_ready(peer_id)):
@@ -183,6 +184,8 @@ func _server_execute(
 		result = CraftingService.craft_furniture(String(target_id), GameSession.settlement, local_result and GameSession.debug_ignore_materials)
 		if result.success:
 			result.message = String(target_id)
+	elif not _at_workbench(actor):
+		result = CommandResult.make(false, "Move closer to the workbench")
 	elif command_type == CommandType.CRAFT:
 		result = GameSession.execute_craft_command(target_id, player_id)
 		if result.success and result.message.is_empty():
@@ -203,11 +206,15 @@ func _server_execute(
 			_send_result(peer_id, command_type, result.success, result.message)
 	)
 
-func _has_player_actor(peer_id: int) -> bool:
+func _settlement_actor(peer_id: int) -> PlayerActor:
 	for candidate in get_tree().get_nodes_in_group(&"player"):
 		if candidate is PlayerActor and candidate.peer_id == peer_id and candidate.is_simulation_authority():
-			return true
-	return false
+			return candidate
+	return null
+
+func _at_workbench(actor: PlayerActor) -> bool:
+	var bench := actor.get_parent().get_node_or_null("workbench") as InteractionTarget
+	return bench != null and bench.enabled and bench.is_in_range(actor)
 
 func _accept_sequence(peer_id: int, sequence: int) -> bool:
 	if peer_id <= 0 or sequence <= 0 or sequence > 0x7fffffff:
