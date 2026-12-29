@@ -178,7 +178,13 @@ func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
 	await InputProbe.click(t, panel.storage.auto_deposit)
 	t.assert_true(bag.count(&"berry") == 0 and shared.count(&"berry") == 3 and bag.count(&"water_drop") == 1, "auto-store only existing types")
 	await _shot(t, "auto_store")
-	await InputProbe.double_click(t, panel.storage.slots[0])
+	await InputProbe.click(t, panel.storage.deposit_all)
+	t.assert_true(bag.stacks().is_empty() and shared.count(&"water_drop") == 1 and shared.count(&"berry") == 3, "store all includes new types")
+	await _shot(t, "store_all")
+	await InputProbe.click(t, panel.storage.deposit_all)
+	t.assert_equal(GameSession.last_message, "HUD_STORE_ALL_EMPTY", "empty bag feedback")
+	for index in shared.stacks().size():
+		await InputProbe.double_click(t, panel.storage.slots[index])
 	bag.remove_item(&"berry", 1)
 	actor.global_position = origin
 	await InputProbe._frames(t)

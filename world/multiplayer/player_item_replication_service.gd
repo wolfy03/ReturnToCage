@@ -164,7 +164,7 @@ func make_slot_intent(action: int, inventory_kind: int, from: int, to: int, amou
 		"source": PlayerItemCommandService.slot_fingerprint(inventory.get_slot(from)),
 		"target": PlayerItemCommandService.slot_fingerprint(destination.get_slot(to)),
 	}
-	if action == PlayerItemCommandService.SlotAction.AUTO_DEPOSIT:
+	if action in PlayerItemCommandService.BATCH_DEPOSITS:
 		command["settlement_revision"] = GameSession.settlement.revision
 	return command
 

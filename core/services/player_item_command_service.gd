@@ -2,7 +2,9 @@ class_name PlayerItemCommandService
 extends RefCounted
 
 enum TransferDirection { DEPOSIT, WITHDRAW }
-enum SlotAction { MOVE, SWAP, MERGE, SPLIT, SORT, DROP, DEPOSIT, WITHDRAW, MOVE_STORAGE, SORT_STORAGE, SPLIT_STORAGE, AUTO_DEPOSIT }
+enum SlotAction { MOVE, SWAP, MERGE, SPLIT, SORT, DROP, DEPOSIT, WITHDRAW, MOVE_STORAGE, SORT_STORAGE, SPLIT_STORAGE, AUTO_DEPOSIT, DEPOSIT_ALL }
+
+const BATCH_DEPOSITS := [SlotAction.AUTO_DEPOSIT, SlotAction.DEPOSIT_ALL]
 enum SlotInventory { MAIN, PROTECTED }
 
 var registry: Node
@@ -170,12 +172,12 @@ static func slot_fingerprint(stack: ItemStack) -> Dictionary:
 	return stack.to_dict() if stack != null else {}
 
 static func storage_action(action: int) -> bool:
-	return action in [SlotAction.DEPOSIT, SlotAction.WITHDRAW, SlotAction.MOVE_STORAGE, SlotAction.SORT_STORAGE, SlotAction.SPLIT_STORAGE, SlotAction.AUTO_DEPOSIT]
+	return action in BATCH_DEPOSITS or action in [SlotAction.DEPOSIT, SlotAction.WITHDRAW, SlotAction.MOVE_STORAGE, SlotAction.SORT_STORAGE, SlotAction.SPLIT_STORAGE]
 
 static func valid_slot_command(command: Dictionary) -> bool:
 	if not command.get("action") is int:
 		return false
-	if command.action == SlotAction.AUTO_DEPOSIT:
+	if command.action in BATCH_DEPOSITS:
 		if command.size() != 14 or not command.get("settlement_revision") is int:
 			return false
 	elif command.size() != 13:
@@ -198,11 +200,12 @@ static func valid_slot_command(command: Dictionary) -> bool:
 
 ## Plan against a private layout so a full chest can still accept partial stacks.
 ## Commit the accepted inputs and outputs together using the normal transfer guards.
-func _auto_deposit(player: PlayerState, settlement: SettlementState) -> CommandResult:
+func _batch_deposit(player: PlayerState, settlement: SettlementState, matching_only: bool) -> CommandResult:
 	var chest := settlement.storage
 	var existing: Dictionary[StringName, bool] = {}
-	for stack in chest.stacks():
-		existing[stack.item_id] = true
+	if matching_only:
+		for stack in chest.stacks():
+			existing[stack.item_id] = true
 	var preview := InventoryModel.new(chest.capacity, chest.definition_resolver)
 	var initialized := preview.initialize_slots(chest.slots())
 	if not initialized.success:
@@ -211,7 +214,7 @@ func _auto_deposit(player: PlayerState, settlement: SettlementState) -> CommandR
 	var outputs: Array[ItemStack] = []
 	var full := false
 	for stack in player.inventory.stacks():
-		if not existing.has(stack.item_id):
+		if matching_only and not existing.has(stack.item_id):
 			continue
 		var output := stack.duplicate_stack()
 		if output.instance_id.is_empty() and registry.get_item(stack.item_id) is EquipmentDefinition:
@@ -230,14 +233,16 @@ func _auto_deposit(player: PlayerState, settlement: SettlementState) -> CommandR
 		inputs.append(stack)
 		outputs.append(output)
 	if inputs.is_empty():
-		return CommandResult.make(false, "HUD_AUTO_FULL" if full else "HUD_AUTO_NONE")
+		var empty_message := "HUD_AUTO_NONE" if matching_only else "HUD_STORE_ALL_EMPTY"
+		return CommandResult.make(false, "HUD_AUTO_FULL" if full else empty_message)
 	player.begin_item_update()
 	settlement.begin_update()
 	var result := player.inventory.transfer_to(chest, inputs, outputs)
 	settlement.end_update()
 	player.end_item_update()
 	if result.success:
-		result.message = "HUD_AUTO_PARTIAL" if full else "HUD_AUTO_DONE"
+		var done_message := "HUD_AUTO_DONE" if matching_only else "HUD_STORE_ALL_DONE"
+		result.message = "HUD_AUTO_PARTIAL" if full else done_message
 	return result
 
 func try_storage_command(player: PlayerState, settlement: SettlementState, command: Dictionary) -> CommandResult:
@@ -247,13 +252,13 @@ func try_storage_command(player: PlayerState, settlement: SettlementState, comma
 		return CommandResult.make(false, "Stale inventory revision")
 	var source := player.inventory if command.action == SlotAction.DEPOSIT else settlement.storage
 	var destination := player.inventory if command.action == SlotAction.WITHDRAW else settlement.storage
-	if command.action in [SlotAction.SORT_STORAGE, SlotAction.AUTO_DEPOSIT]:
+	if command.action == SlotAction.SORT_STORAGE or command.action in BATCH_DEPOSITS:
 		if command.from != -1 or command.to != -1 or command.amount != 0 or not command.source.is_empty() or not command.target.is_empty():
 			return CommandResult.make(false, "Invalid whole storage command")
-		if command.action == SlotAction.AUTO_DEPOSIT:
+		if command.action in BATCH_DEPOSITS:
 			if command.settlement_revision != settlement.revision:
 				return CommandResult.make(false, "Stale settlement revision")
-			return _auto_deposit(player, settlement)
+			return _batch_deposit(player, settlement, command.action == SlotAction.AUTO_DEPOSIT)
 		return source.sort_slots()
 	var stack := source.get_slot(command.from)
 	var target := destination.get_slot(command.to)

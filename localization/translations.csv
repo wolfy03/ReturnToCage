@@ -111,6 +111,10 @@ HUD_STORAGE,,Storage chest,창고
 PROMPT_USE_STORAGE,,Open storage chest,창고 열기
 HUD_STORAGE_OCCUPIED,,Choose an empty slot or a matching stack.,빈 칸이나 같은 아이템이 있는 칸을 선택하세요.
 HUD_STORAGE_HELP,,Drag to move · Shift + drag to choose an amount · Double-click to transfer a stack,드래그로 이동 · Shift + 드래그로 수량 지정 · 더블클릭으로 한 묶음 이동
+HUD_STORE_ALL,,Store all,전체 보관
+HUD_STORE_ALL_TOOLTIP,,Move everything from your main bag into shared storage.,기본 가방에 있는 모든 아이템을 공용 창고로 옮깁니다.
+HUD_STORE_ALL_DONE,,Stored everything from your main bag.,기본 가방의 모든 아이템을 보관했습니다.
+HUD_STORE_ALL_EMPTY,,Your main bag is empty.,기본 가방이 비어 있습니다.
 HUD_AUTO_DEPOSIT,,Auto-store,자동 보관
 HUD_AUTO_TOOLTIP,,Move all items from your main bag that match an item type already in shared storage.,공용 창고에 이미 있는 종류의 아이템을 기본 가방에서 한 번에 옮깁니다.
 HUD_AUTO_DONE,,Stored all matching items.,창고에 있는 종류의 아이템을 모두 보관했습니다.

@@ -695,6 +695,14 @@ func _run_host_scenario() -> void:
 	if carried == 0 or storage.count(&"berry") != total + carried or GameSession.get_player(b_peer).inventory.count(&"berry") != 0:
 		_fail("host auto-deposit did not conserve berries")
 		return
+	var seeds := storage.count(&"return_seed") + GameSession.get_player(b_peer).inventory.count(&"return_seed")
+	_send_command(b_peer, "DEPOSIT_ALL", seeds)
+	if not await _wait_until(func() -> bool: return _confirmed("DEPOSIT_ALL", b_peer)):
+		_fail("client deposit-all timed out")
+		return
+	if not GameSession.get_player(b_peer).inventory.stacks().is_empty() or storage.count(&"return_seed") != seeds:
+		_fail("host deposit-all did not conserve items")
+		return
 	if not await _check_shared_upgrade_notice(b_peer, c_peer):
 		return
 	_send_command(b_peer, "REENTER", 0)
@@ -836,6 +844,14 @@ func _command(command: String, value: int) -> void:
 				return
 			if bag.count(&"return_seed") != nonmatching:
 				_fail("auto-deposit also moved an unrelated item")
+				return
+			_confirm.rpc_id(1, command, {})
+		"DEPOSIT_ALL":
+			var items := get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
+			var bag := GameSession.get_local_player().inventory
+			items.request_slot_command(PlayerItemCommandService.SlotAction.DEPOSIT_ALL, PlayerItemCommandService.SlotInventory.MAIN)
+			if not await _wait_until(func() -> bool: return GameSession.settlement.storage.count(&"return_seed") == value and bag.stacks().is_empty()):
+				_fail("deposit-all did not update both mirrors")
 				return
 			_confirm.rpc_id(1, command, {})
 		"UPGRADE_WORKBENCH":

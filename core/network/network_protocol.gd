@@ -63,7 +63,8 @@ extends RefCounted
 # v45 adds slot-directed storage transfers.
 # v46 adds sorting and splitting shared storage slots.
 # v47 adds auto-deposit with a settlement revision guard.
-const VERSION := 47
+# v48 adds deposit-all for the main bag.
+const VERSION := 48
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:
