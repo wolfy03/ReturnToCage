@@ -2,6 +2,44 @@ class_name CageLayout
 extends RefCounted
 ## Personal furniture blueprint. X/Z and the model origin use grid units.
 const SIZE := Vector2i(16, 10)
+const SIZES := [SIZE, Vector2i(24,10), Vector2i(24,15), Vector2i(32,15)]
+const WRECKS := [Rect2i(12,0,4,3), Rect2i(6,7,5,3), Rect2i(0,0,4,3)]
+const ORDERS := ["clear_wheel", "pen", "clear_house"]
+var cleared := 0
+var has_pen := false
+var damaged := false
+var size: Vector2i:
+	get: return SIZES[cleared]
+
+static func profile_path() -> String:
+	var id := NetworkManager.local_profile_player_id()
+	return "user://cage_%s.json" % id if not id.is_empty() else ""
+
+func debris() -> Array:
+	return WRECKS.slice(cleared) if damaged else []
+
+func collect_pen() -> bool:
+	if not writable or cleared != 1 or has_pen:
+		return false
+	has_pen = true
+	if save():
+		return true
+	has_pen = false
+	return false
+
+func expand() -> bool:
+	if not writable or cleared >= ORDERS.size() or (cleared == 1 and not has_pen):
+		return false
+	var previous := has_pen
+	has_pen = false
+	cleared += 1
+	if save():
+		_history.clear()
+		return true
+	cleared -= 1
+	has_pen = previous
+	return false
+
 const DOOR := Rect2i(7, 0, 2, 2)
 const RADIUS := 0.31
 const COLORS := 5
@@ -50,8 +88,11 @@ func available(kind: String) -> int:
 	return count
 
 func can_walk(point: Vector2) -> bool:
-	if not Rect2(Vector2.ZERO, SIZE).grow(-RADIUS).has_point(point):
+	if not Rect2(Vector2.ZERO, size).grow(-RADIUS).has_point(point):
 		return false
+	for pile: Rect2i in debris():
+		if Rect2(pile).grow(RADIUS).has_point(point):
+			return false
 	for item in items:
 		if item.kind == "fence" and item.get("active", false):
 			continue
@@ -112,10 +153,13 @@ func problem(candidate: Dictionary, replace: int, actor: Vector2) -> String:
 
 func _check(candidate: Dictionary, replace: int, actor: Vector2, check_paths: bool) -> String:
 	var rect := bounds(candidate)
-	if not Rect2i(Vector2i.ZERO, SIZE).encloses(rect):
+	if not Rect2i(Vector2i.ZERO, size).encloses(rect):
 		return "UI_CAGE_OUT"
 	if rect.intersects(DOOR):
 		return "UI_CAGE_DOOR_CLEAR"
+	for pile: Rect2i in debris():
+		if rect.intersects(pile):
+			return "UI_CAGE_DEBRIS"
 	var rug: bool = candidate.kind == "rug"
 	if not rug and Rect2(rect).grow(RADIUS).has_point(actor):
 		return "UI_CAGE_OCCUPIED"
@@ -130,8 +174,14 @@ func _check(candidate: Dictionary, replace: int, actor: Vector2, check_paths: bo
 			_mark(old, blocked)
 	if check_paths and not rug:
 		_mark(rect, blocked)
-		if not _connected(blocked):
-			return "UI_CAGE_PATH"
+		# A wall along today's boundary must not seal off tomorrow's extension.
+		for level in range(cleared, SIZES.size()):
+			var occupied := blocked.duplicate()
+			if damaged:
+				for i in range(level, WRECKS.size()):
+					_mark(WRECKS[i], occupied)
+			if not _connected(occupied, SIZES[level]):
+				return "UI_CAGE_PATH"
 	return ""
 
 static func _mark(rect: Rect2i, blocked: Dictionary) -> void:
@@ -139,10 +189,10 @@ static func _mark(rect: Rect2i, blocked: Dictionary) -> void:
 		for z in range(rect.position.y, rect.end.y):
 			blocked[Vector2i(x, z)] = true
 
-static func _connected(visited: Dictionary) -> bool:
+static func _connected(visited: Dictionary, dimensions: Vector2i) -> bool:
 	var open := [DOOR.position]
 	visited[DOOR.position] = true
-	var room := Rect2i(Vector2i.ZERO, SIZE)
+	var room := Rect2i(Vector2i.ZERO, dimensions)
 	while not open.is_empty():
 		var cell: Vector2i = open.pop_back()
 		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
@@ -150,7 +200,7 @@ static func _connected(visited: Dictionary) -> bool:
 			if room.has_point(neighbor) and not visited.has(neighbor):
 				visited[neighbor] = true
 				open.append(neighbor)
-	return visited.size() == SIZE.x * SIZE.y
+	return visited.size() == dimensions.x * dimensions.y
 
 func place(candidate: Dictionary, replace: int, actor: Vector2) -> bool:
 	if replace < -1 or replace >= items.size() or not ITEMS.has(candidate.get("kind")):
@@ -192,6 +242,9 @@ func undo(actor: Vector2) -> bool:
 	return true
 
 func open(path: String) -> void:
+	cleared = 0
+	has_pen = false
+	damaged = true
 	_path = path
 	_history.clear()
 	items = []
@@ -200,7 +253,7 @@ func open(path: String) -> void:
 	if not writable or not FileAccess.file_exists(path):
 		return
 	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null or file.get_length() > 65536:
+	if file == null or file.get_length() > 262144:
 		writable = false
 		return
 	var data: Variant = JSON.parse_string(file.get_as_text())
@@ -211,9 +264,22 @@ func open(path: String) -> void:
 		_owned.clear()
 
 func _restore(data: Variant) -> bool:
-	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != 2) or not data.get("items") is Array:
+	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != 2 and data.get("version") != 3) or not data.get("items") is Array:
 		return false
-	if data.items.size() > SIZE.x * SIZE.y * 2:
+	# Preserve pre-restoration furniture and the paths between pieces.
+	damaged = data.items.is_empty()
+	if data.version == 3:
+		var level: Variant = data.get("cleared")
+		if not (level is int or level is float) or not is_finite(level) or level != floor(level) or level < 0 or level >= SIZES.size():
+			return false
+		if not data.get("pen") is bool or not data.get("damaged") is bool:
+			return false
+		cleared = int(data.cleared)
+		has_pen = data.pen
+		damaged = data.damaged
+		if has_pen and cleared != 1:
+			return false
+	if data.items.size() > size.x * size.y * 2:
 		return false
 	items = []
 	for raw: Variant in data.items:
@@ -221,7 +287,7 @@ func _restore(data: Variant) -> bool:
 			return false
 		for key in ["x", "z", "color", "turn"]:
 			var v: Variant = raw.get(key)
-			if not (v is int or v is float) or not is_finite(v) or v != floor(v) or v < 0 or v > SIZE.x:
+			if not (v is int or v is float) or not is_finite(v) or v != floor(v) or v < 0 or v > size.x:
 				return false
 		if raw.turn >= 4 or raw.color >= COLORS:
 			return false
@@ -235,7 +301,7 @@ func _restore(data: Variant) -> bool:
 		items.append(item)
 		if data.version == 1:
 			grant(item.kind)
-	if data.version == 2:
+	if data.version >= 2:
 		if not data.get("owned") is Dictionary:
 			return false
 		for kind in data.owned:
@@ -255,7 +321,8 @@ func save() -> bool:
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify({"version": 2, "items": items, "owned": _owned}))
+	file.store_string(JSON.stringify({"version": 3, "items": items, "owned": _owned,
+		"cleared": cleared, "pen": has_pen, "damaged": damaged}))
 	file.flush()
 	var ok := file.get_error() == OK
 	file.close()

@@ -45,6 +45,38 @@ func _ready() -> void:
 	(get_node("PlayerSpawnManager") as PlayerSpawnManager).initialize_spawns()
 	if not server_runtime_mode:
 		add_child((load("res://presentation/diorama/diorama.tscn") as PackedScene).instantiate())
+		_refresh_pen()
+
+# Like the room blueprint, this quest prop belongs to the local profile.
+func _refresh_pen() -> void:
+	if not is_inside_tree() or has_node("lost_pen"):
+		return
+	var layout := CageLayout.new()
+	layout.open(CageLayout.profile_path())
+	if not layout.writable or layout.cleared != 1 or layout.has_pen:
+		return
+	var target := WorldHelpers.add_interaction(self, &"lost_pen", "PROMPT_CAGE_PEN",
+			Vector2(1325,517), Vector2(108,50), Color.TRANSPARENT, 4)
+	target.gather_depth = 12
+	var model := CageModels.new().ballpoint()
+	var diorama := get_node("Diorama")
+	model.scale = Vector3.ONE * diorama.UNIT
+	model.position = Vector3(target.position.x*diorama.UNIT,-(target.position.y+18)*diorama.RISE,target.gather_depth*diorama.UNIT)
+	model.rotation.y = -0.23
+	diorama.get_node("Stage/Set").add_child(model)
+	var label := WorldHelpers.add_label(target,"SIGN_CAGE_PEN",Vector2(0,-42))
+	_center_label(label)
+	target.activated.connect(func(actor: Node) -> void:
+		if not actor is PlayerActor or not actor.is_local_player() or not target.is_in_range(actor) or has_node("CageRoom"):
+			return
+		# Re-read after other trips indoors so recent furniture edits survive.
+		layout.open(CageLayout.profile_path())
+		if layout.collect_pen():
+			target.enabled = false
+			target.queue_free()
+			model.queue_free()
+			GameSession.notifications.notify_player(GameSession.get_local_player_id(),"UI_CAGE_PEN_FOUND")
+	)
 
 func _create_cage_door() -> void:
 	var door := WorldHelpers.add_interaction(self, &"cage_door", "PROMPT_CAGE_ENTER",
@@ -58,6 +90,7 @@ func _create_cage_door() -> void:
 				and not LocalInputContext.is_gameplay_blocked() and not has_node("CageRoom"):
 			var room := (load("res://world/cage/cage_room.tscn") as PackedScene).instantiate()
 			add_child(room)
+			room.tree_exited.connect(_refresh_pen, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 			actor.tree_exiting.connect(room.queue_free, CONNECT_ONE_SHOT)
 	)
 

@@ -27,7 +27,9 @@ var _release_move := false
 var _focus := ROOM_CENTER
 var _yaw := 0.0
 var _dim := 0.0
+var _floor: Node3D
 var _walls: Node3D
+var _order := ""
 var _foreground: Array[GeometryInstance3D] = []
 var _recipe_kind := ""
 var _pending := false
@@ -44,8 +46,7 @@ func _ready() -> void:
 	_paused_here = not NetworkManager.is_multiplayer_active() and not get_tree().paused
 	if _paused_here:
 		get_tree().paused = true
-	var id := NetworkManager.local_profile_player_id()
-	layout.open("user://cage_%s.json" % id if not id.is_empty() else "")
+	layout.open(Layout.profile_path())
 	if not layout.writable:
 		toolbar.notice("UI_CAGE_ERROR")
 	view.texture = stage.get_texture()
@@ -57,9 +58,7 @@ func _ready() -> void:
 	GameSession.storage_changed.connect(_refresh_recipe)
 	GameSession.crafting_rules_changed.connect(_refresh_recipe)
 	toolbar.refresh_stock(layout)
-	var interior := CageModels.new().interior()
-	_walls = interior.get_node("Walls")
-	stage.add_child(interior)
+	_build_room()
 	_marker.text = "▼"
 	_marker.font_size = 42
 	_marker.pixel_size = 0.0085
@@ -69,7 +68,6 @@ func _ready() -> void:
 	_marker.outline_size = 10
 	_marker.no_depth_test = true
 	stage.add_child(_marker)
-	_build_grid()
 	_refresh_models()
 	avatar.add_child(_shadow)
 	avatar.position = Vector3(feet.x,0.02,feet.y)
@@ -193,10 +191,13 @@ func _cutaway() -> void:
 			part.transparency = 0.83
 			_foreground.append(part)
 
+func _walk_center() -> Vector3:
+	return Vector3(clampf(feet.x, 8, layout.size.x-8), 1.19, clampf(feet.y, 5, layout.size.y-5))
+
 func _camera_step(delta: float) -> void:
 	var blend := 1.0-exp(-delta*6.8)
 	var close := _activity != null and _activity.kind not in ["lamp","fence"]
-	_focus = _focus.lerp(_activity.center if close else ROOM_CENTER, blend)
+	_focus = _focus.lerp(_activity.center if close else _walk_center(), blend)
 	_yaw = rotate_toward(_yaw,_activity.yaw if close else 0.0,delta*5.2)
 	camera.size = lerpf(camera.size,8.0 if close else 19.0,blend)
 	camera.rotation = Vector3(deg_to_rad(-34),_yaw,0)
@@ -250,7 +251,7 @@ func _mode(enabled: bool) -> void:
 	if _activity != null:
 		_stop_activity()
 	_marker.hide()
-	_focus = ROOM_CENTER
+	_focus = _walk_center()
 	_yaw = 0.0
 	_dim = 0.0
 	view.modulate = Color.WHITE
@@ -261,21 +262,34 @@ func _mode(enabled: bool) -> void:
 	_grid.visible = enabled
 	toolbar.set_mode(enabled)
 	camera.rotation_degrees.x = -44 if enabled else -34
-	camera.size = 21.5 if enabled else 19.0
-	var center := Vector3(8,0,5.88) if enabled else ROOM_CENTER
+	toolbar.restoration(layout, _pending)
+	camera.size = maxf(layout.size.x+5.5,layout.size.y*2.15) if enabled else 19.0
+	var center := Vector3(layout.size.x*0.5,0,layout.size.y*0.5+layout.size.y*0.11) if enabled else _focus
 	camera.position = center + camera.basis.z*22.0
 	_cancel()
 	if not editing:
 		_find_targets()
 
+func _build_room() -> void:
+	if is_instance_valid(_floor):
+		_floor.free()
+		_grid.free()
+	_floor = CageModels.new().interior(layout.size)
+	_walls = _floor.get_node("Walls")
+	stage.add_child(_floor)
+	_floor.add_child(CageModels.new().wreckage(layout))
+	_build_grid()
+
 func _build_grid() -> void:
 	var grid := CageModels.new()
-	for x in range(17):
-		grid.box(x,0.012,5,0.018,0.012,10,"76422d")
-	for z in range(11):
-		grid.box(8,0.012,z,16,0.012,0.018,"76422d")
+	for x in range(layout.size.x+1):
+		grid.box(x,0.012,layout.size.y*0.5,0.018,0.012,layout.size.y,"76422d")
+	for z in range(layout.size.y+1):
+		grid.box(layout.size.x*0.5,0.012,z,layout.size.x,0.012,0.018,"76422d")
 	_grid = grid.finish("Grid")
 	stage.add_child(_grid)
+	if _pad.is_inside_tree():
+		return
 	_pad.mesh = BoxMesh.new()
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -363,7 +377,34 @@ func _changed() -> void:
 	toolbar.refresh_stock(layout)
 	toolbar.notice("UI_CAGE_SAVE" if layout.save() else "UI_CAGE_ERROR")
 
+func _restore_space() -> void:
+	if editing or _activity != null or _pending or layout.cleared >= Layout.ORDERS.size():
+		return
+	if not layout.save():
+		toolbar.notice("UI_CAGE_ERROR")
+		return
+	if layout.cleared == 1:
+		if layout.has_pen:
+			_finish_restore()
+		return
+	if not is_instance_valid(_service):
+		toolbar.notice("UI_CAGE_FAILED")
+		return
+	_order = Layout.ORDERS[layout.cleared]
+	_pending = true
+	_refresh_recipe()
+	_service.request_furniture(_order)
+
+func _finish_restore() -> void:
+	if not layout.expand():
+		toolbar.notice("UI_CAGE_ERROR")
+		return
+	_build_room()
+	_mode(false)
+	toolbar.notice("UI_CAGE_CLEARED")
+
 func _refresh_recipe() -> void:
+	toolbar.restoration(layout, _pending)
 	if not _recipe_kind.is_empty():
 		toolbar.recipe(_recipe_kind,layout,_pending)
 
@@ -382,6 +423,17 @@ func _craft() -> void:
 	_service.request_furniture(_recipe_kind)
 
 func _on_craft_result(success: bool, message: String) -> void:
+	if not _order.is_empty():
+		if success and message != _order:
+			return
+		_order = ""
+		_pending = false
+		if success:
+			_finish_restore()
+		else:
+			toolbar.notice("HUD_CRAFT_MISSING" if message == "Not enough resources" else "UI_CAGE_FAILED")
+		_refresh_recipe()
+		return
 	if not _pending or (success and message != _recipe_kind):
 		return
 	_pending = false
@@ -396,7 +448,9 @@ func _on_craft_result(success: bool, message: String) -> void:
 func _command(action: String) -> void:
 	if _pending:
 		return
-	if action == "mode":
+	if action == "restore":
+		_restore_space()
+	elif action == "mode":
 		_mode(not editing)
 	elif action == "interact":
 		_interact()
@@ -472,7 +526,7 @@ func _on_pointer(event: InputEvent) -> void:
 	var dir := camera.project_ray_normal(pixel)
 	var p := origin - dir * (origin.y/dir.y)
 	var cell := Vector2i(floori(p.x),floori(p.z))
-	var over_floor := Rect2i(Vector2i.ZERO,Layout.SIZE).has_point(cell)
+	var over_floor := Rect2i(Vector2i.ZERO,layout.size).has_point(cell)
 	if over_floor and not candidate.is_empty() and cursor!=cell:
 		cursor = cell
 		_update_preview()
@@ -501,6 +555,9 @@ func _input(event: InputEvent) -> void:
 	var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
 	match key:
 		KEY_TAB: _command("next")
+		KEY_F:
+			if toolbar.can_restore():
+				_command("restore")
 		KEY_B: _command("mode")
 		KEY_ESCAPE:
 			if _activity != null:
@@ -521,5 +578,5 @@ func _input(event: InputEvent) -> void:
 		KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN:
 			if editing and not candidate.is_empty():
 				cursor += {KEY_LEFT:Vector2i.LEFT,KEY_RIGHT:Vector2i.RIGHT,KEY_UP:Vector2i.UP,KEY_DOWN:Vector2i.DOWN}[key]
-				cursor = cursor.clamp(Vector2i.ZERO,Layout.SIZE-Vector2i.ONE)
+				cursor = cursor.clamp(Vector2i.ZERO,layout.size-Vector2i.ONE)
 				_update_preview()

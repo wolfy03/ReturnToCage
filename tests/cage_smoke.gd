@@ -211,10 +211,51 @@ func _exercise() -> void:
 	room.layout.remove(1)
 	if OS.is_debug_build():
 		check(room.layout.available("dish")==1,"unplaced furniture survives re-entry")
+	room = await _restoration(room)
+	if room == null:
+		return
 	await _activities(room)
 	await _key(KEY_ESCAPE)
 	check(not get_tree().paused,"resume settlement")
 	check(GameSession.player.health==authority.health.max_health and GameSession.player.survival.hunger>99 and GameSession.player.survival.thirst>99,"vitals retained on return")
+
+func _restoration(room: Node) -> Node:
+	var storage := GameSession.settlement.storage
+	room._command("restore")
+	check(room.layout.cleared == 0, "insufficient materials leave the original floor")
+	GameSession.settlement.secure_loot([ItemStack.new(&"rusty_scrap",6),ItemStack.new(&"tree_bark",2),ItemStack.new(&"moss_fiber",4)])
+	await frames(4)
+	await _key(KEY_F)
+	check(room.layout.cleared == 1 and storage.count(&"rusty_scrap")==4 and storage.count(&"tree_bark")==0, "clear wheel for exact cost")
+	await _shot("wheel_cleared")
+	await _key(KEY_ESCAPE)
+	await frames(6)
+	var pen := world.get_node_or_null("lost_pen") as InteractionTarget
+	check(pen != null, "pen appears beyond field gate")
+	if pen == null:
+		return null
+	actor.global_position = pen.global_position
+	actor.movement.depth = pen.gather_depth
+	await frames(45)
+	await _shot("lost_pen")
+	await _key(KEY_E)
+	check(not world.has_node("lost_pen"), "take the quest pen")
+	actor.global_position = Vector2(GroundSpace.HOUSE_X,517)
+	actor.movement.depth = GroundSpace.HOUSE_Z + 29
+	await frames(12)
+	await _key(KEY_E)
+	room = world.get_node_or_null("CageRoom")
+	check(room != null and room.layout.has_pen, "carry pen home")
+	if room == null:
+		return null
+	await _key(KEY_F)
+	check(room.layout.cleared==2 and not room.layout.has_pen, "pry loose grille")
+	await _key(KEY_F)
+	check(room.layout.size == Vector2i(32,15) and storage.count(&"rusty_scrap")==0 and storage.count(&"moss_fiber")==0, "restore full cage")
+	await _key(KEY_B)
+	await _shot("restored")
+	await _key(KEY_B)
+	return room
 
 func _activities(room: Node) -> void:
 	var layout: CageLayout = room.layout

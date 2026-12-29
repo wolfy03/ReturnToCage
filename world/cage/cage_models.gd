@@ -103,18 +103,17 @@ func _face(x: float, y: float, z: float, s: float) -> void:
 		ball(x+side*s*0.11,y-s*0.13,z+s*0.21,s*0.32,s*0.24,s*0.11,CREAM)
 	ball(x,y-s*0.067,z+s*0.27,s*0.12,s*0.09,s*0.06,"963e34")
 
-func _gate(x: float, y: float, z: float) -> void:
-	box(x,y+1.15,z,2.35,2.3,0.15,DARK)
-	box(x,y+1.06,z+0.09,1.92,2.12,0.16,"1d292d")
+# A torn opening with a few wire ends still attached to the crossbar.
+func _breach(x: float, y: float, z: float) -> void:
 	for side in [-1,1]:
-		box(x+side*1.115,y+1.15,z+0.15,0.20,2.34,0.30,"20746f")
-		for h in [0.25,1.95]:
-			box(x+side*1.11,y+h,z+0.23,0.24,0.15,0.20,GOLD)
-		for j in 3:
-			box(x+side*(0.95-j*0.04),y+1.87+j*0.075,z+0.21,0.09,0.12,0.1,EDGE)
-	box(x,y+2.23,z+0.14,2.6,0.26,0.38,"209486")
-	box(x,y+2.4,z+0.14,2.77,0.1,0.42,"84d5b6")
-	_face(x,y+2.36,z+0.38,0.76)
+		var edge := Vector2(x+side*1.16,y)
+		var bend := edge + Vector2(side*0.25,1.18)
+		_rail(edge,bend,z,0.075,METAL)
+		_rail(bend,edge+Vector2(0,2.55),z,0.075,METAL)
+		_rail(edge+Vector2(0,2.55),Vector2(x,y+2.42),z,0.066,METAL)
+		for j in 2:
+			var start := Vector2(x+side*(0.48+j*0.31),y+2.48)
+			_rail(start,start+Vector2(side*0.15,-0.18-j*0.19),z,0.045,"708d90")
 
 # The right corner took the impact. All wires share the same folded roof.
 func _roof(x: float) -> float:
@@ -192,10 +191,12 @@ func exterior() -> Node3D:
 		_part("drum",Vector3(x,0.4,0.50),Vector3(0.73,0.22,0.73),"d64b34",Vector3(0,0,PI/2))
 	_part("drum",Vector3(3.18,0.4,0.50),Vector3(0.62,1.46,0.62),"81e1ec",Vector3(0,0,PI/2))
 	box(2.07,0.28,0.50,0.71,0.13,0.14,"dbf9f3",0.39)
-	_gate(gate,1.10,0.055)
-	for i in 5:
-		box(gate,0.99-i*0.22,0.13+i*0.078,2.18+i*0.08,0.25,0.11,WOOD)
-		box(gate,1.115-i*0.22,0.14+i*0.078,2.2+i*0.08,0.06,0.11,EDGE)
+	_breach(gate,1.1,0.07)
+	# The wire hatch has folded down over the plastic tray lip.
+	for i in range(-4,5):
+		_part("box",Vector3(gate+i*0.25,0.57,0.35),Vector3(0.04,1.27,0.045),METAL,Vector3(-0.46,0,0))
+	for i in 4:
+		box(gate,1.12-i*0.35,0.1+i*0.17,2.13,0.062,0.067,"769597",-0.025)
 	return finish("HamsterCage")
 
 func furniture(kind: String, paint := 0) -> Node3D:
@@ -369,53 +370,96 @@ static func apply_switch(model: Node3D, kind: String, amount: float) -> void:
 		"fence":
 			model.scale.y = lerpf(1.0,0.06,amount)
 
-func interior() -> Node3D:
+func ballpoint() -> Node3D:
+	# Model units here are map pixels, along the X axis.
+	for section in [[-12,97,10,"4879bf"],[43,15,11,"1d3f74"],[-65,11,9,"a8c7db"],[-74,8,5,METAL],[55,9,7,"ccdeed"]]:
+		_part("drum",Vector3(section[0],6,0),Vector3(section[2],section[1],section[2]),section[3],Vector3(0,0,PI/2))
+	box(28,12,1,40,2,3,"dbe7f1")
+	box(45,10,1,4,5,3,"dbe7f1")
+	box(-17,9,3.5,67,1,1,"a8d8f3")
+	for i in 6:
+		box(-53+i*3,6,0,1,10.5,10.5,"223e6a")
+	return finish("Ballpoint")
+
+func wreckage(layout: CageLayout) -> Node3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 947
+	for pile: Rect2i in layout.debris():
+		var center := Rect2(pile).get_center()
+		var x := center.x
+		var z := center.y
+		for i in 55:
+			var p := Vector3(x+rng.randf_range(-1.6,1.6),rng.randf_range(0.04,0.19),z+rng.randf_range(-1.22,1.22))
+			_part("box",p,Vector3(rng.randf_range(0.12,0.66),0.08,0.16),[CREAM,WOOD,EDGE][i%3],Vector3(0,rng.randf_range(-PI,PI),rng.randf_range(-0.42,0.42)))
+		match CageLayout.WRECKS.find(pile):
+			0: # Buckled running wheel with missing tread and a detached axle.
+				for i in range(3,22):
+					var a := TAU*i/24
+					var p := Vector3(x+cos(a)*1.24,0.53+sin(a)*0.32,z+sin(a))
+					_part("box",p,Vector3(0.22,0.42,0.34),"d45332" if i%3 else GOLD,Vector3(0,-a,0.21))
+					if i%4 == 0:
+						_part("box",p.lerp(Vector3(x,0.53,z),0.5),Vector3(1.22,0.09,0.1),METAL,Vector3(0,-a,0.22*sin(a)))
+				drum(x,0.59,z,0.46,0.5,GOLD)
+				box(x+0.9,0.31,z+0.84,1.47,0.17,0.19,METAL,-0.23)
+			1: # Crumpled grille pinning the cracked feeder to the floor.
+				for i in 12:
+					box(x-1.9+i*0.32,0.33,z-0.27,0.06,0.065,1.82,METAL)
+				for offset in [-1.1,0.46]:
+					box(x,0.34,z+offset,4.1,0.085,0.09,METAL)
+				_part("drum",Vector3(x,0.83,z),Vector3(0.78,2.2,0.78),"84cdda",Vector3(0,0,1.46))
+				_part("drum",Vector3(x-1.12,0.95,z),Vector3(0.9,0.28,0.9),"c95038",Vector3(0,0,1.46))
+				box(x+1.54,0.31,z+0.84,0.89,0.17,0.14,"b9dce5",0.42)
+				box(x-0.22,0.83,z+0.39,0.065,0.54,0.045,METAL,0.58)
+			2: # Two collapsed halves of the hideout roof.
+				for i in 4:
+					box(x-1.04+i*0.52,0.55,z-0.58,0.46,1.08,0.19,WOOD,0.22)
+				box(x-0.82,0.69,z,1.73,0.18,1.86,"bb4934",0.58)
+				box(x+0.8,0.38,z+0.14,1.71,0.21,1.82,"ce5b3d",-0.24)
+				box(x+0.68,0.42,z+1.06,1.88,0.17,0.19,EDGE,-0.24)
+	return finish("Wreckage")
+
+func interior(size := CageLayout.SIZE) -> Node3D:
+	var w := float(size.x)
+	var d := float(size.y)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 317
-	box(8,-0.4,5,16.5,0.67,10.5,"572c24")
-	box(8,-0.15,5,16.43,0.2,10.43,EDGE)
-	for z in 20:
-		for x in range(-1,4):
+	box(w/2,-0.4,d/2,w+0.5,0.67,d+0.5,"572c24")
+	box(w/2,-0.15,d/2,w+0.43,0.2,d+0.43,EDGE)
+	for z in size.y*2:
+		for x in range(-1,size.x/4):
 			var left := maxf(0,x*4+(z%3)*1.35)
-			var right := minf(16,(x+1)*4+(z%3)*1.35)
+			var right := minf(w,(x+1)*4+(z%3)*1.35)
 			if right <= left: continue
 			var tone: String = ["d79959","e0a260","d69253","e8ae6d","d99a57"][rng.randi_range(0,4)]
 			box((left+right)/2,-0.06,z*0.5+0.25,right-left-0.013,0.12,0.486,tone)
 			if right-left>1:
 				for i in 3:
 					box(rng.randf_range(left+0.45,right-0.45),0.002,z*0.5+rng.randf_range(0.05,0.45),rng.randf_range(0.3,0.87),0.005,0.012,"c38246")
-	# Tall back grille, low cutaway rails at the sides and front.
 	var floor_model := finish("Floor")
 	_parts = {}
-	box(8,1.75,-0.46,16.42,3.65,0.19,"3a6662")
-	for i in 41:
+	for span in [Vector2(-0.2,6.82),Vector2(9.18,w+0.2)]:
+		var middle: float = (span.x+span.y)/2
+		var length: float = span.y-span.x
+		box(middle,1.75,-0.46,length,3.65,0.19,"3a6662")
+		for y in [0.18,0.89]:
+			box(middle,y,-0.16,length,0.2,0.38,"255857")
+			box(middle,y+0.09,-0.13,length,0.05,0.43,"69b7a1")
+	box(w/2,3.53,-0.16,w+0.52,0.2,0.38,"255857")
+	for i in range(size.x*5/2+1):
 		var x := i*0.40
+		if absf(x-8) < 1.18:
+			box(x,3.0,-0.26,0.052,1.08,0.075,"b0c5a7")
+			continue
 		box(x,1.8,-0.26,0.052,3.6,0.075,"b0c5a7")
 		if i%5==0: box(x,1.86,-0.16,0.15,3.72,0.18,"21625b")
-	for y in [0.18,0.89,3.53]:
-		box(8,y,-0.16,16.52,0.2,0.38,"255857")
-		box(8,y+0.09,-0.13,16.55,0.05,0.43,"69b7a1")
-	for x in [-0.12,16.12]:
-		box(x,0.24,5,0.26,0.68,10.25,"226364")
-		box(x,0.61,5,0.31,0.1,10.27,"6dc3ac")
-		for z in 11:
+	_breach(8,0,-0.17)
+	for x in [-0.12,w+0.12]:
+		box(x,0.24,d/2,0.26,0.68,d+0.25,"226364")
+		box(x,0.61,d/2,0.31,0.1,d+0.27,"6dc3ac")
+		for z in size.y+1:
 			box(x,0.85,z,0.11,0.67,0.11,METAL)
-			if z%5==0: ball(x,1.24,z,0.22,0.22,0.22,GOLD)
-		box(x,1.13,5,0.12,0.14,10.22,"387b72")
-	box(8,-0.2,10.19,16.66,0.63,0.32,"226364")
-	box(8,0.11,10.19,16.7,0.09,0.35,"83d2ac")
-	for i in 21:
-		box(i*0.8,-0.22,10.37,0.11,0.11,0.04,GOLD)
-	_gate(8,0,-0.23)
-	for start: int in [0,9]:
-		for i in 28:
-			var x := start+i*0.25
-			var y := 3.47-sin(PI*i/28)*0.59
-			box(x+0.12,y,0.07,0.29,0.038,0.045,DARK,-cos(PI*i/28)*0.27)
-			if i%3==1:
-				drum(x,y-0.08,0.07,0.11,0.18,WOOD)
-				ball(x,y-0.23,0.07,0.21,0.27,0.21,["ffde74","ffa486","fffac1"][i%5%3])
-	for i in range(3):
-		box(8,0.012,0.42+0.32*i,1.91,0.025,0.29,"a45a39")
+		box(x,1.13,d/2,0.12,0.14,d+0.22,"387b72")
+	box(w/2,-0.2,d+0.19,w+0.66,0.63,0.32,"226364")
+	box(w/2,0.11,d+0.19,w+0.7,0.09,0.35,"83d2ac")
 	floor_model.add_child(finish("Walls"))
 	return floor_model

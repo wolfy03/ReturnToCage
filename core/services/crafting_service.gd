@@ -18,12 +18,19 @@ const FURNITURE := {
 	"waterer": {&"rusty_scrap": 2, &"water_drop": 1},
 }
 
+# Personal restoration orders share the host-validated storage exchange.
+const CLEARANCE := {
+	"clear_wheel": {&"rusty_scrap": 2, &"tree_bark": 2},
+	"clear_house": {&"rusty_scrap": 4, &"moss_fiber": 4},
+}
+
 static func craft_furniture(kind: String, settlement: SettlementState, ignore_materials := false) -> CommandResult:
-	if not FURNITURE.has(kind):
+	var recipe: Dictionary = CLEARANCE.get(kind, FURNITURE.get(kind, {}))
+	if recipe.is_empty():
 		return CommandResult.make(false, "Unknown recipe")
 	var costs: Array[ItemStack] = []
-	for id: StringName in FURNITURE[kind]:
-		costs.append(ItemStack.new(id, FURNITURE[kind][id]))
+	for id: StringName in recipe:
+		costs.append(ItemStack.new(id, recipe[id]))
 	if OS.is_debug_build() and ignore_materials:
 		return CommandResult.make(true)
 	return settlement.storage.exchange(costs, [])

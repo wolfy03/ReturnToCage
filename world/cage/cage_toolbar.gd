@@ -7,6 +7,9 @@ const PAPER := Color("fff0cf")
 const GOLD := Color("ffcc71")
 const TEAL := Color("225252")
 const MINT := Color("85e3c2")
+var _quest := Panel.new()
+var _goal := Label.new()
+var _details := Label.new()
 var _catalog := Control.new()
 var _hint := Label.new()
 var _message := Label.new()
@@ -74,9 +77,16 @@ func _ready() -> void:
 	_button(self,"next",tr("UI_CAGE_NEXT"),Rect2(840,648,157,49))
 	_hint.add_theme_stylebox_override("normal",_style(INK,Color("527774")))
 	_label(self,_hint,Rect2(337,648,606,49),"",PAPER,17)
-	_label(self,_message,Rect2(267,24,208,38),"",MINT,16)
+	_label(self,_message,Rect2(261,24,195,38),"",MINT,16)
 	_message.add_theme_constant_override("outline_size",5)
 	_message.add_theme_color_override("font_outline_color",INK)
+	_quest.position = Vector2(459,10)
+	_quest.size = Vector2(606,68)
+	_quest.add_theme_stylebox_override("panel",_style(INK,Color("52847a")))
+	add_child(_quest)
+	_label(_quest,_goal,Rect2(12,5,436,26),"",GOLD,17)
+	_label(_quest,_details,Rect2(12,32,436,26),"",PAPER,15)
+	_button(_quest,"restore","",Rect2(451,12,142,44))
 	add_child(_catalog)
 	_button(_catalog,"rotate","R  "+tr("UI_CAGE_ROTATE"),Rect2(543,22,122,43))
 	_button(_catalog,"color","C  "+tr("UI_CAGE_COLOR"),Rect2(674,22,120,43))
@@ -191,7 +201,41 @@ func recipe(kind: String, layout: CageLayout, pending: bool) -> void:
 	_hint.text = tr("UI_CAGE_ERROR" if not layout.writable else "HUD_CRAFT_MISSING")
 	_hint.visible = not layout.writable or (not free and not enough and available == 0)
 
+func can_restore() -> bool:
+	return _buttons.restore.is_visible_in_tree() and not _buttons.restore.disabled
+
+func restoration(layout: CageLayout, pending: bool) -> void:
+	var level := layout.cleared
+	var size := layout.size
+	var button: Button = _buttons.restore
+	var titles := ["UI_CAGE_WRECK_WHEEL","UI_CAGE_WRECK_PEN","UI_CAGE_WRECK_HOUSE","UI_CAGE_RESTORED"]
+	_goal.text = "%s  ·  %d × %d" % [tr(titles[level]), size.x, size.y]
+	button.visible = level < CageLayout.ORDERS.size()
+	if not button.visible:
+		button.disabled = true
+		_details.text = tr("UI_CAGE_FULL")
+		return
+	var next: Vector2i = CageLayout.SIZES[level+1]
+	_goal.text += "  →  %d × %d" % [next.x,next.y]
+	var ready := true
+	if level == 1:
+		ready = layout.has_pen
+		_details.text = tr("UI_CAGE_PEN_FOUND" if ready else "UI_CAGE_FIND_PEN")
+	else:
+		var costs: Dictionary = CraftingService.CLEARANCE[CageLayout.ORDERS[level]]
+		var lines: PackedStringArray = [tr("UI_CAGE_STORE")]
+		for id: StringName in costs:
+			var count := GameSession.settlement.storage.count(id)
+			lines.append("%s %d/%d" % [ContentText.name_of(id),count,costs[id]])
+			ready = ready and count >= costs[id]
+		_details.text = "   ·   ".join(lines)
+		ready = ready or GameSession.debug_ignore_materials
+	button.text = tr("UI_CAGE_WAIT") if pending else "F  "+tr("UI_CAGE_CLEAR")
+	button.disabled = pending or not layout.writable or not ready
+	_details.add_theme_color_override("font_color",MINT if ready else PAPER)
+
 func set_mode(editing: bool) -> void:
+	_quest.visible = not editing
 	_catalog.visible = editing
 	_mode.text = "B   " + (tr("UI_CAGE_DONE") if editing else tr("UI_CAGE_EDIT"))
 	_hint.position.y = 529 if editing else 648
@@ -202,6 +246,7 @@ func set_mode(editing: bool) -> void:
 	_hint.show()
 
 func prompt(action: String, multiple: bool) -> void:
+	_quest.show()
 	_return.visible = not action.is_empty()
 	_return.position.x = 368 if multiple else 452
 	_buttons.next.position.x = 755
@@ -212,6 +257,7 @@ func prompt(action: String, multiple: bool) -> void:
 	_hint.text = tr("UI_CAGE_GUIDE")
 
 func activity(use: CageActivity) -> void:
+	_quest.hide()
 	var text := tr(CageLayout.ITEMS[use.kind][3]) + "   ·   " + tr(CageActivity.ACTION[use.kind])
 	match use.kind:
 		"bed":
@@ -245,7 +291,7 @@ func hint(kind: String, issue: String) -> void:
 
 func notice(key: String) -> void:
 	_message.text = tr(key)
-	_message.add_theme_color_override("font_color", MINT if key in ["UI_CAGE_SAVE","UI_CAGE_CRAFTED"] else Color("ffad8a"))
+	_message.add_theme_color_override("font_color", MINT if key in ["UI_CAGE_SAVE","UI_CAGE_CRAFTED","UI_CAGE_CLEARED"] else Color("ffad8a"))
 	_notice_time = 2.1
 	_message.show()
 
