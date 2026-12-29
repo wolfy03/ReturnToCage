@@ -7,9 +7,9 @@ const PAPER := Color("fff0cf")
 const GOLD := Color("ffcc71")
 const TEAL := Color("225252")
 const MINT := Color("85e3c2")
-var _quest := Panel.new()
-var _goal := Label.new()
-var _details := Label.new()
+var _quest := Control.new()
+var _goals := {}
+var _details := {}
 var _catalog := Control.new()
 var _hint := Label.new()
 var _message := Label.new()
@@ -77,16 +77,22 @@ func _ready() -> void:
 	_button(self,"next",tr("UI_CAGE_NEXT"),Rect2(840,648,157,49))
 	_hint.add_theme_stylebox_override("normal",_style(INK,Color("527774")))
 	_label(self,_hint,Rect2(337,648,606,49),"",PAPER,17)
-	_label(self,_message,Rect2(261,24,195,38),"",MINT,16)
+	_label(self,_message,Rect2(405,588,470,38),"",MINT,16)
 	_message.add_theme_constant_override("outline_size",5)
 	_message.add_theme_color_override("font_outline_color",INK)
-	_quest.position = Vector2(459,10)
-	_quest.size = Vector2(606,68)
-	_quest.add_theme_stylebox_override("panel",_style(INK,Color("52847a")))
+	_quest.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_quest)
-	_label(_quest,_goal,Rect2(12,5,436,26),"",GOLD,17)
-	_label(_quest,_details,Rect2(12,32,436,26),"",PAPER,15)
-	_button(_quest,"restore","",Rect2(451,12,142,44))
+	for action in ["restore","repair"]:
+		var panel := Panel.new()
+		panel.position = Vector2(268 if action=="restore" else 672,10)
+		panel.size = Vector2(396,68)
+		panel.add_theme_stylebox_override("panel",_style(INK,Color("52847a")))
+		_quest.add_child(panel)
+		_goals[action] = Label.new()
+		_details[action] = Label.new()
+		_label(panel,_goals[action],Rect2(5,4,270,26),"",GOLD,16)
+		_label(panel,_details[action],Rect2(5,32,270,26),"",PAPER,14)
+		_button(panel,action,"",Rect2(278,12,110,44))
 	add_child(_catalog)
 	_button(_catalog,"rotate","R  "+tr("UI_CAGE_ROTATE"),Rect2(543,22,122,43))
 	_button(_catalog,"color","C  "+tr("UI_CAGE_COLOR"),Rect2(674,22,120,43))
@@ -201,38 +207,48 @@ func recipe(kind: String, layout: CageLayout, pending: bool) -> void:
 	_hint.text = tr("UI_CAGE_ERROR" if not layout.writable else "HUD_CRAFT_MISSING")
 	_hint.visible = not layout.writable or (not free and not enough and available == 0)
 
-func can_restore() -> bool:
-	return _buttons.restore.is_visible_in_tree() and not _buttons.restore.disabled
+func can_restore(action: String) -> bool:
+	return _buttons[action].is_visible_in_tree() and not _buttons[action].disabled
 
 func restoration(layout: CageLayout, pending: bool) -> void:
-	var level := layout.cleared
-	var size := layout.size
-	var button: Button = _buttons.restore
-	var titles := ["UI_CAGE_WRECK_WHEEL","UI_CAGE_WRECK_PEN","UI_CAGE_WRECK_HOUSE","UI_CAGE_RESTORED"]
-	_goal.text = "%s  ·  %d × %d" % [tr(titles[level]), size.x, size.y]
-	button.visible = level < CageLayout.ORDERS.size()
+	_progress(layout, pending, false)
+	_progress(layout, pending, true)
+
+func _progress(layout: CageLayout, pending: bool, repairing: bool) -> void:
+	var action := "repair" if repairing else "restore"
+	var level := layout.repaired if repairing else layout.cleared
+	var orders := CageLayout.REPAIRS if repairing else CageLayout.ORDERS
+	var titles := ["UI_CAGE_TRAY","UI_CAGE_WIRE","UI_CAGE_ROOF"] if repairing else ["UI_CAGE_WRECK_WHEEL","UI_CAGE_WRECK_PEN","UI_CAGE_WRECK_HOUSE"]
+	var button: Button = _buttons[action]
+	var goal: Label = _goals[action]
+	var details: Label = _details[action]
+	button.visible = level < orders.size()
+	for line: Label in [goal,details]:
+		line.size.x = 270 if button.visible else 386
 	if not button.visible:
 		button.disabled = true
-		_details.text = tr("UI_CAGE_FULL")
+		goal.text = tr("UI_CAGE_RESTORED" if repairing else "UI_CAGE_TIDY")
+		details.text = tr("UI_CAGE_AREA").format({"w":layout.size.x,"h":layout.size.y,"tiles":layout.size.x*layout.size.y})
+		details.add_theme_color_override("font_color",MINT)
 		return
-	var next: Vector2i = CageLayout.SIZES[level+1]
-	_goal.text += "  →  %d × %d" % [next.x,next.y]
+	var next := CageLayout.dimensions(layout.cleared+int(not repairing),layout.repaired+int(repairing))
+	goal.text = "%s  ·  %d×%d → %d×%d" % [tr(titles[level]),layout.size.x,layout.size.y,next.x,next.y]
 	var ready := true
-	if level == 1:
+	if not repairing and level == 1:
 		ready = layout.has_pen
-		_details.text = tr("UI_CAGE_PEN_FOUND" if ready else "UI_CAGE_FIND_PEN")
+		details.text = tr("UI_CAGE_PEN_READY" if ready else "UI_CAGE_FIND_PEN")
 	else:
-		var costs: Dictionary = CraftingService.CLEARANCE[CageLayout.ORDERS[level]]
+		var costs: Dictionary = CraftingService.CLEARANCE[orders[level]]
 		var lines: PackedStringArray = [tr("UI_CAGE_STORE")]
 		for id: StringName in costs:
 			var count := GameSession.settlement.storage.count(id)
-			lines.append("%s %d/%d" % [ContentText.name_of(id),count,costs[id]])
+			lines.append("%s %d/%d" % [ContentText.name_of(id),mini(count,99),costs[id]])
 			ready = ready and count >= costs[id]
-		_details.text = "   ·   ".join(lines)
+		details.text = " · ".join(lines)
 		ready = ready or GameSession.debug_ignore_materials
-	button.text = tr("UI_CAGE_WAIT") if pending else "F  "+tr("UI_CAGE_CLEAR")
+	button.text = tr("UI_CAGE_WAIT") if pending else ("G  "+tr("UI_CAGE_REPAIR") if repairing else "F  "+tr("UI_CAGE_CLEAR"))
 	button.disabled = pending or not layout.writable or not ready
-	_details.add_theme_color_override("font_color",MINT if ready else PAPER)
+	details.add_theme_color_override("font_color",MINT if ready else PAPER)
 
 func set_mode(editing: bool) -> void:
 	_quest.visible = not editing
@@ -290,6 +306,7 @@ func hint(kind: String, issue: String) -> void:
 	_hint.add_theme_color_override("font_color",Color("ffac8d") if not issue.is_empty() else PAPER)
 
 func notice(key: String) -> void:
+	_message.position.y = 484 if _catalog.visible else 588
 	_message.text = tr(key)
 	_message.add_theme_color_override("font_color", MINT if key in ["UI_CAGE_SAVE","UI_CAGE_CRAFTED","UI_CAGE_CLEARED"] else Color("ffad8a"))
 	_notice_time = 2.1

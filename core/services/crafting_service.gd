@@ -20,6 +20,9 @@ const FURNITURE := {
 
 # Personal restoration orders share the host-validated storage exchange.
 const CLEARANCE := {
+	"repair_tray": {&"tree_bark": 2, &"moss_fiber": 2},
+	"repair_wire": {&"rusty_scrap": 3, &"tree_bark": 2},
+	"repair_roof": {&"rusty_scrap": 4, &"moss_fiber": 3},
 	"clear_wheel": {&"rusty_scrap": 2, &"tree_bark": 2},
 	"clear_house": {&"rusty_scrap": 4, &"moss_fiber": 4},
 }

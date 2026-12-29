@@ -65,7 +65,6 @@ func configure(world: Node) -> void:
 		var half_width := 5.12 * CAGE_TILE + FOOT_RADIUS
 		_props.append(Rect2(CAGE_CENTER - half_width, HOUSE_Z - 3.6 * CAGE_DEPTH,
 			2.0 * half_width, 3.6 * CAGE_DEPTH + 28.0))
-		_props.append(Rect2(CAGE_CENTER + 1.6 * CAGE_TILE, HOUSE_Z, 2.9 * CAGE_TILE, CAGE_DEPTH + FOOT_RADIUS))
 		var bench := world.get_node("workbench") as Node2D
 		_props.append(Rect2(bench.global_position.x - 51, FACILITY_Z - 21, 102, 42))
 		var chest := world.get_node("storage_chest") as Node2D

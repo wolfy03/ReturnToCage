@@ -274,7 +274,7 @@ func _build_room() -> void:
 	if is_instance_valid(_floor):
 		_floor.free()
 		_grid.free()
-	_floor = CageModels.new().interior(layout.size)
+	_floor = CageModels.new().interior(layout.size, layout.repaired)
 	_walls = _floor.get_node("Walls")
 	stage.add_child(_floor)
 	_floor.add_child(CageModels.new().wreckage(layout))
@@ -304,17 +304,9 @@ func _refresh_models() -> void:
 		old.free()
 	_models.clear()
 	for item in layout.items:
-		var model := CageModels.new().furniture(item.kind,item.color)
-		_position_model(model,item)
-		if item.get("active",false):
-			CageModels.apply_switch(model,item.kind,1.0)
+		var model := CageModels.placed(item)
 		$Stage/Furniture.add_child(model)
 		_models.append(model)
-
-func _position_model(model: Node3D, item: Dictionary) -> void:
-	var center := Rect2(Layout.bounds(item)).get_center()
-	model.position = Vector3(center.x,0,center.y)
-	model.rotation.y = -item.turn*PI*0.5
 
 func _cancel() -> void:
 	_recipe_kind = ""
@@ -344,7 +336,7 @@ func _update_preview() -> void:
 	var size := Layout.bounds(candidate).size
 	candidate.x = cursor.x - (size.x-1)/2
 	candidate.z = cursor.y - (size.y-1)/2
-	_position_model(_preview,candidate)
+	CageModels.position_piece(_preview,candidate)
 	_preview.position.y += 0.085
 	_issue = layout.problem(candidate,moving,feet)
 	_pad.position = Vector3(_preview.position.x,0.078,_preview.position.z)
@@ -377,26 +369,29 @@ func _changed() -> void:
 	toolbar.refresh_stock(layout)
 	toolbar.notice("UI_CAGE_SAVE" if layout.save() else "UI_CAGE_ERROR")
 
-func _restore_space() -> void:
-	if editing or _activity != null or _pending or layout.cleared >= Layout.ORDERS.size():
+func _restore_space(repairing: bool) -> void:
+	var orders := Layout.REPAIRS if repairing else Layout.ORDERS
+	var level := layout.repaired if repairing else layout.cleared
+	if editing or _activity != null or _pending or level >= orders.size():
 		return
 	if not layout.save():
 		toolbar.notice("UI_CAGE_ERROR")
 		return
-	if layout.cleared == 1:
+	if not repairing and layout.cleared == 1:
 		if layout.has_pen:
 			_finish_restore()
 		return
 	if not is_instance_valid(_service):
 		toolbar.notice("UI_CAGE_FAILED")
 		return
-	_order = Layout.ORDERS[layout.cleared]
+	_order = orders[level]
 	_pending = true
 	_refresh_recipe()
 	_service.request_furniture(_order)
 
-func _finish_restore() -> void:
-	if not layout.expand():
+func _finish_restore(repairing := false) -> void:
+	var saved := layout.repair() if repairing else layout.expand()
+	if not saved:
 		toolbar.notice("UI_CAGE_ERROR")
 		return
 	_build_room()
@@ -426,10 +421,11 @@ func _on_craft_result(success: bool, message: String) -> void:
 	if not _order.is_empty():
 		if success and message != _order:
 			return
+		var repairing := _order in Layout.REPAIRS
 		_order = ""
 		_pending = false
 		if success:
-			_finish_restore()
+			_finish_restore(repairing)
 		else:
 			toolbar.notice("HUD_CRAFT_MISSING" if message == "Not enough resources" else "UI_CAGE_FAILED")
 		_refresh_recipe()
@@ -448,8 +444,8 @@ func _on_craft_result(success: bool, message: String) -> void:
 func _command(action: String) -> void:
 	if _pending:
 		return
-	if action == "restore":
-		_restore_space()
+	if action in ["restore","repair"]:
+		_restore_space(action == "repair")
 	elif action == "mode":
 		_mode(not editing)
 	elif action == "interact":
@@ -555,9 +551,10 @@ func _input(event: InputEvent) -> void:
 	var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
 	match key:
 		KEY_TAB: _command("next")
-		KEY_F:
-			if toolbar.can_restore():
-				_command("restore")
+		KEY_F, KEY_G:
+			var action := "repair" if key == KEY_G else "restore"
+			if toolbar.can_restore(action):
+				_command(action)
 		KEY_B: _command("mode")
 		KEY_ESCAPE:
 			if _activity != null:

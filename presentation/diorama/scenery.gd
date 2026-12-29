@@ -33,12 +33,6 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 		_plant(parent, unit, left + 23, -211, 1.24, HERBS[0])
 		_plant(parent, unit, left + 37, -185, 0.86, HERBS[1])
 		_meadow(parent, unit, GroundSpace.CAGE_CENTER + 5.12 * GroundSpace.CAGE_TILE, right)
-		_origin.x = GroundSpace.CAGE_CENTER
-		_origin.z = GroundSpace.HOUSE_Z
-		var cage := CageModels.new().exterior()
-		cage.scale = Vector3(GroundSpace.CAGE_TILE, GroundSpace.CAGE_TILE * 0.81, GroundSpace.CAGE_DEPTH) * unit
-		cage.position = _origin * unit
-		parent.add_child(cage)
 		_origin.x = world.get_node("save_post").global_position.x
 		_origin.z = GroundSpace.ARCHIVE_Z
 		_archive()

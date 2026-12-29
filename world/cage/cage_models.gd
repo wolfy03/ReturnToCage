@@ -116,14 +116,18 @@ func _breach(x: float, y: float, z: float) -> void:
 			_rail(start,start+Vector2(side*0.15,-0.18-j*0.19),z,0.045,"708d90")
 
 # The right corner took the impact. All wires share the same folded roof.
+var _dent := 1.0
+
 func _roof(x: float) -> float:
-	return 4.95 - 0.055 * (x + 5.0) - 1.96 * maxf(0.0, 1.0 - absf(x - 3.0) / 2.0)
+	return 4.95 - _dent * (0.055 * (x + 5.0) + 1.96 * maxf(0.0, 1.0 - absf(x - 3.0) / 2.0))
 
 func _rail(a: Vector2, b: Vector2, z: float, gauge: float, paint: String) -> void:
 	var mid := (a + b) * 0.5
 	box(mid.x, mid.y, z, a.distance_to(b) + gauge * 0.45, gauge, gauge, paint, (b - a).angle())
 
-func exterior() -> Node3D:
+func exterior(layout: CageLayout) -> Node3D:
+	var rank := layout.repaired
+	_dent = [1.0, 0.85, 0.48, 0.0][rank]
 	var teal := "116965"
 	var mint := "56c7b1"
 	var iron := "31444a"
@@ -135,8 +139,9 @@ func exterior() -> Node3D:
 	box(0,1.09,-1.65,9.85,0.18,3.12,EDGE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 601
-	for i in 160:
-		box(rng.randf_range(-4.8,4.8),rng.randf_range(1.1,1.24),rng.randf_range(-3.0,-0.22),0.31,0.12,0.22,CREAM if i%3 else GOLD,rng.randf_range(-0.55,0.55))
+	for i in 68:
+		var z := -3.03 if i%2 else -0.15
+		box(rng.randf_range(-4.8,4.8),1.17,z,0.21,0.07,0.12,CREAM if i%3 else GOLD,rng.randf_range(-0.32,0.32))
 	for z in [0.0, -3.2]:
 		for x in [-5.0, 1.0, 3.0]:
 			var end: float = 1.0 if x < 0 else x + 2.0
@@ -154,50 +159,94 @@ func exterior() -> Node3D:
 		box(x,top,-1.6,0.065,0.074,3.34,iron)
 		var foot := Vector2(x, 3.65 if absf(x-gate)<1.21 else 1.05)
 		var head := Vector2(x, top)
-		if i in [8,9,10,11,12]:
+		if rank < 2 and i in [8,9,10,11,12]:
 			# Torn ends splay outwards around the hole.
 			var bend := -0.36 if i < 10 else 0.39
 			_rail(foot, foot + Vector2(bend,0.34+0.15*(i%3)), 0, 0.06, iron)
 			_rail(head, head + Vector2(bend,-0.51), 0, 0.06, iron)
 		else:
 			var kink := foot.lerp(head,0.48)
-			kink.x -= 0.38 * clampf((x-0.7)/2.0,0,1)
-			_rail(foot,kink,0,0.05,"709598")
-			_rail(kink,head,0,0.05,"709598")
+			if rank < 2:
+				kink.x -= 0.38 * clampf((x-0.7)/2.0,0,1)
+			_rail(foot,kink,0,0.034,"709598")
+			_rail(kink,head,0,0.034,"709598")
 	for side in [-5.0,5.0]:
 		box(side,_roof(side),-1.6,0.21,0.21,3.41,teal)
 		for j in range(1,10):
 			box(side,(_roof(side)+1)/2,-j*0.32,0.05,_roof(side)-1,0.05,iron)
-	_rail(Vector2(-5,3.76),Vector2(1,3.58),0.035,0.1,iron)
-	_rail(Vector2(1,3.58),Vector2(2.1,2.49),0.035,0.1,iron)
-	_rail(Vector2(4.95,3.35),Vector2(3.82,2.14),0.035,0.1,iron)
-	# Carry handle wrenched loose at one end.
-	_rail(Vector2(-2,4.8),Vector2(-2.21,5.43),-1.6,0.2,teal)
-	_rail(Vector2(-2.21,5.43),Vector2(0.14,6.02),-1.6,0.25,teal)
-	_rail(Vector2(0.14,6.02),Vector2(0.34,5.53),-1.6,0.18,teal)
+	if rank < 2:
+		_rail(Vector2(-5,3.76),Vector2(1,3.58),0.035,0.1,iron)
+		_rail(Vector2(1,3.58),Vector2(2.1,2.49),0.035,0.1,iron)
+		_rail(Vector2(4.95,3.35),Vector2(3.82,2.14),0.035,0.1,iron)
+	else:
+		box(0,3.63,0.035,10.04,0.095,0.1,iron)
+		for side in [-1,1]:
+			box(gate+side*1.18,2.36,0.04,0.095,2.58,0.11,teal)
+			box(gate+side*1.18,1.23,0.08,0.18,0.16,0.16,GOLD)
+	if rank < 3:
+		# Carry handle wrenched loose at one end.
+		_rail(Vector2(-2,4.8),Vector2(-2.21,5.43),-1.6,0.2,teal)
+		_rail(Vector2(-2.21,5.43),Vector2(0.14,6.02),-1.6,0.25,teal)
+		_rail(Vector2(0.14,6.02),Vector2(0.34,5.53),-1.6,0.18,teal)
+	else:
+		for x in [-2.0,0.35]:
+			box(x,5.25,-1.6,0.18,0.64,0.21,teal)
+		box(-0.825,5.56,-1.6,2.54,0.2,0.23,teal)
+		box(0,4.95,-1.6,10.05,0.12,0.12,iron)
+		for x in [-4.85,4.85]:
+			box(x,4.82,0.06,0.43,0.35,0.2,mint)
+			drum(x,4.82,0.18,0.15,0.05,GOLD,true)
 	for x in [-2,0.35]:
 		box(x,_roof(x),-1.6,0.4,0.24,0.54,GOLD)
-	_wheel(0.83,2.61,-1.15,1.35,"e56643")
-	box(-3.72,1.89,-1.65,2,1.4,1.96,EDGE)
-	drum(-3.72,1.69,-0.63,1.06,0.12,DARK,true)
-	for side in [-1,1]:
-		box(-3.72+side*0.56,2.92,-1.54,1.38,0.22,2.23,"d14a36",-side*0.51)
-	# Cracked tray and the feeder lying in spilled bedding.
-	for i in 3:
-		_rail(Vector2(3.2+0.18*(i%2),1.08-i*0.3),Vector2(3.2+0.18*((i+1)%2),0.78-i*0.3),0.13,0.065,iron)
-	for i in 34:
-		box(rng.randf_range(2.1,5.3),0.07,rng.randf_range(0.22,0.98),0.23,0.09,0.17,CREAM if i%3 else GOLD,rng.randf_range(-0.35,0.35))
-	for x in [2.45,3.92]:
-		_part("drum",Vector3(x,0.4,0.50),Vector3(0.73,0.22,0.73),"d64b34",Vector3(0,0,PI/2))
-	_part("drum",Vector3(3.18,0.4,0.50),Vector3(0.62,1.46,0.62),"81e1ec",Vector3(0,0,PI/2))
-	box(2.07,0.28,0.50,0.71,0.13,0.14,"dbf9f3",0.39)
-	_breach(gate,1.1,0.07)
+	if rank == 0:
+		for i in 3:
+			_rail(Vector2(3.2+0.18*(i%2),1.08-i*0.3),Vector2(3.2+0.18*((i+1)%2),0.78-i*0.3),0.13,0.065,iron)
+	else:
+		# A metal strap bridges the cracked base. Keep the repair visible.
+		box(0,0.57,0.075,10.05,0.21,0.09,mint)
+		box(3.3,0.57,0.14,1.13,0.79,0.1,"57777c")
+		for x in [2.95,3.65]:
+			for y in [0.34,0.8]:
+				drum(x,y,0.215,0.11,0.06,GOLD,true)
+		for x in [-4.83,4.83]:
+			box(x,0.55,0.1,0.33,0.87,0.15,teal)
+	if rank < 2:
+		_breach(gate,1.1,0.07)
 	# The wire hatch has folded down over the plastic tray lip.
 	for i in range(-4,5):
 		_part("box",Vector3(gate+i*0.25,0.57,0.35),Vector3(0.04,1.27,0.045),METAL,Vector3(-0.46,0,0))
 	for i in 4:
-		box(gate,1.12-i*0.35,0.1+i*0.17,2.13,0.062,0.067,"769597",-0.025)
-	return finish("HamsterCage")
+		box(gate,1.12-i*0.35,0.1+i*0.17,2.13,0.062,0.067,"769597",-0.025 if rank<2 else 0.0)
+	var shell := finish("HamsterCage")
+	# Map the entire private floor into the tray without moving the public door.
+	var contents := Node3D.new()
+	contents.name = "Contents"
+	contents.position = Vector3(-4.81,1.19,-3.04)
+	contents.scale = Vector3(9.62/layout.size.x,0.61,2.87/layout.size.y)
+	shell.add_child(contents)
+	contents.add_child(CageModels.new().wreckage(layout))
+	var pieces := Node3D.new()
+	pieces.name = "Furniture"
+	contents.add_child(pieces)
+	for item in layout.items:
+		var model := placed(item)
+		# The emissive shade represents a lit lamp without lighting the whole map.
+		if model.has_node("Glow"):
+			model.get_node("Glow").free()
+		pieces.add_child(model)
+	return shell
+
+static func position_piece(model: Node3D, item: Dictionary) -> void:
+	var center := Rect2(CageLayout.bounds(item)).get_center()
+	model.position = Vector3(center.x,0,center.y)
+	model.rotation.y = -item.turn*PI*0.5
+
+static func placed(item: Dictionary) -> Node3D:
+	var model := CageModels.new().furniture(item.kind,item.color)
+	position_piece(model,item)
+	if item.get("active",false):
+		apply_switch(model,item.kind,1.0)
+	return model
 
 func furniture(kind: String, paint := 0) -> Node3D:
 	var c: String = PAINT[paint]
@@ -418,7 +467,7 @@ func wreckage(layout: CageLayout) -> Node3D:
 				box(x+0.68,0.42,z+1.06,1.88,0.17,0.19,EDGE,-0.24)
 	return finish("Wreckage")
 
-func interior(size := CageLayout.SIZE) -> Node3D:
+func interior(size := CageLayout.SIZE, repaired := 0) -> Node3D:
 	var w := float(size.x)
 	var d := float(size.y)
 	var rng := RandomNumberGenerator.new()
@@ -452,7 +501,12 @@ func interior(size := CageLayout.SIZE) -> Node3D:
 			continue
 		box(x,1.8,-0.26,0.052,3.6,0.075,"b0c5a7")
 		if i%5==0: box(x,1.86,-0.16,0.15,3.72,0.18,"21625b")
-	_breach(8,0,-0.17)
+	if repaired < 2:
+		_breach(8,0,-0.17)
+	else:
+		for x in [6.82,9.18]:
+			box(x,1.24,-0.17,0.11,2.48,0.12,METAL)
+		box(8,2.48,-0.17,2.48,0.11,0.12,METAL)
 	for x in [-0.12,w+0.12]:
 		box(x,0.24,d/2,0.26,0.68,d+0.25,"226364")
 		box(x,0.61,d/2,0.31,0.1,d+0.27,"6dc3ac")

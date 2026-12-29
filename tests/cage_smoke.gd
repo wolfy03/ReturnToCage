@@ -217,6 +217,11 @@ func _exercise() -> void:
 	await _activities(room)
 	await _key(KEY_ESCAPE)
 	check(not get_tree().paused,"resume settlement")
+	await frames(6)
+	var models := world.get_node("Diorama/Stage/Set/HamsterCage/Contents/Furniture")
+	check(models.get_child_count()==CageLayout.ITEMS.size(),"all placed furniture visible outdoors")
+	check(models.get_child(8).get_node("Moving").visible and models.get_child(11).scale.y<0.1,"outdoor switch states")
+	await _shot("furnished_exterior")
 	check(GameSession.player.health==authority.health.max_health and GameSession.player.survival.hunger>99 and GameSession.player.survival.thirst>99,"vitals retained on return")
 
 func _restoration(room: Node) -> Node:
@@ -230,6 +235,9 @@ func _restoration(room: Node) -> Node:
 	await _shot("wheel_cleared")
 	await _key(KEY_ESCAPE)
 	await frames(6)
+	var outside := world.get_node("Diorama/Stage/Set/HamsterCage/Contents/Furniture")
+	check(outside.get_child_count()==1 and outside.get_child(0).position==Vector3(4.5,0,7.5), "exterior refreshes placed plant after removal")
+	await _shot("tidy_exterior")
 	var pen := world.get_node_or_null("lost_pen") as InteractionTarget
 	check(pen != null, "pen appears beyond field gate")
 	if pen == null:
@@ -252,7 +260,23 @@ func _restoration(room: Node) -> Node:
 	await _key(KEY_F)
 	check(room.layout.cleared==2 and not room.layout.has_pen, "pry loose grille")
 	await _key(KEY_F)
-	check(room.layout.size == Vector2i(32,15) and storage.count(&"rusty_scrap")==0 and storage.count(&"moss_fiber")==0, "restore full cage")
+	check(room.layout.size == Vector2i(24,12) and room.layout.repaired==0 and storage.count(&"rusty_scrap")==0 and storage.count(&"moss_fiber")==0, "clear debris independently")
+	await _key(KEY_G)
+	check(room.layout.repaired == 0, "missing shell materials")
+	GameSession.settlement.secure_loot([ItemStack.new(&"rusty_scrap",7), ItemStack.new(&"tree_bark",4), ItemStack.new(&"moss_fiber",5)])
+	await frames(3)
+	for rank in range(1,4):
+		await _key(KEY_G)
+		check(room.layout.repaired == rank and room.layout.cleared == 3, "repair only the shell")
+		await _key(KEY_ESCAPE)
+		await frames(6)
+		await _shot("repair_%d" % rank)
+		await _key(KEY_E)
+		room = world.get_node_or_null("CageRoom")
+		if room == null:
+			check(false, "re-enter repaired cage")
+			return null
+	check(room.layout.size == Vector2i(32,15) and storage.count(&"rusty_scrap")==0 and storage.count(&"tree_bark")==0 and storage.count(&"moss_fiber")==0, "repair costs and final size")
 	await _key(KEY_B)
 	await _shot("restored")
 	await _key(KEY_B)

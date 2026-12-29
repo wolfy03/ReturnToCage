@@ -2,14 +2,31 @@ class_name CageLayout
 extends RefCounted
 ## Personal furniture blueprint. X/Z and the model origin use grid units.
 const SIZE := Vector2i(16, 10)
-const SIZES := [SIZE, Vector2i(24,10), Vector2i(24,15), Vector2i(32,15)]
+# Independent gains. Equal ranks reproduce the exact version 3 footprints.
+const CLEAN_GAIN := [Vector2i.ZERO, Vector2i(4,0), Vector2i(4,2), Vector2i(8,2)]
+const REPAIR_GAIN := [Vector2i.ZERO, Vector2i(4,0), Vector2i(4,3), Vector2i(8,3)]
+const REPAIRS := ["repair_tray", "repair_wire", "repair_roof"]
 const WRECKS := [Rect2i(12,0,4,3), Rect2i(6,7,5,3), Rect2i(0,0,4,3)]
 const ORDERS := ["clear_wheel", "pen", "clear_house"]
 var cleared := 0
+var repaired := 0
 var has_pen := false
 var damaged := false
 var size: Vector2i:
-	get: return SIZES[cleared]
+	get: return dimensions(cleared, repaired)
+
+static func dimensions(clean: int, repair: int) -> Vector2i:
+	return SIZE + CLEAN_GAIN[clean] + REPAIR_GAIN[repair]
+
+func repair() -> bool:
+	if not writable or repaired >= REPAIRS.size():
+		return false
+	repaired += 1
+	if save():
+		_history.clear()
+		return true
+	repaired -= 1
+	return false
 
 static func profile_path() -> String:
 	var id := NetworkManager.local_profile_player_id()
@@ -175,13 +192,14 @@ func _check(candidate: Dictionary, replace: int, actor: Vector2, check_paths: bo
 	if check_paths and not rug:
 		_mark(rect, blocked)
 		# A wall along today's boundary must not seal off tomorrow's extension.
-		for level in range(cleared, SIZES.size()):
+		for level in range(cleared, CLEAN_GAIN.size()):
 			var occupied := blocked.duplicate()
 			if damaged:
 				for i in range(level, WRECKS.size()):
 					_mark(WRECKS[i], occupied)
-			if not _connected(occupied, SIZES[level]):
-				return "UI_CAGE_PATH"
+			for repair_level in range(repaired, REPAIR_GAIN.size()):
+				if not _connected(occupied.duplicate(), dimensions(level, repair_level)):
+					return "UI_CAGE_PATH"
 	return ""
 
 static func _mark(rect: Rect2i, blocked: Dictionary) -> void:
@@ -243,6 +261,7 @@ func undo(actor: Vector2) -> bool:
 
 func open(path: String) -> void:
 	cleared = 0
+	repaired = 0
 	has_pen = false
 	damaged = true
 	_path = path
@@ -264,17 +283,21 @@ func open(path: String) -> void:
 		_owned.clear()
 
 func _restore(data: Variant) -> bool:
-	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != 2 and data.get("version") != 3) or not data.get("items") is Array:
+	if not data is Dictionary or (data.get("version") != 1 and data.get("version") != 2 and data.get("version") != 3 and data.get("version") != 4) or not data.get("items") is Array:
 		return false
 	# Preserve pre-restoration furniture and the paths between pieces.
 	damaged = data.items.is_empty()
-	if data.version == 3:
+	if data.version >= 3:
 		var level: Variant = data.get("cleared")
-		if not (level is int or level is float) or not is_finite(level) or level != floor(level) or level < 0 or level >= SIZES.size():
+		if not (level is int or level is float) or not is_finite(level) or level != floor(level) or level < 0 or level >= CLEAN_GAIN.size():
 			return false
 		if not data.get("pen") is bool or not data.get("damaged") is bool:
 			return false
-		cleared = int(data.cleared)
+		cleared = int(level)
+		var rank: Variant = level if data.version == 3 else data.get("repaired")
+		if not (rank is int or rank is float) or not is_finite(rank) or rank != floor(rank) or rank < 0 or rank >= REPAIR_GAIN.size():
+			return false
+		repaired = int(rank)
 		has_pen = data.pen
 		damaged = data.damaged
 		if has_pen and cleared != 1:
@@ -321,7 +344,7 @@ func save() -> bool:
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify({"version": 3, "items": items, "owned": _owned,
+	file.store_string(JSON.stringify({"version": 4, "repaired": repaired, "items": items, "owned": _owned,
 		"cleared": cleared, "pen": has_pen, "damaged": damaged}))
 	file.flush()
 	var ok := file.get_error() == OK
