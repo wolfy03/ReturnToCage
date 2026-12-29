@@ -234,15 +234,16 @@ func _restoration(room: Node) -> Node:
 	check(pen != null, "pen appears beyond field gate")
 	if pen == null:
 		return null
-	actor.global_position = pen.global_position
-	actor.movement.depth = pen.gather_depth
+	var authority := NetworkManager.authoritative_actor(actor.peer_id)
+	authority.global_position = pen.global_position
+	authority.movement.depth = pen.gather_depth
 	await frames(45)
 	await _shot("lost_pen")
 	await _key(KEY_E)
 	check(not world.has_node("lost_pen"), "take the quest pen")
-	actor.global_position = Vector2(GroundSpace.HOUSE_X,517)
-	actor.movement.depth = GroundSpace.HOUSE_Z + 29
-	await frames(12)
+	authority.global_position = Vector2(GroundSpace.HOUSE_X,517)
+	authority.movement.depth = GroundSpace.HOUSE_Z + 29
+	await frames(35)
 	await _key(KEY_E)
 	room = world.get_node_or_null("CageRoom")
 	check(room != null and room.layout.has_pen, "carry pen home")
