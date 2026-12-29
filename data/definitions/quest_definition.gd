@@ -3,6 +3,15 @@ extends ContentDefinition
 
 ## Integer values are stored in .tres files and network payloads. Append only.
 enum Scope { PERSONAL, PARTY, WORLD }
+
+const CAMP_UNLOCKS := {
+	&"camp_archive": "QUEST_CAMP_ARCHIVE",
+	&"camp_storage": "QUEST_CAMP_STORAGE",
+	&"camp_bench": "QUEST_CAMP_BENCH",
+	&"camp_neighbors": "QUEST_CAMP_NEIGHBORS",
+}
+const INTRO_CHAIN := [&"lost_hamster", &"village_crate", &"village_bench", &"village_escort"]
+
 ## Journal grouping only. Repetition is the independent `repeatable` flag.
 enum Category { MAIN, SIDE }
 ## EXPLICIT is the original behaviour: something calls start_quest directly.

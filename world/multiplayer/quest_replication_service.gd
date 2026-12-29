@@ -502,17 +502,22 @@ func execute_intent(peer_id: int, payload: Variant) -> CommandResult:
 		elif command.target_id == VillageTradeService.MERCHANT:
 			result.message = "DIALOGUE_PODO_GREETING"
 		elif command.target_id == VillageTradeService.KEEPER:
-			result.message = "DIALOGUE_BORI_GREETING"
+			result.message = "DIALOGUE_BORI_GREETING" if GameSession.camp_available(&"camp_archive") else "DIALOGUE_BORI_LOST"
 	elif result.success and QuestIntentCommand.uses_run(command.action):
 		var definition := ContentRegistry.get_definition(command.target_id) as QuestDefinition
-		if definition != null and definition.offer_npc_id == VillageTradeService.KEEPER:
+		if definition != null and VillageTradeService.KEEPER in [definition.offer_npc_id, definition.report_npc_id]:
 			match command.action:
 				QuestIntentCommand.Action.ACCEPT:
 					result.message = "DIALOGUE_BORI_ACCEPTED"
 				QuestIntentCommand.Action.REPORT:
 					result.message = "DIALOGUE_BORI_REPORTED"
 				QuestIntentCommand.Action.CLAIM:
-					result.message = "QUEST_TOAST_REWARD_CLAIMED"
+					match definition.id:
+						&"lost_hamster": result.message = "DIALOGUE_BORI_ARCHIVE"
+						&"village_crate": result.message = "DIALOGUE_BORI_STORAGE"
+						&"village_bench": result.message = "DIALOGUE_BORI_BENCH"
+						&"village_escort": result.message = "DIALOGUE_BORI_NEIGHBORS"
+						_: result.message = "QUEST_TOAST_REWARD_CLAIMED"
 	GameSession.notifications.notify_player(player_id, result.message)
 	return result
 
@@ -539,7 +544,7 @@ func _execute_valid_intent(peer_id: int, player_id: StringName, command: QuestIn
 	if conversation.npc_id == VillageTradeService.MERCHANT:
 		return CommandResult.make(false, "DIALOGUE_TRADE_INVALID", [], &"wrong_resident")
 	var quest := ContentRegistry.get_definition(command.target_id) as QuestDefinition
-	if quest != null and (quest.offer_npc_id == VillageTradeService.KEEPER) != (conversation.npc_id == VillageTradeService.KEEPER):
+	if quest != null and (VillageTradeService.KEEPER in [quest.offer_npc_id, quest.report_npc_id]) != (conversation.npc_id == VillageTradeService.KEEPER):
 		return CommandResult.make(false, "DIALOGUE_WRONG_RESIDENT", [], &"wrong_resident")
 	match command.action:
 		QuestIntentCommand.Action.ACCEPT:

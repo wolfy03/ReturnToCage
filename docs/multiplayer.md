@@ -10,6 +10,10 @@ Protocol v47 adds auto-deposit. The host checks the settlement revision and the 
 
 Protocol v48 adds Store all. It uses the same revision and proximity checks as auto-deposit and accepts every item type in the main bag, including types absent from storage. Equipped items and protected slots stay with the player.
 
+## Crash site
+
+Protocol v49 requires both peers to understand the crash-site quest IDs and shared unlock flags. A party member can report to Bori and claim a feature for everyone. The host and local scenes add each interaction target when the shared progression snapshot changes. Saves without the crash_landing flag retain the established settlement.
+
 ## Workbench access
 
 Crafting and facility upgrades use the existing settlement commands. The host checks the requesting player's interaction shape and depth against the workbench in that player's world before spending storage materials. Opening the window is local and costs nothing. Cage furniture uses its own menu and is independent of the workbench.

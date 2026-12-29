@@ -8,6 +8,7 @@ func _ready() -> void:
 	var boot: Node = load("res://core/boot.tscn").instantiate()
 	add_child(boot)
 	await frames(3)
+	QuestAchievementFixtures.established_start()
 	boot.get_node("%NewGameButton").pressed.emit()
 	await frames(12)
 	var region := boot.get_node("%WorldLayer").get_child(0)

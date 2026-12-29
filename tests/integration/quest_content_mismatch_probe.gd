@@ -58,6 +58,10 @@ func _run() -> void:
 # Host --------------------------------------------------------------------------
 
 func _host(port: int) -> bool:
+	# This probe is copied into older worktrees without the prologue fixture.
+	var fixtures: Variant = load("res://tests/fixtures/quest_achievement_fixtures.gd")
+	if fixtures.has_method("established_start"):
+		fixtures.established_start()
 	_boot._host_game(port)
 	if not _check(NetworkManager.is_server(), "host starts"):
 		return false

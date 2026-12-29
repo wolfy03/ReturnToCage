@@ -30,7 +30,11 @@ func repair() -> bool:
 
 static func profile_path() -> String:
 	var id := NetworkManager.local_profile_player_id()
-	return "user://cage_%s.json" % id if not id.is_empty() else ""
+	if id.is_empty():
+		return ""
+	if GameSession.progression.unlocked_flags.has(&"crash_landing"):
+		return "user://cage_%s_%s.json" % [id, GameSession.session_id.sha256_text()]
+	return "user://cage_%s.json" % id
 
 func debris() -> Array:
 	return WRECKS.slice(cleared) if damaged else []

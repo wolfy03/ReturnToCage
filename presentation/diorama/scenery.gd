@@ -29,15 +29,12 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 		var left := ground.global_position.x
 		var right := left + ground.size.x
 		_verge(left, right, true)
+		if not GameSession.camp_available(&"camp_archive"):
+			_pawprints()
 		# Keep flowers outside the broken cage so stems never cross its bars.
 		_plant(parent, unit, left + 23, -211, 1.24, HERBS[0])
 		_plant(parent, unit, left + 37, -185, 0.86, HERBS[1])
 		_meadow(parent, unit, GroundSpace.CAGE_CENTER + 5.12 * GroundSpace.CAGE_TILE, right)
-		_origin.x = world.get_node("save_post").global_position.x
-		_origin.z = GroundSpace.ARCHIVE_Z
-		_archive()
-		for polygon in world.get_node("save_post").find_children("*", "Polygon2D", false, false):
-			polygon.visibility_layer = 0
 	else:
 		var fork := world.get_node_or_null("RegionPoints/ForkPassage") as Marker2D
 		for body in world.find_children("*", "StaticBody2D", true, false):
@@ -58,6 +55,17 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 		for ladder: ClimbableArea2D in world.find_children("*", "ClimbableArea2D", true, false):
 			_origin = Vector3(ladder.top().x, -ladder.top().y * rise / unit, -6)
 			_climb(ladder, (ladder.bottom().y - ladder.top().y) * rise / unit + 18)
+	_finish(parent, unit)
+
+func build_archive(post: Node2D, parent: Node3D, unit: float, rise: float) -> void:
+	var ground := post.get_parent().get_node("ParkVisuals/Ground") as NinePatchRect
+	_origin = Vector3(post.global_position.x, -ground.global_position.y * rise / unit, GroundSpace.ARCHIVE_Z)
+	_archive()
+	for polygon in post.find_children("*", "Polygon2D", false, false):
+		polygon.visibility_layer = 0
+	_finish(parent, unit)
+
+func _finish(parent: Node3D, unit: float) -> void:
 	if _poses.is_empty():
 		return
 	var material := ShaderMaterial.new()
@@ -77,6 +85,17 @@ func build(world: Node2D, parent: Node3D, unit: float, rise: float) -> void:
 	props.multimesh = batch
 	props.scale = Vector3.ONE * unit
 	parent.add_child(props)
+
+# Paired impressions leading from the wreck to the forest trail.
+func _pawprints() -> void:
+	var soil := Color("855831")
+	for i in 26:
+		var x := 282.0 + i * 29.0
+		var z := 26.0 + sin(i * 0.35) * 12.0 + (6.0 if i % 2 else -6.0)
+		var pad := Vector3(x, 0.45, z - 0.11 * maxf(0.0, x - 595))
+		_box(pad, Vector3(6, 0.45, 8), soil)
+		for toe in [-1, 0, 1]:
+			_box(pad + Vector3(6 - absf(toe), 0, toe * 4), Vector3(2.5, 0.45, 2.5), soil)
 
 func _meadow(parent: Node3D, unit: float, left: float, right: float) -> void:
 	# Plant loose groups beyond the back lane without creating physics nodes.

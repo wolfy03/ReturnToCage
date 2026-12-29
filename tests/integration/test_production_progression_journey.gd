@@ -16,6 +16,7 @@ func run(t: Node) -> void:
 	_boot = preload("res://core/boot.tscn").instantiate() as AppRoot
 	t.add_child(_boot)
 	await _frame()
+	QuestAchievementFixtures.established_start()
 	_boot.new_game_button.pressed.emit()
 	await _frame()
 	_ui = _boot.get_node("UILayer/QuestInterface") as QuestInterface

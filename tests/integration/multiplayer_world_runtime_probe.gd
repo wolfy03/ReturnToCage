@@ -58,6 +58,7 @@ func _ready() -> void:
 		_server_root = ServerWorldRoot.new()
 		_server_root.name = "ServerWorldRoot"
 		add_child(_server_root)
+		QuestAchievementFixtures.established_start()
 		if NetworkManager.host_game(port, expected_players) != OK or not GameSession.start_new_game() \
 				or not SceneRouter.go_to_settlement():
 			_fail("host setup failed")

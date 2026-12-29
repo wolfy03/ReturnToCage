@@ -64,7 +64,8 @@ extends RefCounted
 # v46 adds sorting and splitting shared storage slots.
 # v47 adds auto-deposit with a settlement revision guard.
 # v48 adds deposit-all for the main bag.
-const VERSION := 48
+# v49 requires the crash-site quest and shared camp flags on both peers.
+const VERSION := 49
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

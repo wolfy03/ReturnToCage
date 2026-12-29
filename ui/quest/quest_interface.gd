@@ -56,6 +56,7 @@ func _ready() -> void:
 	_commands.completed.connect(_command_completed)
 	_bindings.add(GameSession.player_item_state_changed, _items_changed)
 	_bindings.add(GameSession.quest_changed, _schedule_refresh.unbind(1))
+	_bindings.add(GameSession.shared_progression_changed, _schedule_refresh.unbind(1))
 	_bindings.add(GameSession.quest_state_changed, _authoritative_quest)
 	_bindings.add(GameSession.achievement_state_changed, _achievement_changed)
 	_bindings.add(GameSession.player_world_changed, _world_changed)
@@ -395,8 +396,14 @@ func _rows(achievement: bool) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for id in _service.definition_ids(achievement):
 		var row := _service.achievement_view(id) if achievement else _service.quest_view(id)
-		if not row.is_empty():
-			rows.append(row)
+		if row.is_empty():
+			continue
+		if not achievement:
+			if id in QuestDefinition.INTRO_CHAIN and (row.status == &"LOCKED" or not GameSession.progression.unlocked_flags.has(&"crash_landing")):
+				continue
+			if not GameSession.camp_available(&"camp_neighbors") and VillageTradeService.KEEPER not in [row.offer_npc, row.report_npc]:
+				continue
+		rows.append(row)
 	return rows
 
 func _schedule_refresh() -> void:
@@ -508,6 +515,10 @@ func _seed_history(carry := false) -> void:
 		return
 	for id in _service.definition_ids(false):
 		_quest_history[id] = _quest_stamp(id)
+		if _feed.tracked == &"" and id in QuestDefinition.INTRO_CHAIN:
+			var state := GameSession.get_shared_quest_states().get(id) as QuestState
+			if state != null and not state.reward_claimed:
+				_feed.tracked = id
 	for id in _service.unlock_causes():
 		_known_unlocks[id] = true
 	_history_owner = _current_history_owner()

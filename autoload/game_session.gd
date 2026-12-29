@@ -658,6 +658,11 @@ func _reset_states(start: GameStartDefinition) -> void:
 			player_id, previous.revision + 1 if previous != null else 1
 		)
 
+## Older sessions predate the crash-site prologue and keep all their stations.
+func camp_available(flag: StringName) -> bool:
+	var flags := progression.unlocked_flags
+	return not flags.has(&"crash_landing") or flags.has(flag)
+
 func start_new_game() -> bool:
 	if not can_replace_gameplay_state():
 		last_message = "Cannot start a new session while a gameplay event is being delivered"

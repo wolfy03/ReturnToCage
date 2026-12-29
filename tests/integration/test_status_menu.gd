@@ -37,6 +37,27 @@ func run(t: Node) -> void:
 	t.assert_true(viewport.encloses(hud.detail_panel.get_global_rect()), "the bottom HUD fits the viewport")
 	t.assert_true(hud.skill_bar.global_position.x > viewport.size.x * 0.5, "skills are on the right")
 	await _shot(t, "hud")
+	var site := hud.bound_player.get_parent() as Node2D
+	t.assert_true(site.has_node("cage_door") and site.has_node("forest_gate"), "the wreck and forest trail are accessible")
+	t.assert_equal(journal._feed.tracked, &"lost_hamster", "new game tracks the lost hamster")
+	var targets := ["save_post", "storage_chest", "workbench", "milo"]
+	var owner := GameSession.get_local_player_id()
+	var bori := QuestInteractionContext.new(&"bori", owner)
+	for i in QuestDefinition.INTRO_CHAIN.size():
+		for j in targets.size():
+			t.assert_equal(site.has_node(targets[j]), j < i, "only earned camp features exist")
+		var id: StringName = QuestDefinition.INTRO_CHAIN[i]
+		if i > 0:
+			t.assert_true(GameSession.start_quest_command(id, owner, bori, 0).success, "Bori offers the next assignment")
+		var objective := (ContentRegistry.get_definition(id) as QuestDefinition).objectives[0]
+		GameSession.report_quest_event(objective.type, objective.target_id)
+		t.assert_true(GameSession.report_quest_command(id, owner, bori, 1).success, "report at the village board")
+		if i + 1 < targets.size():
+			t.assert_true(not GameSession.start_quest_command(QuestDefinition.INTRO_CHAIN[i + 1], owner, bori, 0).success, "claim before accepting the next job")
+		t.assert_true(GameSession.claim_quest_reward_command(id, owner, 1).success, "earn a shared feature")
+		t.assert_true(site.has_node(targets[i]), "new feature is present immediately")
+	await InputProbe._frames(t)
+	await _shot(t, "restored_camp")
 	await _exercise_storage(t, hud)
 	await _exercise_map(t, app, menu)
 	GameSession.player.stats.set_base(&"mana", 37)

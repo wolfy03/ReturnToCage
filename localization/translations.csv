@@ -145,7 +145,7 @@ HUD_MANA,,Mana,마나
 HUD_STAMINA,,Stamina,스태미너
 HUD_HUNGER,,Hunger,허기
 HUD_THIRST,,Thirst,갈증
-HUD_JOURNEY_STARTED,,Fell off the moving truck! Talk to Milo.,이삿짐차에서 떨어졌다! 마일로에게 도움을 청하자.
+HUD_JOURNEY_STARTED,,My cage fell off the truck! Tiny tracks lead into the forest.,이삿짐차에서 떨어졌다! 작은 발자국이 오른쪽 숲길로 이어진다.
 HUD_SAVED,,Game saved,게임을 저장했습니다
 HUD_LOADED,,Game loaded,게임을 불러왔습니다
 HUD_LOOT_CLAIMED,,Pending loot claimed,보관 대기 중인 전리품을 받았습니다
@@ -511,9 +511,31 @@ DIALOGUE_TRADE_FULL,,Make room in your bag and try again.,가방에 공간을 �
 DIALOGUE_TRADE_BOUGHT,,Purchase complete. Check your bag.,구매한 물건을 가방에 넣었습니다.
 DIALOGUE_TRADE_SOLD,,Sale complete. Pebbles added to your bag.,판매 대금으로 조약돌을 받았습니다.
 DIALOGUE_WRONG_RESIDENT,,Speak to the quest giver.,의뢰를 맡긴 주민과 대화하세요.
+DIALOGUE_BORI_LOST,,You fell all that way? Sit here a moment. We can mark the spot where you landed.,그 높은 데서 떨어졌다고? 여기 앉아서 숨 좀 돌려. 네가 떨어진 곳에 표시를 해 둘게.
+DIALOGUE_BORI_ARCHIVE,,The archive post is ready. Can you ask Podo about a crate?,기록 기둥을 세웠어. 이번에는 포도에게 상자를 부탁해 볼까?
+DIALOGUE_BORI_STORAGE,,Your chest is ready. Shall we build a workbench too?,추락지점에 창고가 생겼어. 작업대도 만들어 볼까?
+DIALOGUE_BORI_BENCH,,Your workbench is ready. Milo wants to meet you.,작업대가 완성됐어. 마일로가 널 만나고 싶어 해.
+DIALOGUE_BORI_NEIGHBORS,,Take the cart back to the crash site. Milo is waiting by your cage!,수레를 타고 추락지점으로 돌아가 봐. 케이지 옆에서 마일로가 기다리고 있어!
 DIALOGUE_BORI_GREETING,,Can you lend the village a paw?,우리 마을 일을 좀 도와줄래?
 DIALOGUE_BORI_ACCEPTED,,Quest accepted. Check your journal for progress.,의뢰를 받았습니다. 퀘스트 일지에서 진행 상황을 확인하세요.
 DIALOGUE_BORI_REPORTED,,Thanks for your help! Pick up your reward below.,고마워! 아래에서 보상을 받아 가.
+QUEST_LOST_HAMSTER_DONE,,Bori found me by the village notice board. She offered to mark the crash site so I can find my way back.,마을 게시판 앞에서 보리를 만났다. 사정을 들은 보리가 추락지점에 기록 기둥을 세워 주겠다고 했다.
+QUEST_LOST_HAMSTER_TITLE,,Left Behind,낙오된 햄스터
+QUEST_LOST_HAMSTER_DESC,,My cage fell off the moving truck. Tiny pawprints lead east. Follow the five forest trails to Bori at the village notice board. She can mark my way home.,이삿짐차에서 케이지째 떨어졌다. 풀밭에 작은 발자국이 이어져 있다. 오른쪽 숲길 다섯 곳을 지나 시골쥐 마을 게시판 앞의 보리를 찾아가자. 돌아올 길을 표시해 줄지도 모른다.
+QUEST_LOST_HAMSTER_OBJ_FIND_BORI,,Follow the forest trails east to Bori,숲길 끝 마을에서 보리 만나기
+QUEST_CAMP_ARCHIVE,,Archive post,기록 기둥
+QUEST_VILLAGE_CRATE_TITLE,,A Crate to Spare,빈 상자 하나
+QUEST_VILLAGE_CRATE_DESC,,I marked the crash site. Podo has a spare crate under the striped awning. Ask him to put it on the cart and come back to me.,추락지점에 기록 기둥을 세워 뒀어. 줄무늬 천막 아래 포도에게 빈 상자 하나를 수레에 실어 달라고 부탁해 줘. 다녀오면 네 짐을 보관할 창고로 만들어 줄게.
+QUEST_VILLAGE_CRATE_OBJ_ASK_PODO,,Ask Podo at the striped stall,줄무늬 천막의 포도에게 상자 부탁하기
+QUEST_CAMP_STORAGE,,Shared storage,공용 창고
+QUEST_VILLAGE_BENCH_TITLE,,A Sturdy Worktop,튼튼한 작업대
+QUEST_VILLAGE_BENCH_DESC,,The crate is on its way. Head west through the berry grove to Treetop Ridge. Gather a piece of bark and show me how wide it is. I can build you a workbench to match.,상자는 보냈어. 마을 왼쪽 산딸기 숲을 지나 나무꼭대기 고개에서 나무껍질 한 장을 채집해 봐. 크기를 가늠해서 네 몸에 맞는 작업대를 만들어 줄게.
+QUEST_VILLAGE_BENCH_OBJ_FIND_BARK,,Gather bark on Treetop Ridge,숲 4 나무꼭대기 고개에서 나무껍질 채집하기
+QUEST_CAMP_BENCH,,Workbench,작업대
+QUEST_VILLAGE_ESCORT_TITLE,,Room for Two More,함께 지낼 이웃
+QUEST_VILLAGE_ESCORT_DESC,,Milo and a friend want to help you look for the truck. A frog blocks the berry grove just west of here. Clear the way and report back. Then take the cart home to meet Milo.,마일로와 친구가 이삿짐차를 찾는 걸 돕겠대. 마을 왼쪽 산딸기 숲에서 길을 막는 개구리 한 마리를 물리치고 내게 알려 줘. 그다음 수레를 타고 추락지점에서 마일로를 만나 봐.
+QUEST_VILLAGE_ESCORT_OBJ_CLEAR_FROG,,Defeat a frog west of the village,마을 왼쪽 산딸기 숲에서 개구리 처치하기
+QUEST_CAMP_NEIGHBORS,,Milo and a resident,마일로와 주민 합류
 QUEST_VILLAGE_MESSAGE_TITLE,,A Note for the Grocer,장터에 전할 소식
 QUEST_VILLAGE_MESSAGE_DESC,,Please tell Podo at the striped stall that our berry jam is ready. Come back to the notice board for your pay.,줄무늬 천막 아래 포도에게 베리 잼이 다 됐다고 전해 줘. 게시판으로 돌아오면 품삯을 줄게.
 QUEST_VILLAGE_MESSAGE_OBJ_TELL_PODO,,Speak to Podo at the stall,노점 상인 포도와 대화하기

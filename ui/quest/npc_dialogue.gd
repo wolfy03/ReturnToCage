@@ -37,7 +37,7 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 		QuestUIWidgets.label(_body, "DIALOGUE_GREETING", true)
 	var related := 0
 	for row in _by_relevance(rows, npc):
-		if (row.offer_npc == VillageTradeService.KEEPER) != village:
+		if (VillageTradeService.KEEPER in [row.offer_npc, row.report_npc]) != village:
 			continue
 		var offers_here := _offers_here(row, npc)
 		var can_accept: bool = offers_here and row.can_accept
@@ -57,7 +57,10 @@ func display(npc: StringName, approved: bool, busy: bool, rows: Array[Dictionary
 		if village:
 			for goal in row.objectives:
 				QuestUIWidgets.label(content, "%s   %s" % [QuestDisplay.goal(goal), QuestDisplay.progress(goal, goal.required)])
-			QuestUIWidgets.reward_rows(content, row.rewards)
+			if not row.rewards.is_empty():
+				QuestUIWidgets.reward_rows(content, row.rewards)
+			for unlock in row.unlock_rewards:
+				QuestUIWidgets.label(content, LocalizationManager.text("QUEST_REWARDS") + " · " + unlock, true)
 		if can_accept:
 			_action(content, "DIALOGUE_ACCEPT_AGAIN" if row.run > 0 else "DIALOGUE_ACCEPT", QuestIntentCommand.Action.ACCEPT, row, busy)
 		if row.report_available:

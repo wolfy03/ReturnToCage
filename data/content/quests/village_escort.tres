@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=4 format=3]
+
+[ext_resource path="res://data/definitions/quest_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/quest_objective_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="Goal"]
+script = ExtResource("2")
+objective_id = &"clear_frog"
+type = 1
+target_id = &"frog"
+required_amount = 1
+description = "Defeat a frog west of the village"
+
+[resource]
+script = ExtResource("1")
+id = &"village_escort"
+title = "Room for Two More"
+description = "Milo and a friend want to help you look for the truck. A frog blocks the berry grove just west of here. Clear the way and report back. Then take the cart home to meet Milo."
+scope = 1
+category = 0
+objectives = Array[QuestObjectiveDefinition]([SubResource("Goal")])
+start_policy = 1
+offer_npc_id = &"bori"
+report_required = true
+report_npc_id = &"bori"
+unlock_flags = Array[StringName]([&"camp_neighbors"])

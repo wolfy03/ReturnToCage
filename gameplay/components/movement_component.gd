@@ -41,7 +41,12 @@ func configure(p_body: CharacterBody2D, p_input: PlayerInputComponent, p_stats: 
 		stats.stat_changed.disconnect(_on_stat_changed)
 	body = p_body
 	if body.get_parent() != null:
-		_ground.configure(body.get_parent())
+		var world := body.get_parent()
+		_ground.configure(world)
+		if world.has_signal(&"camp_changed"):
+			var refresh := _ground.configure.bind(world)
+			if not world.is_connected(&"camp_changed", refresh):
+				world.connect(&"camp_changed", refresh)
 	input = p_input
 	stats = p_stats
 	speed = stats.value(&"move_speed")

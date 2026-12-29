@@ -121,7 +121,10 @@ func _accept(id: StringName) -> bool:
 	return await _wait(func() -> bool: return _ui._service.quest_view(id).run == 1 and not _ui._commands.busy, "%s accepted in phase %d" % [id, _phase])
 
 func _first_session() -> bool:
-	if not await _enter(0, func() -> void: _boot._host_game(_port + 1)):
+	if not await _enter(0, func() -> void:
+		QuestAchievementFixtures.established_start()
+		_boot._host_game(_port + 1)
+	):
 		return false
 	if _index > 0:
 		if not await _open_dialogue() or not await _accept(PRIVATE):
@@ -163,7 +166,10 @@ func _first_session() -> bool:
 	return await _leave(0)
 
 func _second_session() -> bool:
-	if not await _enter(1, func() -> void: _boot._host_game(_port + 2)):
+	if not await _enter(1, func() -> void:
+		QuestAchievementFixtures.established_start()
+		_boot._host_game(_port + 2)
+	):
 		return false
 	var view := _ui._service.quest_view(PRIVATE)
 	if not _check(view.run == 0 and _ui._service.quest_view(QUEST).run == 0 and _ui._service.achievement_view(ACHIEVEMENT).concealed \

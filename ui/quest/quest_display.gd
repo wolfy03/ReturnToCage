@@ -69,8 +69,11 @@ static func unlocks(definition: QuestDefinition) -> PackedStringArray:
 		names.append(LocalizationManager.text("QUEST_UNLOCK_REGION", {"name": name_for(id)}))
 	for id in definition.unlock_exit_ids:
 		names.append(LocalizationManager.text("QUEST_UNLOCK_EXIT", {"name": name_for(id)}))
-	if not definition.unlock_flags.is_empty():
-		names.append(LocalizationManager.text("QUEST_UNLOCK_SHARED_PROGRESSION"))
+	for flag in definition.unlock_flags:
+		var key: String = QuestDefinition.CAMP_UNLOCKS.get(flag, "QUEST_UNLOCK_SHARED_PROGRESSION")
+		var caption := LocalizationManager.text(key)
+		if not names.has(caption):
+			names.append(caption)
 	return names
 
 static func goal(row: Dictionary) -> String:

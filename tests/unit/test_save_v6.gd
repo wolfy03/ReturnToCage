@@ -127,9 +127,9 @@ func _test_round_trip(t: Node, path: String) -> void:
 	var first := _read(path)
 	t.assert_equal(first.format_version, 8.0, "the file is format 8")
 	var shared: Dictionary = first.shared.progression
-	t.assert_equal(shared.quests.map(func(record: Dictionary) -> String: return record.quest_id), ["sewer_supplies", String(WORLD)],
+	t.assert_equal(shared.quests.map(func(record: Dictionary) -> String: return record.quest_id), ["lost_hamster", "sewer_supplies", String(WORLD)],
 		"shared quests are written sorted by id")
-	var world: Dictionary = shared.quests[1]
+	var world: Dictionary = shared.quests[2]
 	t.assert_equal([world.run_id, world.completion_count, world.claimed_count, world.completed, world.reported, world.reward_claimed],
 		[3.0, 2.0, 2.0, false, false, false], "a WORLD quest keeps its run history")
 	var drill: Dictionary = first.players[local].personal_progression.quests[0]

@@ -4,7 +4,7 @@ extends Node
 ## quest screen and the structured-result API are looked up at run time.
 ## Arguments: directory, role (host/client), port, host and client generation
 ## (plain: v21 before structured results, structured: v21 STEP 5.2, v22base:
-## protocol v22 with the STEP 6.1 screen, v23base to v47base, gui: current v48). A pair
+## protocol v22 with the STEP 6.1 screen, v23base to v48base, gui: current v49). A pair
 ## of the same protocol runs the quest journey; any older peer and the current
 ## one must be refused at the handshake, in either role.
 
@@ -69,6 +69,10 @@ func _kind() -> String:
 	return _host_kind if _role == "host" else _client_kind
 
 func _host(port: int) -> bool:
+	# This probe is copied into older worktrees without the prologue fixture.
+	var fixtures: Variant = load("res://tests/fixtures/quest_achievement_fixtures.gd")
+	if fixtures.has_method("established_start"):
+		fixtures.established_start()
 	_boot._host_game(port)
 	if not _check(NetworkManager.is_server(), "host starts"):
 		return false

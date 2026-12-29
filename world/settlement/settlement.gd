@@ -1,5 +1,7 @@
 extends Node2D
 
+signal camp_changed
+
 const PARK_VISUALS_SCENE := "res://world/settlement/settlement_park_visuals.tscn"
 const MILO_VISUAL_SCENE := "res://world/settlement/milo.tscn"
 const RESIDENT_VISUAL_SCENE := "res://world/settlement/field_mouse.tscn"
@@ -31,22 +33,38 @@ func _ready() -> void:
 		_create_environment()
 	var floor_body := WorldHelpers.add_platform(self, Vector2(700, 570), FLOOR_SIZE, Color("435047"))
 	var ledge_body := WorldHelpers.add_platform(self, Vector2(650, 425), LEDGE_SIZE, Color("596451"))
-	var milo_position := to_local($PlacementMarkers/Milo.global_position)
-	var workbench_position := to_local($PlacementMarkers/Workbench.global_position)
 	WorldHelpers.add_label(self, "SIGN_SETTLEMENT", Vector2(38, 38), Color("294530"))
-	_create_facility(workbench_position)
-	_create_storage(to_local($PlacementMarkers/StorageChest.global_position))
-	_create_npc(milo_position)
 	_create_exits()
-	_create_save_post()
 	_create_cage_door()
+	_refresh_camp()
+	GameSession.shared_progression_changed.connect(_refresh_camp.unbind(1))
 	if not server_runtime_mode:
-		_center_label(WorldHelpers.add_label($save_post, "SIGN_ARCHIVE_POST", Vector2(0, -65)))
 		_create_park_visuals(floor_body, ledge_body)
 	(get_node("PlayerSpawnManager") as PlayerSpawnManager).initialize_spawns()
 	if not server_runtime_mode:
 		add_child((load("res://presentation/diorama/diorama.tscn") as PackedScene).instantiate())
 		_refresh_cage()
+
+# Shared flags only grow during a session. A party member can earn one while
+# others are still here, so add the new target on both the host and mirrors.
+func _refresh_camp() -> void:
+	var before := get_child_count()
+	if GameSession.camp_available(&"camp_archive") and not has_node("save_post"):
+		_create_save_post()
+		if not server_runtime_mode:
+			_center_label(WorldHelpers.add_label($save_post, "SIGN_ARCHIVE_POST", Vector2(0, -65)))
+			if has_node("Diorama"):
+				$Diorama.add_archive($save_post)
+	if GameSession.camp_available(&"camp_storage") and not has_node("storage_chest"):
+		_create_storage(to_local($PlacementMarkers/StorageChest.global_position))
+	if GameSession.camp_available(&"camp_bench") and not has_node("workbench"):
+		_create_facility(to_local($PlacementMarkers/Workbench.global_position))
+	if GameSession.camp_available(&"camp_neighbors") and not has_node("milo"):
+		_create_npc(to_local($PlacementMarkers/Milo.global_position))
+	if has_node("ParkVisuals"):
+		_update_trail_art()
+	if before != get_child_count():
+		camp_changed.emit()
 
 # Like the room blueprint, this quest prop belongs to the local profile.
 func _refresh_cage() -> void:
@@ -130,7 +148,15 @@ func _create_park_visuals(floor_body: StaticBody2D, ledge_body: StaticBody2D) ->
 		var color := Color.WHITE if gate.enabled else Color("d2cabe")
 		_center_label(WorldHelpers.add_label(gate, signs[gate_name], Vector2(0, -78), color))
 		_hide_placeholder(gate)
+	_update_trail_art()
 
+func _update_trail_art() -> void:
+	# Keep both travel routes usable, without the built gate and closed field sign.
+	var settled := GameSession.camp_available(&"camp_neighbors")
+	$ParkVisuals/sewer_gate.visible = settled
+	$ParkVisuals/field_gate.visible = settled
+	$field_gate.visible = settled
+	$ParkVisuals/Ladybug.visible = settled
 
 func _fit_platform_art(patch: NinePatchRect, body: StaticBody2D, dimensions: Vector2) -> void:
 	patch.position = body.position - dimensions * 0.5
@@ -186,6 +212,11 @@ func _create_npc(milo_position: Vector2) -> void:
 		var visual := load(RESIDENT_VISUAL_SCENE) as PackedScene
 		resident.add_child(visual.instantiate())
 	add_child(resident)
+	# Some players may already be here when the residents arrive.
+	for child in get_children():
+		if child is PlayerActor:
+			resident.add_collision_exception_with(child)
+			child.add_collision_exception_with(resident)
 	# Both bodies use the terrain layer. Exempt only the resident/player pair.
 	child_entered_tree.connect(func(child: Node) -> void:
 		if child is PlayerActor:

@@ -665,7 +665,10 @@ func _display_notice(message: String) -> String:
 		"Move closer to the workbench": return LocalizationManager.text("HUD_WORKBENCH_RANGE")
 		"Not enough resources": return LocalizationManager.text("HUD_CRAFT_MISSING")
 		"Required crafting facility level missing": return LocalizationManager.text("HUD_CRAFT_FACILITY")
-		"New journey started": return LocalizationManager.text("HUD_JOURNEY_STARTED")
+		"New journey started":
+			if GameSession.camp_available(&"camp_archive") or not GameSession.is_peer_in_settlement(GameSession.get_local_peer_id()):
+				return ""
+			return LocalizationManager.text("HUD_JOURNEY_STARTED")
 		"Game saved": return LocalizationManager.text("HUD_SAVED")
 		"Game loaded": return LocalizationManager.text("HUD_LOADED")
 		"Pending loot claimed": return LocalizationManager.text("HUD_LOOT_CLAIMED")

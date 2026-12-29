@@ -20,7 +20,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	world = actor.get_parent()
-	var path := "user://cage_%s.json" % NetworkManager.local_profile_player_id()
+	var path := CageLayout.profile_path()
 	if FileAccess.file_exists(path):
 		push_error("An isolated user directory is required for this test")
 		get_tree().quit(1)

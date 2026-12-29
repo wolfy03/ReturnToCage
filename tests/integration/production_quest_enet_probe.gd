@@ -39,6 +39,7 @@ func _run() -> void:
 	_service = _ui._service
 	_service.command_completed.connect(func(result: QuestIntentResult) -> void: _results.append(result))
 	if _index == 0:
+		QuestAchievementFixtures.established_start()
 		_boot._host_game(port)
 		_mark("host")
 		GameSession.subscribe_gameplay_events(_count_by_player)

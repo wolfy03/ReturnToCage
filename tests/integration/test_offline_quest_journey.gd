@@ -9,6 +9,7 @@ func run(t: Node) -> void:
 	await t.get_tree().process_frame
 	# Exercise the retained v21 shortcut separately from the new dialogue journey.
 	boot.get_node("UILayer/QuestInterface").remove_from_group(&"quest_interface")
+	QuestAchievementFixtures.established_start()
 	await WindowInput.click(t, boot.new_game_button)
 	t.assert_true(SceneRouter.current_world_id() == &"settlement", "New Game button opens Settlement")
 	if boot.world_layer.get_child_count() == 0:

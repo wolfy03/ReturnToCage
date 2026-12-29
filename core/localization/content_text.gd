@@ -80,6 +80,8 @@ static func description(definition: ContentDefinition) -> String:
 static func quest_description(quest: QuestDefinition, completed: bool, reported: bool) -> String:
 	if completed:
 		match quest.id:
+			&"lost_hamster":
+				return LocalizationManager.text("QUEST_LOST_HAMSTER_DONE")
 			&"sewer_route_survey":
 				return LocalizationManager.text("QUEST_SEWER_ROUTE_SURVEY_DONE")
 			&"forest_pathfinder":

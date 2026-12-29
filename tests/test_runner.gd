@@ -644,6 +644,8 @@ func test_session_start_and_ownership() -> void:
 	# The Forest Trail is new starting content; the legacy fixture itself stays untouched.
 	expected["unlocked_regions"] = ["sewer_region", "forest_region"]
 	expected["unlocked_exits"] = ["sewer_gate", "forest_gate"]
+	expected["unlocked_flags"] = ["crash_landing"]
+	expected["quests"] = [{"quest_id": "lost_hamster", "progress": [0.0], "completed": false, "reward_claimed": false}]
 	for id in ["bori", "podo"]:
 		expected.resident_states[id] = {"unlocked": true, "state": "idle"}
 	_assert_saved_fields(GameSession.export_state(), expected, "new game matches the legacy inventory and expanded starting content")
