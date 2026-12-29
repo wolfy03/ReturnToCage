@@ -177,6 +177,7 @@ func _create_quest_system() -> void:
 	# AchievementStateSnapshot).
 	_quest_system = QuestSystem.new(progression, settlement, ContentRegistry, Callable(self, "get_player_state_by_player_id"), true)
 	_quest_system.quest_mutated.connect(_on_quest_mutated)
+	_quest_system.history_completed.connect(report_gameplay_event)
 	_install_achievement_system()
 	_settlement_command_service = SettlementCommandService.new(
 		settlement,
@@ -2228,6 +2229,7 @@ func apply_snapshot(snapshot: SessionSnapshot) -> void:
 	difficulty = snapshot.difficulty
 	adventure = snapshot.adventure
 	_create_quest_system()
+	_quest_system.reconcile_loaded_goals()
 	progression.ensure_personal_progression(get_local_player_id())
 	session_id = snapshot.session_id
 	play_time_seconds = snapshot.play_time_seconds
@@ -2266,6 +2268,7 @@ func apply_persistent_snapshot(snapshot: SessionSnapshot) -> bool:
 	session_id = snapshot.session_id
 	play_time_seconds = snapshot.play_time_seconds
 	_create_quest_system()
+	_quest_system.reconcile_loaded_goals()
 	_reevaluate_saved_achievements()
 	_connect_model_signals()
 	# Installing an already validated detached snapshot is a lifecycle swap, not

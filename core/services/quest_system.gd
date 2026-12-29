@@ -19,6 +19,7 @@ extends RefCounted
 ## start or claim, so the legacy rules can never reset its history or overwrite
 ## its report and claim flags. It waits, unchanged, for the extended rules.
 
+signal history_completed(event: GameplayEvent)
 signal quest_mutated(quest_id: StringName, scope: int, owner_player_id: StringName, revision: int)
 
 enum StartVia { COMMAND, FOLLOW_UP, AUTO }
@@ -52,8 +53,50 @@ func start_quest(quest_id: StringName, actor_player_id: StringName,
 		context: QuestInteractionContext = null, expected_previous_run: int = -1) -> CommandResult:
 	var check := _start_quest(quest_id, actor_player_id, context, expected_previous_run, StartVia.COMMAND)
 	if check.success:
-		_notify(registry.get_definition(quest_id), actor_player_id)
+		var definition := registry.get_definition(quest_id) as QuestDefinition
+		var state := progression.get_quest_state(quest_id, actor_player_id, registry)
+		var completed_now := credit_prior_progress(definition, state)
+		var revision := _bump_revision(definition, actor_player_id)
+		if completed_now:
+			var fact := GameplayEvent.new(QuestObjectiveDefinition.ObjectiveType.COMPLETE_QUEST, actor_player_id, quest_id)
+			fact.domain_scope = definition.scope
+			fact.run_id = state.run_id
+			history_completed.emit(fact)
+		_publish_revision(definition, actor_player_id, revision)
 	return check
+
+## Use the same saved party records on acceptance and on recovery of an
+## unfinished save. Never replay kills, pickups or upgrades into other quests.
+func credit_prior_progress(definition: QuestDefinition, state: QuestState) -> bool:
+	if not extended_rules or definition == null or state == null or state.completed or definition.repeatable:
+		return false
+	for objective in definition.objectives:
+		if not objective.credit_history:
+			continue
+		var amount := 0
+		var target := objective.target_id
+		if objective.type == QuestObjectiveDefinition.ObjectiveType.UPGRADE_FACILITY:
+			amount = settlement.facility_levels.get(target, 0)
+		else:
+			var key := AchievementConditionDefinition.make_key(objective.type, target)
+			for owner in progression.personal_progression:
+				var history := progression.get_personal_progression(owner).achievements
+				if history != null:
+					amount = maxi(amount, history.stat(key))
+				if objective.type == QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM:
+					var player := player_state_resolver.call(owner) as PlayerState
+					if player != null:
+						amount = maxi(amount, player.inventory.count(target))
+			if objective.type == QuestObjectiveDefinition.ObjectiveType.COLLECT_ITEM:
+				amount = maxi(amount, settlement.storage.count(target))
+		amount -= state.objective_progress(objective.objective_id)
+		if amount > 0:
+			state.apply_event(definition, objective.type, target, amount, false, definition.report_required)
+	return state.completed
+
+func reconcile_loaded_goals() -> void:
+	for id in progression.shared_quest_states:
+		credit_prior_progress(registry.get_definition(id) as QuestDefinition, progression.shared_quest_states[id])
 
 ## Whether start_quest would succeed now. Read-only: a journal derives
 ## "can accept" from this instead of storing it.

@@ -20,6 +20,8 @@ var _modal: ColorRect
 var _heading: Label
 var _close_button: Button
 var _status: Label
+var guidance := QuestGuidance.new()
+var _guidance_dirty := true
 var _feed: QuestHUDFeed
 var _quests: QuestJournalPanel
 var _achievements: QuestJournalPanel
@@ -55,8 +57,8 @@ func _ready() -> void:
 	_commands.changed.connect(_schedule_refresh)
 	_commands.completed.connect(_command_completed)
 	_bindings.add(GameSession.player_item_state_changed, _items_changed)
-	_bindings.add(GameSession.quest_changed, _schedule_refresh.unbind(1))
-	_bindings.add(GameSession.shared_progression_changed, _schedule_refresh.unbind(1))
+	_bindings.add(GameSession.quest_changed, _queue_guidance.unbind(1))
+	_bindings.add(GameSession.shared_progression_changed, _queue_guidance.unbind(1))
 	_bindings.add(GameSession.quest_state_changed, _authoritative_quest)
 	_bindings.add(GameSession.achievement_state_changed, _achievement_changed)
 	_bindings.add(GameSession.player_world_changed, _world_changed)
@@ -325,7 +327,7 @@ func _process(delta: float) -> void:
 
 func _track(id: StringName) -> void:
 	_feed.tracked = &"" if _feed.tracked == id else id
-	_schedule_refresh()
+	_queue_guidance()
 
 func _claim_achievement(id: StringName) -> void:
 	_submit(QuestIntentCommand.Action.CLAIM_ACHIEVEMENT, id, 0)
@@ -406,6 +408,10 @@ func _rows(achievement: bool) -> Array[Dictionary]:
 		rows.append(row)
 	return rows
 
+func _queue_guidance() -> void:
+	_guidance_dirty = true
+	_schedule_refresh()
+
 func _schedule_refresh() -> void:
 	if not _refresh_queued and is_inside_tree():
 		_refresh_queued = true
@@ -424,6 +430,12 @@ func _refresh() -> void:
 		_feed.tracked = &""
 		tracked = {}
 	_feed.display(tracked)
+	var quest_rows: Array[Dictionary] = []
+	if ready and (_guidance_dirty or _page in [Page.QUESTS, Page.DIALOGUE]):
+		quest_rows = _rows(false)
+	if _guidance_dirty:
+		_guidance_dirty = false
+		guidance.update(quest_rows, _feed.tracked)
 	if _page == Page.CLOSED:
 		return
 	_heading.text = ["", LocalizationManager.text("QUEST_JOURNAL"), LocalizationManager.text("ACHIEVEMENT_JOURNAL"),
@@ -440,13 +452,13 @@ func _refresh() -> void:
 	_achievements.visible = ready and _page == Page.ACHIEVEMENTS
 	_dialogue.visible = ready and _page == Page.DIALOGUE
 	if _quests.visible:
-		_quests.display(_rows(false), _feed.tracked, supported, _commands.busy)
+		_quests.display(quest_rows, _feed.tracked, supported, _commands.busy)
 	if _achievements.visible:
 		_achievements.display(_rows(true), &"", supported, _commands.busy)
 	if _dialogue.visible:
 		var related: Array[Dictionary] = []
 		if _approved and _npc != VillageTradeService.MERCHANT:
-			related = _rows(false)
+			related = quest_rows
 		_dialogue.display(_npc, _approved, _commands.busy, related, _shop_loot)
 		_quantity.refresh()
 		_batch.refresh()
@@ -470,7 +482,7 @@ func _phase_changed() -> void:
 
 func _registry_changed(_errors: PackedStringArray) -> void:
 	_seed_history()
-	_schedule_refresh()
+	_queue_guidance()
 
 func _sync_changed(state: int, _reason: String) -> void:
 	if state == QuestReplicationService.SyncState.READY:
@@ -479,7 +491,7 @@ func _sync_changed(state: int, _reason: String) -> void:
 		_generation = -1
 		if _page == Page.DIALOGUE:
 			close()
-	_schedule_refresh()
+	_queue_guidance()
 
 func _reset(new_session: bool) -> void:
 	close()
@@ -489,7 +501,7 @@ func _reset(new_session: bool) -> void:
 		_feed.reset()
 		_feed.tracked = &""
 	_seed_history(not new_session)
-	_schedule_refresh()
+	_queue_guidance()
 
 ## Starts the toast history over from the current rows without toasts, or with
 ## carry compares a READY state of the same owner with the kept history and
@@ -564,7 +576,7 @@ func _live_quest(id: StringName) -> void:
 	_notify_count("QUEST_TOAST_REWARD_CLAIMED", after.claims - before.claims, title)
 	if accepted and not before.closed:
 		_feed.notify(LocalizationManager.text("QUEST_TOAST_ACCEPTED"), title)
-	_schedule_refresh()
+	_queue_guidance()
 
 func _notify_count(caption_key: String, count: int, title: String) -> void:
 	if count > 0:
@@ -602,7 +614,7 @@ func _notification(what: int) -> void:
 	for journal in [_quests, _achievements]:
 		journal.invalidate()
 	_dialogue.discard()
-	_schedule_refresh()
+	_queue_guidance()
 
 func _exit_tree() -> void:
 	_bindings.disconnect_all()

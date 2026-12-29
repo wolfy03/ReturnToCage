@@ -6,16 +6,18 @@
 [sub_resource type="Resource" id="Goal"]
 script = ExtResource("2")
 objective_id = &"find_bark"
+credit_history = true
+map_region_ids = Array[StringName]([&"forest_ridge"])
 type = 0
 target_id = &"tree_bark"
 required_amount = 1
-description = "Gather bark on Treetop Ridge"
+description = "Find tree bark"
 
 [resource]
 script = ExtResource("1")
 id = &"village_bench"
 title = "A Sturdy Worktop"
-description = "The crate is on its way. Head west through the berry grove to Treetop Ridge. Gather a piece of bark and show me how wide it is. I can build you a workbench to match."
+description = "The crate is on its way. I'll size the workbench from a piece of bark. If you haven't found one yet, try Treetop Ridge west of the berry grove."
 scope = 1
 category = 0
 objectives = Array[QuestObjectiveDefinition]([SubResource("Goal")])

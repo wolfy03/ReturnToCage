@@ -6,16 +6,18 @@
 [sub_resource type="Resource" id="Goal"]
 script = ExtResource("2")
 objective_id = &"clear_frog"
+credit_history = true
+map_region_ids = Array[StringName]([&"forest_orchard"])
 type = 1
 target_id = &"frog"
 required_amount = 1
-description = "Defeat a frog west of the village"
+description = "Defeat a trail frog"
 
 [resource]
 script = ExtResource("1")
 id = &"village_escort"
 title = "Room for Two More"
-description = "Milo and a friend want to help you look for the truck. A frog blocks the berry grove just west of here. Clear the way and report back. Then take the cart home to meet Milo."
+description = "Milo and a friend want to help find the truck. Have you dealt with a trail frog yet? If not, try the berry grove west of here. Report back before taking the cart home."
 scope = 1
 category = 0
 objectives = Array[QuestObjectiveDefinition]([SubResource("Goal")])

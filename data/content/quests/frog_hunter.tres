@@ -6,6 +6,7 @@
 [sub_resource type="Resource" id="DefeatFrogs"]
 script = ExtResource("2")
 objective_id = &"defeat_frogs"
+map_region_ids = Array[StringName]([&"forest_region", &"forest_brook", &"forest_orchard"])
 type = 1
 target_id = &"frog"
 required_amount = 2

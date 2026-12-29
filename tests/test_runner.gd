@@ -788,10 +788,18 @@ func test_session_signals() -> void:
 	GameSession.adventure_started.disconnect(on_started)
 	GameSession.adventure_finished.disconnect(on_finished)
 
+func _with_recovered_bench(legacy: Dictionary) -> Dictionary:
+	# This legacy save already has a level-one workbench. Only its spent
+	# upgrade objective is recovered, leaving the two scrap pieces unchanged.
+	var recovered := legacy.duplicate(true)
+	recovered["quests"][0]["progress"][1] = 1.0
+	return recovered
+
 func test_legacy_save_compatibility() -> void:
 	var fixture: Dictionary = _fixture("legacy_v2_progress.json")
 	assert_true(SaveManager.load_game("res://tests/fixtures/legacy_v2_progress.json"), "original v2 file loads")
-	_assert_saved_fields(GameSession.export_state(), fixture["game_state"], "original v2 compatibility")
+	var recovered := _with_recovered_bench(fixture["game_state"])
+	_assert_saved_fields(GameSession.export_state(), recovered, "original v2 compatibility")
 	var old: Dictionary = fixture.duplicate(true)
 	old["format_version"] = 1
 	old["game_state"].erase("difficulty_overrides")
@@ -806,7 +814,7 @@ func test_legacy_save_compatibility() -> void:
 	var path: String = "user://return_to_cage_v1_fixture_test.json"
 	_write_envelope(path, old)
 	assert_true(SaveManager.load_game(path), "v1 save file loads through SaveManager")
-	var migrated_flat: Dictionary = old["game_state"].duplicate(true)
+	var migrated_flat := _with_recovered_bench(old["game_state"])
 	migrated_flat["difficulty_overrides"] = {}
 	migrated_flat["protected_inventory"] = []
 	for key in ["active_effects", "death_drops", "pending_loot"]:
@@ -825,7 +833,7 @@ func test_legacy_save_compatibility() -> void:
 	assert_true(SaveManager.save_game(path), "all-domain round trip writes")
 	GameSession.start_new_game()
 	assert_true(SaveManager.load_game(path), "all-domain round trip loads")
-	_assert_saved_fields(GameSession.export_state(), fixture["game_state"], "all-domain round trip")
+	_assert_saved_fields(GameSession.export_state(), recovered, "all-domain round trip")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".bak"))
 
@@ -939,6 +947,6 @@ func test_restart_persistence(write_phase: bool) -> void:
 		assert_equal(KeyBindings.primary(&"use_skill_1"), KEY_Z, "restart restores physical hotkey")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(LocalizationManager.settings_path))
 		assert_true(SaveManager.load_game(path), "restart phase 2 loads saved session")
-		_assert_saved_fields(GameSession.export_state(), expected, "process restart restores all fields")
+		_assert_saved_fields(GameSession.export_state(), _with_recovered_bench(expected), "process restart restores all fields")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + ".bak"))

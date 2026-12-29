@@ -40,6 +40,11 @@ func run(t: Node) -> void:
 	var site := hud.bound_player.get_parent() as Node2D
 	t.assert_true(site.has_node("cage_door") and site.has_node("forest_gate"), "the wreck and forest trail are accessible")
 	t.assert_equal(journal._feed.tracked, &"lost_hamster", "new game tracks the lost hamster")
+	await InputProbe.key(t, KEY_M)
+	var quest_map := menu.pages[Page.MAP].get_node("WorldMap") as Atlas
+	t.assert_true(quest_map._guidance.tracked_places == [&"mouse_village_region"] and quest_map._tooltip(&"mouse_village_region").contains("보리"), "tracked introduction leads to Bori")
+	await _shot(t, "quest_map")
+	await InputProbe.key(t, KEY_M)
 	var targets := ["save_post", "storage_chest", "workbench", "milo"]
 	var owner := GameSession.get_local_player_id()
 	var bori := QuestInteractionContext.new(&"bori", owner)
@@ -50,13 +55,20 @@ func run(t: Node) -> void:
 		if i > 0:
 			t.assert_true(GameSession.start_quest_command(id, owner, bori, 0).success, "Bori offers the next assignment")
 		var objective := (ContentRegistry.get_definition(id) as QuestDefinition).objectives[0]
+		if id == &"village_bench":
+			await InputProbe._frames(t)
+			t.assert_true(quest_map._guidance.places.has(&"forest_ridge"), "bark gathering points to the ridge")
 		GameSession.report_quest_event(objective.type, objective.target_id)
+		if id == &"village_bench":
+			await InputProbe._frames(t)
+			t.assert_true(not quest_map._guidance.places.has(&"forest_ridge") and quest_map._guidance.npcs.get(&"bori") == QuestGuidance.Kind.TURN_IN, "gathered bark redirects to Bori")
 		t.assert_true(GameSession.report_quest_command(id, owner, bori, 1).success, "report at the village board")
 		if i + 1 < targets.size():
 			t.assert_true(not GameSession.start_quest_command(QuestDefinition.INTRO_CHAIN[i + 1], owner, bori, 0).success, "claim before accepting the next job")
 		t.assert_true(GameSession.claim_quest_reward_command(id, owner, 1).success, "earn a shared feature")
 		t.assert_true(site.has_node(targets[i]), "new feature is present immediately")
 	await InputProbe._frames(t)
+	t.assert_equal(site.get_node("milo/QuestBadge").kind, QuestGuidance.Kind.OFFER, "Milo offers quests when he arrives")
 	await _shot(t, "restored_camp")
 	await _exercise_storage(t, hud)
 	await _exercise_map(t, app, menu)

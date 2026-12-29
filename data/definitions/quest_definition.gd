@@ -122,6 +122,11 @@ func _validate_objectives(registry: Node, errors: PackedStringArray) -> void:
 			errors.append("%s: duplicate objective_id %s" % [id, objective.objective_id])
 		else:
 			seen_ids[objective.objective_id] = true
+		for region_id in objective.map_region_ids:
+			if not registry.get_definition(region_id) is RegionDefinition:
+				errors.append("%s: unknown objective region %s" % [id, region_id])
+		if objective.credit_history and (scope == Scope.PERSONAL or repeatable or objective.stage != 0):
+			errors.append("%s: history requires a one-time shared opening goal" % id)
 		if not QuestObjectiveDefinition.is_known_type(objective.type):
 			errors.append("%s: invalid quest objective type %d" % [id, objective.type])
 			continue

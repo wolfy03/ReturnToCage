@@ -65,6 +65,7 @@ func run(t: Node) -> void:
 	_test_repeat()
 	_test_full_bag()
 	_test_spent_workbench()
+	_test_prior_help()
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
@@ -290,13 +291,35 @@ func _test_full_bag() -> void:
 	_t.assert_true(_claim(&"berry_supplies").success and bag.count(&"water_drop") == 1 and bag.count(&"mushroom_stew") == 1, "two free slots take it")
 	bag.restore(kept)
 
-## KNOWN (STEP 6.2, section 7.1): the bench has one upgrade. A world that spent
-## it before accepting A Bench Worth Using can accept the quest and never finish
-## it. No event is invented for it; the new main quests do not depend on it.
 func _test_spent_workbench() -> void:
 	GameSession.start_new_game()
 	GameSession.settlement.storage.add_item(&"rusty_scrap", 6)
 	_t.assert_true(GameSession.upgrade_facility(&"workbench") and GameSession.start_quest(&"sewer_supplies"), "the bench is upgraded before the quest")
 	_event(T.COLLECT_ITEM, &"rusty_scrap", 3)
-	_t.assert_true(not GameSession.upgrade_facility(&"workbench") and not _state(&"sewer_supplies").completed, "its second goal has no event left")
+	_t.assert_true(not GameSession.upgrade_facility(&"workbench") and _state(&"sewer_supplies").completed, "a pre-upgraded bench counts without a second upgrade")
 	_t.assert_true(_accept(&"sewer_route_survey").success, "the main quests start regardless")
+	_t.assert_true(QuestDisplay.unlocks(ContentRegistry.get_definition(&"sewer_route_survey")).is_empty(), "already open routes are not presented as rewards")
+	var state := _state(&"sewer_supplies")
+	state.progress_by_objective_id[&"upgrade_workbench"] = 0
+	state.adopt_v5_flags(false, false)
+	var saved := GameSession.export_persistent_state()
+	saved["format_version"] = SaveManager.CURRENT_VERSION
+	var snapshot := GameSession.prepare_persistent_restore(saved)
+	_t.assert_true(snapshot.fatal_error.is_empty(), "restore bench save " + snapshot.fatal_error)
+	_t.assert_true(GameSession.apply_persistent_snapshot(snapshot) and _state(&"sewer_supplies").completed, "old saves with a spent bench recover")
+
+func _test_prior_help() -> void:
+	GameSession.start_new_game()
+	var bori := QuestInteractionContext.new(&"bori", _local)
+	GameSession.attach_player(PEER_B, B)
+	_event(T.COLLECT_ITEM, &"tree_bark", 1, B)
+	_event(T.KILL_ENEMY, &"frog", 1, B)
+	_event(T.TALK_TO_NPC, &"bori")
+	for id: StringName in QuestDefinition.INTRO_CHAIN:
+		if id != &"lost_hamster":
+			_t.assert_true(GameSession.start_quest_command(id, _local, bori, 0).success, "start " + id)
+		if id == &"village_crate":
+			_event(T.TALK_TO_NPC, &"podo")
+		_t.assert_true(_state(id).completed and _state(id).completion_count == 1, "credit earlier party work once for " + id)
+		_t.assert_true(GameSession.report_quest_command(id, _local, bori, 1).success and _claim(id).success, "keep report and reward gates")
+	_t.assert_true(_accept(&"frog_hunter", B).success and _progress(&"frog_hunter", B) == [0], "personal hunt still needs fresh kills")

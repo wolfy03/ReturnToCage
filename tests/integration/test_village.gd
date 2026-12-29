@@ -191,6 +191,8 @@ func _talk(id: StringName) -> void:
 		await _t.get_tree().physics_frame
 	await InputProbe._frames(_t)
 	_t.assert_equal(_actor.interaction.current_target, target, "resident in reach")
+	if not GameSession.camp_available(&"camp_storage"):
+		await _capture("marker_" + String(id))
 	var key := InputMap.action_get_events(&"interact")[0] as InputEventKey
 	await InputProbe.key(_t, key.physical_keycode)
 	_t.assert_true(_ui._approved and _ui._npc == id, "E opens approved dialogue at %s" % id)
@@ -330,10 +332,13 @@ func _visit() -> void:
 	var bag := GameSession.get_local_player().inventory
 	await _talk(&"bori")
 	await _capture("quests")
+	_t.assert_equal(_actor.get_parent().get_node("bori/QuestBadge").kind, QuestGuidance.Kind.TURN_IN, "Bori prioritizes reporting above other offers")
 	_t.assert_true(_service.quest_view(&"lost_hamster").completed, "arriving and talking to Bori completes the search")
 	await _press("DIALOGUE_REPORT_lost_hamster")
 	await _press("DIALOGUE_CLAIM_lost_hamster")
 	await _press("DIALOGUE_ACCEPT_village_crate")
+	_t.assert_equal(_actor.get_parent().get_node("podo/QuestBadge").kind, QuestGuidance.Kind.GOAL, "Podo is the next conversation")
+	_t.assert_true(_ui.guidance.tracked_places == [&"mouse_village_region"], "the crate leads to the market")
 	_t.assert_true(GameSession.camp_available(&"camp_archive") and not GameSession.camp_available(&"camp_storage"), "only the archive is earned")
 	await _press("DIALOGUE_ACCEPT_village_message")
 	await _press("DIALOGUE_ACCEPT_village_berries")
@@ -342,6 +347,7 @@ func _visit() -> void:
 	_t.assert_equal(bag.count(&"berry"), 2, "wrong resident cannot trade")
 	await _talk(&"podo")
 	_t.assert_true(_service.quest_view(NOTE).completed, "merchant conversation delivers message")
+	_t.assert_true(not _actor.get_parent().get_node("podo/QuestBadge").visible, "Podo no longer needs a conversation")
 	await _press("Sell_berry")
 	_t.assert_equal([bag.count(&"berry"), bag.count(STONE)], [1, 1], "sale updates personal bag")
 	await _talk(&"bori")

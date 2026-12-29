@@ -66,8 +66,12 @@ static func rewards(ids: Array[StringName], quantities: Array[int], personal: bo
 static func unlocks(definition: QuestDefinition) -> PackedStringArray:
 	var names := PackedStringArray()
 	for id in definition.unlock_region_ids:
+		if id in GameSession.progression.unlocked_regions:
+			continue
 		names.append(LocalizationManager.text("QUEST_UNLOCK_REGION", {"name": name_for(id)}))
 	for id in definition.unlock_exit_ids:
+		if id in GameSession.progression.unlocked_exits:
+			continue
 		names.append(LocalizationManager.text("QUEST_UNLOCK_EXIT", {"name": name_for(id)}))
 	for flag in definition.unlock_flags:
 		var key: String = QuestDefinition.CAMP_UNLOCKS.get(flag, "QUEST_UNLOCK_SHARED_PROGRESSION")

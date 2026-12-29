@@ -299,7 +299,7 @@ func quest_view(quest_id: StringName) -> Dictionary:
 		objectives.append({"id": objective.objective_id, "stage": objective.stage, "type": objective.type,
 			"target_id": objective.target_id, "target_display_name": QuestDisplay.name_for(objective.target_id),
 			"required": objective.required_amount, "progress": progress, "completed": progress >= objective.required_amount,
-			"active": stage == objective.stage, "description": ContentText.objective(definition, objective)})
+			"regions": objective.map_region_ids.duplicate(), "active": stage == objective.stage, "description": ContentText.objective(definition, objective)})
 	var completed := state != null and state.completed
 	var claimed := state != null and state.reward_claimed
 	var reported := state != null and state.reported

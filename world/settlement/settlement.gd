@@ -184,6 +184,7 @@ func _create_npc(milo_position: Vector2) -> void:
 		target.add_child(milo_scene.instantiate())
 		_hide_placeholder(target)
 		_center_label(WorldHelpers.add_label(target, "SIGN_MILO", Vector2(0, -70)))
+		target.add_child(QuestGuidance.Badge.new(&"milo", -90))
 
 	# A conversation is a request: the host approves TALK and then the one quest
 	# step this player's view allows. Runtime actors take no local input, so the

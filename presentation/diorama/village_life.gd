@@ -33,6 +33,7 @@ var _clock := 0.0
 var _round := 0
 var _stations: Dictionary[StringName, Vector2] = {}
 var _visitor_x := INF
+var _badges: Dictionary[StringName, Node2D] = {}
 
 func setup(root: Node2D, unit: float, rise: float) -> void:
 	name = "VillageLife"
@@ -61,6 +62,10 @@ func bind_mouse(sprite: AnimatedSprite2D, marker: FieldDecoration) -> void:
 	routes[marker.name] = _route(marker.name, home)
 	if marker.name in [&"Merchant", &"QuestGiver"]:
 		_stations[marker.name] = home
+		var id := VillageTradeService.MERCHANT if marker.name == &"Merchant" else VillageTradeService.KEEPER
+		var badge := village.get_parent().get_node_or_null("%s/QuestBadge" % id) as Node2D
+		if badge != null:
+			_badges[marker.name] = badge
 
 func _route(role: StringName, home: Vector2) -> Array[Stop]:
 	# The garden and wheat are just beyond the low fence along the front lane.
@@ -172,6 +177,13 @@ func present(time: float, cycle: int) -> void:
 			if speaking:
 				_say(_line(current.at, turn, cycle), point, mouse, side)
 		mouse.pose(point, side, action, elapsed, speaking)
+		# Only the badge follows the local animation. Interaction remains at the counter.
+		if _badges.has(role):
+			var head := point.y * sin(GroundSpace.PITCH) - mouse.body_height
+			var offset := Vector2(point.x, head - 22)
+			if _speaking and _bubble.get_rect().grow(16).has_point(offset):
+				offset.y = _bubble.position.y - 18
+			_badges[role].global_position = village.to_global(offset)
 		if action == &"play":
 			tool = &"butterfly"
 		elif action == &"reap":

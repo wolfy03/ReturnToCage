@@ -195,6 +195,7 @@ func _create_village_counters() -> void:
 			Vector2(-90, -146), Color("ffedb8"))
 		label.size.x = 180
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		target.add_child(QuestGuidance.Badge.new(id, -75))
 		target.activated.connect(_talk_to_resident.bind(target))
 
 func _talk_to_resident(actor: Node, target: InteractionTarget) -> void:
