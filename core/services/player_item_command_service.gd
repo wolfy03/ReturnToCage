@@ -2,7 +2,7 @@ class_name PlayerItemCommandService
 extends RefCounted
 
 enum TransferDirection { DEPOSIT, WITHDRAW }
-enum SlotAction { MOVE, SWAP, MERGE, SPLIT, SORT, DROP, DEPOSIT, WITHDRAW, MOVE_STORAGE }
+enum SlotAction { MOVE, SWAP, MERGE, SPLIT, SORT, DROP, DEPOSIT, WITHDRAW, MOVE_STORAGE, SORT_STORAGE, SPLIT_STORAGE }
 enum SlotInventory { MAIN, PROTECTED }
 
 var registry: Node
@@ -170,7 +170,7 @@ static func slot_fingerprint(stack: ItemStack) -> Dictionary:
 	return stack.to_dict() if stack != null else {}
 
 static func storage_action(action: int) -> bool:
-	return action in [SlotAction.DEPOSIT, SlotAction.WITHDRAW, SlotAction.MOVE_STORAGE]
+	return action in [SlotAction.DEPOSIT, SlotAction.WITHDRAW, SlotAction.MOVE_STORAGE, SlotAction.SORT_STORAGE, SlotAction.SPLIT_STORAGE]
 
 static func valid_slot_command(command: Dictionary) -> bool:
 	if command.size() != 13:
@@ -198,10 +198,16 @@ func try_storage_command(player: PlayerState, settlement: SettlementState, comma
 		return CommandResult.make(false, "Stale inventory revision")
 	var source := player.inventory if command.action == SlotAction.DEPOSIT else settlement.storage
 	var destination := player.inventory if command.action == SlotAction.WITHDRAW else settlement.storage
+	if command.action == SlotAction.SORT_STORAGE:
+		if command.from != -1 or command.to != -1 or command.amount != 0 or not command.source.is_empty() or not command.target.is_empty():
+			return CommandResult.make(false, "Invalid storage sort")
+		return source.sort_slots()
 	var stack := source.get_slot(command.from)
 	var target := destination.get_slot(command.to)
 	if stack == null or command.source != slot_fingerprint(stack) or command.target != slot_fingerprint(target):
 		return CommandResult.make(false, "Inventory slot contents changed")
+	if command.action == SlotAction.SPLIT_STORAGE:
+		return source.split_stack(command.from, command.to, command.amount)
 	if command.action == SlotAction.MOVE_STORAGE:
 		if command.amount != 0:
 			return CommandResult.make(false, "Invalid inventory slot amount")

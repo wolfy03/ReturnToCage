@@ -676,6 +676,17 @@ func _run_host_scenario() -> void:
 		if (GameSession.settlement.storage.get_slot(37) != null) != (action == "STORE_SLOT"):
 			_fail("storage transfer changed the wrong slot")
 			return
+	var storage := GameSession.settlement.storage
+	storage.add_item(&"berry", 3)
+	var total := storage.count(&"berry")
+	for action in ["SPLIT_CHEST", "SORT_CHEST"]:
+		_send_command(b_peer, action, total)
+		if not await _wait_until(func() -> bool: return _confirmed(action, b_peer)):
+			_fail("storage layout command failed: " + action)
+			return
+		if storage.count(&"berry") != total or (storage.get_slot(47) != null) != (action == "SPLIT_CHEST"):
+			_fail("host and client storage layouts disagree")
+			return
 	if not await _check_shared_upgrade_notice(b_peer, c_peer):
 		return
 	_send_command(b_peer, "REENTER", 0)
@@ -783,6 +794,28 @@ func _command(command: String, value: int) -> void:
 			items.request_slot_command(action, PlayerItemCommandService.SlotInventory.MAIN, 0 if put else 37, 37 if put else 0, 1)
 			if not await _wait_until(func() -> bool: return ack == [true] and (GameSession.settlement.storage.get_slot(37) != null) == put):
 				_fail("client did not see shared slot transfer")
+				return
+			_confirm.rpc_id(1, command, {})
+		"SPLIT_CHEST", "SORT_CHEST":
+			var items := get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
+			var storage := GameSession.settlement.storage
+			if not await _wait_until(func() -> bool: return storage.count(&"berry") == value):
+				_fail("storage inputs did not synchronize")
+				return
+			var split := command == "SPLIT_CHEST"
+			var ack := []
+			items.slot_result.connect(func(_seq: int, success: bool, message: String) -> void:
+				if not success:
+					_fail("storage layout rejected: " + message)
+				ack.append(success)
+			, CONNECT_ONE_SHOT)
+			if split:
+				var source_index := storage.slots().find_custom(func(stack: ItemStack) -> bool: return stack != null and stack.item_id == &"berry" and stack.quantity > 1)
+				items.request_slot_command(PlayerItemCommandService.SlotAction.SPLIT_STORAGE, PlayerItemCommandService.SlotInventory.MAIN, source_index, 47, 1)
+			else:
+				items.request_slot_command(PlayerItemCommandService.SlotAction.SORT_STORAGE, PlayerItemCommandService.SlotInventory.MAIN)
+			if not await _wait_until(func() -> bool: return ack == [true] and (storage.get_slot(47) != null) == split and storage.count(&"berry") == value):
+				_fail("client did not see shared storage layout")
 				return
 			_confirm.rpc_id(1, command, {})
 		"UPGRADE_WORKBENCH":

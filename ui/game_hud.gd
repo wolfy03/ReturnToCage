@@ -608,7 +608,9 @@ func refresh_all() -> void:
 		message_label.text = message
 		_message_time = 4.0
 	status_menu.notice.text = message
-	status_menu.notice.visible = not skill_bar.editing and not message.is_empty() and GameSession.last_message != "New journey started"
+	# Keep the chest slots still while status feedback appears or clears during a drag.
+	status_menu.notice.visible = status_menu.current == StatusMenu.Page.STORAGE \
+		or (not skill_bar.editing and not message.is_empty() and GameSession.last_message != "New journey started")
 	status_label.text = LocalizationManager.text("HUD_STATUS_LINE", {
 		"difficulty": ContentText.display_name(difficulty_definition) if difficulty_definition != null else String(GameSession.difficulty.id),
 		"level": GameSession.settlement.facility_levels.get(&"workbench", 0),

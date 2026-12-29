@@ -4,7 +4,7 @@ This is an experimental 2-4 player cooperative host game foundation. It is inten
 
 ## Shared storage
 
-Every player can deposit from the main bag and withdraw from shared storage. For both directions the host checks world readiness and the authoritative actor's interaction shape and depth against the settlement chest. Protocol v45 adds deposit, withdrawal and storage moves to slot commands. The host checks both slot contents and the player's item revision before committing the two layouts together. A destination of -1 requests automatic placement for deposits and withdrawals. Pending expedition loot still requires the host to claim it.
+Every player can deposit from the main bag and withdraw from shared storage. For both directions the host checks world readiness and the authoritative actor's interaction shape and depth against the settlement chest. Protocol v45 added deposit, withdrawal and storage moves. Protocol v46 adds shared sorting and stack splitting. The host checks chest proximity for both operations. The host checks both slot contents and the player's item revision before committing the two layouts together. A destination of -1 requests automatic placement for deposits and withdrawals. Pending expedition loot still requires the host to claim it.
 
 ## Workbench access
 

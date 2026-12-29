@@ -61,7 +61,8 @@ extends RefCounted
 # v43 replicates overhead reactions on enemy snapshots and player hurt events.
 # v44 adds event type 12 to the owner-only achievement snapshot.
 # v45 adds slot-directed storage transfers.
-const VERSION := 45
+# v46 adds sorting and splitting shared storage slots.
+const VERSION := 46
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

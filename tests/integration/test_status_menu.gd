@@ -168,10 +168,53 @@ func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
 	t.assert_true(shared.count(&"berry") == 2 and bag.count(&"berry") == 0, "double-click deposits without eating")
 	await InputProbe.double_click(t, panel.storage.slots[0])
 	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "double-click withdraws full stack")
+	await _storage_quantities(t, panel, bag, shared)
 	actor.global_position = origin
 	await InputProbe._frames(t)
 	t.assert_true(not hud.status_menu.visible and not LocalInputContext.is_gameplay_blocked(), "moving away closes storage")
 	GameSession.last_message = ""
+
+func _storage_quantities(t: Node, panel, bag: InventoryModel, shared: InventoryModel) -> void:
+	bag.add_item(&"berry", 4)
+	await InputProbe._frames(t)
+	var first: Control = panel.bag.slots[0]
+	var last: Control = panel.storage.slots[47]
+	await InputProbe._drag(t, first, last.get_global_rect().get_center(), true)
+	t.assert_true(panel.dialog.visible and shared.count(&"berry") == 0, "no transfer until quantity is confirmed")
+	if not panel.dialog.visible:
+		return
+	await InputProbe.click(t, panel.dialog.get_cancel_button())
+	t.assert_true(bag.count(&"berry") == 6 and shared.count(&"berry") == 0, "cancel preserves both sides")
+	await InputProbe._drag(t, first, last.get_global_rect().get_center(), true)
+	shared.add_item(&"water_drop", 1)
+	shared.move_slot(0, 47)
+	await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(bag.count(&"berry") == 6 and shared.count(&"berry") == 0, "changed target cancels pending quantity")
+	shared.remove_item(&"water_drop", 1)
+	await InputProbe._frames(t)
+	await InputProbe._drag(t, first, last.get_global_rect().get_center(), true)
+	panel.entry.text = "7"
+	await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(bag.count(&"berry") == 6 and shared.count(&"berry") == 0, "reject excess amount")
+	await InputProbe._drag(t, first, last.get_global_rect().get_center(), true)
+	panel.entry.text = "4"
+	await _shot(t, "storage_amount")
+	await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 4, "deposit just four")
+	await InputProbe._drag(t, last, panel.storage.slots[10].get_global_rect().get_center(), true)
+	if panel.dialog.visible:
+		panel.entry.text = "2"
+		await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(shared.stacks().size() == 2 and shared.count(&"berry") == 4, "split inside chest")
+	await InputProbe.click(t, panel.storage.sort_button)
+	t.assert_true(shared.stacks().size() == 1 and shared.get_slot(0) != null and shared.count(&"berry") == 4, "sort compacts and merges storage")
+	await InputProbe._drag(t, panel.storage.slots[0], first.get_global_rect().get_center(), true)
+	if panel.dialog.visible:
+		panel.entry.text = "3"
+		await InputProbe.click(t, panel.dialog.get_ok_button())
+	t.assert_true(bag.count(&"berry") == 5 and shared.count(&"berry") == 1, "withdraw three to a matching stack")
+	await InputProbe.double_click(t, panel.storage.slots[0])
+	bag.remove_item(&"berry", 4)
 
 func _exercise_map(t: Node, app: AppRoot, menu: StatusMenu) -> void:
 	await InputProbe.key(t, KEY_M)

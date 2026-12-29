@@ -151,10 +151,11 @@ func make_slot_intent(action: int, inventory_kind: int, from: int, to: int, amou
 	if world == null or inventory == null or GameSession.session_id.is_empty():
 		return {}
 	var destination := inventory
-	if action in [PlayerItemCommandService.SlotAction.WITHDRAW, PlayerItemCommandService.SlotAction.MOVE_STORAGE]:
-		inventory = GameSession.settlement.storage
-	if action in [PlayerItemCommandService.SlotAction.DEPOSIT, PlayerItemCommandService.SlotAction.MOVE_STORAGE]:
-		destination = GameSession.settlement.storage
+	if PlayerItemCommandService.storage_action(action):
+		if action != PlayerItemCommandService.SlotAction.DEPOSIT:
+			inventory = GameSession.settlement.storage
+		if action != PlayerItemCommandService.SlotAction.WITHDRAW:
+			destination = GameSession.settlement.storage
 	return {
 		"owner_player_id": String(GameSession.get_local_player_id()), "session_id": GameSession.session_id,
 		"world_id": String(world.world_id), "world_revision": world.revision,

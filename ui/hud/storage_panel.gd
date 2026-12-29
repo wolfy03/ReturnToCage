@@ -7,8 +7,11 @@ class SlotDrag extends RefCounted:
 	var pane: Pane
 	var index: int
 	var stack: Dictionary
+	var split := false
 
 class Pane extends VBoxContainer:
+	signal choose_amount(drag: SlotDrag, destination: Pane, index: int)
+	var sort_button := Button.new()
 	var title := Label.new()
 	var grid := GridContainer.new()
 	var slots: Array[ItemSlotView] = []
@@ -31,7 +34,14 @@ class Pane extends VBoxContainer:
 		add_theme_constant_override("separation", 10)
 		title.add_theme_color_override("font_color", ItemUIStyle.ACCENT)
 		title.add_theme_font_size_override("font_size", 19)
-		add_child(title)
+		var header := HBoxContainer.new()
+		add_child(header)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header.add_child(title)
+		sort_button.text = "INVENTORY_SORT" if kind == Action.DEPOSIT else "HUD_STORAGE_SORT"
+		sort_button.custom_minimum_size = Vector2(105, 34)
+		header.add_child(sort_button)
+		sort_button.pressed.connect(_send.bind(Action.SORT if kind == Action.DEPOSIT else Action.SORT_STORAGE, -1, -1, 0))
 		grid.columns = 6 if kind == Action.DEPOSIT else 8
 		grid.add_theme_constant_override("h_separation", 6)
 		grid.add_theme_constant_override("v_separation", 6)
@@ -65,7 +75,9 @@ class Pane extends VBoxContainer:
 	func refresh(inventory: InventoryModel) -> void:
 		var heading := tr("INVENTORY_BAG_MAIN") if direction == Action.DEPOSIT else tr("QUEST_REWARD_SHARED_STORAGE")
 		var layout := inventory.slots()
-		title.text = "%s   %d / %d" % [heading, layout.size() - layout.count(null), inventory.capacity]
+		var used := layout.size() - layout.count(null)
+		title.text = "%s   %d / %d" % [heading, used, inventory.capacity]
+		sort_button.disabled = used == 0
 		var signature := [heading]
 		for stack in layout:
 			signature.append(PlayerItemCommandService.slot_fingerprint(stack))
@@ -126,6 +138,7 @@ class Pane extends VBoxContainer:
 		data.pane = self
 		data.index = index
 		data.stack = view.stack.to_dict()
+		data.split = view.shift_drag or Input.is_key_pressed(KEY_SHIFT)
 		view.preview_item_drag()
 		return data
 
@@ -137,7 +150,9 @@ class Pane extends VBoxContainer:
 	func _drop(position_in_slot: Vector2, data: Variant, index: int) -> void:
 		if not _can_drop(position_in_slot, data, index):
 			return
-		if data.pane == self:
+		if data.split or Input.is_key_pressed(KEY_SHIFT):
+			choose_amount.emit(data, self, index)
+		elif data.pane == self:
 			_send(Action.MOVE if direction == Action.DEPOSIT else Action.MOVE_STORAGE, data.index, index, 0)
 		else:
 			data.pane._send(data.pane.direction, data.index, index, data.stack.quantity)
@@ -173,19 +188,101 @@ class Pane extends VBoxContainer:
 
 var bag := Pane.new(Action.DEPOSIT)
 var storage := Pane.new(Action.WITHDRAW)
+var dialog := ConfirmationDialog.new()
+var entry := LineEdit.new()
+var _range_label := Label.new()
+var _dragged: SlotDrag
+var _destination: Pane
+var _target_index := -1
+var _target_snapshot: Dictionary
+var _maximum := 0
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 16)
 	add_child(bag)
 	add_child(VSeparator.new())
 	add_child(storage)
+	for pane in [bag, storage]:
+		pane.choose_amount.connect(_choose_amount)
+	dialog.title = "HUD_STORAGE_QUANTITY"
+	dialog.ok_button_text = "HUD_STORAGE_MOVE"
+	dialog.cancel_button_text = "UI_CANCEL"
+	dialog.exclusive = true
+	dialog.unresizable = true
+	add_child(dialog)
+	var content := VBoxContainer.new()
+	dialog.add_child(content)
+	content.add_child(_range_label)
+	content.add_child(entry)
+	entry.max_length = 10
+	dialog.register_text_enter(entry)
+	dialog.confirmed.connect(_confirm)
+	dialog.canceled.connect(_cancel)
 	visibility_changed.connect(refresh)
+
+func _choose_amount(drag: SlotDrag, destination: Pane, index: int) -> void:
+	var view := drag.pane.slots[drag.index]
+	var target := destination.slots[index].stack
+	var internal := drag.pane == destination
+	if internal and target != null:
+		GameSession.last_message = "INVENTORY_SPLIT_EMPTY_SLOT"
+		return
+	if internal and (view.stack.quantity < 2 or not view.stack.instance_id.is_empty() or view.definition is EquipmentDefinition):
+		GameSession.last_message = "INVENTORY_SPLIT_NOT_ALLOWED"
+		return
+	_maximum = view.stack.quantity - 1 if internal else view.stack.quantity
+	if target != null:
+		if view.definition is EquipmentDefinition or not InventoryModel.stacks_match_for_merge(view.stack, target):
+			GameSession.last_message = "HUD_STORAGE_OCCUPIED"
+			return
+		_maximum = mini(_maximum, view.definition.max_stack - target.quantity)
+		if _maximum < 1:
+			GameSession.last_message = "INVENTORY_DROP_STACK_FULL"
+			return
+	_dragged = drag
+	_destination = destination
+	_target_index = index
+	_target_snapshot = PlayerItemCommandService.slot_fingerprint(target)
+	_range_label.text = view.tooltip_text + "   ·   " + LocalizationManager.text("INVENTORY_SPLIT_RANGE", {"max": _maximum})
+	entry.text = "1"
+	dialog.popup_centered(Vector2i(340, 120))
+	entry.grab_focus()
+	entry.select_all()
+
+func _cancel() -> void:
+	_dragged = null
+	_destination = null
+	dialog.hide()
+
+func _confirm() -> void:
+	if _dragged == null:
+		return
+	var drag := _dragged
+	var destination := _destination
+	var value := entry.text.strip_edges()
+	_cancel()
+	if not value.is_valid_int() or value.to_int() < 1 or value.to_int() > _maximum:
+		GameSession.last_message = LocalizationManager.text("INVENTORY_SPLIT_AMOUNT_RANGE", {"max": _maximum})
+		return
+	# Another player may have changed the shared slots while the dialog was open.
+	var source_model := GameSession.player.inventory if drag.pane == bag else GameSession.settlement.storage
+	var target_model := GameSession.player.inventory if destination == bag else GameSession.settlement.storage
+	if drag.stack != PlayerItemCommandService.slot_fingerprint(source_model.get_slot(drag.index)) \
+			or _target_snapshot != PlayerItemCommandService.slot_fingerprint(target_model.get_slot(_target_index)):
+		GameSession.last_message = "INVENTORY_WORLD_CHANGED_RETRY"
+		return
+	var action := drag.pane.direction
+	if destination == drag.pane:
+		action = Action.SPLIT if destination == bag else Action.SPLIT_STORAGE
+	drag.pane._send(action, drag.index, _target_index, value.to_int())
 
 func refresh() -> void:
 	if is_visible_in_tree() and GameSession.player != null:
 		bag.refresh(GameSession.player.inventory)
 		storage.refresh(GameSession.settlement.storage)
 	else:
+		if _dragged != null:
+			_cancel()
 		for pane in [bag, storage]:
 			pane.pending = -1
 			pane._select(-1)
