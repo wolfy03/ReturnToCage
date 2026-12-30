@@ -108,8 +108,8 @@ func _all_quests(t: Node) -> void:
 
 func _fighting(t: Node) -> void:
 	for kind: StringName in ParkRules.FOES:
-		var definition := ParkRules.foe(kind)
-		t.assert_true(definition != null and definition.max_health > 0.0 and ParkRules.FOES[kind].windup >= 0.3, "%s is a project enemy that warns first" % kind)
+		var definition: Dictionary = ParkRules.FOES[kind]
+		t.assert_true(definition.attack_damage > 0.0 and definition.max_health > 0.0 and ParkRules.FOES[kind].windup >= 0.3, "%s is a project enemy that warns first" % kind)
 	var fight := ParkFight.new()
 	fight.remember(&"attack")
 	t.assert_equal(fight.take(true, 100.0), &"attack", "a press starts a swing")
@@ -246,10 +246,14 @@ func _damaged_saves(t: Node) -> void:
 	t.assert_true(ParkState.from_dict([], _layout) == null, "refuses a save that is no object")
 
 func _texts(t: Node) -> void:
+	for kind: StringName in ParkRules.FOES:
+		t.assert_true(LocalizationManager.has_text("ENEMY_%s_NAME" % kind.to_upper()), "%s has a name" % kind)
+	for item in ParkRules.ITEMS:
+		t.assert_true(LocalizationManager.has_text("ITEM_%s_NAME" % item.to_upper()), "%s has a name" % item)
 	for key in ParkRules.text_keys():
 		t.assert_true(LocalizationManager.has_text(key), "%s is translated" % key)
 	for id in ParkRules.ITEMS:
-		t.assert_true(ContentRegistry.get_definition(id) is ItemDefinition and ParkRules.item_icon(id) != null, "%s is a project item with a picture" % id)
+		t.assert_true(ParkRules.item_icon(id) != null, "%s is a project item with a picture" % id)
 
 func _snapping(t: Node) -> void:
 	var state := _rich()

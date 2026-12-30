@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Language is a local presentation preference: it is not session or Save
 ## state, it is never replicated, and changing it never touches gameplay. That
-## is why this is a static helper and not an autoload (CLAUDE.md §1): the
+## is why this is a static helper and not an autoload: the
 ## current locale lives in TranslationServer, the preference lives in
 ## `user://settings.cfg`, and the engine itself tells every node about a change
 ## with NOTIFICATION_TRANSLATION_CHANGED. Controls whose text is a translation
@@ -14,7 +14,7 @@ extends RefCounted
 ## Supported languages come from the registered translations
 ## (Project Settings > Localization > Translations), so adding a column to
 ## `res://localization/translations.csv` and registering its output adds a
-## language without changing code. See docs/localization.md.
+## language without changing code.
 
 ## Shown when the system language cannot be detected or is not supported. It is
 ## also the project's fallback locale: the game's authored text is English.

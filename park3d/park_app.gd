@@ -1,9 +1,7 @@
 class_name ParkApp
 extends Node
 ## Main scene of the 3D branch: title menu, session, pause and saving.
-## The untouched 2.5D game stays reachable from the menu.
 
-const CLASSIC := "res://core/boot.tscn"
 const AUTOSAVE := 60.0
 var save_path := ParkSave.PATH
 var capture_mouse := true       ## tests leave the real cursor alone
@@ -21,21 +19,21 @@ var _address := "127.0.0.1"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# Release validation of the original game still enters through its own root.
-	for argument in OS.get_cmdline_user_args():
-		if argument.begins_with("--export-validation="):
-			get_tree().change_scene_to_file.call_deferred(CLASSIC)
-			return
 	LocalizationManager.initialize()
 	settings = preload("res://ui/settings/settings_panel.tscn").instantiate()
 	settings.layer = 30
 	add_child(settings)
+	settings.tabs.ui_scale_changed.connect(_apply_ui_scale)
+	_apply_ui_scale()
 	add_child(net)
 	net.opened.connect(_enter_as_guest)
 	net.closed.connect(_on_net_closed)
 	_make_menu()
 	show_menu()
 	get_tree().auto_accept_quit = false
+
+func _apply_ui_scale() -> void:
+	get_window().content_scale_factor = LocalSettings.ui_scale / 100.0
 
 func _exit_tree() -> void:
 	get_tree().auto_accept_quit = true
@@ -111,7 +109,6 @@ func show_menu(notice: String = "") -> void:
 			first = fresh
 		_button("PARK_TOGETHER", show_together)
 		_button("MENU_SETTINGS", settings.open)
-		_button("PARK_CLASSIC", open_classic)
 		_button("PARK_QUIT", func() -> void: get_tree().quit())
 	else:
 		first = _button("PARK_RESUME", resume)
@@ -238,6 +235,7 @@ func enter(state: ParkState, slot: int = 0) -> void:
 	hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	hud.setup(world, builder)
 	add_child(hud)
+	settings.tabs.bindings_changed.connect(hud.refresh_controls)
 	state.quests_changed.connect(func() -> void: _since_save = AUTOSAVE - 2.0)
 	_since_save = 0.0
 	resume()
@@ -259,9 +257,6 @@ func _drop_world() -> void:
 	world = null
 	hud = null
 	builder = null
-
-func open_classic() -> void:
-	get_tree().change_scene_to_file(CLASSIC)
 
 func save() -> bool:
 	# Only the host's own save file remembers a shared park.

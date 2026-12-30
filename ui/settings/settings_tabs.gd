@@ -1,30 +1,24 @@
 class_name SettingsTabs
 extends VBoxContainer
-## Both the title screen and the in-game System page use this control.
-## The HUD inserts its session-only rules above the local gameplay options.
-
 signal bindings_changed
 signal ui_scale_changed
 
-enum Page { GAMEPLAY, AUDIO, DISPLAY, KEYS, LANGUAGE }
-const TITLES := ["SETTINGS_GAMEPLAY", "SETTINGS_AUDIO", "SETTINGS_DISPLAY", "SETTINGS_KEYS", "SETTINGS_LANGUAGE"]
+enum Page { AUDIO, DISPLAY, KEYS, LANGUAGE }
+const TITLES := ["SETTINGS_AUDIO", "SETTINGS_DISPLAY", "SETTINGS_KEYS", "SETTINGS_LANGUAGE"]
 const VOLUME_LABELS := ["SETTINGS_MASTER", "SETTINGS_AMBIENCE", "SETTINGS_EFFECTS", "SETTINGS_MUSIC"]
 const ACTION_LABELS := {
 	&"move_left": "SETTINGS_LEFT", &"move_right": "SETTINGS_RIGHT",
 	&"move_up": "SETTINGS_UP", &"move_down": "SETTINGS_DOWN",
 	&"jump": "SETTINGS_JUMP", &"primary_attack": "SETTINGS_ATTACK",
 	&"dodge": "SETTINGS_DODGE", &"interact": "SETTINGS_INTERACT",
-	&"use_quick_item": "SETTINGS_QUICK", &"open_inventory": "HUD_INVENTORY",
-	&"open_equipment": "HUD_EQUIPMENT", &"open_perks": "HUD_PERKS",
-	&"open_map": "HUD_MAP", &"open_quest_journal": "HUD_QUESTS", &"open_achievement_journal": "HUD_JOURNAL",
+	&"use_quick_item": "SETTINGS_QUICK", &"open_inventory": "SETTINGS_CRAFT",
+	&"park_build": "SETTINGS_BUILD", &"park_roll": "SETTINGS_ROLL",
+	&"park_rotate": "SETTINGS_ROTATE", &"park_remove": "SETTINGS_REMOVE",
 }
 
 var tabs: Array[Button] = []
 var pages: Array[VBoxContainer] = []
-var session_rules := VBoxContainer.new()
 var language_option := LanguageOptionButton.new()
-var prompts := CheckButton.new()
-var amounts := CheckButton.new()
 var mute := CheckButton.new()
 var _preview := AudioStreamPlayer.new()
 var _preview_end := Timer.new()
@@ -37,7 +31,6 @@ var resolution := OptionButton.new()
 var vsync := CheckButton.new()
 var limit := OptionButton.new()
 var ui_scale := OptionButton.new()
-var camera_angle := OptionButton.new()
 var bindings: Dictionary[StringName, Button] = {}
 var reset := Button.new()
 var _listening: StringName = &""
@@ -60,7 +53,7 @@ func _ready() -> void:
 		tab.size_flags_horizontal = SIZE_EXPAND_FILL
 		tab.toggle_mode = true
 		tab.button_group = group
-		tab.add_theme_stylebox_override("pressed", ItemUIStyle.box(Color("edd398"), Color("fff1c9"), 2))
+		tab.add_theme_stylebox_override("pressed", SettingsStyle.box(Color("edd398"), Color("fff1c9"), 2))
 		for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
 			tab.add_theme_color_override(state, Color("20281f"))
 		tab.pressed.connect(select.bind(tabs.size()))
@@ -70,10 +63,6 @@ func _ready() -> void:
 		page.add_theme_constant_override("separation", 10)
 		add_child(page)
 		pages.append(page)
-	session_rules.add_theme_constant_override("separation", 10)
-	pages[Page.GAMEPLAY].add_child(session_rules)
-	_toggle(Page.GAMEPLAY, "SETTINGS_PROMPTS", prompts)
-	_toggle(Page.GAMEPLAY, "SETTINGS_AMOUNTS", amounts)
 	_toggle(Page.AUDIO, "SETTINGS_MUTE", mute)
 	for i in LocalSettings.BUSES.size():
 		_volume(i)
@@ -95,10 +84,6 @@ func _ready() -> void:
 		ui_scale.add_item("SETTINGS_SCALE_DEFAULT" if percent == 100 else "%d%%" % percent, percent)
 	ui_scale.item_selected.connect(_select_ui_scale)
 	_row(Page.DISPLAY, "SETTINGS_UI_SCALE", ui_scale)
-	for degrees in range(GroundSpace.MIN_ANGLE, GroundSpace.MAX_ANGLE + 1):
-		camera_angle.add_item("%d°" % degrees, degrees)
-	camera_angle.item_selected.connect(_select_camera_angle)
-	_row(Page.DISPLAY, "SETTINGS_CAMERA_ANGLE", camera_angle)
 	_resolution_hint = _note(pages[Page.DISPLAY], "SETTINGS_WINDOW_HINT")
 	_build_keys()
 	_row(Page.LANGUAGE, "SETTINGS_LANGUAGE", language_option)
@@ -109,7 +94,7 @@ func _ready() -> void:
 	_error.hide()
 	visibility_changed.connect(_visibility_changed)
 	get_window().size_changed.connect(_window_resized, CONNECT_DEFERRED)
-	select(Page.GAMEPLAY)
+	select(Page.AUDIO)
 	refresh()
 
 func _row(page: Page, title: String, control: Control) -> void:
@@ -134,7 +119,7 @@ func _note(parent: Control, title: String) -> Label:
 	var label := Label.new()
 	label.text = title
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", ItemUIStyle.MUTED)
+	label.add_theme_color_override("font_color", SettingsStyle.MUTED)
 	parent.add_child(label)
 	return label
 
@@ -173,7 +158,7 @@ func _build_preview() -> void:
 	_preview_end.one_shot = true
 	_preview_end.timeout.connect(_preview.stop)
 	pages[Page.AUDIO].hidden.connect(_preview.stop)
-	for title: String in ["SETTINGS_PREVIEW_FLOW", "SETTINGS_PREVIEW_DROP"]:
+	for title: String in ["SETTINGS_PREVIEW_AMBIENCE", "SETTINGS_PREVIEW_EFFECTS"]:
 		var button := Button.new()
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
 		button.custom_minimum_size.y = 40
@@ -182,11 +167,11 @@ func _build_preview() -> void:
 		row.add_child(button)
 		_preview_buttons.append(button)
 
-func _play_sample(flow: bool) -> void:
+func _play_sample(ambience: bool) -> void:
 	_preview.stop()
-	_preview.bus = &"Ambience" if flow else &"Effects"
-	_preview.volume_db = -12.0 if flow else -9.0
-	_preview.stream = load("res://assets/audio/sewer/sewer_flow.ogg" if flow else "res://assets/audio/sewer/drip_tunnel.ogg")
+	_preview.bus = &"Ambience" if ambience else &"Effects"
+	_preview.volume_db = -12.0 if ambience else -9.0
+	_preview.stream = load("res://assets/park3d/audio/breeze.ogg" if ambience else "res://assets/park3d/audio/rustle.ogg")
 	_preview.play()
 	_preview_end.start(3.0)
 
@@ -195,7 +180,7 @@ func _build_keys() -> void:
 	var actions := HBoxContainer.new()
 	page.add_child(actions)
 	_hint.size_flags_horizontal = SIZE_EXPAND_FILL
-	_hint.add_theme_color_override("font_color", ItemUIStyle.ACCENT)
+	_hint.add_theme_color_override("font_color", SettingsStyle.ACCENT)
 	actions.add_child(_hint)
 	reset.text = "SETTINGS_RESET_KEYS"
 	reset.pressed.connect(_reset_keys)
@@ -254,18 +239,15 @@ func _visibility_changed() -> void:
 	if is_visible_in_tree():
 		refresh()
 	else:
-		select(Page.GAMEPLAY)
+		select(Page.AUDIO)
 
 func refresh() -> void:
-	prompts.set_pressed_no_signal(LocalSettings.show_prompts)
-	amounts.set_pressed_no_signal(LocalSettings.show_amounts)
 	mute.set_pressed_no_signal(LocalSettings.muted)
 	display_mode.select(display_mode.get_item_index(LocalSettings.display_mode))
 	_refresh_resolutions()
 	vsync.set_pressed_no_signal(LocalSettings.vsync)
 	limit.select(LocalSettings.FRAME_LIMITS.find(LocalSettings.fps_limit))
 	ui_scale.select(ui_scale.get_item_index(LocalSettings.ui_scale))
-	camera_angle.select(camera_angle.get_item_index(GroundSpace.camera_angle))
 	for button in _preview_buttons:
 		button.disabled = LocalSettings.muted
 	for i in sliders.size():
@@ -322,10 +304,6 @@ func _refresh_resolutions() -> void:
 func _format_size(size: Vector2i) -> String:
 	return "%d × %d" % [size.x, size.y]
 
-func _select_camera_angle(index: int) -> void:
-	GroundSpace.camera_angle = camera_angle.get_item_id(index)
-	_save()
-
 func _select_ui_scale(index: int) -> void:
 	LocalSettings.ui_scale = ui_scale.get_item_id(index)
 	ui_scale_changed.emit()
@@ -349,8 +327,6 @@ func _select_resolution(index: int) -> void:
 	_refresh_resolutions.call_deferred()
 
 func _apply() -> void:
-	LocalSettings.show_prompts = prompts.button_pressed
-	LocalSettings.show_amounts = amounts.button_pressed
 	LocalSettings.muted = mute.button_pressed
 	for button in _preview_buttons:
 		button.disabled = LocalSettings.muted

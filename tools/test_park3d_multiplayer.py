@@ -5,14 +5,43 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import socket
 import subprocess
 import tempfile
 import time
 from pathlib import Path
 
-from development_environment import user_environment
-from test_multiplayer_worlds import ROOT, free_port, wait_for_marker
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def user_environment(directory):
+    env = os.environ.copy()
+    for name in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
+        path = directory / name.lower()
+        path.mkdir(parents=True, exist_ok=True)
+        env[name] = str(path)
+    env["PYTHONUTF8"] = "1"
+    return env
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+def wait_for_marker(process: subprocess.Popen[bytes], path: Path, marker: str, timeout: float) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"host exited before {marker} (exit {process.returncode})")
+        if path.exists() and marker in path.read_text(encoding="utf-8", errors="replace"):
+            return
+        time.sleep(0.05)
+    raise RuntimeError(f"timeout waiting for {marker}")
+
 
 SCENE = "res://tests/integration/park3d_net_probe.tscn"
 BAD = re.compile(r"SCRIPT ERROR:|^(ERROR|WARNING):|Parse Error|ObjectDB instances leaked|resources still in use", re.MULTILINE)

@@ -5,7 +5,7 @@
 forms   master file with HIGH and LOW collections: build/hamster/master.blend
 finish  (after baking) fur tufts, skeleton, clips and assets/park3d/hero.glb
 
-Reference: assets/characters/player_hamster/source/hamster_idle.png, seen from
+Reference: original hamster idle pose, seen from
 azimuth -50 (camera left of the front), with the back taken from the climbing
 sheets. All positions are in units of the drawing's height, feet to ear tip,
 measured in that picture; the subject faces -Y until it is exported.

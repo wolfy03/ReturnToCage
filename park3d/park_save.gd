@@ -1,6 +1,6 @@
 class_name ParkSave
 extends RefCounted
-## One JSON file for the 3D park. The 2.5D game's saves are never opened here.
+## One JSON file for the 3D park.
 
 const PATH := "user://park3d_save.json"
 

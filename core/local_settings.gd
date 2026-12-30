@@ -15,8 +15,6 @@ const UI_SCALES := [80, 90, 100, 110, 120]
 const FRAME_LIMITS := [0, 30, 60, 90, 120, 144, 165, 240]
 const BUSES := ["Master", "Ambience", "Effects", "Music"]
 
-static var show_prompts := true
-static var show_amounts := true
 static var muted := false
 static var volumes: Dictionary[String, int] = {}
 static var display_mode := DisplayMode.WINDOWED
@@ -39,8 +37,6 @@ static func initialize() -> void:
 
 static func apply_config(file: ConfigFile) -> void:
 	_initialized = true
-	show_prompts = _flag(file, "gameplay", "prompts", true)
-	show_amounts = _flag(file, "gameplay", "amounts", true)
 	muted = _flag(file, "audio", "muted", false)
 	for bus: String in BUSES:
 		var raw: Variant = file.get_value("audio", bus, 100)
@@ -55,8 +51,6 @@ static func apply_config(file: ConfigFile) -> void:
 	vsync = _flag(file, "display", "vsync", true)
 	var percent: Variant = file.get_value("display", "ui_scale", 100)
 	ui_scale = percent if percent is int and percent in UI_SCALES else 100
-	var angle: Variant = file.get_value("display", "camera_angle", GroundSpace.DEFAULT_ANGLE)
-	GroundSpace.camera_angle = angle if angle is int else GroundSpace.DEFAULT_ANGLE
 	var limit: Variant = file.get_value("display", "fps_limit", 0)
 	fps_limit = limit if limit is int and limit in FRAME_LIMITS else 0
 	apply_display(true)
@@ -179,8 +173,6 @@ static func apply_display(resize: bool = false) -> void:
 static func save() -> bool:
 	var file := ConfigFile.new()
 	file.load(LocalizationManager.settings_path)
-	file.set_value("gameplay", "prompts", show_prompts)
-	file.set_value("gameplay", "amounts", show_amounts)
 	file.set_value("audio", "muted", muted)
 	for bus: String in BUSES:
 		file.set_value("audio", bus, volumes[bus])
@@ -193,6 +185,5 @@ static func save() -> bool:
 	file.set_value("display", "vsync", vsync)
 	file.set_value("display", "fps_limit", fps_limit)
 	file.set_value("display", "ui_scale", ui_scale)
-	file.set_value("display", "camera_angle", GroundSpace.camera_angle)
 	KeyBindings.store_keys(file)
 	return file.save(LocalizationManager.settings_path) == OK

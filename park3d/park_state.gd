@@ -40,7 +40,7 @@ func tick(delta: float) -> void:
 	seconds += delta
 
 static func _deny(code: StringName) -> CommandResult:
-	return CommandResult.make(false, "", [], code)
+	return CommandResult.make(false, code)
 
 func max_stamina() -> float:
 	@warning_ignore("integer_division")

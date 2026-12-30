@@ -45,9 +45,8 @@ func setup(p_id: StringName, p_index: int, plan: Dictionary) -> void:
 	rule = ParkRules.FOES[kind]
 	home = plan.at
 	name = String(id)
-	var definition := ParkRules.foe(kind)
-	max_health = definition.max_health
-	damage = definition.attack_damage
+	max_health = rule.max_health
+	damage = rule.attack_damage
 	health = max_health
 	_rng.seed = hash(id)
 	collision_layer = 4

@@ -22,7 +22,7 @@
 | 건축 중 | 클릭 설치, 휠 또는 1~8 선택, R 회전, X 철거(재료 전부 반환), 우클릭 끝내기 |
 | Esc | 창 닫기, 일시정지 |
 
-Space, Shift, E, I, J, Q는 설정에서 바꾼 키를 따른다. B, R, X, Ctrl은 아직 설정 화면에서 바꿀 수 없다.
+설정 → 키설정에서 이동, 달리기, 구르기, 공격, 상호작용, 제작, 건축, 슬롯 키를 바꿀 수 있다. Tab과 Esc는 고정이다.
 
 ## 진행
 
@@ -32,7 +32,7 @@ Space, Shift, E, I, J, Q는 설정에서 바꾼 키를 따른다. B, R, X, Ctrl�
 
 ## 전투
 
-적은 여섯 종류, 26마리다. 이름·체력·공격력은 기존 `EnemyDefinition`을 읽고, 행동과 전리품은 `ParkRules.FOES`에 있다.
+적은 여섯 종류, 26마리다. 체력, 공격력, 행동과 전리품은 `ParkRules.FOES`에 있다. 이름은 `ENEMY_<ID>_NAME` 번역 키로 찾는다.
 모든 적은 붉게 번쩍이는 예고(0.5초 이상) 뒤에 공격한다. 쓰러지면 전리품이 가방에 들어오고 3분 뒤 다시 나타난다.
 
 | 적 | 공격 |
@@ -60,13 +60,13 @@ Space, Shift, E, I, J, Q는 설정에서 바꾼 키를 따른다. B, R, X, Ctrl�
 - 함께 하는 동안 메뉴를 열어도 공원은 멈추지 않는다. 방을 연 사람이 나가면 모두 제목으로 돌아간다.
 - 버전이나 공원 배치가 다르면 입장을 거절한다.
 
-`ParkNet`은 `ParkApp` 아래에 자기만의 `SceneMultiplayer`를 두므로 2.5D 게임의 `NetworkManager`, 프로토콜 버전, 세션과 섞이지 않는다.
+`ParkNet`은 `ParkApp` 아래에 자기만의 `SceneMultiplayer`를 두고 입장과 퇴장을 관리한다.
 
 ## 구조
 
 | 파일 | 책임 |
 |---|---|
-| `park_app` | 메인 씬. 제목·일시정지 메뉴, 저장 시점, 2.5D 게임 열기 |
+| `park_app` | 메인 씬. 제목·일시정지 메뉴, 저장 시점 |
 | `park_state` | 진행 상태와 그것을 바꾸는 모든 명령 (`CommandResult` 반환) |
 | `park_rules` | 채집·도구·건축·의뢰의 정적 표 |
 | `park_layout` | 지면 높이와 배치. 순수 데이터이며 항상 같은 결과 |
@@ -83,7 +83,7 @@ Space, Shift, E, I, J, Q는 설정에서 바꾼 키를 따른다. B, R, X, Ctrl�
 | `park_hud`, `park_save`, `park_art` | 화면, 파일 입출력, 모델 로딩 |
 
 헤드리스에서는 모델, 풀, 하늘, 소리를 만들지 않고 충돌과 규칙만 동작한다.
-아이템은 기존 `tree_bark`, `clean_pebble`, `moss_fiber`, `berry`, `rusty_scrap` 정의를 그대로 쓴다.
+재료 ID와 아이콘은 `ParkRules.ITEMS`와 `PICTURES`에 정의한다. 이름은 `ITEM_<ID>_NAME` 번역 키로 찾는다.
 
 ## 모델 다시 만들기
 
@@ -95,7 +95,7 @@ Space, Shift, E, I, J, Q는 설정에서 바꾼 키를 따른다. B, R, X, Ctrl�
 
 끝의 이름은 `characters`, `trees`, `nature`, `furniture`, `building`, `gear` 중에서 고르고, 생략하면 전부 만든다.
 
-주인공은 `assets/characters/hamster`의 원화를 옆모습 기준으로 삼아 따로 만든다. 원화가 옆모습뿐이라 앞·뒤 모습은 추정이다.
+주인공은 햄스터의 옆모습 원화를 참고해 별도 모델로 만들었다.
 주황 털과 검은 띠 털 두 벌이 있고, 세 번째와 네 번째 플레이어는 같은 털에 목도리를 두른다.
 `build_hamster.py -- forms`가 형태, 이어서 텍스처 굽기와 `merge_hamster_maps.py`가 털 텍스처, `build_hamster.py -- finish`가
 털 다발·뼈대·동작 20개와 `hero.glb`를 만든다. 적은 `build_foes.py`가 만든다. 중간 파일은 Git에서 제외된 `build/hamster/`에 남는다.
@@ -114,7 +114,6 @@ python tools/art3d/merge_hamster_maps.py <폴더>
 
 `user://park3d_save.json` (버전 2. 전투가 없던 버전 1도 읽는다). 새 의뢰 진행이나 건축 직후, 1분마다, 제목으로 나가거나 창을 닫을 때 저장한다.
 직전 저장은 `.bak`으로 남으며 최신 파일이 손상되면 이것을 읽는다. 값이 하나라도 규칙을 벗어나면 고치지 않고 거절한다.
-2.5D 게임의 저장과는 서로 읽지 않는다.
 
 ## 검증
 

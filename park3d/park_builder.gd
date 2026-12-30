@@ -66,7 +66,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func place() -> void:
 	var result := world.state.can_place(piece, target, yaw)
 	if result.success and not valid:
-		result = CommandResult.make(false, "", [], &"park_bad_spot")
+		result = CommandResult.make(false, &"park_bad_spot")
 	if result.success:
 		world.request(&"place", [piece, target, yaw])
 	else:

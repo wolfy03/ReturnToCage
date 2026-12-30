@@ -1,8 +1,7 @@
 class_name ParkNet
 extends Node
 ## Shared park over ENet. One player hosts and decides everything; up to three
-## guests send commands and wishes. It has its own MultiplayerAPI below ParkApp,
-## so NetworkManager and the 2.5D game never see these peers.
+## guests send commands and wishes. It has its own MultiplayerAPI below ParkApp.
 
 signal opened                          ## this guest may enter: app.enter(...)
 signal closed(reason: String)          ## translation key

@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends CanvasLayer
-## Title screen modal. The in-game System page embeds SettingsTabs directly.
+## Settings shared by the title and pause menus.
 
 signal closed
 
@@ -14,10 +14,10 @@ func _ready() -> void:
 	add_to_group(&"settings_panel")
 	close_button.pressed.connect(close)
 	overlay.visible = false
-	overlay.theme = ItemUIStyle.make_theme()
+	overlay.theme = SettingsStyle.make_theme()
 	overlay.theme.default_font_size = 16
 	var panel := $Overlay/Center/Panel as PanelContainer
-	panel.add_theme_stylebox_override("panel", ItemUIStyle.box(Color("192725"), ItemUIStyle.ACCENT, 2))
+	panel.add_theme_stylebox_override("panel", SettingsStyle.box(Color("192725"), SettingsStyle.ACCENT, 2))
 
 func open() -> void:
 	overlay.visible = true

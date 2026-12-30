@@ -17,11 +17,6 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-ContentRegistry="*res://autoload/content_registry.gd"
-NetworkManager="*res://autoload/network_manager.gd"
-GameSession="*res://autoload/game_session.gd"
-SaveManager="*res://autoload/save_manager.gd"
-SceneRouter="*res://autoload/scene_router.gd"
 LocalInputContext="*res://autoload/local_input_context.gd"
 
 [display]
@@ -32,10 +27,6 @@ window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/rtc_field_editor/plugin.cfg")
 
 [input]
 
@@ -300,55 +291,9 @@ use_skill_8={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,"physical_keycode":56,"unicode":56)]
 }
-open_map={
-"deadzone": 0.5,
-"events": [Object(InputEventKey,"physical_keycode":77,"unicode":109)]
-}
 open_status={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":4194306)]
-}
-open_quest_journal={
-"deadzone": 0.5,
-"events": [Object(InputEventKey,
-"resource_local_to_scene": false,
-"resource_name": "",
-"device": 16,
-"window_id": 0,
-"alt_pressed": false,
-"shift_pressed": false,
-"ctrl_pressed": false,
-"meta_pressed": false,
-"pressed": false,
-"keycode": 0,
-"physical_keycode": 75,
-"key_label": 0,
-"unicode": 0,
-"location": 0,
-"echo": false,
-"script": null
-)]
-}
-open_achievement_journal={
-"deadzone": 0.5,
-"events": [Object(InputEventKey,
-"resource_local_to_scene": false,
-"resource_name": "",
-"device": 16,
-"window_id": 0,
-"alt_pressed": false,
-"shift_pressed": false,
-"ctrl_pressed": false,
-"meta_pressed": false,
-"pressed": false,
-"keycode": 0,
-"physical_keycode": 76,
-"key_label": 0,
-"unicode": 0,
-"location": 0,
-"echo": false,
-"script": null
-)]
 }
 open_inventory={
 "deadzone": 0.3,
@@ -371,48 +316,6 @@ open_inventory={
 "script": null
 )]
 }
-open_equipment={
-"deadzone": 0.3,
-"events": [Object(InputEventKey,
-"resource_local_to_scene": false,
-"resource_name": "",
-"device": 16,
-"window_id": 0,
-"alt_pressed": false,
-"shift_pressed": false,
-"ctrl_pressed": false,
-"meta_pressed": false,
-"pressed": false,
-"keycode": 0,
-"physical_keycode": 80,
-"key_label": 0,
-"unicode": 0,
-"location": 0,
-"echo": false,
-"script": null
-)]
-}
-open_perks={
-"deadzone": 0.3,
-"events": [Object(InputEventKey,
-"resource_local_to_scene": false,
-"resource_name": "",
-"device": 16,
-"window_id": 0,
-"alt_pressed": false,
-"shift_pressed": false,
-"ctrl_pressed": false,
-"meta_pressed": false,
-"pressed": false,
-"keycode": 0,
-"physical_keycode": 85,
-"key_label": 0,
-"unicode": 0,
-"location": 0,
-"echo": false,
-"script": null
-)]
-}
 pause={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,
@@ -427,27 +330,6 @@ pause={
 "pressed": false,
 "keycode": 0,
 "physical_keycode": 4194305,
-"key_label": 0,
-"unicode": 0,
-"location": 0,
-"echo": false,
-"script": null
-)]
-}
-debug_panel={
-"deadzone": 0.3,
-"events": [Object(InputEventKey,
-"resource_local_to_scene": false,
-"resource_name": "",
-"device": 16,
-"window_id": 0,
-"alt_pressed": false,
-"shift_pressed": false,
-"ctrl_pressed": false,
-"meta_pressed": false,
-"pressed": false,
-"keycode": 0,
-"physical_keycode": 4194341,
 "key_label": 0,
 "unicode": 0,
 "location": 0,

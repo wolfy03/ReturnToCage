@@ -444,7 +444,7 @@ func _update_sky() -> void:
 		lamp.visible = lamp.light_energy > 0.01
 
 func _build_sound() -> void:
-	for entry: Array in [["res://assets/audio/settlement/acorn_road.ogg", &"Music", -9.0], ["res://assets/audio/forest/breeze.ogg", &"Ambience", -12.0]]:
+	for entry: Array in [["res://assets/park3d/audio/acorn_road.ogg", &"Music", -9.0], ["res://assets/park3d/audio/breeze.ogg", &"Ambience", -12.0]]:
 		var stream := (load(entry[0]) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
 		stream.loop = true
 		var player := AudioStreamPlayer.new()
@@ -523,7 +523,7 @@ func request(command: StringName, args: Array = []) -> void:
 ## args is trusted: types, reach and rules are all checked here or in ParkState.
 func execute(slot: int, command: StringName, args: Array) -> Dictionary:
 	var who: ParkHero = heroes.get(slot)
-	var result := CommandResult.make(false, "", [], &"park_too_far")
+	var result := CommandResult.make(false, &"park_too_far")
 	var extra := {}
 	if who == null or who.fight.action == ParkFight.Action.FAINT:
 		return {"ok": false, "code": &"park_too_far"}

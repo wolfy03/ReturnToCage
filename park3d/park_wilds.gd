@@ -164,7 +164,7 @@ func _physics_process(delta: float) -> void:
 
 func eat(hero: ParkHero) -> CommandResult:
 	if hero.fight.health >= ParkRules.HEALTH or hero.fight.action == ParkFight.Action.FAINT:
-		return CommandResult.make(false, "", [], &"park_not_hungry")
+		return CommandResult.make(false, &"park_not_hungry")
 	var result := world.state.eat()
 	if result.success:
 		hero.fight.health = minf(ParkRules.HEALTH, hero.fight.health + ParkRules.MEAL)

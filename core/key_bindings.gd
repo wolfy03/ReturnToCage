@@ -3,11 +3,8 @@ extends RefCounted
 ## Replace only the primary physical key of actions declared in project.godot.
 ## Alternate keys and controller events always come from the project.
 
-const ACTIONS := LocalInputContext.GAMEPLAY_ACTIONS + [
-	&"open_map", &"open_inventory", &"open_equipment", &"open_perks",
-	&"open_quest_journal", &"open_achievement_journal",
-]
-const FIXED := [&"pause", &"open_status", &"debug_panel"]
+const ACTIONS := LocalInputContext.GAMEPLAY_ACTIONS + [&"open_inventory"]
+const FIXED := [&"pause", &"open_status"]
 
 static func primary(action: StringName) -> Key:
 	return (InputMap.action_get_events(action)[0] as InputEventKey).physical_keycode

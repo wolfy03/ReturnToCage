@@ -184,10 +184,10 @@ func _ready() -> void:
 	if world.net != null:
 		world.net.roster_changed.connect(func() -> void: toast(LocalizationManager.text("PARK_NET_ROSTER", {"count": world.net.roster.size()})))
 	if DisplayServer.get_name() != "headless":
-		for sound: Array in [["slash", "res://assets/audio/bat/slash.wav"], ["dive", "res://assets/audio/bat/dive.wav"], ["rustle", "res://assets/audio/forest/rustle.ogg"]]:
+		for sound: Array in [["slash", "res://assets/park3d/audio/slash.wav"], ["dive", "res://assets/park3d/audio/dive.wav"], ["rustle", "res://assets/park3d/audio/rustle.ogg"]]:
 			var player := AudioStreamPlayer.new()
 			player.stream = load(sound[1])
-			player.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"
+			player.bus = &"Effects" if AudioServer.get_bus_index(&"Effects") >= 0 else &"Master"
 			player.volume_db = -7.0
 			player.max_polyphony = 3
 			add_child(player)
@@ -214,7 +214,7 @@ func _play(sound: String, pitch: float = 1.0) -> void:
 		_sounds[sound].play()
 
 func _on_refused(code: StringName) -> void:
-	toast(LocalizationManager.result_text(CommandResult.make(false, "", [], code)))
+	toast(LocalizationManager.result_text(CommandResult.make(false, code)))
 
 func _on_answer(command: StringName, args: Array, answer: Dictionary) -> void:
 	if not answer.ok:
@@ -341,6 +341,9 @@ func _refresh() -> void:
 		var idle := _label(_quests, 15)
 		idle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		idle.text = LocalizationManager.text("PARK_QUEST_NONE")
+	refresh_controls()
+
+func refresh_controls() -> void:
 	_hint.text = LocalizationManager.text("PARK_CONTROLS", {
 		"attack": KeyBindings.caption(&"primary_attack"), "roll": KeyBindings.caption(&"park_roll"), "eat": KeyBindings.caption(&"use_quick_item"),
 		"sprint": KeyBindings.caption(&"dodge"), "jump": KeyBindings.caption(&"jump"), "interact": KeyBindings.caption(&"interact"),
