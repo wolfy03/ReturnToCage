@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=4 format=3]
+
+[ext_resource path="res://data/definitions/quest_definition.gd" type="Script" id="1"]
+[ext_resource path="res://data/definitions/quest_objective_definition.gd" type="Script" id="2"]
+
+[sub_resource type="Resource" id="Goal"]
+script = ExtResource("2")
+objective_id = &"find_bori"
+type = 4
+target_id = &"bori"
+required_amount = 1
+description = "Follow the forest trails east to Bori"
+
+[resource]
+script = ExtResource("1")
+id = &"lost_hamster"
+title = "Left Behind"
+description = "My cage fell off the moving truck. Tiny pawprints lead east. Follow the five forest trails to Bori at the village notice board. She can mark my way home."
+scope = 1
+category = 0
+objectives = Array[QuestObjectiveDefinition]([SubResource("Goal")])
+follow_up_quest_ids = Array[StringName]([&"village_crate"])
+start_policy = 2
+report_required = true
+report_npc_id = &"bori"
+unlock_flags = Array[StringName]([&"camp_archive"])

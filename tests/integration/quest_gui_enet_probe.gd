@@ -66,6 +66,7 @@ func _run() -> void:
 	GameSession.quest_state_changed.connect(func(id: StringName, _scope: int, _owner: StringName, _revision: int) -> void:
 		_race_changes += int(id == RACE))
 	if _index == 0:
+		QuestAchievementFixtures.established_start()
 		_boot._host_game(port)
 		if not _check(NetworkManager.is_server(), "host starts through AppRoot"):
 			return

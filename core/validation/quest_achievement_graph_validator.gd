@@ -135,7 +135,7 @@ static func _check_facility_prerequisites(definitions: Array[ContentDefinition],
 				errors.append("%s: facility prerequisite %s is a PERSONAL quest; shared facilities only read PARTY/WORLD quests" % [
 					definition.id, quest_id])
 
-## A flag a quest grants must gate something (an exit, a region or a recipe);
+## A flag a quest grants must gate something (a settlement feature, exit, region or recipe);
 ## otherwise it is a typo or dead content.
 static func _check_quest_flags(definitions: Array[ContentDefinition],
 		quests: Dictionary[StringName, QuestDefinition], errors: PackedStringArray) -> void:
@@ -153,5 +153,5 @@ static func _check_quest_flags(definitions: Array[ContentDefinition],
 	var ids := _sorted(quests.keys())
 	for quest_id: StringName in ids:
 		for flag in quests[quest_id].unlock_flags:
-			if not required.has(flag):
+			if not required.has(flag) and not QuestDefinition.CAMP_UNLOCKS.has(flag):
 				errors.append("%s: unlock flag %s is not required by any exit, region or recipe" % [quest_id, flag])

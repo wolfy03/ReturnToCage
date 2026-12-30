@@ -12,6 +12,8 @@ class SlotDrag extends RefCounted:
 class Pane extends VBoxContainer:
 	signal choose_amount(drag: SlotDrag, destination: Pane, index: int)
 	var sort_button := Button.new()
+	var auto_deposit: Button
+	var deposit_all: Button
 	var title := Label.new()
 	var grid := GridContainer.new()
 	var slots: Array[ItemSlotView] = []
@@ -40,6 +42,12 @@ class Pane extends VBoxContainer:
 		header.add_child(title)
 		sort_button.text = "INVENTORY_SORT" if kind == Action.DEPOSIT else "HUD_STORAGE_SORT"
 		sort_button.custom_minimum_size = Vector2(105, 34)
+		if kind == Action.WITHDRAW:
+			auto_deposit = _deposit_button("HUD_AUTO_DEPOSIT", "HUD_AUTO_TOOLTIP", Action.AUTO_DEPOSIT)
+			deposit_all = _deposit_button("HUD_STORE_ALL", "HUD_STORE_ALL_TOOLTIP", Action.DEPOSIT_ALL)
+			header.add_child(auto_deposit)
+			header.add_child(deposit_all)
+			sort_button.custom_minimum_size.x = 90
 		header.add_child(sort_button)
 		sort_button.pressed.connect(_send.bind(Action.SORT if kind == Action.DEPOSIT else Action.SORT_STORAGE, -1, -1, 0))
 		grid.columns = 6 if kind == Action.DEPOSIT else 8
@@ -171,18 +179,32 @@ class Pane extends VBoxContainer:
 			return
 		_send(direction, selected, -1, amount)
 
+	func _deposit_button(label: String, hint: String, action: int) -> Button:
+		var button := Button.new()
+		button.text = label
+		button.tooltip_text = hint
+		button.custom_minimum_size = Vector2(90, 34)
+		button.pressed.connect(_send.bind(action, -1, -1, 0))
+		return button
+
+	func _set_pending(sequence: int) -> void:
+		pending = sequence
+		if auto_deposit != null:
+			auto_deposit.disabled = pending >= 0
+			deposit_all.disabled = pending >= 0
+
 	func _send(action: int, from: int, to: int, count: int) -> void:
 		var service := get_tree().get_first_node_in_group(&"player_item_replication_service") as PlayerItemReplicationService
 		if service == null or pending >= 0 or not is_visible_in_tree():
 			return
 		if not service.slot_result.is_connected(_on_result):
 			service.slot_result.connect(_on_result, CONNECT_DEFERRED)
-		pending = service.request_slot_command(action, PlayerItemCommandService.SlotInventory.MAIN, from, to, count)
+		_set_pending(service.request_slot_command(action, PlayerItemCommandService.SlotInventory.MAIN, from, to, count))
 
 	func _on_result(sequence: int, success: bool, message: String) -> void:
 		if sequence != pending:
 			return
-		pending = -1
+		_set_pending(-1)
 		if is_visible_in_tree():
 			GameSession.last_message = "INVENTORY_WORLD_CHANGED_RETRY" if not success and (message.begins_with("Stale") or message.contains("contents changed")) else message
 
@@ -284,5 +306,5 @@ func refresh() -> void:
 		if _dragged != null:
 			_cancel()
 		for pane in [bag, storage]:
-			pane.pending = -1
+			pane._set_pending(-1)
 			pane._select(-1)

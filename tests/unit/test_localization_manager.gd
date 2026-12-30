@@ -106,7 +106,7 @@ func _test_content_text(t: Node) -> void:
 	var quest := ContentRegistry.get_definition(&"sewer_supplies") as QuestDefinition
 	LocalizationManager.set_language("ko", false)
 	t.assert_equal(ContentText.display_name(berry), "야생 베리", "item names follow the language")
-	t.assert_equal(ContentText.description(quest), "마일로가 추락지점 작업대를 다시 만들려면 하수도 고철이 필요합니다.", "quest text follows the language")
+	t.assert_equal(ContentText.description(quest), "마일로가 작업대 보수에 쓸 예비 부품을 부탁했다. 하수도에서 녹슨 고철 3개를 모으자. 작업대가 아직 0단계라면 1단계로 강화하자.", "quest text follows the language")
 	t.assert_equal(ContentText.objective(quest, quest.objectives[0]), "하수도에서 녹슨 고철 확보하기", "objective text follows the language")
 	t.assert_equal(ContentText.npc_name(&"milo"), "마일로", "resident names follow the language")
 	t.assert_equal(ContentText.name_of(&"forest_region"), "숲길", "any content id resolves to its name")

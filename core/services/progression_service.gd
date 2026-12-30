@@ -12,6 +12,8 @@ static func check_quest_start(id: StringName, progression: ProgressionState, reg
 	var definition := registry.get_definition(id) as QuestDefinition
 	if definition == null:
 		return CommandResult.make(false, "Unknown quest")
+	if id in QuestDefinition.INTRO_CHAIN and not progression.unlocked_flags.has(&"crash_landing"):
+		return CommandResult.make(false, "Settlement already established")
 	if definition.scope == QuestDefinition.Scope.PERSONAL and player_id.is_empty():
 		return CommandResult.make(false, "Personal quest requires a player")
 	var previous: QuestState = progression.get_quest_state(id, player_id, registry)

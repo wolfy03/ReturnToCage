@@ -370,6 +370,9 @@ func _check_village(forest: ServerWorldRuntime, peer: int) -> bool:
 			or GameSession.get_local_player().inventory.count(&"clean_pebble") != 0:
 		_fail("village sale, purchase and quest reward must affect only B")
 		return false
+	if not GameSession.camp_available(&"camp_archive") or GameSession.camp_available(&"camp_storage"):
+		_fail("remote report must unlock only the archive on the host")
+		return false
 	print("FOREST VILLAGE TRADE AND QUEST OK")
 	return true
 
@@ -385,6 +388,15 @@ func _village_step(step: String) -> bool:
 		return false
 	match step:
 		"ACCEPT":
+			var intro := &"lost_hamster"
+			if not await _wait_until(func() -> bool: return quests.quest_view(intro).completed):
+				return false
+			quests.request_quest_action(QuestIntentCommand.Action.REPORT, intro, 1)
+			if not await _wait_until(func() -> bool: return quests.quest_view(intro).reported):
+				return false
+			quests.request_quest_action(QuestIntentCommand.Action.CLAIM, intro, 1)
+			if not await _wait_until(func() -> bool: return GameSession.camp_available(&"camp_archive") and quests.quest_view(intro).reward_claimed):
+				return false
 			quests.request_quest_action(QuestIntentCommand.Action.ACCEPT, id, 0)
 			return await _wait_until(func() -> bool: return quests.quest_view(id).run == 1)
 		"TRADE":

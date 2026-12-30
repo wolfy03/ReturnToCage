@@ -8,6 +8,15 @@ const T := QuestObjectiveDefinition.ObjectiveType
 const STAT := AchievementConditionDefinition.Kind.STAT_THRESHOLD
 const OCCURRED := AchievementConditionDefinition.Kind.EVENT_OCCURRED
 
+## Scenarios set after the prologue use the original, established settlement.
+## Keep the shipped start resource untouched and restore it on session setup.
+static func established_start() -> void:
+	var original := GameSession.get_start_definition()
+	var start := original.duplicate(true) as GameStartDefinition
+	start.unlocked_flags.erase(&"crash_landing")
+	ContentRegistry._definitions[start.id] = start
+	GameSession.session_reset.connect(func() -> void: ContentRegistry._definitions[start.id] = original, CONNECT_ONE_SHOT)
+
 ## Cases that state exactly which achievements one event unlocks run without the
 ## shipped ones: call this first and put_back() with its result last. Shipped
 ## content has its own tests (test_production_*).

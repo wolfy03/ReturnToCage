@@ -60,13 +60,7 @@ func _ready() -> void:
 		camera.environment = camera.environment.duplicate()
 		var archive := region.get_node_or_null("save_post") as Node2D
 		if archive != null:
-			_archive_light = OmniLight3D.new()
-			_archive_light.position = Vector3(archive.global_position.x * UNIT,
-					-archive.global_position.y * RISE + 0.66, GroundSpace.ARCHIVE_Z * UNIT)
-			_archive_light.light_color = Color("ffab49")
-			_archive_light.omni_range = 1.65
-			_archive_light.omni_attenuation = 1.1
-			set_root.add_child(_archive_light)
+			add_archive(archive)
 		elif _outdoors != null:
 			var fireflies := preload("res://presentation/diorama/fireflies.gd").new()
 			fireflies.background = _outdoors
@@ -76,6 +70,16 @@ func _ready() -> void:
 	region.ready.connect(_start_tracking, CONNECT_ONE_SHOT)
 	RenderingServer.frame_pre_draw.connect(_sync_camera)
 	_sync_camera()
+
+func add_archive(archive: Node2D) -> void:
+	Scenery.new().build_archive(archive, set_root, UNIT, RISE)
+	_archive_light = OmniLight3D.new()
+	_archive_light.position = Vector3(archive.global_position.x * UNIT,
+			-archive.global_position.y * RISE + 0.66, GroundSpace.ARCHIVE_Z * UNIT)
+	_archive_light.light_color = Color("ffab49")
+	_archive_light.omni_range = 1.65
+	_archive_light.omni_attenuation = 1.1
+	set_root.add_child(_archive_light)
 
 func _update_lighting() -> void:
 	if _outdoors == null:
@@ -135,7 +139,8 @@ func _scan(node: Node) -> void:
 
 func _on_added(node: Node) -> void:
 	var held_weapon := node is Sprite2D and node.get_parent() is PlayerAnimationPresenter
-	if (node is AnimatedSprite2D or held_weapon) and region.is_ancestor_of(node):
+	var camp_sprite := node is Sprite2D and node.name in [&"WorkbenchVisual", &"StorageVisual", &"MiloVisual"]
+	if (node is AnimatedSprite2D or held_weapon or camp_sprite) and region.is_ancestor_of(node):
 		_project(node)
 
 func _project(source: Node2D) -> void:

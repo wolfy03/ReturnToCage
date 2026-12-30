@@ -6,6 +6,7 @@
 [sub_resource type="Resource" id="GatherBerries"]
 script = ExtResource("2")
 objective_id = &"gather_berries"
+map_region_ids = Array[StringName]([&"forest_region", &"forest_orchard", &"forest_ridge"])
 type = 0
 target_id = &"berry"
 required_amount = 5

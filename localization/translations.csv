@@ -111,6 +111,16 @@ HUD_STORAGE,,Storage chest,창고
 PROMPT_USE_STORAGE,,Open storage chest,창고 열기
 HUD_STORAGE_OCCUPIED,,Choose an empty slot or a matching stack.,빈 칸이나 같은 아이템이 있는 칸을 선택하세요.
 HUD_STORAGE_HELP,,Drag to move · Shift + drag to choose an amount · Double-click to transfer a stack,드래그로 이동 · Shift + 드래그로 수량 지정 · 더블클릭으로 한 묶음 이동
+HUD_STORE_ALL,,Store all,전체 보관
+HUD_STORE_ALL_TOOLTIP,,Move everything from your main bag into shared storage.,기본 가방에 있는 모든 아이템을 공용 창고로 옮깁니다.
+HUD_STORE_ALL_DONE,,Stored everything from your main bag.,기본 가방의 모든 아이템을 보관했습니다.
+HUD_STORE_ALL_EMPTY,,Your main bag is empty.,기본 가방이 비어 있습니다.
+HUD_AUTO_DEPOSIT,,Auto-store,자동 보관
+HUD_AUTO_TOOLTIP,,Move all items from your main bag that match an item type already in shared storage.,공용 창고에 이미 있는 종류의 아이템을 기본 가방에서 한 번에 옮깁니다.
+HUD_AUTO_DONE,,Stored all matching items.,창고에 있는 종류의 아이템을 모두 보관했습니다.
+HUD_AUTO_NONE,,No matching items in your main bag.,기본 가방에 창고와 같은 종류의 아이템이 없습니다.
+HUD_AUTO_FULL,,No room in storage for matching items.,창고에 해당 아이템을 넣을 공간이 없습니다.
+HUD_AUTO_PARTIAL,,Storage is full. Remaining items stayed in your bag.,창고에 들어가는 만큼만 보관했습니다. 나머지는 가방에 남았습니다.
 HUD_STORAGE_SORT,,Sort storage,창고 정렬
 HUD_STORAGE_QUANTITY,,Choose quantity,이동 수량 선택
 HUD_STORAGE_MOVE,,Move,옮기기
@@ -123,6 +133,8 @@ HUD_TRANSFER_FULL,,Not enough space in the destination.,옮길 곳에 공간이 
 HUD_TRANSFER_MISSING,,Item no longer available.,옮길 아이템이 부족합니다.
 HUD_CRAFTING,,Crafting,제작
 HUD_MAP,,Map,지도
+HUD_QUEST_KEY,,! Offer    ◆ Objective    ? Report / reward,! 수락    ◆ 목표    ? 보고·보상
+HUD_QUEST_FOLLOW,,Tracked · {name},추적 중 · {name}
 HUD_MAP_LOCATION,,Current location,현재 위치
 HUD_MAP_ISOLATED,,Unconnected,미연결
 HUD_MAP_WARP,,Right-click a destination to teleport,목적지를 우클릭하면 순간이동합니다
@@ -135,7 +147,7 @@ HUD_MANA,,Mana,마나
 HUD_STAMINA,,Stamina,스태미너
 HUD_HUNGER,,Hunger,허기
 HUD_THIRST,,Thirst,갈증
-HUD_JOURNEY_STARTED,,Fell off the moving truck! Talk to Milo.,이삿짐차에서 떨어졌다! 마일로에게 도움을 청하자.
+HUD_JOURNEY_STARTED,,My cage fell off the truck! Tiny tracks lead into the forest.,이삿짐차에서 떨어졌다! 작은 발자국이 오른쪽 숲길로 이어진다.
 HUD_SAVED,,Game saved,게임을 저장했습니다
 HUD_LOADED,,Game loaded,게임을 불러왔습니다
 HUD_LOOT_CLAIMED,,Pending loot claimed,보관 대기 중인 전리품을 받았습니다
@@ -501,9 +513,31 @@ DIALOGUE_TRADE_FULL,,Make room in your bag and try again.,가방에 공간을 �
 DIALOGUE_TRADE_BOUGHT,,Purchase complete. Check your bag.,구매한 물건을 가방에 넣었습니다.
 DIALOGUE_TRADE_SOLD,,Sale complete. Pebbles added to your bag.,판매 대금으로 조약돌을 받았습니다.
 DIALOGUE_WRONG_RESIDENT,,Speak to the quest giver.,의뢰를 맡긴 주민과 대화하세요.
+DIALOGUE_BORI_LOST,,You fell all that way? Sit here a moment. We can mark the spot where you landed.,그 높은 데서 떨어졌다고? 여기 앉아서 숨 좀 돌려. 네가 떨어진 곳에 표시를 해 둘게.
+DIALOGUE_BORI_ARCHIVE,,The archive post is ready. Can you ask Podo about a crate?,기록 기둥을 세웠어. 이번에는 포도에게 상자를 부탁해 볼까?
+DIALOGUE_BORI_STORAGE,,Your chest is ready. Shall we build a workbench too?,추락지점에 창고가 생겼어. 작업대도 만들어 볼까?
+DIALOGUE_BORI_BENCH,,Your workbench is ready. Milo wants to meet you.,작업대가 완성됐어. 마일로가 널 만나고 싶어 해.
+DIALOGUE_BORI_NEIGHBORS,,Take the cart back to the crash site. Milo is waiting by your cage!,수레를 타고 추락지점으로 돌아가 봐. 케이지 옆에서 마일로가 기다리고 있어!
 DIALOGUE_BORI_GREETING,,Can you lend the village a paw?,우리 마을 일을 좀 도와줄래?
 DIALOGUE_BORI_ACCEPTED,,Quest accepted. Check your journal for progress.,의뢰를 받았습니다. 퀘스트 일지에서 진행 상황을 확인하세요.
 DIALOGUE_BORI_REPORTED,,Thanks for your help! Pick up your reward below.,고마워! 아래에서 보상을 받아 가.
+QUEST_LOST_HAMSTER_DONE,,Bori found me by the village notice board. She offered to mark the crash site so I can find my way back.,마을 게시판 앞에서 보리를 만났다. 사정을 들은 보리가 추락지점에 기록 기둥을 세워 주겠다고 했다.
+QUEST_LOST_HAMSTER_TITLE,,Left Behind,낙오된 햄스터
+QUEST_LOST_HAMSTER_DESC,,My cage fell off the moving truck. Tiny pawprints lead east. Follow the five forest trails to Bori at the village notice board. She can mark my way home.,이삿짐차에서 케이지째 떨어졌다. 풀밭에 작은 발자국이 이어져 있다. 오른쪽 숲길 다섯 곳을 지나 시골쥐 마을 게시판 앞의 보리를 찾아가자. 돌아올 길을 표시해 줄지도 모른다.
+QUEST_LOST_HAMSTER_OBJ_FIND_BORI,,Follow the forest trails east to Bori,숲길 끝 마을에서 보리 만나기
+QUEST_CAMP_ARCHIVE,,Archive post,기록 기둥
+QUEST_VILLAGE_CRATE_TITLE,,A Crate to Spare,빈 상자 하나
+QUEST_VILLAGE_CRATE_DESC,,I marked the crash site. Podo has a spare crate under the striped awning. Ask him to put it on the cart and come back to me.,추락지점에 기록 기둥을 세워 뒀어. 줄무늬 천막 아래 포도에게 빈 상자 하나를 수레에 실어 달라고 부탁해 줘. 다녀오면 네 짐을 보관할 창고로 만들어 줄게.
+QUEST_VILLAGE_CRATE_OBJ_ASK_PODO,,Ask Podo at the striped stall,줄무늬 천막의 포도에게 상자 부탁하기
+QUEST_CAMP_STORAGE,,Shared storage,공용 창고
+QUEST_VILLAGE_BENCH_TITLE,,A Sturdy Worktop,튼튼한 작업대
+QUEST_VILLAGE_BENCH_DESC,,"The crate is on its way. I'll size the workbench from a piece of bark. If you haven't found one yet, try Treetop Ridge west of the berry grove.",상자는 보냈어. 나무껍질 한 장을 본떠서 작업대를 만들게. 이미 구해 둔 것도 좋아. 아직 없다면 산딸기 숲 왼쪽의 나무꼭대기 고개를 살펴봐.
+QUEST_VILLAGE_BENCH_OBJ_FIND_BARK,,Find tree bark,나무껍질 한 장 구하기
+QUEST_CAMP_BENCH,,Workbench,작업대
+QUEST_VILLAGE_ESCORT_TITLE,,Room for Two More,함께 지낼 이웃
+QUEST_VILLAGE_ESCORT_DESC,,"Milo and a friend want to help find the truck. Have you dealt with a trail frog yet? If not, try the berry grove west of here. Report back before taking the cart home.",마일로와 친구가 이삿짐차를 찾는 걸 돕겠대. 숲길 개구리를 물리쳐 본 적 있어? 아직이라면 마을 왼쪽 산딸기 숲을 살펴봐. 내게 알려 준 뒤 수레를 타고 추락지점으로 돌아가면 돼.
+QUEST_VILLAGE_ESCORT_OBJ_CLEAR_FROG,,Defeat a trail frog,숲길 개구리 처치하기
+QUEST_CAMP_NEIGHBORS,,Milo and a resident,마일로와 주민 합류
 QUEST_VILLAGE_MESSAGE_TITLE,,A Note for the Grocer,장터에 전할 소식
 QUEST_VILLAGE_MESSAGE_DESC,,Please tell Podo at the striped stall that our berry jam is ready. Come back to the notice board for your pay.,줄무늬 천막 아래 포도에게 베리 잼이 다 됐다고 전해 줘. 게시판으로 돌아오면 품삯을 줄게.
 QUEST_VILLAGE_MESSAGE_OBJ_TELL_PODO,,Speak to Podo at the stall,노점 상인 포도와 대화하기
@@ -689,11 +723,11 @@ QUEST_FROG_HUNTER_TITLE,,Trouble in the Hollow,우묵한 땅의 골칫거리
 QUEST_MOSS_SUPPLY_REQUEST_DESC,,"Moss never goes to waste here. Bring in fresh fiber from any expedition; what you gather stays yours, and Milo keeps a water drop aside for the effort.","이곳에서 이끼는 하나도 버려지지 않습니다. 어느 원정에서든 신선한 섬유를 가져오세요. 채집한 것은 그대로 당신 몫이고, 마일로는 수고의 대가로 물방울 하나를 챙겨 둡니다."
 QUEST_MOSS_SUPPLY_REQUEST_OBJ_GATHER_MOSS,,Gather new Moss Fiber,이끼 섬유 새로 채집하기
 QUEST_MOSS_SUPPLY_REQUEST_TITLE,,Small Supplies,소소한 보급
-QUEST_SEWER_ROUTE_SURVEY_DESC,,You fell off your owner's moving truck inside your cage. Milo offers food and water if you clear the field mice’s escape route. Follow the roadside to the sewer and find the ladder.,"주인이 이사하던 날, 나는 이삿짐차에서 케이지째 떨어졌다. 마일로가 식량과 물을 나눠 주겠다고 한다. 대신 도로변을 따라 하수도로 가서 딱정벌레를 쫓고 시골쥐들의 탈출 사다리를 찾자."
+QUEST_SEWER_ROUTE_SURVEY_DESC,,Milo saw a scrap of yellow tape by the drain. Clear two beetles along the forest or sewer route and look for clues at the sewer ladder.,마일로가 배수로 근처에서 노란 테이프 조각을 봤다고 한다. 숲길이나 하수도에서 딱정벌레 두 마리를 처치하고 도로변 너머 하수도 사다리에서 단서를 찾자.
 QUEST_SEWER_ROUTE_SURVEY_OBJ_CLEAR_BEETLES,,Defeat Sewer Beetles,하수도 딱정벌레 처치하기
 QUEST_SEWER_ROUTE_SURVEY_OBJ_SURVEY_LADDER,,Find the escape ladder in the Old Drainage Route,오래된 배수로에서 탈출 사다리 찾기
-QUEST_SEWER_ROUTE_SURVEY_TITLE,,Beyond the Drain,케이지 밖의 첫날
-QUEST_SEWER_SUPPLIES_DESC,,Milo needs sewer scrap to rebuild the crash site workbench.,마일로가 추락지점 작업대를 다시 만들려면 하수도 고철이 필요합니다.
+QUEST_SEWER_ROUTE_SURVEY_TITLE,,Beyond the Drain,배수로에 남은 흔적
+QUEST_SEWER_SUPPLIES_DESC,,Milo needs spare scrap for workbench repairs. Gather three pieces from the sewer and reinforce the bench if it hasn't been upgraded yet.,마일로가 작업대 보수에 쓸 예비 부품을 부탁했다. 하수도에서 녹슨 고철 3개를 모으자. 작업대가 아직 0단계라면 1단계로 강화하자.
 QUEST_SEWER_SUPPLIES_OBJ_COLLECT_RUSTY_SCRAP,,Secure rusty scrap from the sewer,하수도에서 녹슨 고철 확보하기
 QUEST_SEWER_SUPPLIES_OBJ_UPGRADE_WORKBENCH,,Upgrade the Tinker Bench,땜장이 작업대 강화하기
 QUEST_SEWER_SUPPLIES_TITLE,,A Bench Worth Using,쓸 만한 작업대
@@ -822,7 +856,7 @@ UI_CAGE_ROOF,,3/3  Roof,3/3  지붕 수리
 UI_CAGE_PEN_READY,,Pen ready as a lever,지렛대로 쓸 볼펜 준비 완료
 UI_CAGE_REPAIR,,Repair,본체 수리
 UI_CAGE_TIDY,,Debris cleared,잔해 정리 완료
-UI_CAGE_FIND_PEN,,Blue pen right of the field gate,들판 관문 오른쪽에서 파란 볼펜 줍기
+UI_CAGE_FIND_PEN,,Pick up the blue pen at the far right of the crash site,추락지점 오른쪽 끝에서 파란 볼펜 줍기
 UI_CAGE_PEN_FOUND,,Pen found! Use it as a lever in the cage.,볼펜 획득! 케이지에서 지렛대로 사용할 수 있어요.
 UI_CAGE_STORE,,Storage,창고
 UI_CAGE_CLEAR,,Clear,잔해 정리

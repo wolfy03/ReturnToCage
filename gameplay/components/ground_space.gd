@@ -59,18 +59,25 @@ static func target_z(id: StringName) -> float:
 	return 0.0
 
 func configure(world: Node) -> void:
+	_props.clear()
+	_ledges.clear()
+	_min_x = INF
+	_max_x = -INF
 	var settlement := world.has_node("PlacementMarkers/Workbench")
 	if settlement:
 		# Solid footprints include clearance for the actor’s feet.
 		var half_width := 5.12 * CAGE_TILE + FOOT_RADIUS
 		_props.append(Rect2(CAGE_CENTER - half_width, HOUSE_Z - 3.6 * CAGE_DEPTH,
 			2.0 * half_width, 3.6 * CAGE_DEPTH + 28.0))
-		var bench := world.get_node("workbench") as Node2D
-		_props.append(Rect2(bench.global_position.x - 51, FACILITY_Z - 21, 102, 42))
-		var chest := world.get_node("storage_chest") as Node2D
-		_props.append(Rect2(chest.global_position.x - 50, FACILITY_Z - 21, 100, 42))
-		var post := world.get_node("save_post") as Node2D
-		_props.append(Rect2(post.global_position.x - 27, ARCHIVE_Z - 18, 54, 36))
+		var bench := world.get_node_or_null("workbench") as Node2D
+		if bench != null:
+			_props.append(Rect2(bench.global_position.x - 51, FACILITY_Z - 21, 102, 42))
+		var chest := world.get_node_or_null("storage_chest") as Node2D
+		if chest != null:
+			_props.append(Rect2(chest.global_position.x - 50, FACILITY_Z - 21, 100, 42))
+		var post := world.get_node_or_null("save_post") as Node2D
+		if post != null:
+			_props.append(Rect2(post.global_position.x - 27, ARCHIVE_Z - 18, 54, 36))
 	for point in world.find_children("*", "Marker2D", true, false):
 		if point is TrailLandmark:
 			_props.append(point.obstacle())

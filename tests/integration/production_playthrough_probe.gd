@@ -52,6 +52,7 @@ func _run() -> void:
 		DirAccess.make_dir_recursive_absolute(_shots)
 	_boot = preload("res://core/boot.tscn").instantiate() as AppRoot
 	add_child(_boot)
+	QuestAchievementFixtures.established_start()
 	# The real cursor over a rendered window can take a click.
 	for attempt in 5:
 		await _frames(15)

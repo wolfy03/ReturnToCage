@@ -26,6 +26,7 @@ func run(t: Node) -> void:
 	await _frame()
 	# The menu is not under test, and a real cursor over a rendered window can
 	# take this first click.
+	QuestAchievementFixtures.established_start()
 	_boot.new_game_button.pressed.emit()
 	await _frame()
 	_ui = _boot.get_node("UILayer/QuestInterface") as QuestInterface

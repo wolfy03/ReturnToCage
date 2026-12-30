@@ -37,6 +37,39 @@ func run(t: Node) -> void:
 	t.assert_true(viewport.encloses(hud.detail_panel.get_global_rect()), "the bottom HUD fits the viewport")
 	t.assert_true(hud.skill_bar.global_position.x > viewport.size.x * 0.5, "skills are on the right")
 	await _shot(t, "hud")
+	var site := hud.bound_player.get_parent() as Node2D
+	t.assert_true(site.has_node("cage_door") and site.has_node("forest_gate"), "the wreck and forest trail are accessible")
+	t.assert_equal(journal._feed.tracked, &"lost_hamster", "new game tracks the lost hamster")
+	await InputProbe.key(t, KEY_M)
+	var quest_map := menu.pages[Page.MAP].get_node("WorldMap") as Atlas
+	t.assert_true(quest_map._guidance.tracked_places == [&"mouse_village_region"] and quest_map._tooltip(&"mouse_village_region").contains("보리"), "tracked introduction leads to Bori")
+	await _shot(t, "quest_map")
+	await InputProbe.key(t, KEY_M)
+	var targets := ["save_post", "storage_chest", "workbench", "milo"]
+	var owner := GameSession.get_local_player_id()
+	var bori := QuestInteractionContext.new(&"bori", owner)
+	for i in QuestDefinition.INTRO_CHAIN.size():
+		for j in targets.size():
+			t.assert_equal(site.has_node(targets[j]), j < i, "only earned camp features exist")
+		var id: StringName = QuestDefinition.INTRO_CHAIN[i]
+		if i > 0:
+			t.assert_true(GameSession.start_quest_command(id, owner, bori, 0).success, "Bori offers the next assignment")
+		var objective := (ContentRegistry.get_definition(id) as QuestDefinition).objectives[0]
+		if id == &"village_bench":
+			await InputProbe._frames(t)
+			t.assert_true(quest_map._guidance.places.has(&"forest_ridge"), "bark gathering points to the ridge")
+		GameSession.report_quest_event(objective.type, objective.target_id)
+		if id == &"village_bench":
+			await InputProbe._frames(t)
+			t.assert_true(not quest_map._guidance.places.has(&"forest_ridge") and quest_map._guidance.npcs.get(&"bori") == QuestGuidance.Kind.TURN_IN, "gathered bark redirects to Bori")
+		t.assert_true(GameSession.report_quest_command(id, owner, bori, 1).success, "report at the village board")
+		if i + 1 < targets.size():
+			t.assert_true(not GameSession.start_quest_command(QuestDefinition.INTRO_CHAIN[i + 1], owner, bori, 0).success, "claim before accepting the next job")
+		t.assert_true(GameSession.claim_quest_reward_command(id, owner, 1).success, "earn a shared feature")
+		t.assert_true(site.has_node(targets[i]), "new feature is present immediately")
+	await InputProbe._frames(t)
+	t.assert_equal(site.get_node("milo/QuestBadge").kind, QuestGuidance.Kind.OFFER, "Milo offers quests when he arrives")
+	await _shot(t, "restored_camp")
 	await _exercise_storage(t, hud)
 	await _exercise_map(t, app, menu)
 	GameSession.player.stats.set_base(&"mana", 37)
@@ -129,6 +162,8 @@ func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
 	var kind := PlayerItemCommandService.SlotInventory.MAIN
 	var remote := service.make_slot_intent(action, kind, 0, 17, 2)
 	t.assert_true(not GameSession.execute_slot_command(actor.peer_id, remote).success and bag.count(&"berry") == 2, "remote slot transfer denied")
+	var auto := service.make_slot_intent(PlayerItemCommandService.SlotAction.AUTO_DEPOSIT, kind, -1, -1)
+	t.assert_equal(GameSession.execute_slot_command(actor.peer_id, auto).message, "HUD_STORAGE_RANGE", "auto-deposit requires the chest")
 	actor.global_position = chest.global_position + Vector2(-53, 0)
 	actor.movement.depth = 0.0
 	actor.velocity = Vector2.ZERO
@@ -169,6 +204,21 @@ func _exercise_storage(t: Node, hud: CanvasLayer) -> void:
 	await InputProbe.double_click(t, panel.storage.slots[0])
 	t.assert_true(bag.count(&"berry") == 2 and shared.count(&"berry") == 0, "double-click withdraws full stack")
 	await _storage_quantities(t, panel, bag, shared)
+	await InputProbe.click(t, panel.storage.auto_deposit)
+	t.assert_true(GameSession.last_message == "HUD_AUTO_NONE" and bag.count(&"berry") == 2, "empty chest accepts no new type")
+	shared.add_item(&"berry", 1)
+	await InputProbe._frames(t)
+	await InputProbe.click(t, panel.storage.auto_deposit)
+	t.assert_true(bag.count(&"berry") == 0 and shared.count(&"berry") == 3 and bag.count(&"water_drop") == 1, "auto-store only existing types")
+	await _shot(t, "auto_store")
+	await InputProbe.click(t, panel.storage.deposit_all)
+	t.assert_true(bag.stacks().is_empty() and shared.count(&"water_drop") == 1 and shared.count(&"berry") == 3, "store all includes new types")
+	await _shot(t, "store_all")
+	await InputProbe.click(t, panel.storage.deposit_all)
+	t.assert_equal(GameSession.last_message, "HUD_STORE_ALL_EMPTY", "empty bag feedback")
+	for index in shared.stacks().size():
+		await InputProbe.double_click(t, panel.storage.slots[index])
+	bag.remove_item(&"berry", 1)
 	actor.global_position = origin
 	await InputProbe._frames(t)
 	t.assert_true(not hud.status_menu.visible and not LocalInputContext.is_gameplay_blocked(), "moving away closes storage")

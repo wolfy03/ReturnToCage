@@ -59,6 +59,11 @@ const FIXED_TARGETS: Dictionary[int, StringName] = {
 @export_range(0, 99, 1) var stage: int = 0
 @export_range(1, 9999, 1) var required_amount: int = 1
 @export var description: String = ""
+## Suggested destinations for gathering, combat and discovery. Talk and
+## facility goals derive theirs from the interaction target.
+@export var map_region_ids: Array[StringName] = []
+## One-time shared goals can credit actions before acceptance.
+@export var credit_history := false
 
 static func is_known_type(kind: int) -> bool:
 	return kind >= ObjectiveType.COLLECT_ITEM and kind < ObjectiveType.size()

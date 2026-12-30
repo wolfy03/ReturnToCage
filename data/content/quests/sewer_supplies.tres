@@ -4,6 +4,7 @@
 [sub_resource type="Resource" id="Collect"]
 script = ExtResource("2")
 objective_id = &"collect_rusty_scrap"
+map_region_ids = Array[StringName]([&"sewer_region"])
 type = 0
 target_id = &"rusty_scrap"
 required_amount = 3
@@ -11,6 +12,7 @@ description = "Secure rusty scrap from the sewer"
 [sub_resource type="Resource" id="Upgrade"]
 script = ExtResource("2")
 objective_id = &"upgrade_workbench"
+credit_history = true
 type = 3
 target_id = &"workbench"
 required_amount = 1
@@ -19,7 +21,7 @@ description = "Upgrade the Tinker Bench"
 script = ExtResource("1")
 id = &"sewer_supplies"
 title = "A Bench Worth Using"
-description = "Milo needs sewer scrap to rebuild the crash site workbench."
+description = "Milo needs spare scrap for workbench repairs. Gather three pieces from the sewer and reinforce the bench if it hasn't been upgraded yet."
 scope = 1
 objectives = Array[QuestObjectiveDefinition]([SubResource("Collect"), SubResource("Upgrade")])
 reward_item_ids = Array[StringName]([&"mushroom_stew"])

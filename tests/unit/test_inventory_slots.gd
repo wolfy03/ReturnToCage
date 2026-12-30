@@ -14,6 +14,7 @@ func run(t: Node) -> void:
 	_test_instances(t)
 	_test_capacity(t)
 	_test_transactions(t)
+	_test_auto_deposit(t)
 	_test_guards(t)
 	_test_legacy_boundaries(t)
 	_test_invalid_content(t)
@@ -232,6 +233,62 @@ func _test_transactions(t: Node) -> void:
 	t.assert_equal(player.inventory.capacity, start.inventory_capacity, "New Game resets expanded capacity with replacement data")
 	t.assert_equal(player.inventory.call("get_slot", 0).item_id, &"berry", "New Game initializes contiguous legacy items")
 
+func _test_auto_deposit(t: Node) -> void:
+	var player := PlayerState.new(Callable(ContentRegistry, "get_item"))
+	var settlement := SettlementState.new(Callable(ContentRegistry, "get_item"))
+	var service := PlayerItemCommandService.new(ContentRegistry)
+	var start := GameSession.get_start_definition()
+	player.reset(start, ContentRegistry)
+	settlement.reset(start, ContentRegistry)
+	var bag := player.inventory
+	var chest := settlement.storage
+	var cap := ContentRegistry.get_item(&"berry").max_stack
+	var gear := ItemStack.new(&"leaf_vest", 1)
+	gear.instance_id = "stored-vest"
+	gear.durability = 24
+	var spare := gear.duplicate_stack()
+	spare.instance_id = "spare-vest"
+	spare.durability = 9
+	chest.initialize([ItemStack.new(&"berry", cap - 1), gear], 4)
+	bag.initialize([ItemStack.new(&"berry", 2), ItemStack.new(&"water_drop", 1), ItemStack.new(&"berry", 3), spare])
+	player.protected_inventory.initialize([ItemStack.new(&"berry", 1)], 1)
+	var command := {
+		"owner_player_id": "tester", "session_id": "storage", "world_id": "settlement", "world_revision": 1,
+		"revision": player.item_state_revision, "settlement_revision": settlement.revision, "sequence": 1,
+		"action": PlayerItemCommandService.SlotAction.AUTO_DEPOSIT, "inventory": PlayerItemCommandService.SlotInventory.MAIN,
+		"from": -1, "to": -1, "amount": 0, "source": {}, "target": {},
+	}
+	var before := settlement.revision
+	t.assert_true(service.try_storage_command(player, settlement, command).success, "auto-store multiple types at once")
+	t.assert_equal(settlement.revision, before + 1, "one shared change for the entire deposit")
+	t.assert_true(chest.count(&"berry") == cap + 4 and chest.get_slot(0).quantity == cap and bag.count(&"berry") == 0, "fill existing stacks before using free slots")
+	t.assert_true(chest.get_slot(3).to_dict() == spare.to_dict() and chest.get_slot(1).to_dict() == gear.to_dict(), "equipment keeps identity and durability")
+	t.assert_true(player.protected_inventory.count(&"berry") == 1 and bag.get_slot(1).item_id == &"water_drop", "protected and unmatched items stay in place")
+	bag.add_item(&"berry", 4)
+	command.revision = player.item_state_revision
+	chest.initialize([ItemStack.new(&"berry", cap - 2)], 1)
+	t.assert_true(not service.try_storage_command(player, settlement, command).success and bag.count(&"berry") == 4, "stale chest cannot absorb items")
+	command.settlement_revision = settlement.revision
+	t.assert_equal(service.try_storage_command(player, settlement, command).message, "HUD_AUTO_PARTIAL", "partially full stack accepts just what fits")
+	t.assert_true(bag.count(&"berry") == 2 and chest.count(&"berry") == cap, "overflow remains in the main bag")
+	command.revision = player.item_state_revision
+	command.settlement_revision = settlement.revision
+	t.assert_equal(service.try_storage_command(player, settlement, command).message, "HUD_AUTO_FULL", "full chest reports no room")
+	t.assert_true(settlement.revision == command.settlement_revision and player.item_state_revision == command.revision, "no-op leaves both revisions unchanged")
+
+	command.action = PlayerItemCommandService.SlotAction.DEPOSIT_ALL
+	chest.initialize([ItemStack.new(&"berry", cap - 1)], 1)
+	t.assert_true(not service.try_storage_command(player, settlement, command).success, "store all rejects stale shared storage")
+	command.settlement_revision = settlement.revision
+	t.assert_equal(service.try_storage_command(player, settlement, command).message, "HUD_AUTO_PARTIAL", "store all fills remaining space")
+	t.assert_true(bag.count(&"berry") == 1 and chest.count(&"berry") == cap and bag.count(&"water_drop") == 1, "overflow stays in the bag")
+	chest.initialize([], 4)
+	command.revision = player.item_state_revision
+	command.settlement_revision = settlement.revision
+	t.assert_equal(service.try_storage_command(player, settlement, command).message, "HUD_STORE_ALL_DONE", "store all works with empty storage")
+	t.assert_true(bag.stacks().is_empty() and chest.count(&"berry") == 1 and chest.count(&"water_drop") == 1, "all bag types transferred")
+	t.assert_equal(player.protected_inventory.count(&"berry"), 1, "store all excludes the protected bag")
+
 func _test_guards(t: Node) -> void:
 	var allowed := [true]
 	var model := InventoryModel.new(3, Callable(ContentRegistry, "get_item"), func() -> bool: return allowed[0])
@@ -365,7 +422,7 @@ func _test_save_and_wire_limits(t: Node) -> void:
 	t.assert_true(mirror.inventory.to_slot_dict() == GameSession.player.inventory.to_slot_dict(), "v19 replicates exact source coordinates")
 	t.assert_equal(_totals(mirror.inventory), _totals(GameSession.player.inventory), "wire limitation does not lose or duplicate quantities")
 	t.assert_equal(SaveManager.CURRENT_VERSION, 8, "Save uses v8")
-	t.assert_equal(NetworkProtocol.VERSION, 46, "Protocol uses v46")
+	t.assert_equal(NetworkProtocol.VERSION, 49, "Protocol uses v49")
 	t.assert_equal(LocalPlayerProfile.PROFILE_VERSION, 1, "Profile remains v1")
 	GameSession.start_new_game()
 

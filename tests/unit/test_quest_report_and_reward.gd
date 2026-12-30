@@ -162,7 +162,7 @@ func _test_auto_start(t: Node) -> void:
 	var h := H.new([opener, earned])
 	var a := &"player_a"
 	t.assert_true(not h.system.start_quest(opener.id, a).success, "an AUTO quest is not started by command")
-	t.assert_equal(h.system.evaluate_auto_starts(a), [opener.id], "initial evaluation starts the unconditioned AUTO quest")
+	t.assert_equal(h.system.evaluate_auto_starts(a), [&"lost_hamster", opener.id], "initial evaluation starts the unconditioned AUTO quest")
 	t.assert_true(h.state(earned.id, a) == null, "the dependent AUTO quest waits for its prerequisite")
 	var opener_state := h.state(opener.id)
 	h.event(T.COLLECT_ITEM, a, &"berry")

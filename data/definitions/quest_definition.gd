@@ -3,6 +3,15 @@ extends ContentDefinition
 
 ## Integer values are stored in .tres files and network payloads. Append only.
 enum Scope { PERSONAL, PARTY, WORLD }
+
+const CAMP_UNLOCKS := {
+	&"camp_archive": "QUEST_CAMP_ARCHIVE",
+	&"camp_storage": "QUEST_CAMP_STORAGE",
+	&"camp_bench": "QUEST_CAMP_BENCH",
+	&"camp_neighbors": "QUEST_CAMP_NEIGHBORS",
+}
+const INTRO_CHAIN := [&"lost_hamster", &"village_crate", &"village_bench", &"village_escort"]
+
 ## Journal grouping only. Repetition is the independent `repeatable` flag.
 enum Category { MAIN, SIDE }
 ## EXPLICIT is the original behaviour: something calls start_quest directly.
@@ -113,6 +122,11 @@ func _validate_objectives(registry: Node, errors: PackedStringArray) -> void:
 			errors.append("%s: duplicate objective_id %s" % [id, objective.objective_id])
 		else:
 			seen_ids[objective.objective_id] = true
+		for region_id in objective.map_region_ids:
+			if not registry.get_definition(region_id) is RegionDefinition:
+				errors.append("%s: unknown objective region %s" % [id, region_id])
+		if objective.credit_history and (scope == Scope.PERSONAL or repeatable or objective.stage != 0):
+			errors.append("%s: history requires a one-time shared opening goal" % id)
 		if not QuestObjectiveDefinition.is_known_type(objective.type):
 			errors.append("%s: invalid quest objective type %d" % [id, objective.type])
 			continue

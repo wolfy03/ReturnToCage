@@ -16,6 +16,8 @@ var _board := Control.new()
 var _scroll := ScrollContainer.new()
 var _location := Label.new()
 var _hint := Label.new()
+var _guide := Label.new()
+var _guidance: QuestGuidance
 
 func _enter_tree() -> void:
 	GameSession.debug_map_warp_changed.connect(_refresh)
@@ -30,6 +32,10 @@ func _ready() -> void:
 	_location.add_theme_color_override("font_color", GOLD)
 	_location.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(_location)
+	_guide.add_theme_color_override("font_color", Color("95eaff"))
+	_guide.size_flags_horizontal = SIZE_EXPAND_FILL
+	_guide.clip_text = true
+	header.add_child(_guide)
 	_hint.add_theme_color_override("font_color", MINT)
 	header.add_child(_hint)
 	_scroll.custom_minimum_size = VIEW
@@ -47,11 +53,36 @@ func _refresh() -> void:
 	var world := GameSession.get_local_player_world()
 	_current = HOME if world == null or world.region_id.is_empty() else world.region_id
 	_location.text = tr("HUD_MAP_LOCATION") + "   /   " + _title(_current)
-	_hint.text = "HUD_MAP_WARP" if GameSession.debug_map_warp else ""
+	var ui := get_tree().get_first_node_in_group(&"quest_interface") as QuestInterface
+	if ui != null and _guidance != ui.guidance:
+		_guidance = ui.guidance
+		_guidance.changed.connect(_refresh_goals)
+	_refresh_goals()
+	_hint.text = "HUD_MAP_WARP" if GameSession.debug_map_warp else "HUD_QUEST_KEY"
 	_set_hover(&"")
 	rebuild(ContentRegistry.all_definitions())
 	_board.queue_redraw()
 	_center_on_player.call_deferred()
+
+func _refresh_goals() -> void:
+	if not is_visible_in_tree() or _guidance == null:
+		return
+	var regions := PackedStringArray()
+	for region in _guidance.tracked_places:
+		regions.append(_title(region))
+	_guide.text = "" if regions.is_empty() else LocalizationManager.text("HUD_QUEST_FOLLOW", {"name": ", ".join(regions)})
+	_guide.tooltip_text = _guide.text
+	_board.tooltip_text = _tooltip(_hover)
+	_board.queue_redraw()
+
+func _tooltip(id: StringName) -> String:
+	if id == &"":
+		return ""
+	var lines := PackedStringArray([_title(id)])
+	if _guidance != null:
+		for entry in _guidance.places.get(id, []):
+			lines.append(entry.text)
+	return "\n".join(lines)
 
 func _center_on_player() -> void:
 	var offset: Vector2 = points.get(_current, Vector2.ZERO) - VIEW * 0.5
@@ -131,7 +162,7 @@ func _set_hover(id: StringName) -> void:
 	if _hover == id:
 		return
 	_hover = id
-	_board.tooltip_text = _title(id) if id != &"" else ""
+	_board.tooltip_text = _tooltip(id)
 	_board.mouse_default_cursor_shape = CURSOR_POINTING_HAND if GameSession.debug_map_warp and id != &"" and id != _current else CURSOR_ARROW
 	_board.queue_redraw()
 
@@ -181,6 +212,11 @@ func _marker(id: StringName, p: Vector2) -> void:
 	_board.draw_circle(p, 29, color, true, -1, true)
 	_board.draw_circle(p, 26, Color("51452e") if active else Color("233e37"), true, -1, true)
 	_landmark(id, p)
+	if _guidance != null and _guidance.places.has(id):
+		var lead: Dictionary = _guidance.places[id][0]
+		if lead.tracked:
+			_board.draw_circle(p, 39, Color("7ee9ff"), false, 2.0, true)
+		QuestGuidance.draw_badge(_board, p + Vector2(27, -25), lead.kind, get_theme_default_font(), lead.tracked)
 	var parts := _title(id).split(" · ", false, 1)
 	if links[id].is_empty():
 		parts.insert(0, tr("HUD_MAP_ISOLATED"))

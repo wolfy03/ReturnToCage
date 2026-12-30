@@ -16,6 +16,14 @@ const PEER_C := 43
 ## id -> [scope, category, start policy, report NPC, repeatable, objectives
 ## [id, type, target, amount, stage], rewards, prerequisites, follow-ups].
 const CONTRACT := {
+	&"lost_hamster": [S.PARTY, QuestDefinition.Category.MAIN, P.AUTO, &"bori", false,
+		[[&"find_bori", T.TALK_TO_NPC, &"bori", 1, 0]], {}, [], [&"village_crate"]],
+	&"village_crate": [S.PARTY, QuestDefinition.Category.MAIN, P.NPC, &"bori", false,
+		[[&"ask_podo", T.TALK_TO_NPC, &"podo", 1, 0]], {}, [], [&"village_bench"]],
+	&"village_bench": [S.PARTY, QuestDefinition.Category.MAIN, P.NPC, &"bori", false,
+		[[&"find_bark", T.COLLECT_ITEM, &"tree_bark", 1, 0]], {}, [], [&"village_escort"]],
+	&"village_escort": [S.PARTY, QuestDefinition.Category.MAIN, P.NPC, &"bori", false,
+		[[&"clear_frog", T.KILL_ENEMY, &"frog", 1, 0]], {}, [], []],
 	&"village_message": [S.PERSONAL, QuestDefinition.Category.SIDE, P.NPC, &"bori", false,
 		[[&"tell_podo", T.TALK_TO_NPC, &"podo", 1, 0]], {&"clean_pebble": 6}, [], []],
 	&"village_berries": [S.PERSONAL, QuestDefinition.Category.SIDE, P.NPC, &"bori", true,
@@ -57,10 +65,11 @@ func run(t: Node) -> void:
 	_test_repeat()
 	_test_full_bag()
 	_test_spent_workbench()
+	_test_prior_help()
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 125, "the registry includes the traffic achievement")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 129, "the registry includes the crash and village chain")
 	var bat := ContentRegistry.get_definition(&"bat") as EnemyDefinition
 	_t.assert_true(bat != null and bat.loot_table_id == &"bat_loot"
 			and ContentRegistry.get_definition(bat.loot_table_id) is LootTableDefinition, "bat drops use the shipped loot table")
@@ -82,7 +91,7 @@ func _test_contract() -> void:
 			rewards[quest.reward_item_ids[index]] = quest.reward_amounts[index]
 		_t.assert_equal([quest.scope, quest.category, quest.start_policy, quest.report_npc_id, quest.repeatable, objectives, rewards,
 			Array(quest.prerequisite_quest_ids), Array(quest.follow_up_quest_ids)], CONTRACT[id], "%s keeps its contract" % id)
-		_t.assert_equal([quest.report_required, quest.offer_npc_id], [not quest.report_npc_id.is_empty(), (&"bori" if id in [&"village_message", &"village_berries"] else &"milo") if quest.start_policy == P.NPC else &""],
+		_t.assert_equal([quest.report_required, quest.offer_npc_id], [not quest.report_npc_id.is_empty(), (&"bori" if id in [&"village_message", &"village_berries", &"village_crate", &"village_bench", &"village_escort"] else &"milo") if quest.start_policy == P.NPC else &""],
 			"%s names its residents" % id)
 		_t.assert_true(not quest.title.is_empty() and not quest.description.is_empty() \
 			and quest.objectives.all(func(o: QuestObjectiveDefinition) -> bool: return not o.description.is_empty()), "%s has player text" % id)
@@ -232,7 +241,7 @@ func _test_ownership() -> void:
 	_t.assert_equal([_local, B, C].map(func(player: StringName) -> int: return GameSession.get_player_state_by_player_id(player).inventory.count(&"berry")),
 		[bags[0], bags[1] + 2, bags[2]], "into the hunter's bag")
 	var seen := GameSession.quest_snapshots_for_player(C).map(func(snapshot: QuestStateSnapshot) -> StringName: return snapshot.quest_id)
-	_t.assert_equal(seen, [&"sewer_route_survey"], "another player's personal quests are never sent")
+	_t.assert_equal(seen, [&"lost_hamster", &"sewer_route_survey"], "another player's personal quests are never sent")
 	GameSession.detach_player(PEER_B)
 	GameSession.detach_player(PEER_C)
 
@@ -282,13 +291,35 @@ func _test_full_bag() -> void:
 	_t.assert_true(_claim(&"berry_supplies").success and bag.count(&"water_drop") == 1 and bag.count(&"mushroom_stew") == 1, "two free slots take it")
 	bag.restore(kept)
 
-## KNOWN (STEP 6.2, section 7.1): the bench has one upgrade. A world that spent
-## it before accepting A Bench Worth Using can accept the quest and never finish
-## it. No event is invented for it; the new main quests do not depend on it.
 func _test_spent_workbench() -> void:
 	GameSession.start_new_game()
 	GameSession.settlement.storage.add_item(&"rusty_scrap", 6)
 	_t.assert_true(GameSession.upgrade_facility(&"workbench") and GameSession.start_quest(&"sewer_supplies"), "the bench is upgraded before the quest")
 	_event(T.COLLECT_ITEM, &"rusty_scrap", 3)
-	_t.assert_true(not GameSession.upgrade_facility(&"workbench") and not _state(&"sewer_supplies").completed, "its second goal has no event left")
+	_t.assert_true(not GameSession.upgrade_facility(&"workbench") and _state(&"sewer_supplies").completed, "a pre-upgraded bench counts without a second upgrade")
 	_t.assert_true(_accept(&"sewer_route_survey").success, "the main quests start regardless")
+	_t.assert_true(QuestDisplay.unlocks(ContentRegistry.get_definition(&"sewer_route_survey")).is_empty(), "already open routes are not presented as rewards")
+	var state := _state(&"sewer_supplies")
+	state.progress_by_objective_id[&"upgrade_workbench"] = 0
+	state.adopt_v5_flags(false, false)
+	var saved := GameSession.export_persistent_state()
+	saved["format_version"] = SaveManager.CURRENT_VERSION
+	var snapshot := GameSession.prepare_persistent_restore(saved)
+	_t.assert_true(snapshot.fatal_error.is_empty(), "restore bench save " + snapshot.fatal_error)
+	_t.assert_true(GameSession.apply_persistent_snapshot(snapshot) and _state(&"sewer_supplies").completed, "old saves with a spent bench recover")
+
+func _test_prior_help() -> void:
+	GameSession.start_new_game()
+	var bori := QuestInteractionContext.new(&"bori", _local)
+	GameSession.attach_player(PEER_B, B)
+	_event(T.COLLECT_ITEM, &"tree_bark", 1, B)
+	_event(T.KILL_ENEMY, &"frog", 1, B)
+	_event(T.TALK_TO_NPC, &"bori")
+	for id: StringName in QuestDefinition.INTRO_CHAIN:
+		if id != &"lost_hamster":
+			_t.assert_true(GameSession.start_quest_command(id, _local, bori, 0).success, "start " + id)
+		if id == &"village_crate":
+			_event(T.TALK_TO_NPC, &"podo")
+		_t.assert_true(_state(id).completed and _state(id).completion_count == 1, "credit earlier party work once for " + id)
+		_t.assert_true(GameSession.report_quest_command(id, _local, bori, 1).success and _claim(id).success, "keep report and reward gates")
+	_t.assert_true(_accept(&"frog_hunter", B).success and _progress(&"frog_hunter", B) == [0], "personal hunt still needs fresh kills")

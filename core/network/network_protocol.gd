@@ -62,7 +62,10 @@ extends RefCounted
 # v44 adds event type 12 to the owner-only achievement snapshot.
 # v45 adds slot-directed storage transfers.
 # v46 adds sorting and splitting shared storage slots.
-const VERSION := 46
+# v47 adds auto-deposit with a settlement revision guard.
+# v48 adds deposit-all for the main bag.
+# v49 requires the crash-site quest and shared camp flags on both peers.
+const VERSION := 49
 const MAX_NOTIFICATION_LENGTH := 512
 
 static func valid_notification(message: Variant) -> bool:

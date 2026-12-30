@@ -41,6 +41,10 @@ func run(t: Node) -> void:
 	await t.get_tree().process_frame
 	SceneRouter.register_world_layer(null)
 	GameSession.start_new_game()
+	if OS.get_cmdline_user_args().has("--village-only"):
+		# Let the audio mixer release the settlement loop before standalone exit.
+		for frame in 20:
+			await t.get_tree().process_frame
 
 func _boundaries() -> void:
 	var bag := InventoryModel.new(1, Callable(ContentRegistry, "get_item"))
@@ -187,6 +191,8 @@ func _talk(id: StringName) -> void:
 		await _t.get_tree().physics_frame
 	await InputProbe._frames(_t)
 	_t.assert_equal(_actor.interaction.current_target, target, "resident in reach")
+	if not GameSession.camp_available(&"camp_storage"):
+		await _capture("marker_" + String(id))
 	var key := InputMap.action_get_events(&"interact")[0] as InputEventKey
 	await InputProbe.key(_t, key.physical_keycode)
 	_t.assert_true(_ui._approved and _ui._npc == id, "E opens approved dialogue at %s" % id)
@@ -326,6 +332,14 @@ func _visit() -> void:
 	var bag := GameSession.get_local_player().inventory
 	await _talk(&"bori")
 	await _capture("quests")
+	_t.assert_equal(_actor.get_parent().get_node("bori/QuestBadge").kind, QuestGuidance.Kind.TURN_IN, "Bori prioritizes reporting above other offers")
+	_t.assert_true(_service.quest_view(&"lost_hamster").completed, "arriving and talking to Bori completes the search")
+	await _press("DIALOGUE_REPORT_lost_hamster")
+	await _press("DIALOGUE_CLAIM_lost_hamster")
+	await _press("DIALOGUE_ACCEPT_village_crate")
+	_t.assert_equal(_actor.get_parent().get_node("podo/QuestBadge").kind, QuestGuidance.Kind.GOAL, "Podo is the next conversation")
+	_t.assert_true(_ui.guidance.tracked_places == [&"mouse_village_region"], "the crate leads to the market")
+	_t.assert_true(GameSession.camp_available(&"camp_archive") and not GameSession.camp_available(&"camp_storage"), "only the archive is earned")
 	await _press("DIALOGUE_ACCEPT_village_message")
 	await _press("DIALOGUE_ACCEPT_village_berries")
 	_t.assert_true(_service.quest_view(NOTE).run == 1 and _service.quest_view(PICK).run == 1, "accept both errands")
@@ -333,9 +347,13 @@ func _visit() -> void:
 	_t.assert_equal(bag.count(&"berry"), 2, "wrong resident cannot trade")
 	await _talk(&"podo")
 	_t.assert_true(_service.quest_view(NOTE).completed, "merchant conversation delivers message")
+	_t.assert_true(not _actor.get_parent().get_node("podo/QuestBadge").visible, "Podo no longer needs a conversation")
 	await _press("Sell_berry")
 	_t.assert_equal([bag.count(&"berry"), bag.count(STONE)], [1, 1], "sale updates personal bag")
 	await _talk(&"bori")
+	await _press("DIALOGUE_REPORT_village_crate")
+	await _press("DIALOGUE_CLAIM_village_crate")
+	_t.assert_true(GameSession.camp_available(&"camp_storage") and not GameSession.camp_available(&"camp_bench"), "Podo supplies a crate")
 	await _press("DIALOGUE_REPORT_village_message")
 	await _capture("report")
 	await _press("DIALOGUE_CLAIM_village_message")
@@ -404,9 +422,12 @@ func _visit() -> void:
 	_t.assert_equal([storage.count(&"berry"), storage.count(&"moss_fiber"), storage.count(STONE)], [1, 0, 0],
 		"only unsold expedition loot reaches storage")
 	var path := "user://village_%d.json" % Time.get_ticks_usec()
+	var cage_path := CageLayout.profile_path()
 	_t.assert_true(SaveManager.save_game(path), "village state saves back in the settlement")
 	GameSession.start_new_game()
+	_t.assert_true(not GameSession.camp_available(&"camp_archive") and CageLayout.profile_path() != cage_path, "fresh crash and separate cage")
 	_t.assert_true(SaveManager.load_game(path), "load the village save")
+	_t.assert_true(GameSession.camp_available(&"camp_storage") and not GameSession.camp_available(&"camp_bench") and CageLayout.profile_path() == cage_path, "restore earned features and the same cage")
 	_t.assert_true(_service.quest_view(NOTE).reward_claimed and _service.quest_view(PICK).run == 2 \
 		and GameSession.get_local_player().inventory.count(STONE) == 5 \
 		and GameSession.get_local_player().inventory.count(&"mushroom_stew") == 2, "purchase and quest rewards restored")

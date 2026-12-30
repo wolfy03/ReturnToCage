@@ -6,6 +6,14 @@ This is an experimental 2-4 player cooperative host game foundation. It is inten
 
 Every player can deposit from the main bag and withdraw from shared storage. For both directions the host checks world readiness and the authoritative actor's interaction shape and depth against the settlement chest. Protocol v45 added deposit, withdrawal and storage moves. Protocol v46 adds shared sorting and stack splitting. The host checks chest proximity for both operations. The host checks both slot contents and the player's item revision before committing the two layouts together. A destination of -1 requests automatic placement for deposits and withdrawals. Pending expedition loot still requires the host to claim it.
 
+Protocol v47 adds auto-deposit. The host checks the settlement revision and the owner's inventory revision before matching main-bag items by ID against the current shared storage. It commits the quantities that fit in a single transfer, preserving equipment identities and leaving unrelated items and overflow in the bag.
+
+Protocol v48 adds Store all. It uses the same revision and proximity checks as auto-deposit and accepts every item type in the main bag, including types absent from storage. Equipped items and protected slots stay with the player.
+
+## Crash site
+
+Protocol v49 requires both peers to understand the crash-site quest IDs and shared unlock flags. A party member can report to Bori and claim a feature for everyone. The host and local scenes add each interaction target when the shared progression snapshot changes. Saves without the crash_landing flag retain the established settlement.
+
 ## Workbench access
 
 Crafting and facility upgrades use the existing settlement commands. The host checks the requesting player's interaction shape and depth against the workbench in that player's world before spending storage materials. Opening the window is local and costs nothing. Cage furniture uses its own menu and is independent of the workbench.
