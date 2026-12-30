@@ -25,10 +25,24 @@ func run(t: Node) -> void:
 	t.assert_equal(rig._loco, "idle", "grooming leaves a quiet interval")
 	rig.locomotion(GROUND, Vector3.ZERO, 5.2, true)
 	t.assert_equal(player.current_animation, "idle_scratch", "the other idle plays next")
-	for i in 17:
+	for i in 15:
+		player.advance(1.0 / 30)
+	var planted := {}
+	for bone in ["grip.L", "grip.R", "foot.R", "foot.L"]:
+		var index := rig._skeleton.find_bone(bone)
+		var pos := rig._skeleton.get_bone_global_pose(index).origin
+		t.assert_true(pos.y > 0.03 and pos.y < 0.09, bone + " settles before scratching")
+		if bone != "foot.L":
+			planted[index] = pos
+	for i in 13:
 		player.advance(1.0 / 30)
 	var foot := rig._skeleton.find_bone("foot.L")
-	t.assert_true(rig._skeleton.get_bone_global_pose(foot).origin.y > 0.3, "hind foot lifts for a scratch")
+	var ear := rig._skeleton.find_bone("ear.L")
+	# Toe tip relative to the ankle in the imported skeleton.
+	var toes := rig._skeleton.get_bone_global_pose(foot) * Vector3(0, -0.036, 0.159)
+	t.assert_true(toes.distance_to(rig._skeleton.get_bone_global_pose(ear).origin) < 0.08, "hind toes reach behind the ear")
+	for index in planted:
+		t.assert_true(rig._skeleton.get_bone_global_pose(index).origin.distance_to(planted[index]) < 0.01, "supporting paw stays planted")
 	rig.locomotion(GROUND, Vector3.RIGHT * 4.0, 0.01, true)
 	t.assert_equal(rig._loco, "walk", "movement interrupts a scratch immediately")
 	for i in 9:
@@ -44,7 +58,7 @@ func run(t: Node) -> void:
 	rig.locomotion(GROUND, Vector3.ZERO, 1.0, true)
 	t.assert_equal(rig._loco, "idle", "a drawn weapon keeps the paws free")
 	rig.locomotion(GROUND, Vector3.ZERO, 6.0, true)
-	for i in 17:
+	for i in 28:
 		player.advance(1.0 / 30)
 	rig.act("attack_1", 0.42)
 	for i in 6:

@@ -200,29 +200,36 @@ def grooming(rig):
     wash_keys[81] = {bone: (0, 0, 0) for bone in wash_keys[12]}
     clip(rig, "idle_wash", 81, wash_keys)
 
-    def scratch(stroke, tilt=0):
-        # Shift onto the right leg and curl the left hind toes behind the ear.
-        return {"hips": (0, 0, -6, -.012, 0, -.017), "thigh.R": (0, 0, 6),
-                "spine": (3, 0, 16), "chest": (2, -10, 16),
-                "neck": (-5, -12, 6 + tilt), "head": (-10 + stroke * 5, -12, -13 + tilt),
-                "thigh.L": (0, 0, -115 - 32 * stroke, .08, -.035, .06 + .03 * stroke),
-                "foot.L": (48 + 9 * stroke, 74, 0),
-                "upper_arm.L": (-38, -18, 12), "upper_arm.R": (-10, 0, 35),
-                "ear.L": (4 - 20 * stroke, 0, 6 + 15 * stroke),
-                "ear.R": (2 + 6 * stroke, 0, 0), "tail": (0, 18, -10)}
+    # Fold down onto the forepaws first. Keep the chest and planted feet
+    # stationary during the strokes, letting the neck lean into the raised paw.
+    crouch = {"hips": (42, 0, 0, 0, -.075, .004), "spine": (49, 0, 0),
+              "chest": (-1, 0, 0), "neck": (-42, 0, 0), "head": (-34, 0, 0),
+              **both("upper_arm", -55, 0, 0), **both("forearm", -16, 0, 0),
+              **both("hand", -36, 0, 0), "thigh.R": (-42, 0, 0),
+              "thigh.L": (-42, 0, 0, 0, 0, 0), "foot.L": (0, 0, 0),
+              "ear.L": (0, 0, 0), "ear.R": (0, 0, 0), "tail": (-15, 0, 0)}
 
-    neutral = {bone: (0, 0, 0) for bone in scratch(0)}
-    neutral["thigh.L"] = (0, 0, 0, 0, 0, 0)
-    lift = {"hips": (0, 0, -5, -.010, 0, -.014), "thigh.R": (0, 0, 5),
-            "thigh.L": (-12, 0, -53, .04, 0, .02), "foot.L": (22, 32, 0),
-            "head": (-4, -17, 13), "upper_arm.L": (-24, 0, 9)}
-    keys = {0: neutral, 8: lift, 14: scratch(.15), 37: scratch(.4, 4),
-            60: scratch(.12), 67: {**neutral, **lift}, 75: {**neutral, "head": (6, 6, -5),
-            "ear.L": (12, 0, 16)}, 82: neutral}
-    for frame in (17, 24, 31, 41, 48, 55):
-        keys[frame] = scratch(1, -2)
-        keys[frame + 3] = scratch(0, 2)
-    clip(rig, "idle_scratch", 82, keys)
+    def scratch(stroke):
+        return {**crouch, "neck": (-49, -5, 5),
+                "head": (-42 + 4 * stroke, -19, 14 + 4 * stroke),
+                "thigh.L": (-136 - 26 * stroke, 0, -38, .045, .157, .180),
+                "foot.L": (7 + 6 * stroke, -90, 0),
+                "ear.L": (4 - 22 * stroke, 0, 8 + 16 * stroke),
+                "ear.R": (2 + 5 * stroke, 0, 0), "tail": (-11, 6, 0)}
+
+    neutral = {bone: (0,) * len(value) for bone, value in crouch.items()}
+    halfway = {**neutral, "hips": (20, 0, 0, 0, -.04, .002), "spine": (21, 0, 0),
+               "neck": (-12, 0, 0), "head": (-5, 0, 0), **both("upper_arm", -31, 0, 0),
+               "thigh.L": (-20, 0, 0, 0, 0, 0), "thigh.R": (-20, 0, 0)}
+    lift = {**crouch, "thigh.L": (-85, 0, -42, .055, .07, .073),
+            "foot.L": (20, -45, 0), "head": (-35, -12, 7)}
+    keys = {0: neutral, 7: halfway, 15: crouch, 21: lift, 25: scratch(0),
+            46: scratch(.25), 70: scratch(0), 75: lift, 81: crouch,
+            89: {**halfway, "ear.L": (12, 0, 16)}, 98: neutral}
+    for frame in (28, 34, 40, 51, 58, 65):
+        keys[frame] = scratch(1)
+        keys[frame + 3] = scratch(0)
+    clip(rig, "idle_scratch", 98, keys)
 
 
 
