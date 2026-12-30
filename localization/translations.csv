@@ -55,141 +55,141 @@ ITEM_CLEAN_PEBBLE_NAME,,Clean Pebble,깨끗한 조약돌
 ITEM_MOSS_FIBER_NAME,,Moss Fiber,이끼 섬유
 ITEM_RUSTY_SCRAP_NAME,,Rusty Scrap,녹슨 고철
 ITEM_TREE_BARK_NAME,,Tree Bark,나무껍질
-PARK_TITLE,,Return to Cage 3D,케이지로 돌아가기 3D
-PARK_SUBTITLE,,"A small hamster, a very large park.","아주 작은 햄스터, 아주 커다란 공원."
-PARK_PAUSED,,Resting for a moment,잠시 쉬는 중
-PARK_CLIMB_HINT,,Run into a tree to climb it. Press jump to leap off.,"나무로 달려가면 타고 오를 수 있고, 점프하면 뛰어내립니다."
-PARK_CONTINUE,,Continue,이어하기
-PARK_NEW,,New game,새로 시작
-PARK_NEW_CONFIRM,,"Yes, start over","네, 처음부터 시작할게요"
-PARK_NEW_WARNING,,Starting over replaces your saved park.,새로 시작하면 저장된 공원이 새 게임으로 바뀝니다.
-PARK_QUIT,,Quit,종료
-PARK_RESUME,,Back to the park,공원으로 돌아가기
-PARK_TO_TITLE,,Save and return to title,저장하고 제목 화면으로
-PARK_LOAD_FAILED,,The saved park could not be read. The file was left as it is.,저장된 공원을 읽을 수 없습니다. 파일은 그대로 두었습니다.
-PARK_SAVE_FAILED,,The park could not be saved.,공원을 저장하지 못했습니다.
-PARK_ACORNS,,Golden acorns,황금 도토리
-PARK_QUESTS,,To do,할 일
-PARK_QUEST_NONE,,Talk to an animal with a ! over its head.,머리 위에 ! 가 뜬 동물 친구에게 말을 걸어 보세요.
-PARK_QUEST_RETURN,,Go back to {name},{name}에게 돌아가기
-PARK_CONTROLS,,WASD move · Mouse look · {sprint} run · {jump} jump (hold to glide) · Click or {attack} attack · Right click or {roll} roll · 1-3 weapons · {eat} eat a berry · {interact} gather/talk · {craft} craft · {build} build,WASD 이동 · 마우스 시점 · {sprint} 달리기 · {jump} 점프(길게 누르면 활공) · 클릭/{attack} 공격 · 우클릭/{roll} 구르기 · 1~3 무기 · {eat} 산딸기 먹기 · {interact} 채집/대화 · {craft} 제작 · {build} 건축
-PARK_BUILD_KEYS,,Click place · Wheel or 1-8 choose · {rotate} rotate · {remove} take down · {build} finish,클릭 설치 · 휠 또는 1~8 선택 · {rotate} 회전 · {remove} 철거 · {build} 끝내기
-PARK_PROMPT_TALK,,[{key}] Talk to {name},[{key}] {name}와(과) 대화
-PARK_PROMPT_GATHER,,[{key}] Gather {name},[{key}] {name} 채집
-PARK_TALK_CLOSE,,Got it,알겠어
-PARK_CRAFT,,Craft tools,도구 만들기
-PARK_CRAFT_MAKE,,Make,만들기
-PARK_CRAFT_OWNED,,Made,완성
-PARK_GOAL_GLIDE,,Longest glide,최장 활공 거리
-PARK_TOAST_ACORN,,Golden acorn! {count} found,황금 도토리 발견! 모두 {count}개
-PARK_TOAST_STAMINA,,You feel stronger. Maximum stamina went up.,힘이 솟아요. 최대 기력이 늘었습니다.
-PARK_TOAST_MADE,,{name} is ready!,{name} 완성!
-PARK_TOAST_REWARD,,Received: {items},받은 선물: {items}
-PARK_TOOL_AXE,,Pebble axe,조약돌 도끼
-PARK_TOOL_AXE_DESC,,Twig piles give twice as much bark.,나뭇가지 더미에서 나무껍질을 두 배로 얻습니다.
-PARK_TOOL_PICK,,Bark pick,나무 곡괭이
-PARK_TOOL_PICK_DESC,,Pries loose rusty scrap.,녹슨 고철을 캘 수 있습니다.
-PARK_TOOL_GLIDER,,Leaf glider,나뭇잎 글라이더
-PARK_TOOL_GLIDER_DESC,,Hold jump in the air to glide.,공중에서 점프를 누르고 있으면 활공합니다.
-PARK_PIECE_FLOOR,,Floor,바닥
-PARK_PIECE_WALL,,Wall,벽
-PARK_PIECE_WINDOW,,Window,창문
-PARK_PIECE_DOOR,,Doorway,문
-PARK_PIECE_RAMP,,Ramp,경사로
-PARK_PIECE_ROOF,,Leaf roof,나뭇잎 지붕
-PARK_PIECE_FENCE,,Fence,울타리
-PARK_PIECE_LANTERN,,Berry lantern,열매 등불
-PARK_PIECE_BED,,Moss bed,이끼 침대
-PARK_MARK_SUMMIT,,Reach the top of the great oak,큰 참나무 꼭대기에 오르기
-PARK_NPC_HAZEL,,Hazel,개암이
-PARK_NPC_HAZEL_IDLE,,A park is only as big as the friends you have in it.,공원은 친구가 있는 만큼만 넓은 거야.
-PARK_NPC_CHESTNUT,,Chestnut,밤톨이
-PARK_NPC_CHESTNUT_IDLE,,"From up there, even the picnic tables look like acorn caps.",저 위에서 보면 소풍 탁자도 도토리 뚜껑만 해.
-PARK_NPC_BARLEY,,Barley,보리
-PARK_NPC_BARLEY_IDLE,,"My cheeks are still full. Thank you, friend.","아직도 볼이 빵빵해. 고마워, 친구."
-PARK_NPC_PINECONE,,Pinecone,솔방울이
-PARK_NPC_PINECONE_IDLE,,Careful of the quills. I mean it kindly.,가시 조심해. 걱정돼서 하는 말이야.
-PARK_QUEST_WOOD_TITLE,,After the fall,떨어진 뒤에
-PARK_QUEST_WOOD_OFFER,,You fell out of that cage by the south path? Then you will need a roof before dark. Bring me 6 pieces of bark. Look for twig piles under the trees.,남쪽 길가의 케이지에서 떨어졌다고? 그럼 어두워지기 전에 지붕부터 있어야겠네. 나무껍질 6개를 모아 와. 나무 밑 나뭇가지 더미를 찾아봐.
-PARK_QUEST_WOOD_WAIT,,"Twig piles gather around the tree roots. 6 pieces of bark, remember.",나뭇가지 더미는 나무뿌리 근처에 많아. 나무껍질 6개야.
-PARK_QUEST_WOOD_DONE,,"Good, dry bark! I will keep these for the frame. Take my pebbles and moss.",잘 마른 껍질이네! 이건 기둥으로 다듬어 둘게. 대신 내 조약돌이랑 이끼를 가져가.
-PARK_QUEST_AXE_TITLE,,A proper tool,제대로 된 도구
-PARK_QUEST_AXE_OFFER,,Paws alone are slow. Open your craft bag and make a pebble axe.,맨손으로는 오래 걸려. 제작 창을 열고 조약돌 도끼를 만들어 봐.
-PARK_QUEST_AXE_WAIT,,"The axe needs bark, pebbles and a little moss to tie it.","도끼에는 나무껍질, 조약돌, 그리고 묶을 이끼가 조금 필요해."
-PARK_QUEST_AXE_DONE,,Look at that edge! Here is some bark to try your first walls.,날이 제법인데! 첫 벽을 세워 보게 나무껍질을 줄게.
-PARK_QUEST_SHELTER_TITLE,,A roof of your own,나만의 지붕
-PARK_QUEST_SHELTER_OFFER,,"Time to build. Put down a floor, two walls and a leaf roof. Anywhere you like, even on a branch.","이제 지어 보자. 바닥 하나, 벽 둘, 나뭇잎 지붕 하나. 어디든 좋아, 나뭇가지 위라도."
-PARK_QUEST_SHELTER_WAIT,,"A floor, two walls and a roof. Walls snap to the sides of a floor.","바닥 하나, 벽 둘, 지붕 하나야. 벽은 바닥 가장자리에 딱 붙어."
-PARK_QUEST_SHELTER_DONE,,It stands! Cages open from the outside. Yours opens from the inside.,"정말 섰네! 케이지는 밖에서 여는 거지만, 네 집은 안에서 여는 거야."
-PARK_QUEST_BERRIES_TITLE,,Barley's empty basket,보리의 빈 바구니
-PARK_QUEST_BERRIES_OFFER,,A magpie tipped my basket into the pond. Could you find 9 wild berries?,까치가 내 바구니를 연못에 엎었어. 산딸기 9개만 찾아 줄래?
-PARK_QUEST_BERRIES_WAIT,,"Red ones, on the low round bushes. 9 would be plenty.",낮고 둥근 덤불에 달린 빨간 열매야. 9개면 충분해.
-PARK_QUEST_BERRIES_DONE,,"They smell like summer! Take this bark and these pebbles, please.",여름 냄새가 나! 이 나무껍질이랑 조약돌을 받아 줘.
-PARK_QUEST_SUMMIT_TITLE,,The highest seat,가장 높은 자리
-PARK_QUEST_SUMMIT_OFFER,,See the great oak in the middle of the park? Nobody small has sat on its top. Rest on the branches when you tire.,공원 한가운데 큰 참나무 보이지? 우리처럼 작은 동물이 꼭대기에 앉은 적은 없어. 힘들면 가지 위에서 쉬어.
-PARK_QUEST_SUMMIT_WAIT,,"Branches first, then the trunk again. Golden acorns make you stronger, too.",가지에서 쉬고 다시 줄기를 타. 황금 도토리를 모으면 힘도 세져.
-PARK_QUEST_SUMMIT_DONE,,"You did it! I saw a tiny orange dot up there. Take these, they will help you come down in style.","해냈구나! 꼭대기에 작은 주황색 점이 보였어. 이걸 받아, 멋지게 내려오는 데 도움이 될 거야."
-PARK_QUEST_FLIGHT_TITLE,,Learning to fall slowly,천천히 떨어지는 법
-PARK_QUEST_FLIGHT_OFFER,,"Make a leaf glider, jump from somewhere high and hold on. Cross 50 steps without landing!",나뭇잎 글라이더를 만들고 높은 곳에서 뛰어내려 꼭 붙잡아. 땅에 닿지 않고 50걸음을 건너 봐!
-PARK_QUEST_FLIGHT_WAIT,,"The great oak is high enough. Keep jump held, and mind your stamina.",큰 참나무면 충분히 높아. 점프를 계속 누르고 기력을 살펴.
-PARK_QUEST_FLIGHT_DONE,,You flew right over my hat! Hamsters can fly. I am telling everyone.,내 모자 위로 날아갔어! 햄스터도 날 수 있네. 다들 알려 줘야지.
-PARK_QUEST_SCRAP_TITLE,,"Shiny, rusty things",반짝이고 녹슨 것들
-PARK_QUEST_SCRAP_OFFER,,People drop metal among these rocks and it hurts my feet. With a bark pick you could clear 3 pieces.,사람들이 바위틈에 쇠붙이를 흘려서 발이 아파. 나무 곡괭이가 있으면 3개쯤 치울 수 있을 텐데.
-PARK_QUEST_SCRAP_WAIT,,You need a bark pick. Look between the rocks around here.,나무 곡괭이가 있어야 해. 이 근처 바위 사이를 살펴봐.
-PARK_QUEST_SCRAP_DONE,,"Now I can walk without looking down. Take this moss, it is the soft kind.","이제 발밑을 안 봐도 되겠어. 이 이끼 가져가, 제일 폭신한 거야."
-PARK_QUEST_HOME_TITLE,,Return to cage?,케이지로 돌아갈까?
-PARK_QUEST_HOME_OFFER,,"You could still go back to the cage. Or put a moss bed and a lantern in your own house, and gather 9 golden acorns for the winter.","케이지로 돌아갈 수도 있겠지. 아니면 네 집에 이끼 침대와 등불을 놓고, 겨울을 날 황금 도토리 9개를 모아도 좋고."
-PARK_QUEST_HOME_WAIT,,"A bed, a lantern and 9 golden acorns. Look along the big branches.","침대, 등불, 그리고 황금 도토리 9개. 굵은 가지 위를 살펴봐."
-PARK_QUEST_HOME_DONE,,"A bed, a light and a full pantry. Welcome home, little one.","침대와 불빛, 가득 찬 곳간까지. 집에 온 걸 환영해, 꼬마야."
-REASON_PARK_NODE_EMPTY,,There is nothing left here yet.,아직 다시 자라지 않았습니다.
-REASON_PARK_NEEDS_PICK,,You need a bark pick for this.,나무 곡괭이가 필요합니다.
-REASON_PARK_BAG_FULL,,You cannot carry any more of this.,더는 들 수 없습니다.
-REASON_PARK_ALREADY_MADE,,You already have this tool.,이미 가지고 있는 도구입니다.
-REASON_PARK_NEED_MATERIALS,,You need more materials.,재료가 부족합니다.
-REASON_PARK_BAD_SPOT,,It does not fit there.,그곳에는 놓을 수 없습니다.
-REASON_PARK_BUILD_LIMIT,,The park has room for no more pieces.,더 이상 지을 수 없습니다.
-REASON_PARK_BAD_QUEST,,This task is not ready.,아직 끝낼 수 없는 일입니다.
-PARK_TOGETHER,,Play together,함께 하기
-PARK_TOGETHER_HINT,,Up to four hamsters share one park. The host's park is used and saved.,"햄스터 네 마리까지 한 공원에서 놀 수 있습니다. 방을 연 사람의 공원을 함께 쓰고, 그 사람에게 저장됩니다."
-PARK_INVITE,,Open this park to friends,이 공원에 친구 초대하기
-PARK_NET_HOST,,Open my park,내 공원 열기
-PARK_NET_JOIN,,Visit this address,이 주소로 놀러 가기
-PARK_NET_JOINING,,Looking for the park…,공원을 찾는 중…
-PARK_NET_HOSTING,,Friends can visit at {address} ({count}/4),친구가 찾아올 주소: {address} ({count}/4명)
-PARK_NET_ROSTER,,Hamsters in the park: {count},공원의 햄스터: {count}마리
-PARK_NET_LEAVE,,Leave the park,공원에서 나가기
-PARK_NET_FAILED,,The park could not be reached. Check the address and the host's firewall.,공원에 연결하지 못했습니다. 주소와 방을 연 컴퓨터의 방화벽을 확인하세요.
-PARK_NET_HOST_LEFT,,The host closed the park.,방을 연 사람이 공원을 닫았습니다.
-PARK_NET_VERSION,,This park runs a different version of the game.,게임 버전이 서로 다릅니다.
-PARK_NET_FULL,,This park already has four hamsters.,이미 햄스터 네 마리가 놀고 있습니다.
-PARK_NET_PORT_BUSY,,The park could not be opened. Another game may be using the port.,공원을 열지 못했습니다. 다른 게임이 포트를 쓰고 있을 수 있습니다.
-PARK_NET_BAD_ADDRESS,,Enter an address such as 192.168.0.10,192.168.0.10 같은 주소를 입력하세요.
-PARK_BACK,,Back,뒤로
-PARK_PLAYER,,Hamster {number},햄스터 {number}
-PARK_WEAPON_SWORD,,Twig sword,나뭇가지 검
-PARK_WEAPON_SPEAR,,Scrap spear,고철 창
-PARK_WEAPON_SLING,,Pebble sling,조약돌 새총
-PARK_TOOL_SPEAR,,Scrap spear,고철 창
-PARK_TOOL_SPEAR_DESC,,Longer reach and a heavier blow. Press 2 to hold it.,더 멀리 닿고 묵직합니다. 2번 키로 바꿔 듭니다.
-PARK_TOOL_SLING,,Pebble sling,조약돌 새총
-PARK_TOOL_SLING_DESC,,"Hits from afar, even birds in the air. Press 3 to hold it.","멀리서, 하늘의 새까지 맞힙니다. 3번 키로 바꿔 듭니다."
-PARK_TOAST_FAINT,,You fainted. You will wake in the nearest bed.,기절했습니다. 가장 가까운 침대에서 깨어납니다.
-PARK_TOAST_WEB,,Sticky web! You are slowed down.,끈적한 거미줄! 잠시 느려집니다.
-PARK_QUEST_PESTS_TITLE,,Uninvited pickers,불청객들
-PARK_QUEST_PESTS_OFFER,,"Caterpillars and beetles eat every bush bare. Shoo off 2 of each? They flash red before they charge, so roll aside.",애벌레랑 딱정벌레가 덤불을 다 먹어 치워. 두 마리씩만 쫓아 줄래? 덤비기 전에 빨갛게 번쩍이니까 그때 굴러서 피해.
-PARK_QUEST_PESTS_WAIT,,2 caterpillars and 2 beetles. Eat a berry if it hurts.,"애벌레 둘, 딱정벌레 둘이야. 아프면 산딸기를 먹어."
-PARK_QUEST_PESTS_DONE,,The bushes can breathe again. This scrap makes a fine spear tip!,덤불이 이제 숨을 쉬겠다. 이 고철은 창끝으로 딱이야!
-PARK_QUEST_WEBS_TITLE,,Sticky corners,끈적한 구석
-PARK_QUEST_WEBS_OFFER,,"Spiders spin between my rocks and my quills get caught. Clear out 2, please. Their webs slow you down, but a roll slips through.",거미들이 바위 사이에 줄을 쳐서 가시가 자꾸 걸려. 두 마리만 쫓아 줘. 거미줄에 맞으면 느려지지만 구르면 빠져나가.
-PARK_QUEST_WEBS_WAIT,,"2 cave spiders, by the rocks. Get close, they do not like that.",바위 근처의 동굴 거미 두 마리야. 가까이 붙으면 싫어해.
-PARK_QUEST_WEBS_DONE,,Not one thread left on me. You are as brave as a badger.,이제 실 한 올 안 걸려. 오소리만큼 용감하구나.
-PARK_QUEST_RAIDERS_TITLE,,Raiders at the picnic,소풍 자리의 약탈자들
-PARK_QUEST_RAIDERS_OFFER,,Sewer rats and a masked pigeon rob every basket. Drive off 3 rats and 1 pigeon. A pebble sling reaches the sky.,하수도 쥐들이랑 복면 비둘기가 바구니마다 털고 다녀. 쥐 셋이랑 비둘기 하나를 쫓아내 줘. 새총이면 하늘까지 닿아.
-PARK_QUEST_RAIDERS_WAIT,,3 rats and 1 pigeon. The pigeon comes low when it dives.,"쥐 셋, 비둘기 하나. 비둘기는 덮칠 때 낮게 내려와."
-PARK_QUEST_RAIDERS_DONE,,"I counted every basket, all full! The park owes you a picnic.",바구니를 다 세어 봤는데 전부 그대로야! 공원이 너한테 소풍을 빚졌어.
-REASON_PARK_NO_BERRY,,There are no berries in the bag.,가방에 산딸기가 없습니다.
-REASON_PARK_NOT_HUNGRY,,You feel fine already.,이미 멀쩡합니다.
-REASON_PARK_TOO_FAR,,You are too far away.,너무 멀리 있습니다.
+GAME_TITLE,,Return to Cage 3D,케이지로 돌아가기 3D
+MAP_PARK_SUBTITLE,,"A small hamster, a very large park.","아주 작은 햄스터, 아주 커다란 공원."
+GAME_PAUSED,,Resting for a moment,잠시 쉬는 중
+GAME_CLIMB_HINT,,Run into a tree to climb it. Press jump to leap off.,"나무로 달려가면 타고 오를 수 있고, 점프하면 뛰어내립니다."
+GAME_CONTINUE,,Continue,이어하기
+GAME_NEW,,New game,새로 시작
+GAME_NEW_CONFIRM,,"Yes, start over","네, 처음부터 시작할게요"
+GAME_NEW_WARNING,,Starting over replaces your saved world.,새로 시작하면 저장된 세계가 새 게임으로 바뀝니다.
+GAME_QUIT,,Quit,종료
+GAME_RESUME,,Back to the world,세계로 돌아가기
+GAME_TO_TITLE,,Save and return to title,저장하고 제목 화면으로
+GAME_LOAD_FAILED,,The saved world could not be read. The file was left as it is.,저장된 세계를 읽을 수 없습니다. 파일은 그대로 두었습니다.
+GAME_SAVE_FAILED,,The world could not be saved.,세계를 저장하지 못했습니다.
+GAME_ACORNS,,Golden acorns,황금 도토리
+GAME_QUESTS,,To do,할 일
+GAME_QUEST_NONE,,Talk to an animal with a ! over its head.,머리 위에 ! 가 뜬 동물 친구에게 말을 걸어 보세요.
+GAME_QUEST_RETURN,,Go back to {name},{name}에게 돌아가기
+GAME_CONTROLS,,WASD move · Mouse look · {sprint} run · {jump} jump (hold to glide) · Click or {attack} attack · Right click or {roll} roll · 1-3 weapons · {eat} eat a berry · {interact} gather/talk · {craft} craft · {build} build,WASD 이동 · 마우스 시점 · {sprint} 달리기 · {jump} 점프(길게 누르면 활공) · 클릭/{attack} 공격 · 우클릭/{roll} 구르기 · 1~3 무기 · {eat} 산딸기 먹기 · {interact} 채집/대화 · {craft} 제작 · {build} 건축
+GAME_BUILD_KEYS,,Click place · Wheel or 1-8 choose · {rotate} rotate · {remove} take down · {build} finish,클릭 설치 · 휠 또는 1~8 선택 · {rotate} 회전 · {remove} 철거 · {build} 끝내기
+GAME_PROMPT_TALK,,[{key}] Talk to {name},[{key}] {name}와(과) 대화
+GAME_PROMPT_GATHER,,[{key}] Gather {name},[{key}] {name} 채집
+GAME_TALK_CLOSE,,Got it,알겠어
+GAME_CRAFT,,Craft tools,도구 만들기
+GAME_CRAFT_MAKE,,Make,만들기
+GAME_CRAFT_OWNED,,Made,완성
+GAME_GOAL_GLIDE,,Longest glide,최장 활공 거리
+GAME_TOAST_ACORN,,Golden acorn! {count} found,황금 도토리 발견! 모두 {count}개
+GAME_TOAST_STAMINA,,You feel stronger. Maximum stamina went up.,힘이 솟아요. 최대 기력이 늘었습니다.
+GAME_TOAST_MADE,,{name} is ready!,{name} 완성!
+GAME_TOAST_REWARD,,Received: {items},받은 선물: {items}
+GAME_TOOL_AXE,,Pebble axe,조약돌 도끼
+GAME_TOOL_AXE_DESC,,Twig piles give twice as much bark.,나뭇가지 더미에서 나무껍질을 두 배로 얻습니다.
+GAME_TOOL_PICK,,Bark pick,나무 곡괭이
+GAME_TOOL_PICK_DESC,,Pries loose rusty scrap.,녹슨 고철을 캘 수 있습니다.
+GAME_TOOL_GLIDER,,Leaf glider,나뭇잎 글라이더
+GAME_TOOL_GLIDER_DESC,,Hold jump in the air to glide.,공중에서 점프를 누르고 있으면 활공합니다.
+GAME_PIECE_FLOOR,,Floor,바닥
+GAME_PIECE_WALL,,Wall,벽
+GAME_PIECE_WINDOW,,Window,창문
+GAME_PIECE_DOOR,,Doorway,문
+GAME_PIECE_RAMP,,Ramp,경사로
+GAME_PIECE_ROOF,,Leaf roof,나뭇잎 지붕
+GAME_PIECE_FENCE,,Fence,울타리
+GAME_PIECE_LANTERN,,Berry lantern,열매 등불
+GAME_PIECE_BED,,Moss bed,이끼 침대
+MAP_PARK_MARK_SUMMIT,,Reach the top of the great oak,큰 참나무 꼭대기에 오르기
+MAP_PARK_NPC_HAZEL,,Hazel,개암이
+MAP_PARK_NPC_HAZEL_IDLE,,A park is only as big as the friends you have in it.,공원은 친구가 있는 만큼만 넓은 거야.
+MAP_PARK_NPC_CHESTNUT,,Chestnut,밤톨이
+MAP_PARK_NPC_CHESTNUT_IDLE,,"From up there, even the picnic tables look like acorn caps.",저 위에서 보면 소풍 탁자도 도토리 뚜껑만 해.
+MAP_PARK_NPC_BARLEY,,Barley,보리
+MAP_PARK_NPC_BARLEY_IDLE,,"My cheeks are still full. Thank you, friend.","아직도 볼이 빵빵해. 고마워, 친구."
+MAP_PARK_NPC_PINECONE,,Pinecone,솔방울이
+MAP_PARK_NPC_PINECONE_IDLE,,Careful of the quills. I mean it kindly.,가시 조심해. 걱정돼서 하는 말이야.
+MAP_PARK_QUEST_WOOD_TITLE,,After the fall,떨어진 뒤에
+MAP_PARK_QUEST_WOOD_OFFER,,You fell out of that cage by the south path? Then you will need a roof before dark. Bring me 6 pieces of bark. Look for twig piles under the trees.,남쪽 길가의 케이지에서 떨어졌다고? 그럼 어두워지기 전에 지붕부터 있어야겠네. 나무껍질 6개를 모아 와. 나무 밑 나뭇가지 더미를 찾아봐.
+MAP_PARK_QUEST_WOOD_WAIT,,"Twig piles gather around the tree roots. 6 pieces of bark, remember.",나뭇가지 더미는 나무뿌리 근처에 많아. 나무껍질 6개야.
+MAP_PARK_QUEST_WOOD_DONE,,"Good, dry bark! I will keep these for the frame. Take my pebbles and moss.",잘 마른 껍질이네! 이건 기둥으로 다듬어 둘게. 대신 내 조약돌이랑 이끼를 가져가.
+MAP_PARK_QUEST_AXE_TITLE,,A proper tool,제대로 된 도구
+MAP_PARK_QUEST_AXE_OFFER,,Paws alone are slow. Open your craft bag and make a pebble axe.,맨손으로는 오래 걸려. 제작 창을 열고 조약돌 도끼를 만들어 봐.
+MAP_PARK_QUEST_AXE_WAIT,,"The axe needs bark, pebbles and a little moss to tie it.","도끼에는 나무껍질, 조약돌, 그리고 묶을 이끼가 조금 필요해."
+MAP_PARK_QUEST_AXE_DONE,,Look at that edge! Here is some bark to try your first walls.,날이 제법인데! 첫 벽을 세워 보게 나무껍질을 줄게.
+MAP_PARK_QUEST_SHELTER_TITLE,,A roof of your own,나만의 지붕
+MAP_PARK_QUEST_SHELTER_OFFER,,"Time to build. Put down a floor, two walls and a leaf roof. Anywhere you like, even on a branch.","이제 지어 보자. 바닥 하나, 벽 둘, 나뭇잎 지붕 하나. 어디든 좋아, 나뭇가지 위라도."
+MAP_PARK_QUEST_SHELTER_WAIT,,"A floor, two walls and a roof. Walls snap to the sides of a floor.","바닥 하나, 벽 둘, 지붕 하나야. 벽은 바닥 가장자리에 딱 붙어."
+MAP_PARK_QUEST_SHELTER_DONE,,It stands! Cages open from the outside. Yours opens from the inside.,"정말 섰네! 케이지는 밖에서 여는 거지만, 네 집은 안에서 여는 거야."
+MAP_PARK_QUEST_BERRIES_TITLE,,Barley's empty basket,보리의 빈 바구니
+MAP_PARK_QUEST_BERRIES_OFFER,,A magpie tipped my basket into the pond. Could you find 9 wild berries?,까치가 내 바구니를 연못에 엎었어. 산딸기 9개만 찾아 줄래?
+MAP_PARK_QUEST_BERRIES_WAIT,,"Red ones, on the low round bushes. 9 would be plenty.",낮고 둥근 덤불에 달린 빨간 열매야. 9개면 충분해.
+MAP_PARK_QUEST_BERRIES_DONE,,"They smell like summer! Take this bark and these pebbles, please.",여름 냄새가 나! 이 나무껍질이랑 조약돌을 받아 줘.
+MAP_PARK_QUEST_SUMMIT_TITLE,,The highest seat,가장 높은 자리
+MAP_PARK_QUEST_SUMMIT_OFFER,,See the great oak in the middle of the park? Nobody small has sat on its top. Rest on the branches when you tire.,공원 한가운데 큰 참나무 보이지? 우리처럼 작은 동물이 꼭대기에 앉은 적은 없어. 힘들면 가지 위에서 쉬어.
+MAP_PARK_QUEST_SUMMIT_WAIT,,"Branches first, then the trunk again. Golden acorns make you stronger, too.",가지에서 쉬고 다시 줄기를 타. 황금 도토리를 모으면 힘도 세져.
+MAP_PARK_QUEST_SUMMIT_DONE,,"You did it! I saw a tiny orange dot up there. Take these, they will help you come down in style.","해냈구나! 꼭대기에 작은 주황색 점이 보였어. 이걸 받아, 멋지게 내려오는 데 도움이 될 거야."
+MAP_PARK_QUEST_FLIGHT_TITLE,,Learning to fall slowly,천천히 떨어지는 법
+MAP_PARK_QUEST_FLIGHT_OFFER,,"Make a leaf glider, jump from somewhere high and hold on. Cross 50 steps without landing!",나뭇잎 글라이더를 만들고 높은 곳에서 뛰어내려 꼭 붙잡아. 땅에 닿지 않고 50걸음을 건너 봐!
+MAP_PARK_QUEST_FLIGHT_WAIT,,"The great oak is high enough. Keep jump held, and mind your stamina.",큰 참나무면 충분히 높아. 점프를 계속 누르고 기력을 살펴.
+MAP_PARK_QUEST_FLIGHT_DONE,,You flew right over my hat! Hamsters can fly. I am telling everyone.,내 모자 위로 날아갔어! 햄스터도 날 수 있네. 다들 알려 줘야지.
+MAP_PARK_QUEST_SCRAP_TITLE,,"Shiny, rusty things",반짝이고 녹슨 것들
+MAP_PARK_QUEST_SCRAP_OFFER,,People drop metal among these rocks and it hurts my feet. With a bark pick you could clear 3 pieces.,사람들이 바위틈에 쇠붙이를 흘려서 발이 아파. 나무 곡괭이가 있으면 3개쯤 치울 수 있을 텐데.
+MAP_PARK_QUEST_SCRAP_WAIT,,You need a bark pick. Look between the rocks around here.,나무 곡괭이가 있어야 해. 이 근처 바위 사이를 살펴봐.
+MAP_PARK_QUEST_SCRAP_DONE,,"Now I can walk without looking down. Take this moss, it is the soft kind.","이제 발밑을 안 봐도 되겠어. 이 이끼 가져가, 제일 폭신한 거야."
+MAP_PARK_QUEST_HOME_TITLE,,Return to cage?,케이지로 돌아갈까?
+MAP_PARK_QUEST_HOME_OFFER,,"You could still go back to the cage. Or put a moss bed and a lantern in your own house, and gather 9 golden acorns for the winter.","케이지로 돌아갈 수도 있겠지. 아니면 네 집에 이끼 침대와 등불을 놓고, 겨울을 날 황금 도토리 9개를 모아도 좋고."
+MAP_PARK_QUEST_HOME_WAIT,,"A bed, a lantern and 9 golden acorns. Look along the big branches.","침대, 등불, 그리고 황금 도토리 9개. 굵은 가지 위를 살펴봐."
+MAP_PARK_QUEST_HOME_DONE,,"A bed, a light and a full pantry. Welcome home, little one.","침대와 불빛, 가득 찬 곳간까지. 집에 온 걸 환영해, 꼬마야."
+REASON_GAME_NODE_EMPTY,,There is nothing left here yet.,아직 다시 자라지 않았습니다.
+REASON_GAME_NEEDS_PICK,,You need a bark pick for this.,나무 곡괭이가 필요합니다.
+REASON_GAME_BAG_FULL,,You cannot carry any more of this.,더는 들 수 없습니다.
+REASON_GAME_ALREADY_MADE,,You already have this tool.,이미 가지고 있는 도구입니다.
+REASON_GAME_NEED_MATERIALS,,You need more materials.,재료가 부족합니다.
+REASON_GAME_BAD_SPOT,,It does not fit there.,그곳에는 놓을 수 없습니다.
+REASON_GAME_BUILD_LIMIT,,The world has room for no more pieces.,더 이상 지을 수 없습니다.
+REASON_GAME_BAD_QUEST,,This task is not ready.,아직 끝낼 수 없는 일입니다.
+GAME_TOGETHER,,Play together,함께 하기
+GAME_TOGETHER_HINT,,Up to four hamsters share one world. The host's world is used and saved.,"햄스터 네 마리까지 한 세계에서 놀 수 있습니다. 방을 연 사람의 세계를 함께 쓰고, 그 사람에게 저장됩니다."
+GAME_INVITE,,Open this world to friends,이 세계에 친구 초대하기
+GAME_NET_HOST,,Open my world,내 세계 열기
+GAME_NET_JOIN,,Visit this address,이 주소로 놀러 가기
+GAME_NET_JOINING,,Looking for the world…,세계를 찾는 중…
+GAME_NET_HOSTING,,Friends can visit at {address} ({count}/4),친구가 찾아올 주소: {address} ({count}/4명)
+GAME_NET_ROSTER,,Hamsters in the world: {count},세계의 햄스터: {count}마리
+GAME_NET_LEAVE,,Leave the world,세계에서 나가기
+GAME_NET_FAILED,,The world could not be reached. Check the address and the host's firewall.,세계에 연결하지 못했습니다. 주소와 방을 연 컴퓨터의 방화벽을 확인하세요.
+GAME_NET_HOST_LEFT,,The host closed the world.,방을 연 사람이 세계를 닫았습니다.
+GAME_NET_VERSION,,Game version or map differs from the host.,호스트와 게임 버전 또는 맵이 다릅니다.
+GAME_NET_FULL,,This world already has four hamsters.,이미 햄스터 네 마리가 놀고 있습니다.
+GAME_NET_PORT_BUSY,,The world could not be opened. Another game may be using the port.,세계를 열지 못했습니다. 다른 게임이 포트를 쓰고 있을 수 있습니다.
+GAME_NET_BAD_ADDRESS,,Enter an address such as 192.168.0.10,192.168.0.10 같은 주소를 입력하세요.
+GAME_BACK,,Back,뒤로
+GAME_PLAYER,,Hamster {number},햄스터 {number}
+GAME_WEAPON_SWORD,,Twig sword,나뭇가지 검
+GAME_WEAPON_SPEAR,,Scrap spear,고철 창
+GAME_WEAPON_SLING,,Pebble sling,조약돌 새총
+GAME_TOOL_SPEAR,,Scrap spear,고철 창
+GAME_TOOL_SPEAR_DESC,,Longer reach and a heavier blow. Press 2 to hold it.,더 멀리 닿고 묵직합니다. 2번 키로 바꿔 듭니다.
+GAME_TOOL_SLING,,Pebble sling,조약돌 새총
+GAME_TOOL_SLING_DESC,,"Hits from afar, even birds in the air. Press 3 to hold it.","멀리서, 하늘의 새까지 맞힙니다. 3번 키로 바꿔 듭니다."
+GAME_TOAST_FAINT,,You fainted. You will wake in the nearest bed.,기절했습니다. 가장 가까운 침대에서 깨어납니다.
+GAME_TOAST_WEB,,Sticky web! You are slowed down.,끈적한 거미줄! 잠시 느려집니다.
+MAP_PARK_QUEST_PESTS_TITLE,,Uninvited pickers,불청객들
+MAP_PARK_QUEST_PESTS_OFFER,,"Caterpillars and beetles eat every bush bare. Shoo off 2 of each? They flash red before they charge, so roll aside.",애벌레랑 딱정벌레가 덤불을 다 먹어 치워. 두 마리씩만 쫓아 줄래? 덤비기 전에 빨갛게 번쩍이니까 그때 굴러서 피해.
+MAP_PARK_QUEST_PESTS_WAIT,,2 caterpillars and 2 beetles. Eat a berry if it hurts.,"애벌레 둘, 딱정벌레 둘이야. 아프면 산딸기를 먹어."
+MAP_PARK_QUEST_PESTS_DONE,,The bushes can breathe again. This scrap makes a fine spear tip!,덤불이 이제 숨을 쉬겠다. 이 고철은 창끝으로 딱이야!
+MAP_PARK_QUEST_WEBS_TITLE,,Sticky corners,끈적한 구석
+MAP_PARK_QUEST_WEBS_OFFER,,"Spiders spin between my rocks and my quills get caught. Clear out 2, please. Their webs slow you down, but a roll slips through.",거미들이 바위 사이에 줄을 쳐서 가시가 자꾸 걸려. 두 마리만 쫓아 줘. 거미줄에 맞으면 느려지지만 구르면 빠져나가.
+MAP_PARK_QUEST_WEBS_WAIT,,"2 cave spiders, by the rocks. Get close, they do not like that.",바위 근처의 동굴 거미 두 마리야. 가까이 붙으면 싫어해.
+MAP_PARK_QUEST_WEBS_DONE,,Not one thread left on me. You are as brave as a badger.,이제 실 한 올 안 걸려. 오소리만큼 용감하구나.
+MAP_PARK_QUEST_RAIDERS_TITLE,,Raiders at the picnic,소풍 자리의 약탈자들
+MAP_PARK_QUEST_RAIDERS_OFFER,,Sewer rats and a masked pigeon rob every basket. Drive off 3 rats and 1 pigeon. A pebble sling reaches the sky.,하수도 쥐들이랑 복면 비둘기가 바구니마다 털고 다녀. 쥐 셋이랑 비둘기 하나를 쫓아내 줘. 새총이면 하늘까지 닿아.
+MAP_PARK_QUEST_RAIDERS_WAIT,,3 rats and 1 pigeon. The pigeon comes low when it dives.,"쥐 셋, 비둘기 하나. 비둘기는 덮칠 때 낮게 내려와."
+MAP_PARK_QUEST_RAIDERS_DONE,,"I counted every basket, all full! The park owes you a picnic.",바구니를 다 세어 봤는데 전부 그대로야! 공원이 너한테 소풍을 빚졌어.
+REASON_GAME_NO_BERRY,,There are no berries in the bag.,가방에 산딸기가 없습니다.
+REASON_GAME_NOT_HUNGRY,,You feel fine already.,이미 멀쩡합니다.
+REASON_GAME_TOO_FAR,,You are too far away.,너무 멀리 있습니다.
 SETTINGS_DODGE,,Sprint,달리기
 SETTINGS_QUICK,,Eat berry,베리 먹기
 SETTINGS_CRAFT,,Craft,제작

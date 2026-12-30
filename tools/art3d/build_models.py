@@ -1,4 +1,4 @@
-"""Builds every park3d model from code (Blender 5.x, headless).
+"""Builds every game model from code (Blender 5.x, headless).
 
     blender -b --factory-startup -P tools/art3d/build_models.py -- [name ...]
 
@@ -15,7 +15,7 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector, noise
 
-OUT = Path(__file__).resolve().parents[2] / "assets" / "park3d"
+OUT = Path(__file__).resolve().parents[2] / "assets" / "game"
 
 
 def rgb(code):

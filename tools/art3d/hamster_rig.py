@@ -4,7 +4,7 @@ Every bone rests upright (local Y is up), so a pose is written as plain
 degrees around the world axes: pitch leans forward, yaw turns to the
 character's left, roll tips to its right shoulder... all in its parent's frame.
 Clip names ending in -loop repeat in Godot. Attack clips put the blow at the
-share of the clip that ParkRules.WEAPONS gives as startup.
+share of the clip that GameRules.WEAPONS gives as startup.
 """
 import math
 from pathlib import Path

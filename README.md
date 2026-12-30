@@ -4,17 +4,20 @@ Godot 4.8 기반의 3인칭 공원 탐험 게임이다. 햄스터로 나무를 �
 
 ## 실행
 
-Godot 4.8에서 `project.godot`을 열고 F5를 누른다. 시작 씬은 `park3d/park_app.tscn`이다.
+Godot 4.8에서 `project.godot`을 열고 F5를 누른다. 시작 씬은 `game/app/game_app.tscn`이다.
 WASD로 이동하고 마우스로 시점을 조절한다. Space로 점프하거나 활공하고 E로 채집·대화한다. I는 제작, B는 건축, 왼쪽 클릭은 공격, 오른쪽 클릭은 구르기다.
 
 [조작과 진행, 협동 플레이, 저장 형식, 모델 제작 방법](docs/park3d.md)
 
 ## 프로젝트 구조
 
+[맵 추가 방법과 기능별 코드 위치](docs/maps.md)
+
 | 경로 | 역할 |
 |---|---|
-| `park3d/` | 공원 씬, 캐릭터, 카메라, 전투, 건축, 진행 상태, 저장, 네트워크, 셰이더 |
-| `assets/park3d/` | 모델, 텍스처, 제목 이미지, 재료 아이콘, 음악과 효과음 |
+| `game/` | 시작 씬과 플레이어, 전투, 월드, 건축, 진행 상태, 저장, 네트워크, UI |
+| `game/maps/<id>/` | 맵별 지형과 콘텐츠. 기본 맵은 `park` |
+| `assets/game/` | 모델, 텍스처, 제목 이미지, 재료 아이콘, 음악과 효과음 |
 | `core/`, `autoload/`, `ui/settings/` | 명령 결과, 로컬 설정, 입력 차단과 키 배치, 설정 화면 |
 | `localization/translations.csv` | 한국어·영어 원문 |
 | `tools/art3d/` | Blender 모델 제작과 텍스처 처리 |

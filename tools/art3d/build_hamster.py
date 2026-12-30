@@ -3,7 +3,7 @@
     blender -b --factory-startup -P tools/art3d/build_hamster.py -- forms|finish
 
 forms   master file with HIGH and LOW collections: build/hamster/master.blend
-finish  (after baking) fur tufts, skeleton, clips and assets/park3d/hero.glb
+finish  (after baking) fur tufts, skeleton, clips and assets/game/hero.glb
 
 Reference: original hamster idle pose, seen from
 azimuth -50 (camera left of the front), with the back taken from the climbing
@@ -21,7 +21,7 @@ from mathutils import Euler, Matrix, Vector, noise
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "build" / "hamster"
-OUT = ROOT / "assets" / "park3d"
+OUT = ROOT / "assets" / "game"
 SIZE = 1.06             # drawing height in game units
 FPS = 30
 

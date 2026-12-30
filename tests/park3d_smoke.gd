@@ -3,9 +3,9 @@ extends Node
 ## folder; pass `-- --shots=<folder>` to keep the pictures.
 ## Real actions drive the hero, so a pass means the park can be played.
 
-var app: ParkApp
-var world: ParkWorld
-var hero: ParkHero
+var app: GameApp
+var world: GameWorld
+var hero: PlayerBody
 var failures := 0
 var _folder := ""
 
@@ -44,7 +44,7 @@ func press(action: StringName) -> void:
 func put(at: Vector3, yaw: float = 0.0, pitch: float = -0.2) -> void:
 	hero.global_position = at
 	hero.velocity = Vector3.ZERO
-	hero.mode = ParkHero.Mode.AIR
+	hero.mode = PlayerBody.Mode.AIR
 	hero.stamina = hero.max_stamina
 	world.camera.look(yaw, pitch)
 	world.camera.global_position = at + Vector3.UP * 1.15
@@ -60,7 +60,8 @@ func shot(label: String) -> void:
 
 func _run() -> void:
 	LocalizationManager.set_language("ko", false)
-	app = preload("res://park3d/park_app.tscn").instantiate()
+	app = preload("res://game/app/game_app.tscn").instantiate()
+	app.map_script = ParkLayout
 	app.save_path = "user://park3d_smoke.json"
 	app.capture_mouse = false
 	get_window().unfocusable = true
@@ -76,7 +77,7 @@ func _run() -> void:
 	app.settings.close()
 	check(not LocalInputContext.is_gameplay_blocked(), "closing settings restores controls")
 	var started := Time.get_ticks_msec()
-	app.enter(ParkState.new(ParkLayout.new()))
+	app.enter(GameState.new(app.layout))
 	print("PARK SMOKE load %d ms" % (Time.get_ticks_msec() - started))
 	world = app.world
 	hero = world.hero
@@ -93,11 +94,12 @@ func _run() -> void:
 	await _fight()
 	await _views()
 	check(app.save(), "the park saves")
-	app.leave_park()
+	app.leave_world()
 	await frames(3)
 	app.continue_game()
 	await frames(5)
 	check(app.world != null and app.world.state.structures.size() == 5, "the saved house comes back")
+	await app.shutdown()
 	app.queue_free()
 	await frames(3)
 	print("PARK SMOKE %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
@@ -134,7 +136,7 @@ func _walk() -> void:
 	check(hero.stamina < hero.max_stamina, "running costs stamina")
 	await press(&"jump")
 	await frames(8)
-	check(hero.mode == ParkHero.Mode.AIR and hero.velocity.y > 0.0, "jump leaves the ground")
+	check(hero.mode == PlayerBody.Mode.AIR and hero.velocity.y > 0.0, "jump leaves the ground")
 	await shot("jump")
 
 func _gather_and_talk() -> void:
@@ -145,8 +147,8 @@ func _gather_and_talk() -> void:
 	for i in 2:
 		await press(&"interact")
 		await frames(24)
-	check(world.state.items[ParkRules.WOOD] == 2, "two strikes gather bark")
-	var npc := ParkRules.NPCS[&"hazel"].at as Vector2
+	check(world.state.items[GameRules.WOOD] == 2, "two strikes gather bark")
+	var npc := world.layout.npcs[&"hazel"].at as Vector2
 	await put(world.layout.on_ground(npc + Vector2(0.4, 1.7), 0.3), 0.35)
 	await press(&"interact")
 	await frames(30)
@@ -154,14 +156,14 @@ func _gather_and_talk() -> void:
 	await shot("talk")
 	await press(&"interact")
 	check(not app.hud.is_open(), "the same key closes the talk")
-	for item in ParkRules.ITEMS:
+	for item in GameRules.ITEMS:
 		world.state.items[item] = 60
 	world.state.items_changed.emit()
 	await press(&"open_inventory")
 	await frames(4)
 	await shot("craft")
 	await press(&"open_inventory")
-	for tool: StringName in ParkRules.TOOLS:
+	for tool: StringName in GameRules.TOOLS:
 		check(world.execute(0, &"craft", [tool]).ok, "%s is crafted" % tool)
 
 func _climb() -> void:
@@ -170,7 +172,7 @@ func _climb() -> void:
 	var grabbed := false
 	for i in 90:
 		await frames(1)
-		if hero.mode == ParkHero.Mode.CLIMB:
+		if hero.mode == PlayerBody.Mode.CLIMB:
 			grabbed = true
 			break
 	check(grabbed, "running into the trunk grabs it")
@@ -195,7 +197,7 @@ func _glide() -> void:
 	Input.action_press(&"move_up")
 	Input.action_press(&"jump")
 	await frames(70)
-	check(hero.mode == ParkHero.Mode.GLIDE, "holding jump in the air glides")
+	check(hero.mode == PlayerBody.Mode.GLIDE, "holding jump in the air glides")
 	check(hero.velocity.y > -3.0, "gliding slows the fall")
 	await shot("glide")
 	await frames(60)
@@ -205,9 +207,9 @@ func _glide() -> void:
 	check(world.state.best_glide > 10.0, "the glide distance is remembered (%.1f)" % world.state.best_glide)
 
 func _swim() -> void:
-	await put(Vector3(ParkLayout.POND.x, ParkLayout.WATER + 1.0, ParkLayout.POND.y), 2.4, -0.25)
+	await put(Vector3(world.layout.pond_center.x, world.layout.water_level + 1.0, world.layout.pond_center.y), 2.4, -0.25)
 	await frames(60)
-	check(hero.mode == ParkHero.Mode.SWIM and absf(hero.global_position.y - ParkLayout.WATER) < 0.9, "the hero floats in the pond")
+	check(hero.mode == PlayerBody.Mode.SWIM and absf(hero.global_position.y - world.layout.water_level) < 0.9, "the hero floats in the pond")
 	await hold([&"move_up"], 30)
 	await shot("pond")
 
@@ -215,12 +217,12 @@ func _build() -> void:
 	var state := world.state
 	var base := world.layout.on_ground(Vector2(16, 28), 0.5).snapped(Vector3(4, 0.25, 4))
 	await put(base + Vector3(3.4, 0.6, 5.2), 0.55, -0.35)
-	await press(&"park_build")
+	await press(&"game_build")
 	check(app.builder.active, "B opens building")
 	await frames(6)
 	check(app.builder.valid, "the ghost finds the ground")
 	await shot("ghost")
-	await press(&"park_build")
+	await press(&"game_build")
 	for plan: Array in [[&"floor", Vector3.ZERO, 0], [&"wall", Vector3(0, 0, -2), 0], [&"window", Vector3(-2, 0, 0), 1], [&"roof", Vector3(0, 3, 0), 0], [&"lantern", Vector3(1.4, 0, 1.4), 0]]:
 		check(state.place(plan[0], base + plan[1], plan[2]).success, "%s is placed" % plan[0])
 	await frames(10)
@@ -230,7 +232,7 @@ func _build() -> void:
 	await shot("house")
 
 ## A foe is carried in front of the hero, so every weapon and reaction is seen.
-func _bring(kind: StringName, away: Vector3) -> ParkFoe:
+func _bring(kind: StringName, away: Vector3) -> EnemyBody:
 	for foe in world.wilds.foes:
 		if foe.kind == kind and foe.is_alive():
 			foe.home = world.layout.on_ground(Vector2(hero.global_position.x + away.x, hero.global_position.z + away.z), 0.1)
@@ -268,33 +270,33 @@ func _fight() -> void:
 	var beetle := _bring(&"sewer_beetle", Vector3(0, 0, -5))
 	for i in 100:
 		await frames(1)
-		if beetle.state == ParkFoe.State.WINDUP:
+		if beetle.state == EnemyBody.State.WINDUP:
 			break
-	check(beetle.state == ParkFoe.State.WINDUP, "a foe warns before it strikes")
+	check(beetle.state == EnemyBody.State.WINDUP, "a foe warns before it strikes")
 	await frames(20)
 	await shot("warning")
 	for i in 100:
 		await frames(1)
 		if hero.fight.health < full:
 			break
-	check(hero.fight.health < full and hero.fight.action == ParkFight.Action.HURT, "standing still hurts")
+	check(hero.fight.health < full and hero.fight.action == CombatState.Action.HURT, "standing still hurts")
 	await frames(3)
 	await shot("hurt")
 	beetle.health = 0.0
-	beetle.enter(ParkFoe.State.GONE)
+	beetle.enter(EnemyBody.State.GONE)
 	await frames(30)
 	hero.stamina = hero.max_stamina
 	Input.action_press(&"move_left")
-	await press(&"park_roll")
-	check(hero.fight.action == ParkFight.Action.ROLL and not world.wilds.hurt_hero(hero, 5.0, Vector3.ZERO), "a roll slips through a blow")
+	await press(&"game_roll")
+	check(hero.fight.action == CombatState.Action.ROLL and not world.wilds.hurt_hero(hero, 5.0, Vector3.ZERO), "a roll slips through a blow")
 	await frames(5)
 	await shot("roll")
 	Input.action_release(&"move_left")
 	await frames(40)
 	var health := hero.fight.health
-	var berries := state.items[ParkRules.BERRY]
+	var berries := state.items[GameRules.BERRY]
 	await press(&"use_quick_item")
-	check(hero.fight.health > health and state.items[ParkRules.BERRY] == berries - 1, "a berry heals")
+	check(hero.fight.health > health and state.items[GameRules.BERRY] == berries - 1, "a berry heals")
 	await press(&"use_skill_3")
 	hero.face(Vector3.FORWARD)
 	var pigeon := _bring(&"pigeon_diver", Vector3(0.5, 0, -9))
@@ -307,35 +309,35 @@ func _fight() -> void:
 	await shot("sling")
 	await frames(30)
 	check(hero.fight.weapon == &"sling" and pigeon.health < pigeon.max_health, "a pebble reaches the sky")
-	pigeon.enter(ParkFoe.State.GONE)
+	pigeon.enter(EnemyBody.State.GONE)
 	await press(&"use_skill_2")
 	for kind: StringName in [&"frog", &"cave_spider", &"caterpillar"]:
 		await put(world.layout.on_ground(Vector2(14, 78), 0.3), 0.0, -0.25)
-		hero.fight.health = ParkRules.HEALTH
+		hero.fight.health = GameRules.HEALTH
 		var foe := _bring(kind, Vector3(0.4, 0, -4.5))
 		var struck := false
 		for i in 240:
 			await frames(1)
-			if foe.state == ParkFoe.State.STRIKE and not struck:
+			if foe.state == EnemyBody.State.STRIKE and not struck:
 				struck = true
 				await frames(4)
 				await shot("foe_" + kind)
 				break
 		check(struck, "%s attacks" % kind)
-		foe.enter(ParkFoe.State.GONE)
+		foe.enter(EnemyBody.State.GONE)
 		await frames(20)
 	hero.fight.health = 1.0
 	hero.fight.guard = 0.0
-	hero.fight.action = ParkFight.Action.IDLE
-	check(world.wilds.hurt_hero(hero, 5.0, Vector3.ZERO) and hero.fight.action == ParkFight.Action.FAINT, "no health, the hero faints")
+	hero.fight.action = CombatState.Action.IDLE
+	check(world.wilds.hurt_hero(hero, 5.0, Vector3.ZERO) and hero.fight.action == CombatState.Action.FAINT, "no health, the hero faints")
 	await frames(50)
 	await shot("faint")
 	await frames(150)
-	check(hero.fight.health == ParkRules.HEALTH and hero.fight.action == ParkFight.Action.IDLE, "and wakes up rested")
+	check(hero.fight.health == GameRules.HEALTH and hero.fight.action == CombatState.Action.IDLE, "and wakes up rested")
 	await press(&"use_skill_1")
 
 func _views() -> void:
-	world.state.seconds = 0.12 * ParkWorld.DAY_SECONDS
+	world.state.seconds = 0.12 * GameWorld.DAY_SECONDS
 	await put(world.layout.on_ground(Vector2(-40, 34), 0.5), 0.9, -0.12)
 	await shot("picnic")
 	await put(world.layout.on_ground(Vector2(12, -10), 14.0), -0.9, -0.35)
@@ -352,16 +354,16 @@ func _views() -> void:
 	world.camera.distance = 6.4
 	await shot("title_art")
 	app.hud.visible = true
-	world.state.seconds = 0.40 * ParkWorld.DAY_SECONDS
+	world.state.seconds = 0.40 * GameWorld.DAY_SECONDS
 	await put(world.layout.on_ground(Vector2(14, 34), 0.5), 0.6, -0.1)
 	await frames(10)
 	await shot("dusk")
-	world.state.seconds = 0.60 * ParkWorld.DAY_SECONDS
+	world.state.seconds = 0.60 * GameWorld.DAY_SECONDS
 	var base := world.state.structures[0].at as Vector3
 	await put(base + Vector3(2, 0.6, 5), 0.5, -0.2)
 	await frames(10)
 	await shot("night")
-	world.state.seconds = 0.15 * ParkWorld.DAY_SECONDS
+	world.state.seconds = 0.15 * GameWorld.DAY_SECONDS
 	await put(world.layout.on_ground(Vector2(20, 60), 0.5), 0.4, -0.15)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await frames(30)

@@ -12,8 +12,8 @@ const ACTION_LABELS := {
 	&"jump": "SETTINGS_JUMP", &"primary_attack": "SETTINGS_ATTACK",
 	&"dodge": "SETTINGS_DODGE", &"interact": "SETTINGS_INTERACT",
 	&"use_quick_item": "SETTINGS_QUICK", &"open_inventory": "SETTINGS_CRAFT",
-	&"park_build": "SETTINGS_BUILD", &"park_roll": "SETTINGS_ROLL",
-	&"park_rotate": "SETTINGS_ROTATE", &"park_remove": "SETTINGS_REMOVE",
+	&"game_build": "SETTINGS_BUILD", &"game_roll": "SETTINGS_ROLL",
+	&"game_rotate": "SETTINGS_ROTATE", &"game_remove": "SETTINGS_REMOVE",
 }
 
 var tabs: Array[Button] = []
@@ -171,7 +171,7 @@ func _play_sample(ambience: bool) -> void:
 	_preview.stop()
 	_preview.bus = &"Ambience" if ambience else &"Effects"
 	_preview.volume_db = -12.0 if ambience else -9.0
-	_preview.stream = load("res://assets/park3d/audio/breeze.ogg" if ambience else "res://assets/park3d/audio/rustle.ogg")
+	_preview.stream = load("res://assets/game/audio/breeze.ogg" if ambience else "res://assets/game/audio/rustle.ogg")
 	_preview.play()
 	_preview_end.start(3.0)
 

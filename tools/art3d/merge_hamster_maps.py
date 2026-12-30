@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 SOURCE = Path(sys.argv[1])
-OUT = Path(__file__).resolve().parents[2] / "assets" / "park3d"
+OUT = Path(__file__).resolve().parents[2] / "assets" / "game"
 PARTS = ["Body", "TailPuff", "ArmL", "ArmR", "EarL", "EarR", "LegL", "LegR"]
 SIDES = ((0, 1), (0, -1), (1, 1), (1, -1))
 

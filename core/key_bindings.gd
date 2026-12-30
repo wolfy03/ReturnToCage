@@ -49,7 +49,11 @@ static func restore(file: ConfigFile) -> void:
 	# Validate the complete layout before applying it so swapped keys survive a restart.
 	var layout: Dictionary[StringName, int] = {}
 	for action: StringName in ACTIONS:
-		var key: Variant = file.get_value("keys", action, _defaults(action)[0].physical_keycode)
+		# Older settings stored these four actions with a map-specific prefix.
+		var stored := action
+		if String(action).begins_with("game_") and not file.has_section_key("keys", action):
+			stored = StringName(String(action).replace("game_", "park_"))
+		var key: Variant = file.get_value("keys", stored, _defaults(action)[0].physical_keycode)
 		if key is not int or not _allowed(key) or key in layout.values():
 			layout.clear()
 			break

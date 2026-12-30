@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="ReturnToCage 3D"
-run/main_scene="res://park3d/park_app.tscn"
+run/main_scene="res://game/app/game_app.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -427,7 +427,7 @@ move_down={
 "script": null
 )]
 }
-park_build={
+game_build={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,
 "resource_local_to_scene": false,
@@ -448,7 +448,7 @@ park_build={
 "script": null
 )]
 }
-park_roll={
+game_roll={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,
 "resource_local_to_scene": false,
@@ -469,7 +469,7 @@ park_roll={
 "script": null
 )]
 }
-park_rotate={
+game_rotate={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,
 "resource_local_to_scene": false,
@@ -490,7 +490,7 @@ park_rotate={
 "script": null
 )]
 }
-park_remove={
+game_remove={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,
 "resource_local_to_scene": false,

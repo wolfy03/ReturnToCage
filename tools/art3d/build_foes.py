@@ -3,7 +3,7 @@
     blender -b --factory-startup -P tools/art3d/build_foes.py -- [name ...]
 
 Same conventions as build_models.py. Joints are separate objects named for
-ParkFoeRig: Body, Head, Leg0.., Wing, Seg.
+EnemyRig: Body, Head, Leg0.., Wing, Seg.
 """
 import math
 import random

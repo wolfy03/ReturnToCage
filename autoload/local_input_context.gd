@@ -11,7 +11,7 @@ const SKILL_ACTIONS := [
 const GAMEPLAY_ACTIONS := [
 	&"move_left", &"move_right", &"move_up", &"move_down",
 	&"jump", &"primary_attack", &"dodge", &"interact", &"use_quick_item",
-	&"park_build", &"park_roll", &"park_rotate", &"park_remove",
+	&"game_build", &"game_roll", &"game_rotate", &"game_remove",
 ] + SKILL_ACTIONS
 
 var _held_actions: Dictionary[StringName, bool] = {}
