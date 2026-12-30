@@ -596,6 +596,8 @@ EFFECT_HYDRATED_DESC,,Improves stamina recovery.,기력 회복이 빨라집니�
 EFFECT_HYDRATED_NAME,,Hydrated,수분 충전
 EFFECT_QUICK_PAWS_DESC,,Temporarily increases movement speed.,잠시 이동 속도가 빨라집니다.
 EFFECT_QUICK_PAWS_NAME,,Quick Paws,날쌘 앞발
+EFFECT_WEBBED_DESC,,Movement speed reduced by 40% for 2.5 seconds.,2.5초 동안 이동 속도가 40% 감소합니다.
+EFFECT_WEBBED_NAME,,Webbed,거미줄에 걸림
 CONSTELLATION_CONSTELLATION_LANCER_NAME,,Lancer,창병자리
 CONSTELLATION_CONSTELLATION_LANCER_DESC,,Strike harder and hold enemies at bay with a spear.,창으로 더 강하게 찌르고 적을 밀어내 거리를 벌립니다.
 UI_PERK_EFFECT_SPEAR_DAMAGE,,Spear damage +{amount},창 피해량 +{amount}

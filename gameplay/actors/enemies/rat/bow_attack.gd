@@ -5,7 +5,7 @@ var _direction: Vector3
 func setup(p_agent: EnemyAgent) -> void:
 	super.setup(p_agent)
 	if not agent.is_simulation_authority() and agent.presentation_enabled:
-		NetworkManager.enemy_arrow_received.connect(_on_arrow)
+		NetworkManager.enemy_projectile_received.connect(_on_arrow)
 
 func can_start() -> bool:
 	return agent.distance_to_player() <= agent.definition.attack_range
@@ -28,7 +28,7 @@ func strike() -> void:
 	var origin := _origin()
 	RatArrow.launch(agent, origin, _direction)
 	if NetworkManager.is_server():
-		NetworkManager.broadcast_enemy_arrow(agent.world_id, agent.network_entity_id, origin, _direction)
+		NetworkManager.broadcast_enemy_projectile(agent.world_id, agent.network_entity_id, origin, _direction)
 
 func _on_arrow(world: StringName, entity_id: int, origin: Vector3, direction: Vector3) -> void:
 	if agent.world_id == world and agent.network_entity_id == entity_id:
