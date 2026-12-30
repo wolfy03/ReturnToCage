@@ -178,6 +178,54 @@ def tumble(length, steps):
     return keys
 
 
+def grooming(rig):
+    """Short one-shots, framed by neutral poses so either blends back to idle."""
+    def wash(reach, nod, turn=0, flick=0):
+        # Rub the paws at the muzzle, then sweep apart over both cheeks.
+        return {"spine": (4, 0, 0), "chest": (3, turn * .35, 0),
+                "neck": (8 + nod, 0, 0), "head": (12 + nod, turn, -turn * .5),
+                **both("upper_arm", -42 - 48 * reach, -7 + reach * 19, -8 + 5 * reach),
+                **both("forearm", -12 + 8 * reach, 9, 0),
+                **both("hand", -10 + 15 * reach, 0, 0),
+                "ear.L": (5 + nod, 0, 9 * reach + flick),
+                "ear.R": (4 + nod, 0, -8 * reach), "tail": (4, -turn, 0)}
+
+    wash_keys = {0: {}, 6: {"head": (9, 6, -4), **both("upper_arm", -16, 0, -8)},
+                 12: wash(0, 0), 15: wash(.10, 3), 19: wash(0, -1),
+                 25: wash(1, -4, 4), 32: wash(.05, 3, -3),
+                 38: wash(.94, -3, -5), 45: wash(0, 3, 3),
+                 51: wash(.98, -4, 1), 59: wash(0, 2, 0, 12),
+                 65: wash(0, 0, 0, -3), 73: {"head": (-7, -5, 3), **both("ear", -8, 0, 0)}}
+    wash_keys[73].update({bone: (0, 0, 0) for bone in wash_keys[12] if bone not in wash_keys[73]})
+    wash_keys[81] = {bone: (0, 0, 0) for bone in wash_keys[12]}
+    clip(rig, "idle_wash", 81, wash_keys)
+
+    def scratch(stroke, tilt=0):
+        # Shift onto the right leg and curl the left hind toes behind the ear.
+        return {"hips": (0, 0, -6, -.012, 0, -.017), "thigh.R": (0, 0, 6),
+                "spine": (3, 0, 16), "chest": (2, -10, 16),
+                "neck": (-5, -12, 6 + tilt), "head": (-10 + stroke * 5, -12, -13 + tilt),
+                "thigh.L": (0, 0, -115 - 32 * stroke, .08, -.035, .06 + .03 * stroke),
+                "foot.L": (48 + 9 * stroke, 74, 0),
+                "upper_arm.L": (-38, -18, 12), "upper_arm.R": (-10, 0, 35),
+                "ear.L": (4 - 20 * stroke, 0, 6 + 15 * stroke),
+                "ear.R": (2 + 6 * stroke, 0, 0), "tail": (0, 18, -10)}
+
+    neutral = {bone: (0, 0, 0) for bone in scratch(0)}
+    neutral["thigh.L"] = (0, 0, 0, 0, 0, 0)
+    lift = {"hips": (0, 0, -5, -.010, 0, -.014), "thigh.R": (0, 0, 5),
+            "thigh.L": (-12, 0, -53, .04, 0, .02), "foot.L": (22, 32, 0),
+            "head": (-4, -17, 13), "upper_arm.L": (-24, 0, 9)}
+    keys = {0: neutral, 8: lift, 14: scratch(.15), 37: scratch(.4, 4),
+            60: scratch(.12), 67: {**neutral, **lift}, 75: {**neutral, "head": (6, 6, -5),
+            "ear.L": (12, 0, 16)}, 82: neutral}
+    for frame in (17, 24, 31, 41, 48, 55):
+        keys[frame] = scratch(1, -2)
+        keys[frame + 3] = scratch(0, 2)
+    clip(rig, "idle_scratch", 82, keys)
+
+
+
 def clips(rig):
     def idle(t):
         b = wave(t)
@@ -186,6 +234,7 @@ def clips(rig):
                 "ear.L": (4 * max(0, wave(t * 2, .1)), 0, 5 * max(0, wave(t * 3))), "ear.R": (4 * max(0, wave(t * 2, .4)), 0, -5 * max(0, wave(t * 3, .5))),
                 **both("upper_arm", 3 * wave(t, -.12), 0, 0), **both("forearm", 4 * wave(t, -.18), 0, 0), "tail": (0, 5 * wave(t, .3), 0)}
     clip(rig, "idle-loop", 90, cycle(90, 10, idle))
+    grooming(rig)
 
     def stride(t, power, lean, swing):
         s, c = wave(t), wave(t, .25)

@@ -10,6 +10,12 @@ const WALK_CLIP_SPEED := 4.2     ## ground speed the clips were posed for
 const RUN_CLIP_SPEED := 10.0
 const DRAWN_SECONDS := 3.5       ## a weapon goes back out of sight after this
 
+const GROOMING := ["idle_wash", "idle_scratch"]
+
+var _idle_rng := RandomNumberGenerator.new()
+var _idle_wait := 0.0
+var _next_groom := _idle_rng.randi_range(0, GROOMING.size() - 1)
+
 var talking := false
 var webbed := false
 var _player: AnimationPlayer
@@ -117,6 +123,7 @@ func _clip(id: String) -> String:
 
 ## Plays one clip over its seconds, above whatever the legs were doing.
 func act(id: String, seconds: float, keep: bool = false) -> void:
+	_idle_wait = 0.0
 	_acting = seconds
 	_keep = keep
 	_loco = ""
@@ -139,7 +146,24 @@ func weapon(id: StringName, attacking: bool) -> void:
 		_tool = &""
 	_weapon = id
 
-func locomotion(mode: PlayerBody.Mode, velocity: Vector3, delta: float) -> void:
+## Grooming is interruptible locomotion, never a locked action. Only time
+## spent continuously at rest counts toward the next one-shot.
+func _idle_clip(delta: float) -> String:
+	if _loco in GROOMING:
+		if _player.is_playing():
+			return _loco
+		_idle_wait = _idle_rng.randf_range(6.0, 11.0)
+		return "idle"
+	if _idle_wait <= 0.0:
+		_idle_wait = _idle_rng.randf_range(3.0, 5.0)
+	_idle_wait -= delta
+	if _idle_wait > 0.0:
+		return "idle"
+	var id: String = GROOMING[_next_groom]
+	_next_groom = (_next_groom + 1) % GROOMING.size()
+	return id
+
+func locomotion(mode: PlayerBody.Mode, velocity: Vector3, delta: float, can_groom: bool) -> void:
 	_acting -= delta
 	_drawn -= delta
 	if _acting <= 0.0 and not _keep:
@@ -149,8 +173,8 @@ func locomotion(mode: PlayerBody.Mode, velocity: Vector3, delta: float) -> void:
 		_hands[id].visible = id == shown and mode != PlayerBody.Mode.CLIMB
 	_glider.visible = mode == PlayerBody.Mode.GLIDE
 	_web.visible = webbed
-	_blinking(delta)
 	if _acting > 0.0 or _keep:
+		_blinking(delta)
 		return
 	var flat := Vector2(velocity.x, velocity.z).length()
 	var next := "idle"
@@ -172,15 +196,25 @@ func locomotion(mode: PlayerBody.Mode, velocity: Vector3, delta: float) -> void:
 			pace = 0.6 + flat * 0.14
 		PlayerBody.Mode.CLIMB:
 			next = "climb" if velocity.length() > 1.0 else "climb_idle"
+	if next == "idle" and can_groom and shown.is_empty() and not webbed and flat < 0.1:
+		next = _idle_clip(delta)
+	else:
+		_idle_wait = 0.0
 	if next != _loco:
 		_loco = next
 		_player.play(_clip(next), 0.14)
 	_player.speed_scale = 1.0
-	_player.play(_clip(next), -1, pace) if absf(_player.get_playing_speed() - pace) > 0.05 else null
+	if absf(_player.get_playing_speed() - pace) > 0.05:
+		_player.play(_clip(next), -1, pace)
+	_blinking(delta)
 
 func _blinking(delta: float) -> void:
 	_until_blink -= delta
 	if _until_blink < 0.0:
 		_until_blink = randf_range(2.2, 5.0)
 	var closed := 1.0 if _keep else clampf(1.0 - absf(_until_blink - 0.08) / 0.08, 0.0, 1.0)
+	if _loco in GROOMING:
+		var phase := _player.current_animation_position / _player.current_animation_length
+		var squint := smoothstep(0.14, 0.24, phase) * (1.0 - smoothstep(0.72, 0.83, phase))
+		closed = maxf(closed, squint * (1.0 if _loco == "idle_wash" else 0.88))
 	_face.set_blend_shape_value(_blink, closed)

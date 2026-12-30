@@ -70,6 +70,12 @@
 헤드리스에서는 모델, 풀, 하늘, 소리를 만들지 않고 충돌과 규칙만 동작한다.
 재료 ID와 아이콘은 `GameRules.ITEMS`와 `PICTURES`에 정의한다. 이름은 `ITEM_<ID>_NAME` 번역 키로 찾는다.
 
+## 햄스터 대기 동작
+
+지상에서 손이 비어 있고 3~5초간 가만히 있으면 앞발 세수와 뒷발 목 긁기 중 하나를 먼저 보여 준다. 이후에도 계속 쉬면 6~11초 간격으로 두 동작을 번갈아 보여 준다. 이동과 전투가 우선이며 건축 중이거나 메뉴가 열려 있으면 새 동작을 시작하지 않는다. 협동 플레이에서는 각 화면에서 개별적으로 재생하며 저장이나 네트워크 상태에 포함하지 않는다.
+
+동작의 자세와 타이밍은 `tools/art3d/hamster_rig.py`의 `grooming()`에서, 대기 시간과 눈 감기는 `game/player/player_rig.gd`에서 조정한다.
+
 ## 모델 다시 만들기
 
 모델은 Blender 5.3 스크립트로 생성하며 색은 정점 색이다. 스크립트를 고친 뒤 실행하고 `.glb`와 `.import`를 함께 커밋한다.
@@ -83,7 +89,7 @@
 주인공은 햄스터의 옆모습 원화를 참고해 별도 모델로 만들었다.
 주황 털과 검은 띠 털 두 벌이 있고, 세 번째와 네 번째 플레이어는 같은 털에 목도리를 두른다.
 `build_hamster.py -- forms`가 형태, 이어서 텍스처 굽기와 `merge_hamster_maps.py`가 털 텍스처, `build_hamster.py -- finish`가
-털 다발·뼈대·동작 20개와 `hero.glb`를 만든다. 적은 `build_foes.py`가 만든다. 중간 파일은 Git에서 제외된 `build/hamster/`에 남는다.
+털 다발·뼈대·동작 22개와 `hero.glb`를 만든다. 적은 `build_foes.py`가 만든다. 중간 파일은 Git에서 제외된 `build/hamster/`에 남는다.
 텍스처 굽기에는 이 저장소에 없는 recapture 프로젝트의 `image-to-3d` 스킬 `bake_maps.py`를 쓴다. `master.blend`에서
 `normal,ao,basecolor`(표본 16), `master_banded.blend`에서 `basecolor`를 아래 인자로 구워 `<폴더>/orange`와 `<폴더>/banded`에 둔 뒤 합친다.
 형태를 바꾸지 않고 동작만 고칠 때는 `finish`만 다시 실행하면 된다.

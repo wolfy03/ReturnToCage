@@ -4,6 +4,7 @@ var failures := 0
 var checks := 0
 
 func _ready() -> void:
+	preload("res://tests/unit/test_grooming.gd").new().run(self)
 	preload("res://tests/unit/test_map_layout.gd").new().run(self)
 	preload("res://tests/unit/test_park3d.gd").new().run(self)
 	print("PARK UNIT %s (%d checks, %d failed)" % ["PASS" if failures == 0 else "FAIL", checks, failures])

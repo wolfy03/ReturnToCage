@@ -460,4 +460,4 @@ func _present(delta: float) -> void:
 			_: rig.act(fight.rule().clip, fight.seconds())
 	rig.weapon(fight.weapon, fight.is_attacking())
 	rig.webbed = fight.slow > 0.0
-	rig.locomotion(mode, velocity, delta)
+	rig.locomotion(mode, velocity, delta, armed and not frozen and fight.action == CombatState.Action.IDLE)
