@@ -1,5 +1,7 @@
 # 기반 시스템 아키텍처
 
+3D 브랜치의 메인 씬은 `park3d/park_app.tscn`이며 구조는 [3D 공원](park3d.md)에서 설명한다. 이 문서의 나머지는 2.5D 게임에 관한 내용이다.
+
 `core/boot.tscn`은 유지되는 UI와 교체되는 WorldLayer를 소유한다. SceneRouter는 검증된 AdventureContext를 지역에 전달하고 이전 월드를 즉시 트리에서 분리한다. 새 autoload는 추가하지 않았다.
 
 ## 숲길과 오솔길

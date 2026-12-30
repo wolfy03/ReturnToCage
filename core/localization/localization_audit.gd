@@ -15,13 +15,13 @@ const TRANSLATION_PATH := "res://localization/translations.%s.translation"
 const PREFIXES := [
 	"UI", "MENU", "HUD", "SETTINGS", "LANGUAGE", "IDENTITY", "MULTIPLAYER", "QUEST", "ACHIEVEMENT", "DIALOGUE",
 	"INVENTORY", "EQUIPMENT", "ITEM", "STAT", "PROMPT", "SIGN", "SYSTEM", "REASON", "NPC", "ENEMY", "FACILITY",
-	"REGION", "EXIT", "EFFECT", "SKILL", "DIFFICULTY", "PERK", "CONSTELLATION",
+	"REGION", "EXIT", "EFFECT", "SKILL", "DIFFICULTY", "PERK", "CONSTELLATION", "PARK",
 ]
 ## Keys looked up by a composed name, not a literal.
 const DYNAMIC_PREFIXES := ["REASON_"]
 ## Code is scanned for literal keys; tests may name keys that do not exist.
 const SCAN_ROOTS := ["res://autoload", "res://core", "res://data", "res://gameplay", "res://presentation",
-	"res://ui", "res://world", "res://devtools"]
+	"res://ui", "res://world", "res://devtools", "res://park3d"]
 
 var errors: PackedStringArray = []
 var unused: PackedStringArray = []
@@ -220,6 +220,10 @@ func _check_content() -> void:
 			for npc in [definition.offer_npc_id, definition.report_npc_id]:
 				if not npc.is_empty():
 					npcs[npc] = true
+	for key in ParkRules.text_keys():
+		referenced[key] = true
+		if not entries.has(key):
+			_fail("The 3D park has no translation key %s" % key)
 	for npc: StringName in npcs:
 		var key := ContentText.npc_key(npc)
 		referenced[key] = true

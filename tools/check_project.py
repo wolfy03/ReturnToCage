@@ -39,7 +39,10 @@ def main():
     run(args.godot, ["res://tests/test_runner.tscn"], "TEST PASS:")
     for mode in ("--restart-write", "--restart-read"):
         run(args.godot, ["res://tests/test_runner.tscn", "--", mode], "TEST PASS:")
+    run(args.godot, ["res://tests/park3d_smoke.tscn"], "PARK SMOKE PASS")
+    # The 3D park is the main scene; the 2.5D game must keep booting too.
     run(args.godot, ["--quit-after", "60"])
+    run(args.godot, ["res://core/boot.tscn", "--quit-after", "60"])
     print("ALL PROJECT CHECKS PASS")
 
 

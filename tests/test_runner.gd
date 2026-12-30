@@ -272,6 +272,7 @@ func _run_production_progression() -> void:
 	await preload("res://tests/integration/test_production_progression_journey.gd").new().run(self)
 
 func run_all() -> void:
+	preload("res://tests/unit/test_park3d.gd").new().run(self)
 	await preload("res://tests/integration/test_status_menu.gd").new().run(self)
 	preload("res://tests/unit/test_localization_manager.gd").new().run(self)
 	await preload("res://tests/integration/test_localization_ui.gd").new().run(self)

@@ -69,7 +69,7 @@ func run(t: Node) -> void:
 	GameSession.start_new_game()
 
 func _test_contract() -> void:
-	_t.assert_equal(ContentRegistry.all_definitions().size(), 129, "the registry includes the crash and village chain")
+	_t.assert_equal(ContentRegistry.all_definitions().size(), 130, "the registry includes the crash and village chain")
 	var bat := ContentRegistry.get_definition(&"bat") as EnemyDefinition
 	_t.assert_true(bat != null and bat.loot_table_id == &"bat_loot"
 			and ContentRegistry.get_definition(bat.loot_table_id) is LootTableDefinition, "bat drops use the shipped loot table")

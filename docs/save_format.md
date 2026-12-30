@@ -240,3 +240,7 @@ Candidate recovery 또는 새 ID commit이 성공하면 Save snapshot을 apply�
 Process-restart E2E는 primary profile과 `.bak`, primary Save v6을 역할별 독립 `user://`에서 실제 재사용한다. 새 Host process는 저장된 `session_id`, `play_time_seconds`, host state와 detached remote records를 복원하고, 새 client process는 같은 persistent `player_id`로 기존 canonical record에 attach된다. 후속 Save에서 fallback으로 치유된 safe position이 기록되는 것도 검증한다. 이 흐름에서도 Save에는 active peer mapping, world-ready, spawn slot/assignment, replication cache가 추가되지 않는다.
 
 슬롯 인덱스·용량의 검증, 이전 배열과의 차이, 원본 파일 보존 정책은 [슬롯 저장 및 복제](inventory_persistence.md)를 참고한다.
+
+## 3D 공원 저장
+
+3D 공원은 이 문서의 Save와 분리된 `user://park3d_save.json`을 쓴다. 형식은 [3D 공원](park3d.md#저장)을 참고한다.

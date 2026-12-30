@@ -4,7 +4,7 @@
 script = ExtResource("1")
 id = &"webbed"
 display_name = "Webbed"
-description = "Movement speed reduced by 40% for 2.5 seconds."
+description = "Movement speed -40% (2.5 seconds)."
 target_stat = &"move_speed"
 operation = 1
 magnitude = 0.6

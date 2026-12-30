@@ -451,3 +451,7 @@ Save v4. `shared` + `players[player_id]` 구조. `peer_id` 와 네트워크/런�
 | 낮/밤 | `EnvironmentPresenter.set_time_normalized()` 훅만 있고 no-op. 달 레이어 비활성 |
 | 오디오 | 없음 |
 | 제작 | 즉시 거래만. `craft_seconds` 대기열 미구현 |
+
+## 3D 공원
+
+`park3d/`가 3D 게임 전체(상태·규칙·월드·화면)이고 `assets/park3d/`가 생성된 모델이다. 모델 원본은 `tools/art3d/build_models.py`다. [3D 공원](park3d.md)을 참고한다.

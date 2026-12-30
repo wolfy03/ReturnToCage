@@ -158,3 +158,7 @@ godot --headless --path . res://core/validation/validate_localization.tscn
 5. CJK 언어면 위 "폰트" 절을 확인한다.
 
 게임 코드는 고치지 않는다. 지원 목록·설정 화면·OS 감지가 등록된 번역에서 언어를 읽는다.
+
+## 3D 공원의 키
+
+접두사는 `PARK_`이다. ID로 조합하는 키는 `ParkRules.text_keys()`가 모두 나열하며 번역 검사가 이 목록의 누락을 실패로 처리한다.
