@@ -196,6 +196,13 @@ def grooming(rig):
                  38: wash(.94, -3, -5), 45: wash(0, 3, 3),
                  51: wash(.98, -4, 1), 59: wash(0, 2, 0, 12),
                  65: wash(0, 0, 0, -3), 73: {"head": (-7, -5, 3), **both("ear", -8, 0, 0)}}
+    # Let the second paw follow across the muzzle, then lead on the next
+    # sweep. Offset the whole chain so the wrist never snaps back alone.
+    for peak, low, side in ((25, 32, ".R"), (38, 45, ".L"), (51, 59, ".R")):
+        for frame in (peak, low):
+            for joint in ("upper_arm", "forearm", "hand"):
+                bone = joint + side
+                wash_keys.setdefault(frame + 2, {})[bone] = wash_keys[frame].pop(bone)
     wash_keys[73].update({bone: (0, 0, 0) for bone in wash_keys[12] if bone not in wash_keys[73]})
     wash_keys[81] = {bone: (0, 0, 0) for bone in wash_keys[12]}
     clip(rig, "idle_wash", 81, wash_keys)
@@ -224,10 +231,13 @@ def grooming(rig):
     lift = {**crouch, "thigh.L": (-85, 0, -42, .055, .07, .073),
             "foot.L": (20, -45, 0), "head": (-35, -12, 7)}
     keys = {0: neutral, 7: halfway, 15: crouch, 21: lift, 25: scratch(0),
-            46: scratch(.25), 70: scratch(0), 75: lift, 81: crouch,
+            46: {**scratch(.18), "head": (-46, -15, 12), "ear.L": (11, 0, 3)},
+            70: scratch(0), 75: lift, 81: crouch,
             89: {**halfway, "ear.L": (12, 0, 16)}, 98: neutral}
-    for frame in (28, 34, 40, 51, 58, 65):
-        keys[frame] = scratch(1)
+    # Two bursts with the ear springing back just after each contact.
+    for frame, reach in ((28, 1), (34, .90), (40, 1), (51, 1), (57, .94), (64, .85)):
+        keys[frame] = scratch(reach)
+        keys[frame + 1] = {"ear.L": (-21 * reach, 0, 27 * reach)}
         keys[frame + 3] = scratch(0)
     clip(rig, "idle_scratch", 98, keys)
 
@@ -235,12 +245,24 @@ def grooming(rig):
 
 def clips(rig):
     def idle(t):
-        b = wave(t)
-        return {"hips": (0, 0, 0, 0, 0, -.004 + .004 * b), "spine": (1.2 * b, 0, 0), "chest": (1.5 * wave(t, -.05), 0, 0), "neck": (-1.5 * b, 0, 0),
-                "head": (-1.2 * wave(t, -.10), 9 * wave(t, .1) * wave(t / 1.0, .35), 2 * wave(t, .2)),
-                "ear.L": (4 * max(0, wave(t * 2, .1)), 0, 5 * max(0, wave(t * 3))), "ear.R": (4 * max(0, wave(t * 2, .4)), 0, -5 * max(0, wave(t * 3, .5))),
-                **both("upper_arm", 3 * wave(t, -.12), 0, 0), **both("forearm", 4 * wave(t, -.18), 0, 0), "tail": (0, 5 * wave(t, .3), 0)}
-    clip(rig, "idle-loop", 90, cycle(90, 10, idle))
+        # Two breaths per loop. Lift the muzzle for a double sniff on the
+        # second inhale, with the ears reacting a couple of frames apart.
+        breath = wave(2 * t)
+        def pulse(center, width):
+            return 1 - step(0, width, abs(t - center))
+
+        sniff = pulse(.60, .065) + .75 * pulse(.72, .065)
+        glance = pulse(.65, .24)
+        return {"hips": (0, 0, 0, 0, 0, -.003 + .003 * breath),
+                "spine": (.9 * breath, 0, 0), "chest": (1.3 * wave(2 * t, -.05), 0, 0),
+                "neck": (-1.3 * breath - 3 * glance, 0, 0),
+                "head": (-wave(2 * t, -.10) - 4 * sniff, 9 * glance - 4 * pulse(.24, .16), 3 * glance),
+                "ear.L": (3 * breath - 10 * pulse(.54, .06), 0, 8 * pulse(.57, .08)),
+                "ear.R": (3 * breath - 8 * pulse(.58, .06), 0, -7 * pulse(.61, .08)),
+                **both("upper_arm", 2 * wave(2 * t, -.12) - 4 * glance, 0, 0),
+                **both("forearm", 3 * wave(2 * t, -.18) - 2 * sniff, 0, 0),
+                "tail": (0, 5 * wave(t, .3), 0)}
+    clip(rig, "idle-loop", 90, cycle(90, 90, idle))
     grooming(rig)
 
     def stride(t, power, lean, swing):
