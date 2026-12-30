@@ -22,7 +22,7 @@ void fragment() {
 	vec3 color = mix(grass, leaf, smoothstep(0.35, 0.75, COLOR.b + edge) * 0.7);
 	color = mix(color, dirt, smoothstep(0.38, 0.62, COLOR.r + edge));
 	color = mix(color, sand, smoothstep(0.35, 0.65, COLOR.g + edge));
-	color *= mix(1.0, 0.45, smoothstep(-1.2, -2.8, world.y));
+	color *= mix(1.0, 0.45, COLOR.g * (1.0 - smoothstep(-2.8, -1.2, world.y)));
 	ALBEDO = color;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.15;

@@ -26,7 +26,10 @@ const REGEN := 26.0
 const PATIENCE := 15            ## ticks a silent guest may lag before it stands still
 const VIEW_FIELDS := 18
 
-var water_level := -INF
+var layout: MapLayout
+var water_level: float:
+	get:
+		return layout.water_at(global_position.x, global_position.z) if layout != null else -INF
 var role := Role.LOCAL
 var slot := 0
 var mode := Mode.AIR
@@ -373,6 +376,10 @@ func _release(wait: float) -> void:
 	_coyote = 0.0
 
 func _swim(delta: float, wish: Vector3) -> void:
+	if water_level == -INF:
+		mode = Mode.AIR
+		_move(delta, wish, false, false)
+		return
 	stamina = minf(max_stamina, stamina + REGEN * 0.4 * delta)
 	_steer(wish * WALK * 0.8, 18.0 * delta)
 	var depth := water_level - 0.42 - global_position.y
@@ -384,7 +391,9 @@ func _swim(delta: float, wish: Vector3) -> void:
 	move_and_slide()
 	if wish.length() > 0.1:
 		face(wish)
-	if is_on_floor() and global_position.y > water_level - 0.38:
+	if water_level == -INF:
+		mode = Mode.GROUND if is_on_floor() else Mode.AIR
+	elif is_on_floor() and global_position.y > water_level - 0.38:
 		mode = Mode.GROUND
 
 # ----------------------------------------------------------------- sharing

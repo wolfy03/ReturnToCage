@@ -198,3 +198,7 @@ SETTINGS_ROLL,,Roll,구르기
 SETTINGS_ROTATE,,Rotate piece,건축물 회전
 SETTINGS_REMOVE,,Remove piece,건축물 철거
 SETTINGS_SLOT,,Slot {slot},슬롯 {slot}
+GAME_CREDITS,,Credits,크레딧
+CREDITS_ASSETS,,Credits,제작 및 출처
+CREDITS_NOTICES,,Third-party notices,라이브러리 저작권
+CREDITS_LICENSES,,Licenses,라이선스 전문

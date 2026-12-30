@@ -59,6 +59,12 @@ func _shape(_point: Vector2) -> float:
 func heights() -> PackedFloat32Array:
 	return _heights
 
+## The water mesh occupies this X/Z rectangle. Low ground elsewhere is dry.
+func water_at(x: float, z: float) -> float:
+	if water_size == Vector2.ZERO or absf(x - pond_center.x) > water_size.x * 0.5 or absf(z - pond_center.y) > water_size.y * 0.5:
+		return -INF
+	return water_level
+
 func path_distance(p: Vector2) -> float:
 	var best := INF
 	for line in paths:

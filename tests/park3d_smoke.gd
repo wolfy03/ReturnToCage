@@ -68,6 +68,21 @@ func _run() -> void:
 	add_child(app)
 	await frames(3)
 	await shot("title")
+	var credits_button := app._column.get_children().filter(func(node: Node) -> bool: return node is Button and node.text == "GAME_CREDITS")
+	check(credits_button.size() == 1, "credits are accessible from the title")
+	credits_button[0].pressed.emit()
+	await frames(3)
+	var panel := app.credits
+	var text := panel._content.get_parsed_text()
+	check(panel.visible and text.contains("GuoXiaoYao") and text.contains("Andrea Calabró"), "credits display asset authors")
+	await shot("credits")
+	panel.select(1)
+	check(panel._content.get_parsed_text().contains("Juan Linietsky"), "bundled component notices are readable")
+	panel.select(2)
+	check(panel._content.get_parsed_text().contains("Permission is hereby granted"), "license texts are readable")
+	await press(&"pause")
+	check(not panel.visible and app._column.is_visible_in_tree(), "Escape restores the title")
+
 	app.settings.open()
 	await frames(2)
 	check(LocalInputContext.is_gameplay_blocked(), "settings block player controls")
@@ -100,6 +115,11 @@ func _run() -> void:
 	await frames(5)
 	check(app.world != null and app.world.state.structures.size() == 5, "the saved house comes back")
 	await app.shutdown()
+	# A fixed-rate renderer may simulate multiple frames per audio mix.
+	if DisplayServer.get_name() != "headless":
+		var until := Time.get_ticks_msec() + 200
+		while Time.get_ticks_msec() < until:
+			await get_tree().process_frame
 	app.queue_free()
 	await frames(3)
 	print("PARK SMOKE %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
@@ -207,11 +227,29 @@ func _glide() -> void:
 	check(world.state.best_glide > 10.0, "the glide distance is remembered (%.1f)" % world.state.best_glide)
 
 func _swim() -> void:
+	# This hollow is far below pond level but outside its rendered footprint.
+	var hollow := world.layout.on_ground(Vector2(-81, -12), 0.6)
+	await put(hollow, 1.0, -0.25)
+	await frames(40)
+	check(hero.is_on_floor() and hero.mode == PlayerBody.Mode.GROUND and hero.global_position.y < world.layout.water_level - 0.45, "low dry ground supports the player")
+	hero.mode = PlayerBody.Mode.SWIM
+	await frames(3)
+	check(hero.mode == PlayerBody.Mode.GROUND, "a stale swim state clears on dry land")
+	await shot("dry_hollow")
 	await put(Vector3(world.layout.pond_center.x, world.layout.water_level + 1.0, world.layout.pond_center.y), 2.4, -0.25)
 	await frames(60)
 	check(hero.mode == PlayerBody.Mode.SWIM and absf(hero.global_position.y - world.layout.water_level) < 0.9, "the hero floats in the pond")
 	await hold([&"move_up"], 30)
 	await shot("pond")
+	world.camera.look(1.4, -0.75)
+	await frames(20)
+	await shot("pond_high")
+	if DisplayServer.get_name() != "headless":
+		var pond := world.ground.get_node("Pond") as MeshInstance3D
+		var material := pond.material_override as ShaderMaterial
+		check(pond.is_visible_in_tree() and is_equal_approx(pond.position.y, world.layout.water_level) and (pond.mesh as PlaneMesh).size == world.layout.water_size, "rendered water matches the map")
+		var wakes: PackedVector3Array = material.get_shader_parameter("wakes")
+		check(wakes.size() == CoopSession.MAX_PLAYERS and wakes[hero.slot].z > 0, "swimming creates a wake")
 
 func _build() -> void:
 	var state := world.state

@@ -38,7 +38,7 @@ func _init() -> void:
 
 ## 맵별 콘텐츠
 
-- `half_extent`는 높이 표본의 반경이고 `play_limit`은 사각형 플레이 영역의 반경이다. 시작 위치는 경계 안에 둔다. 건축 가능한 높이 범위는 `build_height`로 설정한다. 물이 없으면 기본값을 유지한다. 연못이 있으면 `pond_center`, `water_level`, `water_size`를 함께 지정한다.
+- `half_extent`는 높이 표본의 반경이고 `play_limit`은 사각형 플레이 영역의 반경이다. 시작 위치는 경계 안에 둔다. 건축 가능한 높이 범위는 `build_height`로 설정한다. 물이 없으면 기본값을 유지한다. 연못이 있으면 `pond_center`, `water_level`, `water_size`를 함께 지정한다. 수면 메시와 수영 판정은 같은 X/Z 범위를 쓴다. 위치별 수위는 `water_at(x, z)`로 조회하며 수면 밖에서는 `-INF`를 반환한다.
 - `trees`, `props`는 충돌이 있는 배치다. `scenery`는 장식용 모델과 변환을 담는다. 도토리는 `add_acorn({"at": 위치})` 또는 나무 인덱스와 가지 번호로 등록한다. 저장 데이터는 도토리 등록 순서로 ID를 부여한다.
 - `nodes`와 `foes`의 종류는 `GameRules.NODES`, `GameRules.FOES`에 등록한다. `npcs`, `quest_defs`, `landmarks`는 맵에서 제공한다. 배치는 같은 입력으로 항상 같은 결과를 내야 한다.
 - 맵별 문구는 `localization/translations.csv`에 `MAP_<ID>_NPC_*`, `MAP_<ID>_QUEST_*`, `MAP_<ID>_MARK_*` 형태로 추가한다. `title_image`, `subtitle_key`, `soundtrack`도 맵에서 정한다.

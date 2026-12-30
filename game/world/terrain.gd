@@ -5,6 +5,7 @@ extends Node3D
 const CHUNK := 23.0
 const TUFTS := 1500
 var _grass: ShaderMaterial
+var _water_material: ShaderMaterial
 
 func build(layout: MapLayout, visuals: bool) -> void:
 	var side := layout.half_extent * 2 + 1
@@ -51,8 +52,9 @@ func _mesh(layout: MapLayout, side: int) -> void:
 			var dz := map[mini(z + 1, side - 1) * side + x] - map[maxi(z - 1, 0) * side + x]
 			normals[i] = Vector3(-dx, 2.0, -dz).normalized()
 			var flat := Vector2(p.x, p.z)
+			var level := layout.water_at(p.x, p.z)
 			colors[i] = Color(1.0 - smoothstep(1.6, 4.0, layout.path_distance(flat)),
-					0.0 if layout.water_size == Vector2.ZERO else 1.0 - smoothstep(layout.water_level + 0.2, layout.water_level + 1.0, p.y), shade[i])
+					0.0 if level == -INF else 1.0 - smoothstep(level + 0.2, level + 1.0, p.y), shade[i])
 			if x < side - 1 and z < side - 1:
 				indices.append_array([i, i + 1, i + side, i + 1, i + side + 1, i + side])
 	var arrays := []
@@ -91,11 +93,26 @@ func _water(layout: MapLayout) -> void:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://game/world/shaders/water.gdshader")
 	var view := MeshInstance3D.new()
+	_water_material = material
 	view.name = "Pond"
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	view.mesh = plane
 	view.material_override = material
 	view.position = Vector3(layout.pond_center.x, layout.water_level, layout.pond_center.y)
 	add_child(view)
+
+## One world-space wake per co-op slot. A zero strength disables an unused slot.
+func update_ripples(heroes: Dictionary[int, PlayerBody]) -> void:
+	if _water_material == null:
+		return
+	var wakes := PackedVector3Array()
+	wakes.resize(CoopSession.MAX_PLAYERS)
+	for slot in heroes:
+		var hero := heroes[slot]
+		if hero.mode == PlayerBody.Mode.SWIM:
+			var at := hero.global_position
+			wakes[slot] = Vector3(at.x, at.z, 0.55 + 0.45 * minf(hero.velocity.length() / 4.8, 1.0))
+	_water_material.set_shader_parameter(&"wakes", wakes)
 
 static func _blade_mesh() -> ArrayMesh:
 	var tool := SurfaceTool.new()
@@ -164,7 +181,7 @@ func _plant(layout: MapLayout) -> void:
 				var y := layout.height(p.x, p.y)
 				var patch := patches.get_noise_2dv(p)
 				var trail := layout.path_distance(p)
-				if y < layout.water_level + 0.7 or trail < 2.7 or rng.randf() > 0.85 + patch * 1.6:
+				if y < layout.water_at(p.x, p.y) + 0.7 or trail < 2.7 or rng.randf() > 0.85 + patch * 1.6:
 					continue
 				var tall := (0.75 + rng.randf() * 0.65 + patch * 0.9) * lerpf(0.45, 1.0, smoothstep(2.7, 6.0, trail))
 				var place := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.15, tall, 1.15)), Vector3(p.x - centre.x, y - 0.03, p.y - centre.y))

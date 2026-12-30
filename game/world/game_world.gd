@@ -80,7 +80,7 @@ func add_hero(slot: int, role: PlayerBody.Role) -> PlayerBody:
 	return other
 
 func _enlist(other: PlayerBody) -> void:
-	other.water_level = layout.water_level
+	other.layout = layout
 	other.name = "Hero%d" % other.slot
 	heroes[other.slot] = other
 	add_child(other)
@@ -409,6 +409,7 @@ func _process(delta: float) -> void:
 		return
 	_environment.update_sky(time_of_day())
 	ground.part_grass(hero.global_position)
+	ground.update_ripples(heroes)
 	for target in _targets:
 		var node: Node3D = target.node
 		match target.kind:

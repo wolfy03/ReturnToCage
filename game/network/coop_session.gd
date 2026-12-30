@@ -8,7 +8,7 @@ signal closed(reason: String)          ## translation key
 signal roster_changed
 
 enum Role { OFF, HOST, GUEST }
-const VERSION := 2
+const VERSION := 3
 const PORT := 7790
 const MAX_PLAYERS := 4
 const JOIN_SECONDS := 10.0

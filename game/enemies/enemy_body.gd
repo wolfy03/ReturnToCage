@@ -258,11 +258,13 @@ func _walk(toward: Vector3, share: float, delta: float) -> void:
 	_look(toward, delta * 6.0)
 
 func _dry(step: Vector3) -> bool:
-	return wilds.world.layout.height(global_position.x + step.x, global_position.z + step.z) > wilds.world.layout.water_level + 0.15
+	var at := global_position + step
+	var layout: MapLayout = wilds.world.layout
+	return layout.height(at.x, at.z) > layout.water_at(at.x, at.z) + 0.15
 
 func _drive(flat: Vector3, delta: float, grip: float = 30.0) -> void:
 	if flies():
-		var floor_y: float = maxf(wilds.world.layout.height(global_position.x, global_position.z), wilds.world.layout.water_level)
+		var floor_y: float = maxf(wilds.world.layout.height(global_position.x, global_position.z), wilds.world.layout.water_at(global_position.x, global_position.z))
 		var lift := clampf((floor_y + HOVER + sin(Time.get_ticks_msec() * 0.002 + index) * 0.3 - global_position.y) * 2.5, -4.0, 5.0)
 		velocity = velocity.move_toward(Vector3(flat.x, lift, flat.z), 16.0 * delta)
 	else:
@@ -271,7 +273,7 @@ func _drive(flat: Vector3, delta: float, grip: float = 30.0) -> void:
 		var now := _flat(velocity).move_toward(_flat(flat), grip * delta)
 		velocity = Vector3(now.x, maxf(velocity.y - 24.0 * delta, -25.0), now.z)
 	move_and_slide()
-	if global_position.y < wilds.world.layout.water_level - 1.0:
+	if global_position.y < wilds.world.layout.water_at(global_position.x, global_position.z) - 1.0:
 		global_position = home + Vector3.UP * 0.3
 		velocity = Vector3.ZERO
 

@@ -12,6 +12,7 @@ var world: GameWorld
 var builder: BuildController
 var hud: GameHud
 var menu: CanvasLayer
+var credits := CreditsPanel.new()
 var settings: SettingsPanel
 var _column: VBoxContainer
 var _notice: Label
@@ -98,6 +99,8 @@ func _make_menu() -> void:
 	_column.custom_minimum_size.x = 400
 	_column.add_theme_constant_override("separation", 11)
 	panel.add_child(_column)
+	root.add_child(credits)
+	credits.visibility_changed.connect(func() -> void: centre.visible = not credits.visible)
 
 func _button(key: String, action: Callable, enabled: bool = true) -> Button:
 	var button := Button.new()
@@ -131,6 +134,7 @@ func show_menu(notice: String = "") -> void:
 			first = fresh
 		_button("GAME_TOGETHER", show_together)
 		_button("MENU_SETTINGS", settings.open)
+		_button("GAME_CREDITS", credits.open)
 		_button("GAME_QUIT", func() -> void: get_tree().quit())
 	else:
 		first = _button("GAME_RESUME", resume)

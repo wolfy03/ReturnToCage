@@ -1,0 +1,83 @@
+{
+  "entries": [
+    {
+      "title": "Medieval Water (中世纪水)",
+      "author": "GuoXiaoYao",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://godotshaders.com/shader/medieval-water%E4%B8%AD%E4%B8%96%E7%BA%AA%E6%B0%B4/",
+      "files": [
+        "game/world/shaders/water.gdshader"
+      ],
+      "ko": "물결 생성 코드를 사용하고 수심에 따른 색, 물가의 거품과 수영 잔물결을 추가했습니다.",
+      "en": "Adapted the wave functions with depth-based color, shoreline foam and swimmer ripples."
+    },
+    {
+      "title": "Godot Engine Logo",
+      "author": "Copyright © 2017 Andrea Calabró",
+      "license": "CC BY 4.0 International",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/godotengine/godot/tree/master/misc/logo",
+      "files": [
+        "icon.svg"
+      ],
+      "ko": "Godot 프로젝트 기본 아이콘에 포함된 로고입니다. 프로젝트에서 별도로 수정하지 않았습니다.",
+      "en": "Logo included in the default Godot project icon, unchanged by this project."
+    },
+    {
+      "title": "Godot Engine",
+      "author": "© 2014–present Godot Engine contributors · © 2007–2014 Juan Linietsky, Ariel Manzur",
+      "license": "MIT",
+      "source": "https://godotengine.org/license/",
+      "ko": "엔진과 포함된 라이브러리의 저작권 및 라이선스 전문은 옆 탭에서 확인할 수 있습니다.",
+      "en": "See the adjacent tabs for the engine and bundled libraries’ notices and license texts."
+    }
+  ],
+  "inventory": [
+    {
+      "files": [
+        "assets/game/*.glb",
+        "assets/game/hero_*.png"
+      ],
+      "source": "tools/art3d/, docs/park3d.md",
+      "status": "Project Blender models and baked textures; c7e8927 and 71d2614."
+    },
+    {
+      "files": [
+        "assets/game/audio/acorn_road.ogg"
+      ],
+      "source": "c7e8927:docs/content_authoring_guide.md",
+      "status": "Original project music, introduced in 877f9c3."
+    },
+    {
+      "files": [
+        "assets/game/audio/breeze.ogg",
+        "assets/game/audio/rustle.ogg"
+      ],
+      "source": "c7e8927:docs/content_authoring_guide.md",
+      "status": "Synthesized woodland ambience, introduced in d90999f."
+    },
+    {
+      "files": [
+        "assets/game/audio/dive.wav",
+        "assets/game/audio/slash.wav"
+      ],
+      "source": "a1a7344:presentation/enemy/bat_audio.gd",
+      "status": "Sound-generated Foley, trimmed and faded."
+    },
+    {
+      "files": [
+        "assets/game/icons/*.png"
+      ],
+      "source": "7b9607a",
+      "status": "Existing gathering artwork. No external author or license identified in the repository."
+    },
+    {
+      "files": [
+        "assets/game/title.webp"
+      ],
+      "source": "71d2614",
+      "status": "Existing title image. No separate author or license identified in the repository."
+    }
+  ]
+}
