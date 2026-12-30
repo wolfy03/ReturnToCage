@@ -1,5 +1,7 @@
 # Multiplayer foundation
 
+The 3D park has its own small ENet layer (`park3d/park_net.gd`), described in [3D 공원](park3d.md#함께-하기). Everything below is about the 2.5D game.
+
 This is an experimental 2-4 player cooperative host game foundation. It is intended for localhost and direct-IP LAN development tests, not internet play.
 
 ## Shared storage

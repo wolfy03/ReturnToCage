@@ -1,8 +1,8 @@
 class_name ParkBuilder
 extends Node3D
-## Aims, snaps and previews building pieces. Placing goes through ParkState.
+## Aims, snaps and previews building pieces. Placing is a wish to ParkWorld.
 
-signal refused(result: CommandResult)
+signal refused(code: StringName)
 signal changed
 
 var world: ParkWorld
@@ -20,6 +20,7 @@ func setup(p_world: ParkWorld) -> void:
 
 func toggle(on: bool) -> void:
 	active = on
+	world.hero.armed = not on
 	world.camera.wheel_zoom = not on
 	_refresh_ghost()
 	changed.emit()
@@ -56,7 +57,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"park_rotate"):
 		yaw = (yaw + 1) % 4
 	elif event.is_action_pressed(&"park_remove") and aimed >= 0:
-		world.state.remove(aimed)
+		world.request(&"remove", [aimed])
 	else:
 		for i in mini(LocalInputContext.SKILL_ACTIONS.size(), ParkRules.PIECES.size()):
 			if event.is_action_pressed(LocalInputContext.SKILL_ACTIONS[i]):
@@ -67,9 +68,9 @@ func place() -> void:
 	if result.success and not valid:
 		result = CommandResult.make(false, "", [], &"park_bad_spot")
 	if result.success:
-		result = world.state.place(piece, target, yaw)
-	if not result.success:
-		refused.emit(result)
+		world.request(&"place", [piece, target, yaw])
+	else:
+		refused.emit(result.code)
 
 func _physics_process(_delta: float) -> void:
 	if active:

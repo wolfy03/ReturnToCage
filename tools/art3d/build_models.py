@@ -343,7 +343,6 @@ def critter(name, back, belly, ear="round", tail="stub", size=1.0, snout=1.0, sp
 
 
 def characters():
-    critter("hamster", "ee9836", "f8e6c8", scarf="2f8f86")
     critter("squirrel", "b8562c", "f4e2c8", ear="tuft", tail="bushy", size=1.12, snout=1.15)
     critter("chipmunk", "b98a52", "f6ead2", ear="small", tail="bushy", size=0.88, stripe="4b2d1c", hat="straw")
     critter("mouse", "9a9088", "efe6da", tail="long", size=0.9, snout=1.35, scarf="c8503e")
@@ -799,6 +798,46 @@ def gear():
     kit.finish("Pick")
     export("tool_pick")
     reset()
+    kit = Kit(4)   # weapons: the grip is the origin, the point is up
+    kit.tube([(0, 0, -.13), (.008, 0, .10), (-.006, 0, .42), (.004, 0, .66)], [.030, .028, .026, .010], lambda p: mix(BARK, rgb("d9b27c"), step(.40, .62, p.z)), 7)
+    kit.tube([(-.13, 0, .10), (0, .01, .085), (.13, 0, .11)], [.016, .024, .016], BARK_DARK, 6)
+    kit.tube([(0, 0, .30), (.05, 0, .36)], [.014, .006], BARK, 5)
+    kit.box((.075, 0, .395), (.075, .012, .045), rgb("7fb04a"), (0, -40, 0), bevel=.005)
+    kit.tube([(0, 0, -.11), (0, 0, .05)], [.034, .034], rgb("c9a46a"), 8)
+    kit.finish("Sword")
+    export("weapon_sword")
+    reset()
+    kit = Kit(5)
+    kit.tube([(0, 0, -.55), (.012, 0, .1), (0, 0, .72)], [.022, .024, .020], BARK, 7)
+    kit.lathe([(0, .70), (.085, .80), (.05, .95), (0, 1.12)], lambda p: mix(rgb("d3dce0"), rgb("84939b"), step(.0, .05, abs(p.x))), 4)
+    kit.tube([(0, 0, .66), (0, 0, .76)], [.036, .034], rgb("c04a3c"), 8)
+    kit.finish("Spear")
+    export("weapon_spear")
+    reset()
+    kit = Kit(6)
+    kit.tube([(0, 0, -.13), (0, 0, .07)], [.026, .026], BARK, 7)
+    for x in (-1, 1):
+        kit.tube([(0, 0, .05), (.07 * x, 0, .13), (.095 * x, 0, .26)], [.026, .022, .017], BARK, 7)
+        kit.tube([(.092 * x, 0, .235), (.05 * x, -.07, .22), (0, -.10, .215)], [.008, .007, .007], rgb("d8b36a"), 5)
+    kit.box((0, -.10, .215), (.07, .018, .05), rgb("6d4630"), bevel=.006)
+    kit.finish("Sling")
+    export("weapon_sling")
+    reset()
+    kit = Kit(7)
+    kit.ball((0, 0, 0), (.15, .15, .13), rgb("a7a9a6"), rough=.03)
+    kit.finish("Pebble")
+    export("shot_pebble")
+    reset()
+    kit = Kit(8)
+    silk = rgb("eef3f2")
+    kit.ball((0, 0, 0), (.20, .20, .20), silk, rough=.03)
+    for i in range(9):
+        a = i * 2.4
+        d = Vector((math.cos(a), math.sin(a), math.sin(i * 1.7))).normalized()
+        kit.tube([d * .08, d * .24], [.012, .003], silk, 4)
+    kit.finish("Web")
+    export("shot_web")
+    reset()
     kit = Kit(3)   # leaf glider held overhead
     nx, ny = 13, 17
     grid = []
@@ -824,6 +863,7 @@ def gear():
 
 
 SETS = dict(characters=characters, trees=trees, nature=rocks_and_plants, furniture=furniture, building=building, gear=gear)
-wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for key in wanted or SETS:
-    SETS[key]()
+if __name__ == "__main__":
+    wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    for key in wanted or SETS:
+        SETS[key]()

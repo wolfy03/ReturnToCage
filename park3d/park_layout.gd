@@ -15,6 +15,7 @@ var trees: Array[Dictionary] = []
 var props: Array[Dictionary] = []
 var nodes: Dictionary[StringName, Dictionary] = {}
 var acorn_ids: Array[StringName] = []
+var foes: Dictionary[StringName, Dictionary] = {}
 var _noise := FastNoiseLite.new()
 var _fine := FastNoiseLite.new()
 var _heights := PackedFloat32Array()
@@ -142,6 +143,23 @@ func _plan() -> void:
 			nodes[StringName("%s_%d" % [kind, i])] = {"kind": kind, "at": on_ground(p), "yaw": rng.randf() * TAU}
 	for i in 24:
 		acorn_ids.append(StringName("acorn_%d" % i))
+	# Foes keep to their own corners, away from the start and the neighbours.
+	for camp: Array in [[&"caterpillar", Vector2(38, 62), 3], [&"caterpillar", Vector2(-10, 74), 2], [&"sewer_beetle", Vector2(62, 8), 3], [&"sewer_beetle", Vector2(-70, 8), 2],
+			[&"frog", Vector2(22, -44), 3], [&"sewer_rat", Vector2(-66, 52), 3], [&"sewer_rat", Vector2(70, 56), 3], [&"cave_spider", Vector2(-66, -62), 4],
+			[&"pigeon_diver", Vector2(-14, -76), 2], [&"pigeon_diver", Vector2(-66, 32), 1]]:
+		for i: int in camp[2]:
+			var at: Vector2 = camp[1]
+			for attempt in 60:
+				at = camp[1] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.0, 7.0 + attempt * 0.12)
+				if height(at.x, at.y) > WATER + 0.5 and maxf(absf(at.x), absf(at.y)) < PLAY - 4.0 and foes.values().all(func(f: Dictionary) -> bool: return Vector2(f.at.x, f.at.z).distance_to(at) > 2.2) \
+						and trees.all(func(tree: Dictionary) -> bool: return Vector2(tree.at.x, tree.at.z).distance_to(at) > tree.radius + 1.0) \
+						and props.all(func(prop: Dictionary) -> bool: return Vector2(prop.at.x, prop.at.z).distance_to(at) > prop.radius + 0.6):
+					break
+			foes[StringName("foe_%d" % foes.size())] = {"kind": camp[0], "at": on_ground(at)}
+
+## Two games with the same stamp share every tree, node and foe.
+func stamp() -> int:
+	return hash([trees, props, nodes, acorn_ids, foes])
 
 func _spot(rng: RandomNumberGenerator, radius: float) -> Vector2:
 	for attempt in 200:

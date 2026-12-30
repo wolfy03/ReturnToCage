@@ -4,8 +4,9 @@ extends Node3D
 
 signal loot_taken(item: StringName, amount: int)
 signal acorn_taken(total: int)
-signal refused(result: CommandResult)
-signal talk_requested(npc: StringName)
+## Every wish ends here, at once for the host and after a round trip for a guest.
+## answer: {ok, code, ...} plus what [method execute] adds for the command.
+signal answered(command: StringName, args: Array, answer: Dictionary)
 
 const DAY_SECONDS := 720.0
 const REACH := 2.6
@@ -13,7 +14,11 @@ const FAR_CROWN := 48.0
 var state: ParkState
 var layout: ParkLayout
 var visuals := DisplayServer.get_name() != "headless"
-var hero := ParkHero.new()
+var hero := ParkHero.new()             ## the player at this screen
+var heroes: Dictionary[int, ParkHero] = {}   ## slot -> hero
+var deciding := true                 ## false on a guest: the host owns the state
+var wilds := ParkWilds.new()
+var net: ParkNet
 var camera := ParkCamera.new()
 var ground := ParkGround.new()
 var focus: Dictionary = {}           ## the nearest thing E would act on
@@ -22,7 +27,8 @@ var _shapes: Dictionary[String, Shape3D] = {}
 var _crowns: Dictionary[String, MultiMesh] = {}
 var _structures: Dictionary[int, Node3D] = {}
 var _npc_rigs: Dictionary[StringName, ParkRig] = {}
-var _strikes := {}
+var _strikes := {}                   ## [slot, node] -> strikes so far
+var _waits: Dictionary[int, float] = {}
 var _wait := 0.0
 var _sun: DirectionalLight3D
 var _sky: WorldEnvironment
@@ -49,23 +55,52 @@ func _ready() -> void:
 		_build_edge()
 		_build_sky()
 		_build_sound()
-	hero.position = state.position
-	add_child(hero)
+	wilds.setup(self)
+	add_child(wilds)
+	hero.position = state.position if deciding else state.layout.on_ground(ParkLayout.start() + Vector2(1.5 * hero.slot, 0), 0.6)
+	hero.fight.health = maxf(state.health, 1.0) if deciding else ParkRules.HEALTH
+	_enlist(hero)
 	add_child(camera)
-	hero.glided.connect(state.record_glide)
 	camera.follow(hero, 0.5)
 	state.structure_added.connect(_raise)
 	state.structure_removed.connect(_dismantle)
 	state.tools_changed.connect(_sync_hero)
 	state.acorns_changed.connect(_sync_hero)
+	state.acorns_changed.connect(_drop_found_acorns)
 	for record in state.structures:
 		_raise(record)
 	_sync_hero()
 	hero.stamina = hero.max_stamina
 
+## A hero in slot 0..3. Guests start next to the cage, like everyone did.
+func add_hero(slot: int, role: ParkHero.Role) -> ParkHero:
+	var other := ParkHero.new()
+	other.role = role
+	other.slot = slot
+	other.position = layout.on_ground(ParkLayout.start() + Vector2(1.5 * slot, 0), 0.6)
+	_enlist(other)
+	_sync_hero()
+	return other
+
+func _enlist(other: ParkHero) -> void:
+	other.name = "Hero%d" % other.slot
+	heroes[other.slot] = other
+	add_child(other)
+	wilds.add_hero(other)
+	if deciding:
+		other.glided.connect(state.record_glide)
+
+func remove_hero(slot: int) -> void:
+	if heroes.has(slot) and heroes[slot] != hero:
+		heroes[slot].queue_free()
+		heroes.erase(slot)
+
+## Tools and acorns belong to the park, so every hero shares them.
 func _sync_hero() -> void:
-	hero.can_glide = state.tools.has(&"glider")
-	hero.max_stamina = state.max_stamina()
+	for each: ParkHero in heroes.values():
+		each.can_glide = state.tools.has(&"glider")
+		each.max_stamina = state.max_stamina()
+		each.arsenal = [true, state.tools.has(&"spear"), state.tools.has(&"sling")]
 
 # --------------------------------------------------------------- building
 
@@ -423,59 +458,134 @@ func _build_sound() -> void:
 
 func _physics_process(delta: float) -> void:
 	state.tick(delta)
-	state.position = hero.global_position
 	_wait -= delta
-	if hero.global_position.y > 26.0 and Vector2(hero.global_position.x, hero.global_position.z).length() < 16.0 and hero.mode in [ParkHero.Mode.GROUND, ParkHero.Mode.CLIMB]:
-		state.reach(&"summit")
+	if deciding:
+		state.position = hero.global_position
+		state.health = hero.fight.health
+		for slot in _waits:
+			_waits[slot] -= delta
+		for each: ParkHero in heroes.values():
+			var at := each.global_position
+			if at.y > 26.0 and Vector2(at.x, at.z).length() < 16.0 and each.mode in [ParkHero.Mode.GROUND, ParkHero.Mode.CLIMB]:
+				state.reach(&"summit")
+			for target in _targets:
+				if target.kind == &"acorn" and each.chest().distance_to(target.at) < 1.35:
+					state.collect_acorn(target.id)
+					break
 	_find_focus()
 
 func _find_focus() -> void:
 	focus = {}
-	var chest := hero.global_position + Vector3.UP * 0.5
+	if hero.fight.action == ParkFight.Action.FAINT:
+		return
+	var chest := hero.chest()
 	var best := REACH
 	for target in _targets:
 		var away: float = chest.distance_to(target.at)
-		if target.kind == &"acorn":
-			if away < 1.35:
-				_take_acorn(target)
-				return
-			continue
-		if away < best and (target.kind == &"talk" or state.is_node_ready(target.id)):
+		if away < best and (target.kind == &"talk" or target.kind == &"gather" and state.is_node_ready(target.id)):
 			best = away
 			focus = target
 
-func _take_acorn(target: Dictionary) -> void:
-	if state.collect_acorn(target.id).success:
+func _drop_found_acorns() -> void:
+	for target: Dictionary in _targets.filter(func(each: Dictionary) -> bool: return each.kind == &"acorn" and state.acorns.has(each.id)):
 		(target.node as Node3D).queue_free()
 		_targets.erase(target)
-		acorn_taken.emit(state.acorns.size())
+	acorn_taken.emit(state.acorns.size())
+
+func _target(kind: StringName, id: StringName) -> Dictionary:
+	for target in _targets:
+		if target.kind == kind and target.id == id:
+			return target
+	return {}
 
 func act() -> void:
-	if focus.is_empty() or _wait > 0.0:
+	if focus.is_empty() or _wait > 0.0 or not hero.fight.is_free():
 		return
 	hero.face(focus.at - hero.global_position)
 	if focus.kind == &"talk":
-		talk_requested.emit(focus.id)
+		request(&"talk", [focus.id])
 		return
-	var check := state.can_gather(focus.id)
-	if not check.success:
+	_wait = 0.32
+	if state.can_gather(focus.id).success:
+		show_strike(focus.id)
+	else:
 		_wait = 0.4
-		refused.emit(check)
-		return
-	var kind: StringName = layout.nodes[focus.id].kind
-	var rule: Dictionary = ParkRules.NODES[kind]
+	request(&"strike", [focus.id])
+
+## What the player at this screen wants done to the park.
+func request(command: StringName, args: Array = []) -> void:
+	if deciding:
+		answered.emit(command, args, execute(hero.slot, command, args))
+	else:
+		net.ask(command, args)
+
+## Runs a wish for one hero. The host calls it for guests too, so nothing in
+## args is trusted: types, reach and rules are all checked here or in ParkState.
+func execute(slot: int, command: StringName, args: Array) -> Dictionary:
+	var who: ParkHero = heroes.get(slot)
+	var result := CommandResult.make(false, "", [], &"park_too_far")
+	var extra := {}
+	if who == null or who.fight.action == ParkFight.Action.FAINT:
+		return {"ok": false, "code": &"park_too_far"}
+	match command:
+		&"strike":
+			if args.size() == 1 and args[0] is StringName and layout.nodes.has(args[0]):
+				var target := _target(&"gather", args[0])
+				# A guest is a few ticks away from where it sees itself.
+				if who.chest().distance_to(target.at) < REACH + 1.0 and _waits.get(slot, 0.0) <= 0.0:
+					result = _strike(who, target, extra)
+		&"talk":
+			if args.size() == 1 and args[0] is StringName and ParkRules.NPCS.has(args[0]):
+				if who.chest().distance_to(_target(&"talk", args[0]).at) < REACH + 1.5:
+					result = CommandResult.make(true)
+					extra = _talk(args[0])
+		&"craft":
+			if args.size() == 1 and args[0] is StringName:
+				result = state.craft(args[0])
+		&"place":
+			if args.size() == 3 and args[0] is StringName and args[1] is Vector3 and args[1].is_finite() and args[2] is int:
+				if who.global_position.distance_to(args[1]) < 24.0:
+					result = state.place(args[0], args[1], args[2])
+		&"remove":
+			if args.size() == 1 and args[0] is int and _structures.has(args[0]):
+				if who.global_position.distance_to(_structures[args[0]].position) < 24.0:
+					result = state.remove(args[0])
+		&"eat":
+			result = wilds.eat(who)
+	extra.merge({"ok": result.success, "code": result.code})
+	return extra
+
+func _strike(who: ParkHero, target: Dictionary, extra: Dictionary) -> CommandResult:
+	var result := state.can_gather(target.id)
+	if not result.success:
+		return result
+	var rule: Dictionary = ParkRules.NODES[layout.nodes[target.id].kind]
+	var key := [who.slot, target.id]
+	_waits[who.slot] = 0.24
+	_strikes[key] = _strikes.get(key, 0) + 1
+	if _strikes[key] < rule.strikes:
+		return result
+	_strikes.erase(key)
+	extra.item = rule.item
+	extra.amount = state.gather_yield(target.id)
+	return state.gather(target.id)
+
+func _talk(npc: StringName) -> Dictionary:
+	var quest := state.quest_of(npc)
+	if quest.is_empty():
+		return {"line": "IDLE"}
+	if not state.quests.has(quest):
+		state.accept(quest)
+		return {"line": "OFFER", "quest": quest}
+	return {"line": "DONE" if state.complete(quest).success else "WAIT", "quest": quest}
+
+## Shown by whoever struck, before a guest has its answer.
+func show_strike(id: StringName) -> void:
+	var rule: Dictionary = ParkRules.NODES[layout.nodes[id].kind]
 	var tool: StringName = rule.get("needs_tool", rule.get("bonus_tool", &""))
 	if hero.rig != null:
 		hero.rig.strike(tool if state.tools.has(tool) else &"")
-	_wait = 0.32
-	_strikes[focus.id] = _strikes.get(focus.id, 0) + 1
-	_shake(focus.node)
-	if _strikes[focus.id] < rule.strikes:
-		return
-	_strikes.erase(focus.id)
-	var amount := state.gather_yield(focus.id)
-	if state.gather(focus.id).success:
-		loot_taken.emit(rule.item, amount)
+	_shake(_target(&"gather", id).node)
 
 func _shake(node: Node3D) -> void:
 	if not visuals:

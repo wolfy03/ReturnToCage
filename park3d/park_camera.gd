@@ -47,6 +47,7 @@ func _physics_process(delta: float) -> void:
 	if hero == null:
 		return
 	hero.yaw = _yaw
+	hero.pitch = _pitch
 	rotation = Vector3(_pitch, _yaw, 0)
 	global_position = global_position.lerp(hero.global_position + Vector3.UP * 1.15, 1.0 - exp(-16.0 * delta))
 	var wide := 1.5 if hero.mode == ParkHero.Mode.GLIDE else 0.0

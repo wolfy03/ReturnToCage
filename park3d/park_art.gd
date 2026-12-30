@@ -55,3 +55,4 @@ static func mesh(id: String) -> Mesh:
 ## Static materials would outlive the scene that used them.
 static func release() -> void:
 	_materials.clear()
+	ParkHeroRig.release()

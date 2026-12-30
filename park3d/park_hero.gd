@@ -1,12 +1,16 @@
 class_name ParkHero
 extends CharacterBody3D
-## Third-person hamster: runs, jumps, climbs trunks, glides and paddles.
-## All of it advances on the physics tick.
+## Third-person hamster: runs, jumps, climbs trunks, glides, paddles and fights.
+## Everything advances in [method step], one [ParkCommand] per physics tick, so
+## the owner's prediction and the host's copy run the same code.
 
 signal landed(impact: float)
 signal glided(distance: float)
+signal stepped(command: ParkCommand)     ## the local hero used this command
+signal swinging                          ## one step with an active blow
 
 enum Mode { GROUND, AIR, CLIMB, GLIDE, SWIM }
+enum Role { LOCAL, GUEST, PUPPET }       ## GUEST: a remote player, simulated by the host
 const WALK := 6.0
 const RUN := 10.5
 const CLIMB_SPEED := 5.2
@@ -19,14 +23,27 @@ const JUMP_BUFFER := 0.13
 const GRIP := 0.40              ## body distance from the bark
 const DRAIN := {"run": 9.0, "climb": 5.0, "glide": 7.0}
 const REGEN := 26.0
+const PATIENCE := 15            ## ticks a silent guest may lag before it stands still
+const VIEW_FIELDS := 18
 
+var role := Role.LOCAL
+var slot := 0
 var mode := Mode.AIR
 var stamina := 100.0
 var max_stamina := 100.0
 var can_glide := false
 var yaw := 0.0                  ## camera heading, set by the camera
+var pitch := 0.0
 var frozen := false             ## dialogue and menus
-var rig: ParkRig
+var armed := true               ## false while building
+var weapon := 0
+var arsenal: Array[bool] = [true, false, false]
+var fight := ParkFight.new()
+var aim := Vector3.ZERO         ## where a shot of the running attack goes
+var assist := Callable()        ## (hero) -> position of the foe it means, or null
+var queue: Array[ParkCommand] = []
+var last_seq := 0
+var rig: ParkHeroRig
 var _wall := Vector3.BACK
 var _coyote := 0.0
 var _buffer := 0.0
@@ -36,6 +53,13 @@ var _fall := 0.0
 var _glide_from := Vector3.ZERO
 var _facing := Vector3.FORWARD
 var _safe := Vector3.ZERO
+var _seq := 0
+var _edges := {}
+var _credit := 0.0
+var _silence := 0
+var _shown := 0
+var _goal := Vector3.ZERO
+var _goal_age := 0.0
 
 func _init() -> void:
 	name = "Hero"
@@ -53,9 +77,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	_safe = global_position
+	_goal = global_position
 	if DisplayServer.get_name() != "headless":
-		rig = ParkRig.create("hamster")
-		rig.add_gear()
+		rig = ParkHeroRig.create(slot)
 		add_child(rig)
 
 func face(direction: Vector3) -> void:
@@ -63,22 +87,113 @@ func face(direction: Vector3) -> void:
 	if direction.length() > 0.01:
 		_facing = direction.normalized()
 
+func facing() -> Vector3:
+	return _facing
+
+func chest() -> Vector3:
+	return global_position + Vector3.UP * 0.55
+
 func _blocked() -> bool:
 	return frozen or LocalInputContext.is_gameplay_blocked()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"jump") and not _blocked():
-		_buffer = JUMP_BUFFER
+	if role != Role.LOCAL or _blocked():
+		return
+	if event.is_action_pressed(&"jump"):
+		_edges.jump = true
+	elif event.is_action_pressed(&"park_roll") or event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and armed:
+		_edges.roll = true
+	elif armed and (event.is_action_pressed(&"primary_attack") or event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		_edges.attack = true
+	elif armed:
+		for i in arsenal.size():
+			if event.is_action_pressed(LocalInputContext.SKILL_ACTIONS[i]) and arsenal[i]:
+				weapon = i
+
+func _read() -> ParkCommand:
+	var command := ParkCommand.new()
+	_seq += 1
+	command.seq = _seq
+	command.yaw = yaw
+	command.pitch = pitch
+	command.weapon = weapon
+	if not _blocked():
+		command.stick = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+		command.run = Input.is_action_pressed(&"dodge")
+		command.hold = Input.is_action_pressed(&"jump")
+		command.jump = _edges.has("jump")
+		command.attack = _edges.has("attack")
+		command.roll = _edges.has("roll")
+	_edges.clear()
+	return command
 
 func _physics_process(delta: float) -> void:
-	var stick := Vector2.ZERO
-	var running := false
-	var holding := false
-	if not _blocked():
-		stick = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
-		running = Input.is_action_pressed(&"dodge")
-		holding = Input.is_action_pressed(&"jump")
-	var wish := Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, yaw)
+	match role:
+		Role.LOCAL:
+			var command := _read()
+			step(delta, command)
+			stepped.emit(command)
+		Role.GUEST:
+			# One command per tick on average; a burst after lag may catch up,
+			# sending faster than time passes gains nothing.
+			# A queue that stays long is only delay, so it is walked off a little faster.
+			_credit = minf(_credit + (1.1 if queue.size() > 3 else 1.0), PATIENCE)
+			_silence = _silence + 1 if queue.is_empty() else 0
+			if _silence > PATIENCE:
+				var idle := ParkCommand.new()
+				idle.yaw = yaw
+				idle.weapon = weapon
+				step(delta, idle)
+				_credit = 0.0
+			for i in 2 if queue.size() > 3 else 1:
+				if not queue.is_empty() and _credit >= 1.0:
+					var command: ParkCommand = queue.pop_front()
+					last_seq = command.seq
+					_credit -= 1.0
+					step(delta, command)
+		Role.PUPPET:
+			_goal_age += delta
+			var lead := _goal + velocity * minf(_goal_age, 0.15)
+			global_position = lead if global_position.distance_to(lead) > 4.0 else global_position.lerp(lead, 1.0 - exp(-16.0 * delta))
+			if fight.action != ParkFight.Action.IDLE:
+				fight.elapsed += delta
+	_present(delta)
+
+## New commands of a guest, already checked. Repeats and old ones are skipped.
+func receive(commands: Array[ParkCommand]) -> void:
+	var newest := queue[-1].seq if not queue.is_empty() else last_seq
+	for command in commands:
+		if command.seq > newest:
+			newest = command.seq
+			queue.append(command)
+	while queue.size() > PATIENCE:
+		queue.pop_front()
+
+func step(delta: float, command: ParkCommand) -> void:
+	yaw = command.yaw
+	pitch = command.pitch
+	weapon = command.weapon
+	if arsenal[weapon]:
+		fight.draw_weapon(ParkRules.WEAPONS.keys()[weapon])
+	fight.tick(delta)
+	var wish := Vector3(command.stick.x, 0, command.stick.y).rotated(Vector3.UP, yaw)
+	if command.jump:
+		_buffer = JUMP_BUFFER
+	if command.roll:
+		fight.remember(&"roll")
+	elif command.attack:
+		fight.remember(&"attack")
+	if mode == Mode.GROUND or mode == Mode.AIR:
+		match fight.take(mode == Mode.GROUND and is_on_floor(), stamina):
+			&"roll":
+				stamina -= ParkRules.ROLL.cost
+				if wish.length() > 0.1:
+					face(wish)
+				fight.roll()
+			&"attack":
+				_swing(wish)
+	if fight.action == ParkFight.Action.ACTIVE:
+		swinging.emit()
 	_buffer -= delta
 	_coyote -= delta
 	_regrab -= delta
@@ -88,35 +203,70 @@ func _physics_process(delta: float) -> void:
 		_tired = false
 	match mode:
 		Mode.CLIMB:
-			_climb(delta, stick)
+			_climb(delta, command.stick)
 		Mode.SWIM:
 			_swim(delta, wish)
 		_:
-			_move(delta, wish, running, holding)
-	_present(delta, stick)
+			_move(delta, wish, command.run, command.hold)
+
+func _swing(wish: Vector3) -> void:
+	fight.attack()
+	stamina -= fight.rule().cost
+	aim = Vector3.FORWARD.rotated(Vector3.RIGHT, pitch + 0.10).rotated(Vector3.UP, yaw)
+	if fight.rule().has("shot"):
+		face(aim)
+	elif wish.length() > 0.1:
+		face(wish)
+	if assist.is_valid():
+		var at: Variant = assist.call(self)
+		if at is Vector3:
+			face(at - global_position)
+			aim = (at - chest()).normalized()
+
+## A blow the host has already decided on. Also run by the guest it hit.
+func suffer(push: Vector3, slow: float) -> void:
+	if mode == Mode.CLIMB or mode == Mode.GLIDE:
+		_leave_glide()
+		_release(0.5)
+	velocity += push
+	fight.slow = maxf(fight.slow, slow)
+	fight.hurt()
+
+func wake(at: Vector3) -> void:
+	fight.wake()
+	velocity = Vector3.ZERO
+	global_position = at
+	_goal = at
+	_safe = at
+	mode = Mode.AIR
+	stamina = max_stamina
 
 func _move(delta: float, wish: Vector3, running: bool, holding: bool) -> void:
 	var on_floor := is_on_floor()
-	var fast := running and not _tired and wish.length() > 0.1
+	var rolling := fight.action == ParkFight.Action.ROLL
+	var busy := fight.action in [ParkFight.Action.HURT, ParkFight.Action.FAINT, ParkFight.Action.ROLL]
+	if busy:
+		wish = Vector3.ZERO
+	var fast := running and not _tired and wish.length() > 0.1 and not fight.is_attacking()
 	if on_floor:
 		_coyote = COYOTE
 		if mode != Mode.GROUND:
 			_leave_glide()
 			landed.emit(_fall)
-			if rig != null:
-				rig.land(_fall)
+			if rig != null and _fall > 5.0 and not busy:
+				rig.act("land", 0.3)
 			mode = Mode.GROUND
 		_fall = 0.0
-		stamina = clampf(stamina + (-DRAIN.run if fast else REGEN) * delta, 0, max_stamina)
+		stamina = clampf(stamina + (-DRAIN.run if fast else (REGEN if fight.action == ParkFight.Action.IDLE else 0.0)) * delta, 0, max_stamina)
 	elif mode == Mode.GROUND:
 		mode = Mode.AIR
-	if _buffer > 0.0 and _coyote > 0.0:
+	if _buffer > 0.0 and _coyote > 0.0 and fight.is_free():
 		velocity.y = JUMP
 		_buffer = 0.0
 		_coyote = 0.0
 		mode = Mode.AIR
 	var gliding := mode == Mode.GLIDE
-	if mode == Mode.AIR and holding and can_glide and not _tired and velocity.y < -1.0 and _coyote <= 0.0:
+	if mode == Mode.AIR and holding and can_glide and not _tired and velocity.y < -1.0 and _coyote <= 0.0 and fight.action == ParkFight.Action.IDLE:
 		mode = Mode.GLIDE
 		_glide_from = global_position
 	elif gliding and (not holding or _tired):
@@ -128,13 +278,22 @@ func _move(delta: float, wish: Vector3, running: bool, holding: bool) -> void:
 		_steer(heading * GLIDE_SPEED, 9.0 * delta)
 		velocity.y = move_toward(velocity.y, GLIDE_FALL, 40.0 * delta)
 	else:
-		_steer(wish * (RUN if fast else WALK), (75.0 if on_floor else 26.0) * delta)
+		if rolling:
+			var left := 1.0 - fight.elapsed / float(ParkRules.ROLL.seconds)
+			_steer(_facing * ParkRules.ROLL.speed * lerpf(0.55, 1.0, left), 200.0 * delta)
+		else:
+			var share := 0.45 if fight.slow > 0.0 else 1.0
+			if fight.is_attacking():
+				share *= 0.35
+				if fight.action == ParkFight.Action.ACTIVE and on_floor and not fight.rule().has("shot"):
+					wish += _facing * 1.2       # the blow carries the body along
+			_steer(wish * (RUN if fast else WALK) * share, (75.0 if on_floor and not busy else 26.0) * delta)
 		# Releasing early gives a short hop.
 		var weight := 1.7 if velocity.y > 0.0 and not holding else 1.0
 		velocity.y = maxf(velocity.y - GRAVITY * weight * delta, -28.0)
 	_fall = maxf(_fall, -velocity.y)
 	move_and_slide()
-	if wish.length() > 0.1:
+	if wish.length() > 0.1 and not fight.is_attacking():
 		face(wish)
 	if is_on_floor() and global_position.y > ParkLayout.WATER:
 		_safe = global_position
@@ -144,7 +303,7 @@ func _move(delta: float, wish: Vector3, running: bool, holding: bool) -> void:
 	elif global_position.y < -30.0:
 		global_position = _safe + Vector3.UP
 		velocity = Vector3.ZERO
-	elif _regrab <= 0.0 and not _tired and is_on_wall() and wish.length() > 0.3:
+	elif _regrab <= 0.0 and not _tired and is_on_wall() and wish.length() > 0.3 and fight.action == ParkFight.Action.IDLE:
 		_try_grab(wish.normalized())
 
 func _steer(target: Vector3, step: float) -> void:
@@ -227,7 +386,49 @@ func _swim(delta: float, wish: Vector3) -> void:
 	if is_on_floor() and global_position.y > ParkLayout.WATER - 0.38:
 		mode = Mode.GROUND
 
-func _present(delta: float, stick: Vector2) -> void:
+# ----------------------------------------------------------------- sharing
+
+## What others need to draw this hero.
+func view() -> PackedFloat32Array:
+	return PackedFloat32Array([slot, global_position.x, global_position.y, global_position.z, velocity.x, velocity.y, velocity.z,
+			atan2(-_facing.x, -_facing.z), mode, fight.action, ParkRules.WEAPONS.keys().find(fight.weapon), fight.step, fight.serial, fight.health, stamina,
+			_wall.x, _wall.y, _wall.z])
+
+func follow_view(data: PackedFloat32Array, at: int) -> void:
+	_goal = Vector3(data[at + 1], data[at + 2], data[at + 3])
+	_goal_age = 0.0
+	velocity = Vector3(data[at + 4], data[at + 5], data[at + 6])
+	_facing = Vector3.FORWARD.rotated(Vector3.UP, data[at + 7])
+	mode = clampi(int(data[at + 8]), 0, Mode.size() - 1) as Mode
+	_wall = Vector3(data[at + 15], data[at + 16], data[at + 17]).normalized()
+	fight.weapon = ParkRules.WEAPONS.keys()[clampi(int(data[at + 10]), 0, ParkRules.WEAPONS.size() - 1)]
+	fight.step = clampi(int(data[at + 11]), 0, ParkRules.WEAPONS[fight.weapon].size() - 1)
+	if fight.serial != int(data[at + 12]):
+		fight.serial = int(data[at + 12])
+		fight.elapsed = 0.0
+	fight.action = clampi(int(data[at + 9]), 0, ParkFight.Action.size() - 1) as ParkFight.Action
+	fight.health = data[at + 13]
+
+## A guest's own hero: the host's result for a command this copy already ran.
+## Small drift is pulled in quietly; a real disagreement takes the host's word.
+func agree(data: PackedFloat32Array, at: int, predicted: Vector3) -> Vector3:
+	fight.health = data[at + 13]
+	var truth := Vector3(data[at + 1], data[at + 2], data[at + 3])
+	var error := truth - predicted
+	if absf(stamina - data[at + 14]) > 15.0:
+		stamina = data[at + 14]
+	if error.length() < 0.03:
+		return Vector3.ZERO
+	if error.length() > 3.0:
+		mode = clampi(int(data[at + 8]), 0, Mode.size() - 1) as Mode
+		velocity = Vector3(data[at + 4], data[at + 5], data[at + 6])
+		_wall = Vector3(data[at + 15], data[at + 16], data[at + 17]).normalized()
+	else:
+		error *= 0.2
+	global_position += error
+	return error
+
+func _present(delta: float) -> void:
 	if rig == null:
 		return
 	var basis_goal := Basis.looking_at(_facing, Vector3.UP)
@@ -236,8 +437,17 @@ func _present(delta: float, stick: Vector2) -> void:
 		var up := (Vector3.UP - _wall * _wall.y).normalized()
 		basis_goal = Basis.looking_at(-_wall, up)
 		offset = Vector3.UP * 0.12
-	rig.basis = Basis(rig.basis.get_rotation_quaternion().slerp(basis_goal.get_rotation_quaternion(), 1.0 - exp(-13.0 * delta)))
-	rig.position = rig.position.lerp(offset, 1.0 - exp(-13.0 * delta))
-	rig.pose = [ParkRig.Pose.GROUND, ParkRig.Pose.AIR, ParkRig.Pose.CLIMB, ParkRig.Pose.GLIDE, ParkRig.Pose.SWIM][mode]
-	rig.vertical = velocity.y
-	rig.speed = stick.length() * 0.6 if mode == Mode.CLIMB else Vector2(velocity.x, velocity.z).length() / RUN
+	var ease_in := 1.0 - exp(-(24.0 if fight.is_attacking() else 13.0) * delta)
+	rig.basis = Basis(rig.basis.get_rotation_quaternion().slerp(basis_goal.get_rotation_quaternion(), ease_in))
+	rig.position = rig.position.lerp(offset, ease_in)
+	if fight.serial != _shown:
+		_shown = fight.serial
+		match fight.action:
+			ParkFight.Action.IDLE: rig.stop()
+			ParkFight.Action.ROLL: rig.act("roll", fight.seconds())
+			ParkFight.Action.HURT: rig.act("hurt", 0.32)
+			ParkFight.Action.FAINT: rig.act("faint", 1.0, true)
+			_: rig.act(fight.rule().clip, fight.seconds())
+	rig.weapon(fight.weapon, fight.is_attacking())
+	rig.webbed = fight.slow > 0.0
+	rig.locomotion(mode, velocity, delta)

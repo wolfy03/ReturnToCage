@@ -413,12 +413,15 @@ func run(t: Node) -> void:            # 비동기가 필요하면 -> void 유지
 `docs/multiplayer.md`(복제·권위), `docs/save_format.md`(저장), `docs/testing.md`(검증),
 `docs/content_authoring_guide.md`(콘텐츠), `docs/controls.md`(조작), `docs/localization.md`(다국어).
 
-## 9. 3D 공원 (`feature/squirrel-3d`)
+## 9. 3D 공원
 
 메인 씬은 `park3d/park_app.tscn`이다. 상세는 `docs/park3d.md`.
 
 - 진행 상태의 변경은 `ParkState`의 명령으로만 한다. 씬 노드는 의도를 보내고 signal로 다시 그린다.
 - 정적 표는 `ParkRules`, 배치는 `ParkLayout`(결정적)에 둔다. 배치를 바꾸면 채집물 ID의 위치가 달라지므로 기존 저장도 확인한다.
-- `assets/park3d/*.glb`는 생성물이다. 손으로 고치지 말고 `tools/art3d/build_models.py`를 고쳐 다시 만든다.
+- `assets/park3d/*.glb`와 `hero_*.png`는 생성물이다. 손으로 고치지 말고 `tools/art3d/`의 스크립트를 고쳐 다시 만든다.
 - 3D 코드는 `GameSession`·`SaveManager`·2.5D 저장을 읽거나 쓰지 않는다. 아이템 정의, 번역, 설정, 음원만 공유한다.
-- 현재 싱글플레이 전용이다. 멀티플레이를 붙일 때는 2절의 서버 권위 경계를 따른다.
+- 멀티플레이는 `ParkNet`(자체 `SceneMultiplayer`, `ParkNet.VERSION`)이 맡고 `NetworkManager`와 섞지 않는다. 판정은 `ParkWorld.deciding`인
+  호스트만 한다. 공원을 바꾸는 요청은 전부 `ParkWorld.request()` → `execute()`를 거치고, 손님이 보낸 값은 `execute()`와 `ParkCommand.unpack()`에서 검증한다.
+- 전투 시간은 `ParkFight` 한 곳에서 physics tick으로만 흐른다. rig는 읽기만 한다. 적의 체력·공격력은 `EnemyDefinition`, 행동은 `ParkRules.FOES`가 소유한다.
+- 3D 멀티플레이나 이동·전투를 바꾸면 `tools/test_park3d_multiplayer.py --players 2`와 `4`를 돌린다.

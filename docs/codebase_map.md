@@ -454,4 +454,4 @@ Save v4. `shared` + `players[player_id]` 구조. `peer_id` 와 네트워크/런�
 
 ## 3D 공원
 
-`park3d/`가 3D 게임 전체(상태·규칙·월드·화면)이고 `assets/park3d/`가 생성된 모델이다. 모델 원본은 `tools/art3d/build_models.py`다. [3D 공원](park3d.md)을 참고한다.
+`park3d/`가 3D 게임 전체(상태·규칙·월드·화면)이고 `assets/park3d/`가 생성된 모델이다. 모델 원본은 `tools/art3d/`의 `build_models.py`, `build_hamster.py`, `build_foes.py`다. [3D 공원](park3d.md)을 참고한다.

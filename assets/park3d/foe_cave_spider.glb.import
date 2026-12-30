@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://s0w2ywerk2e6"
-path="res://.godot/imported/hamster.glb-c566bed51a7a4655908ea0c104a0e692.scn"
+uid="uid://ct3yrf812tfda"
+path="res://.godot/imported/foe_cave_spider.glb-6415d395224b198d85e3895284374dd2.scn"
 
 [deps]
 
-source_file="res://assets/park3d/hamster.glb"
-dest_files=["res://.godot/imported/hamster.glb-c566bed51a7a4655908ea0c104a0e692.scn"]
+source_file="res://assets/park3d/foe_cave_spider.glb"
+dest_files=["res://.godot/imported/foe_cave_spider.glb-6415d395224b198d85e3895284374dd2.scn"]
 
 [params]
 

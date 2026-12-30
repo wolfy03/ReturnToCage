@@ -1,6 +1,6 @@
 class_name ParkHud
 extends CanvasLayer
-## Screen of the 3D park. Reads ParkState and forwards clicks as commands.
+## Screen of the 3D park. Reads ParkState and forwards clicks as wishes.
 
 const INK := Color("4a3222")
 const PAPER := Color("fff6e0")
@@ -33,6 +33,12 @@ var _talk_name: Label
 var _talk_text: Label
 var _talk_npc: StringName = &""
 var _hint_left := 30.0
+var marks := ParkMarks.new()
+var _health: ProgressBar
+var _weapons: HBoxContainer
+var _shown_weapons := []
+var _red: ColorRect
+var _sounds: Dictionary[String, AudioStreamPlayer] = {}
 
 func setup(p_world: ParkWorld, p_builder: ParkBuilder) -> void:
 	world = p_world
@@ -107,6 +113,14 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	marks.world = world
+	root.add_child(marks)
+	marks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_red = ColorRect.new()
+	_red.color = Color(0.75, 0.1, 0.05, 0.0)
+	_red.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_red)
+	_red.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cross = _outlined(_label(root, 26, PAPER))
 	_cross.text = "+"
 	_pin(_cross, Control.PRESET_CENTER, BOTH, BOTH, Vector2.ZERO)
@@ -119,21 +133,18 @@ func _ready() -> void:
 	_bag = HBoxContainer.new()
 	_bag.add_theme_constant_override("separation", 14)
 	bag_panel.add_child(_bag)
-	_stamina = ProgressBar.new()
-	_stamina.show_percentage = false
-	_stamina.custom_minimum_size = Vector2(260, 14)
-	_stamina.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var back := card(Color("2c2116"), 0.6, 0)
-	back.shadow_size = 0
-	_stamina_fill = card(HONEY, 1.0, 0)
-	_stamina_fill.shadow_size = 0
-	_stamina.add_theme_stylebox_override("background", back)
-	_stamina.add_theme_stylebox_override("fill", _stamina_fill)
-	root.add_child(_stamina)
-	_pin(_stamina, Control.PRESET_CENTER_BOTTOM, BOTH, UP, Vector2(0, -48))
-	_prompt = _panel(Control.PRESET_CENTER_BOTTOM, BOTH, UP, Vector2(0, -170))
+	_stamina = _bar(Vector2(260, 12), HONEY, Vector2(0, -34))
+	_stamina_fill = _stamina.get_theme_stylebox("fill")
+	_health = _bar(Vector2(300, 18), Color("d9523c"), Vector2(0, -52))
+	_health.max_value = ParkRules.HEALTH
+	_weapons = HBoxContainer.new()
+	_weapons.add_theme_constant_override("separation", 6)
+	_weapons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_weapons)
+	_pin(_weapons, Control.PRESET_BOTTOM_RIGHT, UP, UP, Vector2(-18, -16))
+	_prompt = _panel(Control.PRESET_CENTER_BOTTOM, BOTH, UP, Vector2(0, -190))
 	_prompt_text = _label(_prompt, 19)
-	_build = _panel(Control.PRESET_CENTER_BOTTOM, BOTH, UP, Vector2(0, -72))
+	_build = _panel(Control.PRESET_CENTER_BOTTOM, BOTH, UP, Vector2(0, -92))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	_build.add_child(column)
@@ -150,6 +161,8 @@ func _ready() -> void:
 	root.add_child(_toasts)
 	_pin(_toasts, Control.PRESET_CENTER_RIGHT, UP, BOTH, Vector2(-22, 0))
 	_hint = _outlined(_label(root, 15, PAPER))
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.custom_minimum_size.x = 430
 	_pin(_hint, Control.PRESET_BOTTOM_LEFT, DOWN, UP, Vector2(20, -14))
 	_make_craft(BOTH)
 	_make_talk(BOTH, UP)
@@ -159,12 +172,101 @@ func _ready() -> void:
 	state.quests_changed.connect(_refresh)
 	state.acorns_changed.connect(_refresh)
 	builder.changed.connect(_refresh_build)
-	builder.refused.connect(func(result: CommandResult) -> void: toast(LocalizationManager.result_text(result)))
-	world.refused.connect(func(result: CommandResult) -> void: toast(LocalizationManager.result_text(result)))
-	world.loot_taken.connect(func(item: StringName, amount: int) -> void: toast("+%d  %s" % [amount, ParkRules.item_name(item)]))
+	builder.refused.connect(_on_refused)
+	world.answered.connect(_on_answer)
+	world.wilds.foe_hit.connect(_on_foe_hit)
+	world.wilds.hero_hit.connect(_on_hero_hit)
+	world.wilds.hero_fell.connect(func(slot: int) -> void:
+		if slot == world.hero.slot:
+			toast(LocalizationManager.text("PARK_TOAST_FAINT")))
+	world.wilds.looted.connect(func(kind: StringName) -> void: toast("%s  +%s" % [ParkRules.foe_name(kind), ParkRules.cost_text(ParkRules.FOES[kind].loot)]))
+	world.wilds.threw.connect(func(_kind: StringName, _from: Vector3, _speed: Vector3) -> void: _play("rustle", 1.7))
+	if world.net != null:
+		world.net.roster_changed.connect(func() -> void: toast(LocalizationManager.text("PARK_NET_ROSTER", {"count": world.net.roster.size()})))
+	if DisplayServer.get_name() != "headless":
+		for sound: Array in [["slash", "res://assets/audio/bat/slash.wav"], ["dive", "res://assets/audio/bat/dive.wav"], ["rustle", "res://assets/audio/forest/rustle.ogg"]]:
+			var player := AudioStreamPlayer.new()
+			player.stream = load(sound[1])
+			player.bus = &"SFX" if AudioServer.get_bus_index(&"SFX") >= 0 else &"Master"
+			player.volume_db = -7.0
+			player.max_polyphony = 3
+			add_child(player)
+			_sounds[sound[0]] = player
 	world.acorn_taken.connect(_on_acorn)
-	world.talk_requested.connect(open_talk)
 	_refresh()
+
+func _bar(size: Vector2, color: Color, at: Vector2) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = size
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for style: Array in [["background", card(Color("2c2116"), 0.6, 0)], ["fill", card(color, 1.0, 0)]]:
+		(style[1] as StyleBoxFlat).shadow_size = 0
+		(style[1] as StyleBoxFlat).set_corner_radius_all(6)
+		bar.add_theme_stylebox_override(style[0], style[1])
+	root.add_child(bar)
+	_pin(bar, Control.PRESET_CENTER_BOTTOM, Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN, at)
+	return bar
+
+func _play(sound: String, pitch: float = 1.0) -> void:
+	if _sounds.has(sound):
+		_sounds[sound].pitch_scale = pitch * randf_range(0.93, 1.07)
+		_sounds[sound].play()
+
+func _on_refused(code: StringName) -> void:
+	toast(LocalizationManager.result_text(CommandResult.make(false, "", [], code)))
+
+func _on_answer(command: StringName, args: Array, answer: Dictionary) -> void:
+	if not answer.ok:
+		_on_refused(StringName(answer.get("code", &"park_too_far")))
+		return
+	match command:
+		&"strike":
+			if answer.has("item"):
+				toast("+%d  %s" % [answer.amount, ParkRules.item_name(answer.item)])
+		&"craft":
+			toast(LocalizationManager.text("PARK_TOAST_MADE", {"name": ParkRules.text("TOOL", args[0])}))
+		&"eat":
+			world.hero.fight.health = minf(ParkRules.HEALTH, world.hero.fight.health + (ParkRules.MEAL if not world.deciding else 0.0))
+			marks.number(world.hero.chest(), "+%d" % ParkRules.MEAL, LEAF.lightened(0.3))
+			if world.hero.rig != null:
+				world.hero.rig.act("eat", 0.8)
+		&"talk":
+			open_talk(args[0], answer.line, answer.get("quest", &""))
+
+func _on_foe_hit(index: int, amount: float, at: Vector3, fell: bool) -> void:
+	marks.struck(index)
+	marks.number(at + Vector3.UP * 0.6, str(int(amount)), HONEY if not fell else Color("ff8a4a"))
+	_play("slash", 0.8 if fell else 1.15)
+
+func _on_hero_hit(slot: int, amount: float, _push: Vector3, slow: float) -> void:
+	var who: ParkHero = world.heroes.get(slot)
+	if who != null:
+		marks.number(who.chest() + Vector3.UP * 0.5, "-%d" % amount, Color("ff6b57"))
+	if slot != world.hero.slot:
+		return
+	_play("dive", 1.3)
+	if slow > 0.0:
+		toast(LocalizationManager.text("PARK_TOAST_WEB"))
+	_red.color.a = 0.32
+	create_tween().tween_property(_red, "color:a", 0.0, 0.45)
+
+func _refresh_weapons() -> void:
+	var hero := world.hero
+	var now := [hero.weapon, hero.arsenal]
+	if now == _shown_weapons:
+		return
+	_shown_weapons = now.duplicate(true)
+	_clear(_weapons)
+	for i in hero.arsenal.size():
+		if not hero.arsenal[i]:
+			continue
+		var chip := PanelContainer.new()
+		var style := card(HONEY if i == hero.weapon else PAPER, 0.95, 8)
+		style.shadow_size = 0
+		chip.add_theme_stylebox_override("panel", style)
+		_weapons.add_child(chip)
+		_label(chip, 16).text = "%d %s" % [i + 1, ParkRules.text("WEAPON", ParkRules.WEAPONS.keys()[i])]
 
 func _make_craft(both: Control.GrowDirection) -> void:
 	_craft = _panel(Control.PRESET_CENTER, both, both, Vector2.ZERO)
@@ -240,6 +342,7 @@ func _refresh() -> void:
 		idle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		idle.text = LocalizationManager.text("PARK_QUEST_NONE")
 	_hint.text = LocalizationManager.text("PARK_CONTROLS", {
+		"attack": KeyBindings.caption(&"primary_attack"), "roll": KeyBindings.caption(&"park_roll"), "eat": KeyBindings.caption(&"use_quick_item"),
 		"sprint": KeyBindings.caption(&"dodge"), "jump": KeyBindings.caption(&"jump"), "interact": KeyBindings.caption(&"interact"),
 		"craft": KeyBindings.caption(&"open_inventory"), "build": KeyBindings.caption(&"park_build")})
 	_refresh_build()
@@ -268,6 +371,8 @@ func _refresh_build() -> void:
 
 func _process(delta: float) -> void:
 	var hero := world.hero
+	_health.value = hero.fight.health
+	_refresh_weapons()
 	_stamina.max_value = hero.max_stamina
 	_stamina.value = hero.stamina
 	_stamina.modulate.a = move_toward(_stamina.modulate.a, 0.0 if hero.stamina >= hero.max_stamina else 1.0, delta * 3.0)
@@ -313,7 +418,6 @@ func close_all() -> void:
 
 func _set_open(panel: Control, on: bool) -> void:
 	panel.visible = on
-	world.hero.frozen = is_open()
 
 func toggle_craft() -> void:
 	if _talk.visible:
@@ -344,7 +448,7 @@ func _fill_craft() -> void:
 		make.disabled = owned or not world.state.can_afford(ParkRules.TOOLS[id])
 		make.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		make.custom_minimum_size.x = 110
-		make.pressed.connect(_craft_tool.bind(id))
+		make.pressed.connect(func() -> void: world.request(&"craft", [id]))
 		row.add_child(make)
 	var close := Button.new()
 	close.text = "UI_CLOSE"
@@ -352,25 +456,13 @@ func _fill_craft() -> void:
 	close.pressed.connect(toggle_craft)
 	_craft_list.add_child(close)
 
-func _craft_tool(id: StringName) -> void:
-	var result := world.state.craft(id)
-	toast(LocalizationManager.text("PARK_TOAST_MADE", {"name": ParkRules.text("TOOL", id)}) if result.success else LocalizationManager.result_text(result))
-
-func open_talk(npc: StringName) -> void:
+## said: IDLE, OFFER, WAIT or DONE, as ParkWorld answered.
+func open_talk(npc: StringName, said: String, quest: StringName) -> void:
 	builder.toggle(false)
 	_talk_npc = npc
-	var state := world.state
-	var quest := state.quest_of(npc)
-	var line := ParkRules.text("NPC", npc, "_IDLE")
-	if not quest.is_empty():
-		if not state.quests.has(quest):
-			state.accept(quest)
-			line = ParkRules.text("QUEST", quest, "_OFFER")
-		elif state.is_goal_met(quest) and state.complete(quest).success:
-			line = ParkRules.text("QUEST", quest, "_DONE")
-			toast(LocalizationManager.text("PARK_TOAST_REWARD", {"items": ParkRules.cost_text(ParkRules.QUESTS[quest].reward)}))
-		else:
-			line = ParkRules.text("QUEST", quest, "_WAIT")
+	var line := ParkRules.text("NPC", npc, "_IDLE") if quest.is_empty() else ParkRules.text("QUEST", quest, "_" + said)
+	if said == "DONE":
+		toast(LocalizationManager.text("PARK_TOAST_REWARD", {"items": ParkRules.cost_text(ParkRules.QUESTS[quest].reward)}))
 	_talk_name.text = ParkRules.text("NPC", npc)
 	_talk_text.text = line
 	_set_open(_talk, true)

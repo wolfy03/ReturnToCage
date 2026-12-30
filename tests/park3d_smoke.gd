@@ -82,6 +82,7 @@ func _run() -> void:
 	await _glide()
 	await _swim()
 	await _build()
+	await _fight()
 	await _views()
 	check(app.save(), "the park saves")
 	app.leave_park()
@@ -153,7 +154,7 @@ func _gather_and_talk() -> void:
 	await shot("craft")
 	await press(&"open_inventory")
 	for tool: StringName in ParkRules.TOOLS:
-		check(world.state.craft(tool).success, "%s is crafted" % tool)
+		check(world.execute(0, &"craft", [tool]).ok, "%s is crafted" % tool)
 
 func _climb() -> void:
 	await put(world.layout.on_ground(Vector2(2.5, 8.5), 0.3), 0.15, -0.1)
@@ -220,6 +221,111 @@ func _build() -> void:
 	check(hero.is_on_floor() and hero.global_position.y > base.y - 0.1, "the floor carries the hero")
 	await shot("house")
 
+## A foe is carried in front of the hero, so every weapon and reaction is seen.
+func _bring(kind: StringName, away: Vector3) -> ParkFoe:
+	for foe in world.wilds.foes:
+		if foe.kind == kind and foe.is_alive():
+			foe.home = world.layout.on_ground(Vector2(hero.global_position.x + away.x, hero.global_position.z + away.z), 0.1)
+			foe.global_position = foe.home
+			foe.velocity = Vector3.ZERO
+			foe.heading = -away.normalized()
+			foe._goal = foe.home
+			return foe
+	return null
+
+func _fight() -> void:
+	var state := world.state
+	await put(world.layout.on_ground(Vector2(14, 78), 0.3), 0.0, -0.25)
+	hero.face(Vector3.FORWARD)
+	var rat := _bring(&"sewer_rat", Vector3(0.2, 0, -1.7))
+	rat._cool = 9.0
+	await frames(3)
+	await press(&"primary_attack")
+	check(hero.fight.is_attacking(), "J swings")
+	await frames(8)
+	await shot("swing")
+	check(rat.health < rat.max_health, "the blow lands")
+	var before := rat.health
+	await frames(4)
+	check(rat.health == before, "one swing hits once")
+	for i in 14:
+		if rat.is_alive():
+			rat._cool = 9.0
+			hero.face(rat.global_position - hero.global_position)
+			await press(&"primary_attack")
+			await frames(12)
+	check(not rat.is_alive() and state.kills.get(&"sewer_rat") == 1, "the rat is beaten")
+	var full := hero.fight.health
+	await frames(40)
+	var beetle := _bring(&"sewer_beetle", Vector3(0, 0, -5))
+	for i in 100:
+		await frames(1)
+		if beetle.state == ParkFoe.State.WINDUP:
+			break
+	check(beetle.state == ParkFoe.State.WINDUP, "a foe warns before it strikes")
+	await frames(20)
+	await shot("warning")
+	for i in 100:
+		await frames(1)
+		if hero.fight.health < full:
+			break
+	check(hero.fight.health < full and hero.fight.action == ParkFight.Action.HURT, "standing still hurts")
+	await frames(3)
+	await shot("hurt")
+	beetle.health = 0.0
+	beetle.enter(ParkFoe.State.GONE)
+	await frames(30)
+	hero.stamina = hero.max_stamina
+	Input.action_press(&"move_left")
+	await press(&"park_roll")
+	check(hero.fight.action == ParkFight.Action.ROLL and not world.wilds.hurt_hero(hero, 5.0, Vector3.ZERO), "a roll slips through a blow")
+	await frames(5)
+	await shot("roll")
+	Input.action_release(&"move_left")
+	await frames(40)
+	var health := hero.fight.health
+	var berries := state.items[ParkRules.BERRY]
+	await press(&"use_quick_item")
+	check(hero.fight.health > health and state.items[ParkRules.BERRY] == berries - 1, "a berry heals")
+	await press(&"use_skill_3")
+	hero.face(Vector3.FORWARD)
+	var pigeon := _bring(&"pigeon_diver", Vector3(0.5, 0, -9))
+	pigeon.global_position.y += 4.0
+	pigeon._cool = 9.0
+	world.camera.look(0.0, 0.25)
+	await frames(8)
+	await press(&"primary_attack")
+	await frames(14)
+	await shot("sling")
+	await frames(30)
+	check(hero.fight.weapon == &"sling" and pigeon.health < pigeon.max_health, "a pebble reaches the sky")
+	pigeon.enter(ParkFoe.State.GONE)
+	await press(&"use_skill_2")
+	for kind: StringName in [&"frog", &"cave_spider", &"caterpillar"]:
+		await put(world.layout.on_ground(Vector2(14, 78), 0.3), 0.0, -0.25)
+		hero.fight.health = ParkRules.HEALTH
+		var foe := _bring(kind, Vector3(0.4, 0, -4.5))
+		var struck := false
+		for i in 240:
+			await frames(1)
+			if foe.state == ParkFoe.State.STRIKE and not struck:
+				struck = true
+				await frames(4)
+				await shot("foe_" + kind)
+				break
+		check(struck, "%s attacks" % kind)
+		foe.enter(ParkFoe.State.GONE)
+		await frames(20)
+	hero.fight.health = 1.0
+	hero.fight.guard = 0.0
+	hero.fight.action = ParkFight.Action.IDLE
+	check(world.wilds.hurt_hero(hero, 5.0, Vector3.ZERO) and hero.fight.action == ParkFight.Action.FAINT, "no health, the hero faints")
+	await frames(50)
+	await shot("faint")
+	await frames(150)
+	check(hero.fight.health == ParkRules.HEALTH and hero.fight.action == ParkFight.Action.IDLE, "and wakes up rested")
+	await press(&"use_skill_1")
+
 func _views() -> void:
 	world.state.seconds = 0.12 * ParkWorld.DAY_SECONDS
 	await put(world.layout.on_ground(Vector2(-40, 34), 0.5), 0.9, -0.12)
@@ -227,10 +333,14 @@ func _views() -> void:
 	await put(world.layout.on_ground(Vector2(12, -10), 14.0), -0.9, -0.35)
 	await shot("pond_air")
 	app.hud.visible = false
-	world.camera.distance = 3.4
+	if hero.rig != null:
+		hero.rig._drawn = 0.0
+	world.camera.distance = 2.7
 	await put(world.layout.on_ground(Vector2(20, -13), 0.3), -0.9, -0.16)
 	hero.face(Vector3(-0.35, 0, 0.9))
 	await frames(50)
+	if hero.rig != null:
+		hero.rig._until_blink = 2.0
 	world.camera.distance = 6.4
 	await shot("title_art")
 	app.hud.visible = true

@@ -883,7 +883,7 @@ PARK_ACORNS,,Golden acorns,황금 도토리
 PARK_QUESTS,,To do,할 일
 PARK_QUEST_NONE,,Talk to an animal with a ! over its head.,머리 위에 ! 가 뜬 동물 친구에게 말을 걸어 보세요.
 PARK_QUEST_RETURN,,Go back to {name},{name}에게 돌아가기
-PARK_CONTROLS,,WASD move · Mouse look · {sprint} run · {jump} jump (hold to glide) · {interact} gather/talk · {craft} craft · {build} build,WASD 이동 · 마우스 시점 · {sprint} 달리기 · {jump} 점프(길게 누르면 활공) · {interact} 채집/대화 · {craft} 제작 · {build} 건축
+PARK_CONTROLS,,"WASD move · Mouse look · {sprint} run · {jump} jump (hold to glide) · Click or {attack} attack · Right click or {roll} roll · 1-3 weapons · {eat} eat a berry · {interact} gather/talk · {craft} craft · {build} build","WASD 이동 · 마우스 시점 · {sprint} 달리기 · {jump} 점프(길게 누르면 활공) · 클릭/{attack} 공격 · 우클릭/{roll} 구르기 · 1~3 무기 · {eat} 산딸기 먹기 · {interact} 채집/대화 · {craft} 제작 · {build} 건축"
 PARK_BUILD_KEYS,,Click place · Wheel or 1-8 choose · {rotate} rotate · {remove} take down · {build} finish,클릭 설치 · 휠 또는 1~8 선택 · {rotate} 회전 · {remove} 철거 · {build} 끝내기
 PARK_PROMPT_TALK,,[{key}] Talk to {name},[{key}] {name}와(과) 대화
 PARK_PROMPT_GATHER,,[{key}] Gather {name},[{key}] {name} 채집
@@ -960,3 +960,44 @@ REASON_PARK_NEED_MATERIALS,,You need more materials.,재료가 부족합니다.
 REASON_PARK_BAD_SPOT,,It does not fit there.,그곳에는 놓을 수 없습니다.
 REASON_PARK_BUILD_LIMIT,,The park has room for no more pieces.,더 이상 지을 수 없습니다.
 REASON_PARK_BAD_QUEST,,This task is not ready.,아직 끝낼 수 없는 일입니다.
+PARK_TOGETHER,,Play together,함께 하기
+PARK_TOGETHER_HINT,,Up to four hamsters share one park. The host's park is used and saved.,"햄스터 네 마리까지 한 공원에서 놀 수 있습니다. 방을 연 사람의 공원을 함께 쓰고, 그 사람에게 저장됩니다."
+PARK_INVITE,,Open this park to friends,이 공원에 친구 초대하기
+PARK_NET_HOST,,Open my park,내 공원 열기
+PARK_NET_JOIN,,Visit this address,이 주소로 놀러 가기
+PARK_NET_JOINING,,Looking for the park…,공원을 찾는 중…
+PARK_NET_HOSTING,,Friends can visit at {address} ({count}/4),친구가 찾아올 주소: {address} ({count}/4명)
+PARK_NET_ROSTER,,Hamsters in the park: {count},공원의 햄스터: {count}마리
+PARK_NET_LEAVE,,Leave the park,공원에서 나가기
+PARK_NET_FAILED,,The park could not be reached. Check the address and the host's firewall.,공원에 연결하지 못했습니다. 주소와 방을 연 컴퓨터의 방화벽을 확인하세요.
+PARK_NET_HOST_LEFT,,The host closed the park.,방을 연 사람이 공원을 닫았습니다.
+PARK_NET_VERSION,,This park runs a different version of the game.,게임 버전이 서로 다릅니다.
+PARK_NET_FULL,,This park already has four hamsters.,이미 햄스터 네 마리가 놀고 있습니다.
+PARK_NET_PORT_BUSY,,The park could not be opened. Another game may be using the port.,공원을 열지 못했습니다. 다른 게임이 포트를 쓰고 있을 수 있습니다.
+PARK_NET_BAD_ADDRESS,,Enter an address such as 192.168.0.10,192.168.0.10 같은 주소를 입력하세요.
+PARK_BACK,,Back,뒤로
+PARK_PLAYER,,Hamster {number},햄스터 {number}
+PARK_WEAPON_SWORD,,Twig sword,나뭇가지 검
+PARK_WEAPON_SPEAR,,Scrap spear,고철 창
+PARK_WEAPON_SLING,,Pebble sling,조약돌 새총
+PARK_TOOL_SPEAR,,Scrap spear,고철 창
+PARK_TOOL_SPEAR_DESC,,Longer reach and a heavier blow. Press 2 to hold it.,더 멀리 닿고 묵직합니다. 2번 키로 바꿔 듭니다.
+PARK_TOOL_SLING,,Pebble sling,조약돌 새총
+PARK_TOOL_SLING_DESC,,"Hits from afar, even birds in the air. Press 3 to hold it.","멀리서, 하늘의 새까지 맞힙니다. 3번 키로 바꿔 듭니다."
+PARK_TOAST_FAINT,,You fainted. You will wake in the nearest bed.,기절했습니다. 가장 가까운 침대에서 깨어납니다.
+PARK_TOAST_WEB,,Sticky web! You are slowed down.,끈적한 거미줄! 잠시 느려집니다.
+PARK_QUEST_PESTS_TITLE,,Uninvited pickers,불청객들
+PARK_QUEST_PESTS_OFFER,,"Caterpillars and beetles eat every bush bare. Shoo off 2 of each? They flash red before they charge, so roll aside.",애벌레랑 딱정벌레가 덤불을 다 먹어 치워. 두 마리씩만 쫓아 줄래? 덤비기 전에 빨갛게 번쩍이니까 그때 굴러서 피해.
+PARK_QUEST_PESTS_WAIT,,2 caterpillars and 2 beetles. Eat a berry if it hurts.,"애벌레 둘, 딱정벌레 둘이야. 아프면 산딸기를 먹어."
+PARK_QUEST_PESTS_DONE,,The bushes can breathe again. This scrap makes a fine spear tip!,덤불이 이제 숨을 쉬겠다. 이 고철은 창끝으로 딱이야!
+PARK_QUEST_WEBS_TITLE,,Sticky corners,끈적한 구석
+PARK_QUEST_WEBS_OFFER,,"Spiders spin between my rocks and my quills get caught. Clear out 2, please. Their webs slow you down, but a roll slips through.",거미들이 바위 사이에 줄을 쳐서 가시가 자꾸 걸려. 두 마리만 쫓아 줘. 거미줄에 맞으면 느려지지만 구르면 빠져나가.
+PARK_QUEST_WEBS_WAIT,,"2 cave spiders, by the rocks. Get close, they do not like that.",바위 근처의 동굴 거미 두 마리야. 가까이 붙으면 싫어해.
+PARK_QUEST_WEBS_DONE,,Not one thread left on me. You are as brave as a badger.,이제 실 한 올 안 걸려. 오소리만큼 용감하구나.
+PARK_QUEST_RAIDERS_TITLE,,Raiders at the picnic,소풍 자리의 약탈자들
+PARK_QUEST_RAIDERS_OFFER,,Sewer rats and a masked pigeon rob every basket. Drive off 3 rats and 1 pigeon. A pebble sling reaches the sky.,하수도 쥐들이랑 복면 비둘기가 바구니마다 털고 다녀. 쥐 셋이랑 비둘기 하나를 쫓아내 줘. 새총이면 하늘까지 닿아.
+PARK_QUEST_RAIDERS_WAIT,,3 rats and 1 pigeon. The pigeon comes low when it dives.,"쥐 셋, 비둘기 하나. 비둘기는 덮칠 때 낮게 내려와."
+PARK_QUEST_RAIDERS_DONE,,"I counted every basket, all full! The park owes you a picnic.",바구니를 다 세어 봤는데 전부 그대로야! 공원이 너한테 소풍을 빚졌어.
+REASON_PARK_NO_BERRY,,There are no berries in the bag.,가방에 산딸기가 없습니다.
+REASON_PARK_NOT_HUNGRY,,You feel fine already.,이미 멀쩡합니다.
+REASON_PARK_TOO_FAR,,You are too far away.,너무 멀리 있습니다.

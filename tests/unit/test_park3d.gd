@@ -9,6 +9,9 @@ func run(t: Node) -> void:
 	_gathering(t)
 	_crafting_and_building(t)
 	_all_quests(t)
+	_fighting(t)
+	_commands(t)
+	_sharing(t)
 	_saving(t)
 	_damaged_saves(t)
 	_texts(t)
@@ -23,6 +26,13 @@ func _rich() -> ParkState:
 func _layout_is_stable(t: Node) -> void:
 	var again := ParkLayout.new()
 	t.assert_equal(again.nodes, _layout.nodes, "the same park is planned every time")
+	t.assert_equal(again.stamp(), _layout.stamp(), "two games agree on the park")
+	t.assert_true(_layout.foes.size() >= 20, "foes live in the park")
+	for id in _layout.foes:
+		var foe: Vector3 = _layout.foes[id].at
+		t.assert_true(foe.y > ParkLayout.WATER and Vector2(foe.x, foe.z).distance_to(ParkLayout.start()) > 14.0, "%s is dry and away from the start" % id)
+		for npc: StringName in ParkRules.NPCS:
+			t.assert_true(Vector2(foe.x, foe.z).distance_to(ParkRules.NPCS[npc].at) > 6.0, "%s leaves %s alone" % [id, npc])
 	t.assert_equal(again.trees, _layout.trees, "trees keep their places")
 	t.assert_equal(_layout.acorn_ids.size(), 24, "24 golden acorns")
 	for id in _layout.nodes:
@@ -82,6 +92,9 @@ func _all_quests(t: Node) -> void:
 					state.place(piece, Vector3(state.structures.size() * 4 - 40, 2, 0), 0)
 			if goal.has("reach"):
 				state.reach(goal.reach)
+			for foe: StringName in goal.get("defeat", {}):
+				for i: int in goal.defeat[foe]:
+					state.defeat(foe)
 			state.record_glide(goal.get("glide", 0))
 			for i: int in goal.get("acorns", 0):
 				state.collect_acorn(state.layout.acorn_ids[i])
@@ -93,6 +106,98 @@ func _all_quests(t: Node) -> void:
 			t.assert_true(not state.complete(id).success, "%s pays once" % id)
 	t.assert_equal(state.quests.size(), ParkRules.QUESTS.size(), "every task can be finished")
 
+func _fighting(t: Node) -> void:
+	for kind: StringName in ParkRules.FOES:
+		var definition := ParkRules.foe(kind)
+		t.assert_true(definition != null and definition.max_health > 0.0 and ParkRules.FOES[kind].windup >= 0.3, "%s is a project enemy that warns first" % kind)
+	var fight := ParkFight.new()
+	fight.remember(&"attack")
+	t.assert_equal(fight.take(true, 100.0), &"attack", "a press starts a swing")
+	fight.attack()
+	fight.tick(0.1)
+	t.assert_equal(fight.action, ParkFight.Action.STARTUP, "the blow takes time")
+	fight.remember(&"roll")
+	t.assert_equal(fight.take(true, 100.0), &"", "a swing cannot be dropped before it lands")
+	fight.tick(5.0)
+	t.assert_equal(fight.action, ParkFight.Action.ACTIVE, "a very long tick still passes through the blow")
+	fight.attack()
+	fight.tick(0.1)
+	fight.remember(&"attack")
+	for i in 60:
+		fight.tick(1.0 / 60.0)
+		if not fight.take(true, 100.0).is_empty():
+			break
+	t.assert_true(fight.action == ParkFight.Action.RECOVERY and fight.elapsed >= fight.rule().chain - 0.001, "the next step waits for its moment")
+	fight.attack()
+	t.assert_equal(fight.step, 1, "and continues the combination")
+	fight.hurt()
+	t.assert_true(fight.step == 0 and fight.is_safe() and fight.take(true, 100.0).is_empty(), "a hit ends it and forgets early presses")
+	fight = ParkFight.new()
+	fight.remember(&"roll")
+	t.assert_equal(fight.take(false, 100.0), &"", "no roll in the air")
+	fight.remember(&"roll")
+	t.assert_equal(fight.take(true, 19.0), &"", "or without stamina")
+	fight.roll()
+	t.assert_true(fight.is_safe(), "a roll begins untouchable")
+	fight.tick(0.3)
+	t.assert_true(not fight.is_safe() and fight.action == ParkFight.Action.ROLL, "but not to its end")
+	var state := ParkState.new(_layout)
+	t.assert_equal(state.eat().code, &"park_no_berry", "no berry, no meal")
+	state.defeat(&"caterpillar")
+	t.assert_true(state.items[ParkRules.BERRY] == 2 and state.eat().success and state.items[ParkRules.BERRY] == 1, "foes drop loot that can be eaten")
+	t.assert_equal(state.wake_place(Vector3.ZERO), _layout.on_ground(ParkLayout.start(), 0.6), "without a bed the hero wakes at the cage")
+	for id in ParkRules.ITEMS:
+		state.items[id] = 50
+	state.place(&"bed", Vector3(8, 1, 8), 0)
+	t.assert_true(state.wake_place(Vector3.ZERO).distance_to(Vector3(8, 1, 8)) < 1.5, "with one it wakes there")
+
+func _commands(t: Node) -> void:
+	var command := ParkCommand.new()
+	command.seq = 7
+	command.stick = Vector2(0.6, -0.8)
+	command.weapon = 2
+	command.jump = true
+	command.roll = true
+	var data := PackedFloat32Array()
+	command.pack(data)
+	var back := ParkCommand.unpack(data)
+	t.assert_true(back.size() == 1 and back[0].seq == 7 and back[0].jump and back[0].roll and not back[0].attack and back[0].weapon == 2 and back[0].stick.is_equal_approx(command.stick), "a command survives the wire")
+	var fast := data.duplicate()
+	fast[1] = 50.0
+	t.assert_true(ParkCommand.unpack(fast)[0].stick.length() <= 1.0001, "nobody runs faster by asking")
+	var broken := data.duplicate()
+	broken[2] = NAN
+	t.assert_true(ParkCommand.unpack(broken).is_empty() and ParkCommand.unpack(data.slice(1)).is_empty(), "nonsense is dropped")
+	var twice := data.duplicate()
+	twice.append_array(data)
+	t.assert_true(ParkCommand.unpack(twice).is_empty(), "numbers must rise")
+	var hero := ParkHero.new()
+	hero.receive(back)
+	hero.receive(back)
+	t.assert_equal(hero.queue.size(), 1, "a repeated command runs once")
+	hero.free()
+
+func _sharing(t: Node) -> void:
+	var host := _rich()
+	host.place(&"floor", Vector3(8, 1, 8), 0)
+	host.place(&"wall", Vector3(8, 1, 6), 0)
+	host.remove(1)
+	var guest := ParkState.from_host(host.to_guest(), _layout)
+	t.assert_true(guest != null and guest.structures.size() == 1 and guest.structures[0].id == 2, "a guest keeps the host's piece numbers")
+	host.craft(&"axe")
+	host.accept(&"wood")
+	host.collect_acorn(&"acorn_3")
+	host.defeat(&"frog")
+	t.assert_true(guest.follow(host.changes()), "news is taken in")
+	t.assert_true(guest.items == host.items and guest.tools == host.tools and guest.quests == host.quests and guest.acorns == host.acorns and guest.kills == host.kills, "both see the same park")
+	var bad := host.changes()
+	bad.items = {"berry": -1}
+	bad.seconds = 99.0
+	t.assert_true(not guest.follow(bad) and guest.seconds != 99.0 and guest.items == host.items, "damaged news changes nothing")
+	bad = host.to_guest()
+	bad.ids = [1, 2, 3]
+	t.assert_true(ParkState.from_host(bad, _layout) == null, "a park with wrong numbers is refused")
+
 func _saving(t: Node) -> void:
 	var state := _rich()
 	state.gather(&"moss_1")
@@ -103,6 +208,8 @@ func _saving(t: Node) -> void:
 	state.reach(&"summit")
 	state.record_glide(31.5)
 	state.tick(12.5)
+	state.defeat(&"frog")
+	state.health = 41.0
 	state.position = Vector3(3, 4, 5)
 	t.assert_true(ParkSave.store(state, PATH), "the park is written")
 	var loaded := ParkSave.load_state(_layout, PATH)
@@ -124,12 +231,18 @@ func _saving(t: Node) -> void:
 func _damaged_saves(t: Node) -> void:
 	var good := _rich().to_dict()
 	t.assert_true(ParkState.from_dict(good, _layout) != null, "the sample itself is fine")
-	for change: Array in [["version", 2], ["seconds", -1], ["items", {"berry": -3}], ["items", {"gold": 1}], ["items", []], ["tools", ["laser"]],
+	for change: Array in [["version", 3], ["health", 101], ["kills", {"dragon": 1}], ["kills", {"frog": -1}], ["seconds", -1], ["items", {"berry": -3}], ["items", {"gold": 1}], ["items", []], ["tools", ["laser"]],
 			["quests", {"berries": 1}], ["acorns", ["acorn_99"]], ["depleted", {"x": 1}], ["position", [0, 1]], ["position", [0, INF, 0]],
 			["structures", [{"piece": "floor", "at": [0, 0, 0], "yaw": 9}]], ["structures", ["floor"]]]:
 		var bad := good.duplicate(true)
 		bad[change[0]] = change[1]
 		t.assert_true(ParkState.from_dict(bad, _layout) == null, "refuses a save with %s = %s" % change)
+	var old := good.duplicate(true)
+	old.version = 1
+	old.erase("health")
+	old.erase("kills")
+	var kept := ParkState.from_dict(JSON.parse_string(JSON.stringify(old)), _layout)
+	t.assert_true(kept != null and kept.health == ParkRules.HEALTH and kept.kills.is_empty() and kept.items[ParkRules.WOOD] == 200, "a park from before the foes still opens")
 	t.assert_true(ParkState.from_dict([], _layout) == null, "refuses a save that is no object")
 
 func _texts(t: Node) -> void:

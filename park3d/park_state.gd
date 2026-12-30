@@ -4,16 +4,17 @@ extends RefCounted
 ##
 ## Scene nodes send intents to the commands below and redraw from the signals.
 ## A command validates completely before it changes anything and answers with a
-## CommandResult, so a host could later run the same calls for remote players.
+## CommandResult, so in a shared park the host runs the same calls for its guests.
 
 signal items_changed
 signal tools_changed
 signal quests_changed
 signal acorns_changed
+signal kills_changed
 signal structure_added(record: Dictionary)
 signal structure_removed(id: int)
 
-const VERSION := 1
+const VERSION := 2
 var layout: ParkLayout
 var items: Dictionary[StringName, int] = {}
 var tools: Dictionary[StringName, bool] = {}
@@ -22,6 +23,8 @@ var acorns: Dictionary[StringName, bool] = {}
 var markers: Dictionary[StringName, bool] = {}
 var depleted: Dictionary[StringName, float] = {}
 var structures: Array[Dictionary] = []
+var kills: Dictionary[StringName, int] = {}
+var health := ParkRules.HEALTH      ## of the player who owns the save
 var best_glide := 0.0
 var seconds := 0.0
 var position := Vector3.ZERO
@@ -101,6 +104,29 @@ func craft(tool: StringName) -> CommandResult:
 	_pay(ParkRules.TOOLS[tool])
 	tools_changed.emit()
 	return CommandResult.make(true)
+
+## One berry from the shared bag. The caller heals whoever ate it.
+func eat() -> CommandResult:
+	if items[ParkRules.BERRY] <= 0:
+		return _deny(&"park_no_berry")
+	_pay({ParkRules.BERRY: 1})
+	return CommandResult.make(true)
+
+func defeat(kind: StringName) -> void:
+	kills[kind] = kills.get(kind, 0) + 1
+	_grant(ParkRules.FOES[kind].loot)
+	kills_changed.emit()
+	quests_changed.emit()
+
+## A bed is where a fainted hero wakes, the closest one to where it fell.
+func wake_place(fell: Vector3) -> Vector3:
+	var best := layout.on_ground(ParkLayout.start(), 0.6)
+	var away := INF
+	for record in structures:
+		if record.piece == &"bed" and fell.distance_to(record.at) < away:
+			away = fell.distance_to(record.at)
+			best = record.at + Vector3(0, 0.9, 0)
+	return best
 
 # --------------------------------------------------------------- building
 
@@ -192,6 +218,9 @@ func progress(id: StringName) -> Array:
 				rows.append([ParkRules.text("MARK", goal.reach), int(markers.has(goal.reach)), 1])
 			"glide":
 				rows.append([LocalizationManager.text("PARK_GOAL_GLIDE"), mini(int(best_glide), goal.glide), goal.glide])
+			"defeat":
+				for foe: StringName in goal.defeat:
+					rows.append([ParkRules.foe_name(foe), mini(kills.get(foe, 0), goal.defeat[foe]), goal.defeat[foe]])
 			"acorns":
 				rows.append([LocalizationManager.text("PARK_ACORNS"), mini(acorns.size(), goal.acorns), goal.acorns])
 	return rows
@@ -223,7 +252,7 @@ func active_quests() -> Array[StringName]:
 func to_dict() -> Dictionary:
 	var names := func(source: Dictionary) -> Array: return source.keys().map(func(id: StringName) -> String: return String(id))
 	return {
-		"version": VERSION, "seconds": seconds, "best_glide": best_glide,
+		"version": VERSION, "health": health, "kills": _plain(kills), "seconds": seconds, "best_glide": best_glide,
 		"position": [position.x, position.y, position.z],
 		"items": _plain(items), "tools": names.call(tools), "quests": _plain(quests),
 		"acorns": names.call(acorns), "markers": names.call(markers), "depleted": _plain(depleted),
@@ -245,11 +274,16 @@ static func _point(value: Variant) -> bool:
 
 ## A damaged file gives null; nothing in it is repaired or guessed.
 static func from_dict(data: Variant, p_layout: ParkLayout) -> ParkState:
-	if not data is Dictionary or data.get("version") != VERSION:
+	if not data is Dictionary or data.get("version") != 1 and data.get("version") != VERSION:
+		return null
+	if data.version == 1:            # written before there were foes
+		data = data.duplicate()
+		data.merge({"health": ParkRules.HEALTH, "kills": {}}, true)
+	if not _number(data.get("health"), 0, ParkRules.HEALTH):
 		return null
 	if not _number(data.get("seconds"), 0, 1e9) or not _number(data.get("best_glide"), 0, 1e6) or not _point(data.get("position")):
 		return null
-	for key: String in ["items", "quests", "depleted"]:
+	for key: String in ["items", "quests", "depleted", "kills"]:
 		if not data.get(key) is Dictionary:
 			return null
 	for key: String in ["tools", "acorns", "markers", "structures"]:
@@ -258,6 +292,11 @@ static func from_dict(data: Variant, p_layout: ParkLayout) -> ParkState:
 	var state := ParkState.new(p_layout)
 	state.seconds = data.seconds
 	state.best_glide = data.best_glide
+	state.health = data.health
+	for id: String in data.kills:
+		if not ParkRules.FOES.has(StringName(id)) or not _number(data.kills[id], 0, 1e6):
+			return null
+		state.kills[StringName(id)] = int(data.kills[id])
 	state.position = Vector3(data.position[0], data.position[1], data.position[2])
 	for id: String in data.items:
 		if StringName(id) not in ParkRules.ITEMS or not _number(data.items[id], 0, ParkRules.MAX_ITEM):
@@ -293,3 +332,67 @@ static func from_dict(data: Variant, p_layout: ParkLayout) -> ParkState:
 				"at": Vector3(record.at[0], record.at[1], record.at[2]), "yaw": int(record.yaw)})
 		state._next_structure += 1
 	return state
+
+# ---------------------------------------------------------------- sharing
+
+## The save plus the host's piece numbers, for a guest that joins.
+func to_guest() -> Dictionary:
+	var data := to_dict()
+	data["ids"] = structures.map(func(r: Dictionary) -> int: return r.id)
+	return data
+
+static func from_host(data: Dictionary, p_layout: ParkLayout) -> ParkState:
+	var state := from_dict(data, p_layout)
+	var ids: Variant = data.get("ids")
+	if state == null or not ids is Array or ids.size() != state.structures.size():
+		return null
+	for index in ids.size():
+		state.structures[index].id = int(ids[index])
+	return state
+
+## What changes often, small enough to send whole.
+func changes() -> Dictionary:
+	var data := to_dict()
+	for key: String in ["structures", "position", "health"]:
+		data.erase(key)
+	return data
+
+## A guest's copy follows the host. Damaged news is dropped as a whole.
+func follow(news: Dictionary) -> bool:
+	var data := news.duplicate()
+	data.merge({"structures": [], "position": [0, 0, 0], "health": health})
+	var fresh := from_dict(data, layout)
+	if fresh == null:
+		return false
+	var more := fresh.acorns.size() != acorns.size()
+	var made := fresh.tools.size() != tools.size()
+	seconds = fresh.seconds
+	best_glide = fresh.best_glide
+	items = fresh.items
+	tools = fresh.tools
+	quests = fresh.quests
+	acorns = fresh.acorns
+	markers = fresh.markers
+	depleted = fresh.depleted
+	kills = fresh.kills
+	items_changed.emit()
+	quests_changed.emit()
+	if made:
+		tools_changed.emit()
+	if more:
+		acorns_changed.emit()
+	return true
+
+func follow_piece(record: Dictionary) -> void:
+	if ParkRules.PIECES.has(record.get("piece")) and record.get("at") is Vector3 and record.at.is_finite() and record.get("yaw") is int and record.get("id") is int:
+		structures.append(record)
+		structure_added.emit(record)
+		quests_changed.emit()
+
+func forget_piece(id: int) -> void:
+	for index in structures.size():
+		if structures[index].id == id:
+			structures.remove_at(index)
+			structure_removed.emit(id)
+			quests_changed.emit()
+			return
