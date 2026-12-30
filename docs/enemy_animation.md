@@ -29,15 +29,21 @@ EnemyAgent.animation_profile_path (문자열 경로)
 
 ## 현재 에셋 상태
 
+각 폴더의 `motion_16.png`는 원본 4장 사이의 움직임을 양방향 광학 흐름으로 보간한 시트다.
+동작마다 4열 × 4행을 사용하고, 여러 동작은 아래 표의 순서로 위에서부터 쌓는다.
+박쥐와 두 비둘기는 사망 동작만 이 시트를 쓴다. 원본 시트는 그대로 보존한다.
+대기와 이동은 첫 자세로 연결하고, 시궁쥐 공격은 9번째 컷에서 타격 후 대기 자세로 돌아간다.
+사망은 마지막 자세를 유지한다. 각 동작의 전체 재생 시간은 기존과 같다.
+
 | Enemy | clip | 상태 |
 |---|---|---|
-| `sewer_rat` | idle 4f / move 4f / attack 4f / hurt 2f / death 4f, 384×256 | 햄스터 원화를 참고해 이미지 생성으로 제작한 손그림풍 시트 |
-| `sewer_rat_shield`, `sewer_rat_bow` | idle 4f / move 4f / attack 4f / hurt 2f / death 4f, 384×256 | 기존 시궁쥐 원화를 참고해 이미지 생성으로 제작 |
+| `sewer_rat` | idle 16f / move 16f / attack 16f / hurt 2f / death 16f, 384×256 | 햄스터 원화를 참고해 이미지 생성으로 제작한 손그림풍 시트 |
+| `sewer_rat_shield`, `sewer_rat_bow` | idle 16f / move 16f / attack 16f / hurt 2f / death 16f, 384×256 | 기존 시궁쥐 원화를 참고해 이미지 생성으로 제작 |
 | `sewer_rat_spear` | 같은 순서, 512×256 | 찌르는 창끝까지 포함한 넓은 시트 |
-| `sewer_beetle` | idle 4f / move 6f / attack 7f / hurt 3f / death 5f, 384×256 | 보라색 등껍질과 집게턱을 살린 손그림풍 시트 |
-| `caterpillar` | idle 3f / move 4f / attack 6f / hurt 2f / death 4f, 368×208 | 녹색 몸을 활처럼 말고 펴는 참나무 애벌레 |
-| `cave_spider` | idle 4f / move 4f / attack 5f / hurt 3f / death 5f, 384×256 | 청록색 등 무늬와 주황색 눈을 가진 손그림풍 시트 |
-| `frog` | idle 4f / jump_start 2f / jump 2f / fall 2f / land 2f / attack 6f / hurt 3f / death 5f, 384×256 | 올리브색 등 무늬와 금빛 눈, 분홍색 혀를 살린 손그림풍 시트 |
+| `sewer_beetle` | idle 16f / move 6f / attack 7f / hurt 3f / death 5f, 384×256 | 보라색 등껍질과 집게턱을 살린 손그림풍 시트 |
+| `caterpillar` | idle 3f / move 16f / attack 6f / hurt 2f / death 16f, 368×208 | 녹색 몸을 활처럼 말고 펴는 참나무 애벌레 |
+| `cave_spider` | idle 16f / move 16f / attack 5f / hurt 3f / death 5f, 384×256 | 청록색 등 무늬와 주황색 눈을 가진 손그림풍 시트 |
+| `frog` | idle 16f / jump_start 2f / jump 2f / fall 2f / land 2f / attack 6f / hurt 3f / death 5f, 384×256 | 올리브색 등 무늬와 금빛 눈, 분홍색 혀를 살린 손그림풍 시트 |
 
 딱정벌레와 동굴거미, 숲길 개구리는 시궁쥐의 선과 채색을 참고해 제작했다. 세 몬스터는
 발 기준선 206px, 표시 배율 0.35, 오프셋 (0, −47), 선형 필터를 사용한다.
@@ -45,7 +51,7 @@ EnemyAgent.animation_profile_path (문자열 경로)
 
 ## 참나무 애벌레 (`caterpillar`)
 
-오솔길 3의 좁은 가지에서 스폰 지점 좌우 22px를 왕복한다. 0.5초 주기로 속도가 변하고 이동 애니메이션은 초당 8프레임으로 네 장을 순환한다.
+오솔길 3의 좁은 가지에서 스폰 지점 좌우 22px를 왕복한다. 0.5초 주기로 속도가 변하고 이동 애니메이션은 초당 32프레임으로 16장을 순환한다.
 공격은 시작할 때 표적과 방향을 정하고 0.5초 뒤 네 번째 프레임에서 몸을 편다. 이때 정면의 표적이 같은 높이 범위(중심 Y 차이 20px 이내)에 있으면
 가로 560px/s, 위로 115px/s의 충격을 가한 뒤 0.6초간 회복한다. 준비 중에 피격되면 동작이 취소된다.
 시트 16칸은 각 프레임의 발을 위에서 198px에 맞추고, 배율 0.18과 오프셋 (0, −6)을 적용한다.
@@ -68,14 +74,14 @@ EnemyAgent.animation_profile_path (문자열 경로)
 기본 `EnemyAgent`의 표적 선택·순찰·피격·사망 처리를 쓰고, `rat/` 아래 세 상태를 공유한다.
 
 - `Chase`는 장애물이 없는 곳에서 비스듬히 접근하고, 공격할 때마다 다음 접근 방향을 바꾼다.
-- `Attack`은 시작할 때 표적과 방향을 기억한다. 기본형은 0.32초 후 세 번째 프레임에서 한 번 판정한다.
+- `Attack`은 시작할 때 표적과 방향을 기억한다. 기본형은 0.32초 후 아홉 번째 프레임에서 한 번 판정한다.
   표적이 바뀌거나 뒤로 돌아가거나 깊이 범위를 벗어나면 빗나간다.
 - 기본형의 `Retreat`는 공격 시작 후 0.72초에 시작해 0.27초간 물러난다. 네트워크에는 이동 상태로 전송한다.
 
 방패·창·활 변형은 이 씬을 계승한 `rat/armed_rat.tscn`을 상속하고 별도의 `EnemyDefinition`과 `animation_profile_path`를 지정한다.
 사거리와 공격력은 정의에서, 접근 각도와 후퇴 시간은 상태 노드에서 조정한다.
 세 변형은 `States/Attack`에 `RatAttackState`를 상속한 스크립트를 붙이고 무기별로 필요한 메서드만 재정의한다.
-타격 또는 발사 시점은 `duration_seconds - recovery_seconds`이며 공격 세 번째 프레임과 맞춘다.
+타격 또는 발사 시점은 `duration_seconds - recovery_seconds`이며 공격 아홉 번째 프레임과 맞춘다.
 
 | 변형 | 준비 / 전체 / 후퇴 (초) | 전투 동작 |
 |---|---|---|

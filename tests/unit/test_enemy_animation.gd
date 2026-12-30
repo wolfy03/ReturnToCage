@@ -1,5 +1,19 @@
 extends RefCounted
 
+const SMOOTH_CLIPS := {
+	"bat": ["death"],
+	"caterpillar": ["move", "death"],
+	"cave_spider": ["idle", "move"],
+	"frog": ["idle"],
+	"pigeon_bruiser": ["death"],
+	"pigeon_diver": ["death"],
+	"sewer_beetle": ["idle"],
+	"sewer_rat": ["idle", "move", "attack", "death"],
+	"sewer_rat_bow": ["idle", "move", "attack", "death"],
+	"sewer_rat_shield": ["idle", "move", "attack", "death"],
+	"sewer_rat_spear": ["idle", "move", "attack", "death"],
+}
+
 const FRAME := 1.0 / 60.0
 
 func run(t: Node) -> void:
@@ -28,6 +42,8 @@ func _check_enemy(t: Node, enemy_id: StringName, expects_airborne: bool) -> void
 	if profile == null:
 		enemy.free()
 		return
+	for clip in SMOOTH_CLIPS[label]:
+		t.assert_equal(profile.sprite_frames.get_frame_count(clip), 16, "%s %s has 16 frames" % [label, clip])
 	for animation in profile.required_animations():
 		t.assert_true(profile.has_animation(animation), "%s has the %s clip" % [label, animation])
 	for animation in profile.airborne_animations():

@@ -9,4 +9,4 @@ sprite_frames = ExtResource("2")
 visual_scale = Vector2(0.35, 0.35)
 visual_offset = Vector2(0, -28.5)
 texture_filter = 2
-attack_hit_frame = 2
+attack_hit_frame = 8
